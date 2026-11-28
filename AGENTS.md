@@ -14,6 +14,9 @@ pnpm build:toy     # tsc + vite（vite.toy.config.ts）+ 剥离站外产物
 它和普通 `pnpm build` 的区别：
 
 - `__TOY__ = true`：只走平台排行榜通道，**Chedda 客户端被 tree-shake 掉**（包里没有第三方服务与品牌）
+- **角色类 Boss（绯樱/薇斯珀）整体缺席**（第十三轮探针 C 教训）：CAST 全空（L10/L15 回落砖块
+  Boss 熔阳之心/虚空君主）、四语字典 `characterBoss` 段置空、`hiyou.name` 置空——她们的
+  台词与名字不进平台包（台词红线见 §2.7）。恢复 = 改写合规台词后还原这几处门控
 - **无 sourcemap**（`.map` 会嵌入全量源码，是巨大的扫描面）
 - 删除 `llms.txt` / `robots.txt` / `sitemap.xml` / `og-cover.png`（它们只为站外网页版存在）
 - 清除 `index.html` 里**整套网页版机器**（第十次驳回教训）：canonical、**全部 og:\*、全部
@@ -95,6 +98,22 @@ pnpm build:toy     # tsc + vite（vite.toy.config.ts）+ 剥离站外产物
 界面文案有 `zh / en / ja / ko` 四份（`src/i18n/`）。新增任何文案必须四份齐全，并同样遵守红线。
 英文避免 `KILLER / WEAPON / DEATH / BOMB` 一类实词（`dead-center`、`deadeye` 这类构词无碍），
 以及奇幻实体 `Enchanted / Elven / Neptune`（theme 场景用 `Verdant / Tide` 等自然词）。
+
+### 2.7 角色台词红线（第十三轮探针 C 过审确认的最终触发点）
+
+**Boss 台词随 i18n 字典进包**，而台词是文案审核最敏感的体裁——绯樱的
+「有点意思。那就，再深一点。」「看清楚，这才是我的全貌。」被性暗示误判，
+连累了第 8~12 轮的每一版提交。规则：
+
+- **女性（或任何人形）角色的台词，逐句过"暗示"自查**：任何在别处可读出双关的句子
+  （深/浅、全貌、上/下、今晚/独处……）一律换写。写完念一遍，想象脱离游戏语境出现在
+  文案审核里会被怎么读。
+- 当前机制：Toy 包（`__TOY__`）下 `CAST` 全空 + 四语字典 `characterBoss` 段与
+  `hiyou.name` 置空——**平台包不带角色 Boss，也不带她们的一个字**；网页版完整保留。
+- 恢复角色 Boss 进 Toy 包的前提：台词逐句改写合规（樱园/占星/星空意象保留，暗示句清除），
+  还原 `characterBossCopy` 条件与 `CAST`，四语同步，走第五节全流程。
+- `check:package` 词表含 绯樱/薇斯珀——**Toy 包出现角色名即构建失败**（小写内部 id
+  `hiyou`/`vesper` 是数据字段，保留不算）。
 
 ## 三、图片红线（第八、九次驳回：立绘血迹与受创意象）
 

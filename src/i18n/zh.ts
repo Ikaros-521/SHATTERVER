@@ -34,61 +34,43 @@ export interface ChangelogEntry {
 }
 
 /**
- * The character bosses' copy. The Toy probe package (`__TOY__`) ships no character bosses, so
- * none of this copy may reach its bundle: an all-empty stub keeps every line out of the platform
- * package while the full copy below serves every other build (and the tests, which run un-gated).
+ * The character bosses' copy, written within the platform-review vocabulary (AGENTS.md §2.7):
+ * the fights talk in garden and stargazing imagery, and no line reads as innuendo out of
+ * context — a few of the originals did, and the Toy review flagged them (Nov 2026). The web and
+ * the platform package share this one set of lines.
  */
-const characterBossCopy = __TOY__
-  ? {
-      hiyou: {
-        name: '',
-        title: '',
-        code: '',
-        armor: '',
-        shieldUp: '',
-        lines: { intro: '', phase2: '', phase3: '', phase4: '', partDown: '', defeated: '' },
-      },
-      vesper: {
-        name: '',
-        title: '',
-        code: '',
-        armor: '',
-        shieldUp: '',
-        lines: { intro: '', phase2: '', phase3: '', partDown: '', phase4: '', defeated: '' },
-      },
-    }
-  : {
-      hiyou: {
-        name: '樱之誓约·绯樱',
-        title: '崩界绽放的誓约之樱',
-        code: 'HIYOU',
-        armor: '装甲完整度',
-        shieldUp: '护盾未破',
-        lines: {
-          intro: '又有人闯进我的樱园了。请便——就让花瓣为你引路。',
-          phase2: '有点意思。那就，再深一点。',
-          phase3: '护盾放下了。看清楚，这才是我的全貌。',
-          phase4: '下一击之后，天空会开满樱花。',
-          partDown: '装甲……碎了一片，还有点疼。',
-          defeated: '花落了。这一局，是你赢了。',
-        },
-      },
-      vesper: {
-        name: '星炉占星师·薇斯珀',
-        title: '熔火核心的守炉人',
-        code: 'VESPER',
-        armor: '星装完整度',
-        shieldUp: '星炉未破',
-        lines: {
-          intro: '星炉已沸。坐吧，今夜我为你占上一卦。',
-          phase2: '有点意思。可星轨从不为谁拐弯。',
-          phase3: '炉盖开了——当心，别被星屑烫到。',
-          partDown: '碎了一角。无妨，不过是换一种方式发光。',
-          phase4: '也罢。让你看看，一整片星空有多重。',
-          defeated: '这一卦……是我输了。夜还长，后会有期。',
-        },
-      },
-    };
+const characterBossCopy = {
+  hiyou: {
+    name: '樱之誓约·绯樱',
+    title: '崩界绽放的誓约之樱',
+    code: 'HIYOU',
+    armor: '装甲完整度',
+    shieldUp: '护盾未破',
+    lines: {
+      intro: '又有人闯进我的樱园了。请便——就让花瓣为你引路。',
+      phase2: '有点意思。那就，继续吧。',
+      phase3: '护盾放下了。看清楚，这才是樱园的主人。',
+      phase4: '下一击之后，天空会开满樱花。',
+      partDown: '装甲……碎了一片，不碍事。',
+      defeated: '花落了。这一局，是你赢了。',
+    },
+  },
+  vesper: {
+    name: '星炉占星师·薇斯珀',
+    title: '熔火核心的守炉人',
+    code: 'VESPER',
+    armor: '星装完整度',
+    shieldUp: '星炉未破',
+    lines: {
+      intro: '星炉已沸。请坐，让我为你占上一卦。',
+      phase2: '有点意思。可星轨从不为谁拐弯。',
+      phase3: '炉盖开了——当心，别被星屑烫到。',
+      partDown: '碎了一角。无妨，不过是换一种方式发光。',
+      phase4: '也罢。让你看看，一整片星空有多重。',
+      defeated: '这一卦……是我输了。夜还长，后会有期。',
+    },
+  },
+};
 
 export const zh = {
   common: {

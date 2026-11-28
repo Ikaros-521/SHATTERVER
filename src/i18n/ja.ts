@@ -8,61 +8,43 @@ import type { UiDict } from './zh';
  * 元素反応など）の日本語上書きテーブル。
  */
 /**
- * The character bosses' copy. The Toy probe package (`__TOY__`) ships no character bosses, so
- * none of this copy may reach its bundle: an all-empty stub keeps every line out of the platform
- * package while the full copy below serves every other build (and the tests, which run un-gated).
+ * The character bosses' copy, written within the platform-review vocabulary (AGENTS.md §2.7):
+ * the fights talk in garden and stargazing imagery, and no line reads as innuendo out of
+ * context — a few of the originals did, and the Toy review flagged them (Nov 2026). The web and
+ * the platform package share this one set of lines.
  */
-const characterBossCopy = __TOY__
-  ? {
-      hiyou: {
-        name: '',
-        title: '',
-        code: '',
-        armor: '',
-        shieldUp: '',
-        lines: { intro: '', phase2: '', phase3: '', phase4: '', partDown: '', defeated: '' },
-      },
-      vesper: {
-        name: '',
-        title: '',
-        code: '',
-        armor: '',
-        shieldUp: '',
-        lines: { intro: '', phase2: '', phase3: '', partDown: '', phase4: '', defeated: '' },
-      },
-    }
-  : {
-      hiyou: {
-        name: '桜の誓約・緋桜',
-        title: '崩れゆく世界に咆く誓いの桜',
-        code: 'HIYOU',
-        armor: '装甲ゲージ',
-        shieldUp: '盾は健在',
-        lines: {
-          intro: 'また花見の客が来たのね。いいわ——花びらが道しるべになるから。',
-          phase2: 'なかなかやるじゃない。もっと深く。',
-          phase3: '盾は下ろした。よく見て、これが私の全て。',
-          phase4: '次の一撃の後、空いっぱいに桜が咲くわ。',
-          partDown: '装甲がひび割れた……。少し痛いわ。',
-          defeated: '花は散った……この勝ち、あなたのものよ。',
-        },
-      },
-      vesper: {
-        name: '星炉の占星師・ヴェスパー',
-        title: '熔火の炉を守る者',
-        code: 'VESPER',
-        armor: '星装の状態',
-        shieldUp: '星炉は無傷',
-        lines: {
-          intro: '星の炉は煮えています。お座りなさい。今夜はあなたの星を占いましょう。',
-          phase2: 'おもしろい。けれど、星の軌道は誰のために曲がりません。',
-          phase3: 'ふたが開きました——お気をつけて。星屑は熱いですよ。',
-          partDown: 'ひと欠けました。かまいません。光り方が変わっただけですから。',
-          phase4: 'しかたありません。空ひとつの重さ、見せてあげましょう。',
-          defeated: 'この占いは……あなたの勝ちです。夜は長い。また会いましょう。',
-        },
-      },
-    };
+const characterBossCopy = {
+  hiyou: {
+    name: '桜の誓約・緋桜',
+    title: '崩れゆく世界に咆く誓いの桜',
+    code: 'HIYOU',
+    armor: '装甲ゲージ',
+    shieldUp: '盾は健在',
+    lines: {
+      intro: 'また花見の客が来たのね。いいわ——花びらが道しるべになるから。',
+      phase2: 'なかなかやるじゃない。さあ、続けて。',
+      phase3: '盾は下ろした。よく見て、これが桜園の主。',
+      phase4: '次の一撃の後、空いっぱいに桜が咲くわ。',
+      partDown: '装甲がひび割れた……。少し痛いわ。',
+      defeated: '花は散った……この勝ち、あなたのものよ。',
+    },
+  },
+  vesper: {
+    name: '星炉の占星師・ヴェスパー',
+    title: '熔火の炉を守る者',
+    code: 'VESPER',
+    armor: '星装の状態',
+    shieldUp: '星炉は無傷',
+    lines: {
+      intro: '星の炉は煮えています。さあ、あなたの星を占いましょう。',
+      phase2: 'おもしろい。けれど、星の軌道は誰のために曲がりません。',
+      phase3: 'ふたが開きました——お気をつけて。星屑は熱いですよ。',
+      partDown: 'ひと欠けました。かまいません。光り方が変わっただけですから。',
+      phase4: 'しかたありません。空ひとつの重さ、見せてあげましょう。',
+      defeated: 'この占いは……あなたの勝ちです。夜は長い。また会いましょう。',
+    },
+  },
+};
 
 export const ja: UiDict & { content: ContentOverrides } = {
   common: {

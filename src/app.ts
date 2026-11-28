@@ -434,15 +434,12 @@ export class App implements UiActions {
     this.renderer = new Renderer(canvas, { surfaces: 16384, lights: 46000, glyphs: 4096 });
     this.boss = new BossLayer();
     // Who can be drawn, and how: 绯樱 is drawn with Canvas 2D the moment she is wanted; 薇斯珀 is
-    // cut from pictures, which are fetched now so that they are in hand long before her sector.
-    // The Toy probe package registers neither: both their sectors fall back to lattice bosses
-    // while the review question is settled (see characterBoss.ts's CAST).
-    if (!__TOY__) {
-      this.boss.register(HIYOU.id, () => ({ sheet: HIYOU_SHEET, scale: HIYOU_SCALE }));
-      const vesper = stageSource(loadVESPER, VESPER_STAGES, vesperMotion, VESPER.figure);
-      this.boss.register(VESPER.id, vesper);
-      void vesper.preload();
-    }
+    // cut from her cleaned pictures, which are fetched now so that they are in hand long before
+    // her sector.
+    this.boss.register(HIYOU.id, () => ({ sheet: HIYOU_SHEET, scale: HIYOU_SCALE }));
+    const vesper = stageSource(loadVESPER, VESPER_STAGES, vesperMotion, VESPER.figure);
+    this.boss.register(VESPER.id, vesper);
+    void vesper.preload();
     this.fx = new Fx(particleCapacity(this.governor.current.quality), this.fxSettings());
     this.theme = new ThemeLayer(this.governor.current.quality);
     this.audio.setVolumes(this.save.settings.music, this.save.settings.sfx);

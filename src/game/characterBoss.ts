@@ -34,12 +34,11 @@ export type LineMoment = 'intro' | 'phase2' | 'phase3' | 'phase4' | 'partDown' |
  * Who stands on the boss sectors of the campaign, by the sector's boss slot: the first keeps its
  * lattice, the second is 薇斯珀's and the last 绯樱's. Past the campaign the lattice takes over.
  *
- * The Toy probe package (`__TOY__`) ships no character bosses at all: both their sectors fall
- * back to their lattice bosses while the review question is settled (see AGENTS.md §三).
+ * Her pictures are the cleaned art (the bloody originals the review flagged are gone, and
+ * `stages.py` re-bleeds nothing), and her lines are the compliant rewrite (AGENTS.md §2.7) — so
+ * she ships in every build again.
  */
-const CAST: readonly (CharacterDef | null)[] = __TOY__
-  ? [null, null, null]
-  : [null, VESPER, HIYOU];
+const CAST: readonly (CharacterDef | null)[] = [null, VESPER, HIYOU];
 
 /** The character standing on a level, if any: `opts.character` in the world is the build's say on whether she may. */
 export function characterFor(level: number): CharacterDef | null {

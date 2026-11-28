@@ -76,11 +76,6 @@ const CJK_TERMS = [
   '神殿',
   '封禁',
   '封印',
-  // Character-boss names — the Toy package ships no character bosses (see AGENTS.md §2.7); if a
-  // name shows up here, boss copy has leaked back into the platform build. Their lowercase ids
-  // (hiyou/vesper) are internal data and may stay.
-  '绯樱',
-  '薇斯珀',
   // Inflated claims and absolute wording.
   '免安装',
   '极致',

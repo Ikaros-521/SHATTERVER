@@ -1,8 +1,9 @@
 /**
  * Theme sprites: the cosmetic themes' own instanced shapes, in a program of their own.
  *
- * Petals, blossoms, bubbles, leaves, crests of water, fans, boughs, gems, arcs of light and
- * little fish. They share the instance shader's vertex layout — a theme sprite is one instance,
+ * Petals, blossoms, bubbles, leaves, crests of water, fans, boughs, gems, arcs of light,
+ * little fish, gears, tumbleweeds, lengths of riveted steel and puffs of dust. They share the
+ * instance shader's vertex layout — a theme sprite is one instance,
  * written through `Pen.sprite` into the sprite batches — but nothing else: the game's own shapes
  * (bricks, the paddle, glows, rings, strokes) never run this code, and this code never runs for
  * a player who wears no theme. The renderer compiles the program the first time a frame has a
@@ -27,12 +28,16 @@ export const SHAPE_BRANCH = 6;
 export const SHAPE_CRYSTAL = 7;
 export const SHAPE_ARC = 8;
 export const SHAPE_FISH = 9;
+export const SHAPE_GEAR = 10;
+export const SHAPE_TUMBLE = 11;
+export const SHAPE_GIRDER = 12;
+export const SHAPE_PUFF = 13;
 
 /** Sprite flag: the shape is mirrored across its own vertical axis. */
 export const FLAG_MIRROR = 1;
 
 /** How many shapes the program knows: anything at or past this draws nothing. */
-export const SPRITE_SHAPES = 10;
+export const SPRITE_SHAPES = 14;
 
 /** The instance shader's vertex stage, plus the third shape parameter it never needed. */
 export const SPRITE_VERT = `#version 300 es
@@ -115,6 +120,12 @@ float hash21(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.x + p3.y) * p3.z);
+}
+float hash11(float p) {
+  p = fract(p * 0.1031);
+  p *= p + 33.33;
+  p *= p + p;
+  return fract(p);
 }
 float vnoise(vec2 p) {
   vec2 i = floor(p);
@@ -378,6 +389,138 @@ vec4 spFish(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2,
   return vec4((col * m + rgb * bleed(d, min(h.x, h.y) * 0.8) * halo) * alpha, m * alpha);
 }
 
+// Steel and rust, as every iron shape below is coloured: the passed colour is the rust, and the
+// metal under it is that colour drained to a dark grey a touch on the cool side. It is kept dark
+// on purpose: the frame is tone-mapped and bloomed, which lifts a mid grey to near white.
+vec3 ironSteel(vec3 rgb) {
+  return mix(vec3(dot(rgb, vec3(0.30, 0.55, 0.15))), rgb, 0.15) * 0.36 + vec3(0.012, 0.03, 0.055);
+}
+
+// A gear or a nut lying flat, lit on its bevels. p0 teeth; p1 tooth depth as a share of the radius
+// (0 is a disc, 0.13 with six teeth a hexagonal nut); p2 the bore as a share of the radius, under
+// a tenth of which it is a solid head. A positive bore draws a wheel — the ring joined to a small
+// nut of a hub by spokes — and a negative one a plain ring, for a core to show through it.
+vec4 spGear(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2, float flash, float halo) {
+  vec2 q = offCentre(p / h);
+  float r = length(q);
+  float a = atan(q.y, q.x);
+  float n = max(floor(p0 + 0.5), 3.0);
+  float depth = clamp(p1, 0.0, 0.45);
+  // Flat-topped teeth: the outline steps down over the last third of the way into a valley.
+  float tooth = abs(fract(a / TAU * n + 0.5) - 0.5) * 2.0;
+  float valley = smoothstep(0.62, 0.96, tooth);
+  float outline = 1.0 - depth * valley;
+  float d = (r - outline) * h.y;
+  // A narrow bevel along the outline: on a wheel as small as a paddle's, a wider one would be
+  // most of its face, and read as a pale disc rather than iron.
+  float rim = 1.0 - smoothstep(0.0, 0.045, outline - r);
+  float bore = abs(p2);
+  if (bore > 0.1) {
+    // The space inside the ring: the bore, less whatever crosses it — a wheel's spokes and hub.
+    float open = (r - bore) * h.y;
+    if (p2 > 0.0) {
+      float spokes = clamp(floor(n * 0.5 + 0.5), 3.0, 5.0);
+      float across = (fract(a / TAU * spokes + 0.5) - 0.5) * (TAU / spokes) * r;
+      // A spoke runs from under the hub to under the ring, so neither joint can show.
+      float spoke = max(abs(across) - 0.08, max(0.22 - r, r - bore + 0.03)) * h.y;
+      float hubTooth = abs(fract(a / TAU * 6.0 + 0.5) - 0.5) * 2.0;
+      float hub = (r - 0.27 * (1.0 - 0.13 * smoothstep(0.62, 0.96, hubTooth))) * h.y;
+      open = max(open, -min(spoke, hub));
+    }
+    d = max(d, -open);
+  }
+  float m = cover(d, uPixel);
+  // Steel on the faces, rust in blotches. A wheel is brightest at its teeth and a solid head at
+  // its rim, where the light catches the bevel; the valleys keep the shadow between them.
+  float rust = smoothstep(0.50, 0.68, vnoise(q * 3.3 + 7.0)) * (0.6 + 0.4 * vnoise(q * 1.1 + 1.0));
+  vec3 col = mix(ironSteel(rgb), rgb * (0.62 + 0.5 * vnoise(q * 9.0)), rust);
+  col *= mix(0.80 + 0.20 * (1.0 - r), 0.62 + 0.40 * smoothstep(bore, 1.0, r), step(0.1, bore));
+  col *= 1.0 - 0.26 * valley;
+  col += mix(rgb, vec3(1.0), 0.72) * rim * (1.0 - 0.45 * rust) * 0.42;
+  col += mix(rgb, vec3(1.0), 0.5) * flash * 0.8;
+  return vec4((col * m + mix(rgb, vec3(1.0), 0.4) * bleed(d, min(h.x, h.y) * 0.8) * halo) * alpha, m * alpha);
+}
+
+// A tumbleweed: a loose ball of twigs. Each stem is the rim of a tilted hoop — the way a hoop
+// about a ball looks from where you stand — so every one of them spans the ball and crosses the
+// rest inside it. p0 stem thickness in world units, p1 how many there are (0..1).
+vec4 spTumble(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2, float flash, float halo) {
+  vec2 q = offCentre(p / h);
+  float r = length(q);
+  float thick = max(p0, 0.5);
+  // The nearest rim of any hoop. Each distance is made unsigned before the least is taken: the
+  // hoops are nested, and the least signed one would only ever be the innermost hoop's depth.
+  float d = 1e5;
+  float shade = 0.7;
+  for (int i = 0; i < 8; i++) {
+    if (float(i) >= p1 * 8.0) break;
+    float fi = float(i);
+    float ang = hash11(fi + 2.0) * TAU;
+    float squash = 0.18 + 0.70 * hash11(fi + 9.0);
+    float reach = 0.80 + 0.22 * hash11(fi * 1.7 + 21.0);
+    vec2 e = mat2(cos(ang), sin(ang), -sin(ang), cos(ang)) * (q - (vec2(hash11(fi + 31.0), hash11(fi + 41.0)) - 0.5) * 0.16);
+    // Bowed out of round by the stem's own crookedness.
+    float wob = 1.0 + 0.07 * sin(atan(e.y, e.x) * 3.0 + fi * 2.1);
+    float di = abs((length(vec2(e.x, e.y / squash)) - wob * reach) * squash * h.y);
+    if (di < d) {
+      d = di;
+      shade = 0.62 + 0.5 * hash11(fi * 4.7 + 5.0);
+    }
+  }
+  d -= thick;
+  float m = cover(d, uPixel);
+  vec3 col = rgb * shade * (0.58 + 0.50 * r);
+  col += rgb * flash * 0.6;
+  return vec4((col * m + rgb * bleed(d, thick * 3.0) * halo) * alpha, m * alpha);
+}
+
+// A length of riveted steel plate lying along x, lit from the sky above it: a pale rim along its
+// top face, rust in blotches and in streaks running down, bolted through its middle. p0 strength
+// of the rust, p1 number of rivets (none under one), p2 strength of the seams between lengths.
+vec4 spGirder(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2, float flash, float halo) {
+  // True distances in world units, so the bar's worn corners are as round at any length.
+  float k = min(h.y * 0.36, 2.6);
+  vec2 e = vec2(h.x, h.y * 0.94);
+  vec2 w = abs(p) - e + k;
+  float d = length(max(w, 0.0)) + min(max(w.x, w.y), 0.0) - k;
+  float m = cover(d, uPixel);
+  float across = clamp(p.y / h.y * 0.5 + 0.5, 0.0, 1.0);
+  float blotch = vnoise(vec2(p.x * 0.045, p.y * 0.09) + 3.0);
+  float streak = vnoise(vec2(p.x * 0.23, p.y * 0.02 + 1.0));
+  float rust = smoothstep(0.44, 0.62, blotch * 0.6 + streak * 0.4) * clamp(p0, 0.0, 1.0);
+  vec3 steel = ironSteel(rgb) * (1.0 - 0.40 * across);
+  vec3 col = mix(steel, rgb * (0.62 + 0.5 * vnoise(p * 0.5)), rust);
+  // The bevel of each face: a thin line of sky light along the top, shadow along the bottom.
+  float top = 1.0 - smoothstep(0.0, 1.6, p.y + e.y);
+  float bottom = smoothstep(0.0, 1.8, p.y - (e.y - 1.8));
+  col += mix(rgb, vec3(1.0), 0.70) * top * (0.50 - 0.22 * rust);
+  col *= 1.0 - 0.55 * bottom;
+  // Rivets: a head every so often along the middle, lit on top and in shadow below.
+  float n = max(floor(p1 + 0.5), 1.0);
+  float rr = min(1.4, h.y * 0.2);
+  vec2 rp = vec2((fract((p.x / h.x + 1.0) * 0.5 * n + 0.5) - 0.5) * (2.0 * h.x / n), p.y);
+  float head = cover(length(rp) - rr, uPixel) * step(1.0, p1);
+  col = mix(col, mix(vec3(0.08, 0.08, 0.09), vec3(0.78, 0.76, 0.72), clamp(0.5 - 0.5 * rp.y / rr, 0.0, 1.0)) * (1.0 - 0.4 * rust), head);
+  // Seams: the bar is bolted together from three lengths of plate.
+  float seamD = abs(fract((p.x / h.x) * 1.5 + 0.5) - 0.5) / 1.5 * h.x;
+  float seam = (1.0 - smoothstep(0.0, max(fwidth(p.x), uPixel) * 1.6, seamD)) * step(abs(p.x), e.x - 3.0);
+  col *= 1.0 - 0.55 * seam * clamp(p2, 0.0, 1.0);
+  col += mix(rgb, vec3(1.0), 0.6) * flash * 0.55;
+  return vec4((col * m + mix(rgb, vec3(1.0), 0.4) * bleed(d, min(h.x, h.y) * 0.9) * halo) * alpha, m * alpha);
+}
+
+// A puff of dust: a soft, matte cloud, ragged at its rim and thinning towards it. p0 hardness of
+// the middle (0 hazy, 1 dense), p1 its opacity, p2 the seed of its raggedness.
+vec4 spPuff(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2, float flash, float halo) {
+  vec2 q = offCentre(p / h);
+  float r = length(q);
+  float ragged = vnoise(q * 3.6 + p2 * 6.0);
+  float edge = r + (ragged - 0.5) * 0.55;
+  float m = clamp(1.0 - smoothstep(mix(0.55, 0.05, p0), 1.0, edge), 0.0, 1.0) * clamp(p1, 0.0, 1.0);
+  vec3 col = rgb * (0.82 + 0.36 * ragged) * (1.0 + flash * 0.5);
+  return vec4((col * m + rgb * halo * m * 0.2) * alpha, m * alpha);
+}
+
 void main() {
   int shape = int(vParm.x + 0.5);
   vec2 half_ = vParm.yz;
@@ -401,6 +544,10 @@ void main() {
   else if (shape == 7) outColor = spCrystal(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
   else if (shape == 8) outColor = spArc(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
   else if (shape == 9) outColor = spFish(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
+  else if (shape == 10) outColor = spGear(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
+  else if (shape == 11) outColor = spTumble(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
+  else if (shape == 12) outColor = spGirder(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
+  else if (shape == 13) outColor = spPuff(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
   else outColor = vec4(0.0);
 }
 `;

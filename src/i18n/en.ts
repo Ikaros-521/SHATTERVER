@@ -1307,6 +1307,18 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Verdant Forest',
         desc: 'Backdrop theme: old trees, vines and a waterfall, sun through the leaves, fireflies adrift.',
       },
+      wasteland_paddle: {
+        name: 'Rust Girder',
+        desc: 'Paddle theme: a rust-streaked steel beam with hex nuts at both ends and a gear that rolls as you move, kicking up dust.',
+      },
+      wasteland_ball: {
+        name: 'Gear Core',
+        desc: 'Ball theme: a toothed steel ring around a white-hot core, shedding sparks.',
+      },
+      wasteland_bg: {
+        name: 'Dusk Badlands',
+        desc: 'Backdrop theme: cracked earth and mesas under a setting sun, poles running to the horizon, a wind pump still turning.',
+      },
     },
     theme: {
       buySet: 'Exchange set',
@@ -1325,6 +1337,10 @@ export const en: UiDict & { content: ContentOverrides } = {
       forest: {
         name: 'Forest Fantasy',
         desc: 'A healing wood in green: the Verdant Bough, the Life Gem and a glade full of light.',
+      },
+      wasteland: {
+        name: 'Rust Wasteland',
+        desc: 'An orange-red dusk over the badlands: a rusted girder, a gear core and mesas in the last light.',
       },
     },
     ms: {

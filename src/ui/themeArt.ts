@@ -284,10 +284,239 @@ function forestScene(ctx: Ctx, w: number, h: number, c: ThemeColors): void {
   }
 }
 
-const SCENES: Record<ThemeId, ScenePainter> = { sakura: sakuraScene, ocean: oceanScene, forest: forestScene };
+function wastelandScene(ctx: Ctx, w: number, h: number, c: ThemeColors): void {
+  const m = Math.min(w, h);
+  const ground = h * 0.74;
+  // Dusk: plum overhead, amber where the sun goes down.
+  const sky = ctx.createLinearGradient(0, 0, 0, ground);
+  sky.addColorStop(0, css(c.depths[0]));
+  sky.addColorStop(0.55, '#6e2830');
+  sky.addColorStop(1, '#e2702c');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, ground);
+
+  // The sun, low on the right, with dust across its lower half.
+  const sx = w * 0.78;
+  const sy = h * 0.5;
+  const sr = m * 0.2;
+  const glow = ctx.createRadialGradient(sx, sy, sr * 0.4, sx, sy, sr * 2.6);
+  glow.addColorStop(0, rgba(c.primary, 0.55));
+  glow.addColorStop(1, rgba(c.primary, 0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, ground);
+  disc(ctx, sx, sy, sr, '#ffd79a');
+  ctx.fillStyle = 'rgba(120,36,34,0.5)';
+  ctx.fillRect(sx - sr, sy + sr * 0.12, sr * 2, sr * 0.2);
+  ctx.fillRect(sx - sr, sy + sr * 0.55, sr * 2, sr * 0.16);
+
+  // Two ranges of flat-topped buttes, each further one paler.
+  const range = (colour: string, tops: readonly (readonly [number, number, number])[]): void => {
+    ctx.fillStyle = colour;
+    for (const [at, half0, tall] of tops) {
+      const half = w * half0;
+      const top = ground - m * tall;
+      polygon(ctx, [
+        [w * at - half - m * 0.02, ground],
+        [w * at - half, top],
+        [w * at + half, top],
+        [w * at + half + m * 0.02, ground],
+      ]);
+      ctx.fill();
+    }
+  };
+  range('#55222a', [
+    [0.14, 0.07, 0.2],
+    [0.46, 0.1, 0.14],
+    [0.93, 0.06, 0.24],
+  ]);
+  range('#2a1016', [
+    [0.3, 0.06, 0.11],
+    [0.62, 0.08, 0.08],
+    [0.86, 0.05, 0.13],
+  ]);
+
+  // Two poles and the wire hanging between them.
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#1a0c0c';
+  ctx.lineWidth = Math.max(1.5, m * 0.012);
+  for (const px of [w * 0.22, w * 0.52]) {
+    ctx.beginPath();
+    ctx.moveTo(px, ground);
+    ctx.lineTo(px, ground - m * 0.17);
+    ctx.moveTo(px - m * 0.03, ground - m * 0.155);
+    ctx.lineTo(px + m * 0.03, ground - m * 0.155);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(w * 0.22, ground - m * 0.165);
+  ctx.quadraticCurveTo(w * 0.37, ground - m * 0.11, w * 0.52, ground - m * 0.165);
+  ctx.lineWidth = Math.max(1, m * 0.007);
+  ctx.stroke();
+
+  // The wind pump, its wheel over the sun.
+  const wheelX = w * 0.83;
+  const wheelY = ground - m * 0.3;
+  ctx.lineWidth = Math.max(1.5, m * 0.014);
+  ctx.beginPath();
+  ctx.moveTo(wheelX + m * 0.03, ground);
+  ctx.lineTo(wheelX + m * 0.006, wheelY);
+  ctx.moveTo(wheelX + m * 0.1, ground);
+  ctx.lineTo(wheelX + m * 0.03, wheelY);
+  ctx.moveTo(wheelX + m * 0.03, wheelY + m * 0.01);
+  ctx.lineTo(wheelX + m * 0.14, wheelY + m * 0.03);
+  ctx.stroke();
+  ctx.beginPath();
+  for (let i = 0; i < 14; i++) {
+    const a = (i * TAU) / 14 + 0.2;
+    ctx.moveTo(wheelX + Math.cos(a) * m * 0.045, wheelY + Math.sin(a) * m * 0.045);
+    ctx.lineTo(wheelX + Math.cos(a) * m * 0.09, wheelY + Math.sin(a) * m * 0.09);
+  }
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(wheelX, wheelY, m * 0.088, 0, TAU);
+  ctx.stroke();
+
+  // The ground: cracked earth, dry grass at either foot.
+  ctx.fillStyle = css(c.depths[1]);
+  ctx.fillRect(0, ground, w, h - ground);
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 0; i < 9; i++) {
+    const x = w * (0.03 + i * 0.115);
+    const y = ground + (h - ground) * (0.15 + ((i * 5) % 7) * 0.11);
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w * 0.05, y + (h - ground) * 0.12);
+    ctx.lineTo(x + w * 0.03, y + (h - ground) * 0.3);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = '#c9a45a';
+  ctx.lineWidth = Math.max(1, m * 0.01);
+  ctx.beginPath();
+  for (const at of [0.06, 0.95]) {
+    for (let i = 0; i < 5; i++) {
+      ctx.moveTo(w * at, h);
+      ctx.quadraticCurveTo(
+        w * at + (i - 2) * m * 0.01,
+        h - m * 0.07,
+        w * at + (i - 1.5) * m * 0.025,
+        h - m * (0.1 + (i % 3) * 0.03),
+      );
+    }
+  }
+  ctx.stroke();
+}
+
+const SCENES: Record<ThemeId, ScenePainter> = {
+  sakura: sakuraScene,
+  ocean: oceanScene,
+  forest: forestScene,
+  wasteland: wastelandScene,
+};
 
 // ───────────────────────────── paddles ─────────────────────────────
 // Each is drawn about (x, y): `len` is its half length, `thick` its thickness.
+
+/** A gear's outline: `teeth` flat-topped ones about (x, y), from `root` to `tip`, turned by `turn`. */
+function gearPath(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  teeth: number,
+  root: number,
+  tip: number,
+  turn: number,
+): void {
+  const step = TAU / teeth;
+  ctx.beginPath();
+  for (let i = 0; i < teeth; i++) {
+    const a = turn + i * step;
+    const corners: readonly (readonly [number, number])[] = [
+      [a - step * 0.5, root],
+      [a - step * 0.22, root],
+      [a - step * 0.16, tip],
+      [a + step * 0.16, tip],
+      [a + step * 0.22, root],
+    ];
+    corners.forEach(([ang, rad], k) => {
+      const px = x + Math.cos(ang) * rad;
+      const py = y + Math.sin(ang) * rad;
+      if (i === 0 && k === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+  }
+  ctx.closePath();
+}
+
+/** Where rust has got through, as a share of the half length either way and how far it spreads. */
+const RUST_PATCHES: readonly (readonly [number, number])[] = [
+  [-0.74, 0.16],
+  [-0.42, 0.09],
+  [0.36, 0.2],
+  [0.8, 0.1],
+];
+
+function wastelandPaddle(ctx: Ctx, x: number, y: number, len: number, thick: number, c: ThemeColors): void {
+  const rust = css(c.secondary);
+  // The beam: steel with sky light along its top, rusted in patches, riveted through its middle.
+  const steel = ctx.createLinearGradient(0, y - thick / 2, 0, y + thick / 2);
+  steel.addColorStop(0, '#cdd3db');
+  steel.addColorStop(0.28, '#5c636f');
+  steel.addColorStop(1, '#272c35');
+  ctx.save();
+  ctx.shadowColor = rust;
+  ctx.shadowBlur = thick * 0.9;
+  ctx.fillStyle = steel;
+  capsule(ctx, x, y, len, thick);
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  capsule(ctx, x, y, len, thick);
+  ctx.clip();
+  ctx.fillStyle = rgba(c.secondary, 0.75);
+  for (const [at, spread] of RUST_PATCHES) {
+    ctx.beginPath();
+    ctx.ellipse(x + len * at, y + thick * 0.12, len * spread, thick * 0.3, 0, 0, TAU);
+    ctx.fill();
+  }
+  for (let i = 0; i < 9; i++) {
+    const at = ((i + 0.5) / 9) * 2 - 1;
+    if (Math.abs(at) < 0.2) continue;
+    disc(ctx, x + len * at, y, Math.max(0.8, thick * 0.1), '#c9c6c0');
+  }
+  ctx.restore();
+
+  // A hex nut capping either end; a gear in the middle, on a hub.
+  for (const side of [-1, 1]) {
+    const nx = x + side * (len + thick * 0.55);
+    gearPath(ctx, nx, y, 6, thick * 0.98, thick * 1.1, side * 0.26);
+    ctx.fillStyle = rust;
+    ctx.fill();
+    gearPath(ctx, nx, y, 6, thick * 0.42, thick * 0.5, side * 0.26);
+    ctx.fillStyle = css(c.depths[1]);
+    ctx.fill();
+  }
+  const root = thick * 1.3;
+  const tip = thick * 1.7;
+  gearPath(ctx, x, y, 9, root, tip, 0.17);
+  ctx.fillStyle = rust;
+  ctx.fill();
+  gearPath(ctx, x, y, 9, root * 0.62, root, 0.17);
+  ctx.fillStyle = 'rgba(255,230,184,0.35)';
+  ctx.fill();
+  for (let i = 0; i < 4; i++) {
+    const a = 0.17 + (i * TAU) / 4 + TAU / 8;
+    ctx.strokeStyle = rust;
+    ctx.lineWidth = Math.max(1, thick * 0.16);
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(a) * thick * 0.3, y + Math.sin(a) * thick * 0.3);
+    ctx.lineTo(x + Math.cos(a) * root * 0.7, y + Math.sin(a) * root * 0.7);
+    ctx.stroke();
+  }
+  gearPath(ctx, x, y, 6, 0, thick * 0.32, 0.4);
+  ctx.fillStyle = css(c.highlight);
+  ctx.fill();
+}
 type ThumbPaddle = (ctx: Ctx, x: number, y: number, len: number, thick: number, c: ThemeColors) => void;
 
 /** The collision box as a bar of light in the theme's colours. */
@@ -439,6 +668,7 @@ const PADDLES: Record<ThemeId, ThumbPaddle> = {
   sakura: sakuraPaddle,
   ocean: oceanPaddle,
   forest: forestPaddle,
+  wasteland: wastelandPaddle,
 };
 
 // ───────────────────────────── balls ─────────────────────────────
@@ -528,7 +758,33 @@ function forestBall(ctx: Ctx, x: number, y: number, r: number, c: ThemeColors): 
   }
 }
 
-const BALLS: Record<ThemeId, PartPainter> = { sakura: sakuraBall, ocean: oceanBall, forest: forestBall };
+function wastelandBall(ctx: Ctx, x: number, y: number, r: number, c: ThemeColors): void {
+  halo(ctx, x, y, r * 0.9, c);
+  // A toothed steel ring, well outside the core it rides around.
+  gearPath(ctx, x, y, 10, r * 1.68, r * 2.0, 0.3);
+  ctx.moveTo(x + r * 1.6, y);
+  ctx.arc(x, y, r * 1.6, 0, TAU);
+  ctx.fillStyle = css(c.secondary);
+  ctx.fill('evenodd');
+  const core = ctx.createRadialGradient(x - r * 0.2, y - r * 0.2, 0, x, y, r * 1.58);
+  core.addColorStop(0, '#ffffff');
+  core.addColorStop(0.6, css(c.primary));
+  core.addColorStop(1, rgba(c.secondary, 0.9));
+  disc(ctx, x, y, r * 1.58, core);
+  // Sparks thrown off it.
+  for (let i = 0; i < 5; i++) {
+    const a = 1.1 + i * 1.3;
+    const d = r * (2.25 + (i % 2) * 0.35);
+    disc(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, r * 0.09, css(c.highlight));
+  }
+}
+
+const BALLS: Record<ThemeId, PartPainter> = {
+  sakura: sakuraBall,
+  ocean: oceanBall,
+  forest: forestBall,
+  wasteland: wastelandBall,
+};
 
 // ───────────────────────────── entry ─────────────────────────────
 

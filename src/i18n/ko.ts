@@ -1271,6 +1271,18 @@ export const ko: UiDict & { content: ContentOverrides } = {
         name: '푸른 숲',
         desc: '배경 테마: 오래된 나무, 덩굴, 폭포. 나뭇잎 사이 햇살, 떠다니는 반딧불.',
       },
+      wasteland_paddle: {
+        name: '녹슨 강철 빔',
+        desc: '패들 테마: 녹이 슨 강철 보드. 양 끝은 육각 너트, 가운데 톱니바퀴가 움직임에 따라 굴러가며 모래먼지를 일으켜요.',
+      },
+      wasteland_ball: {
+        name: '기어 코어',
+        desc: '공 테마: 새하얗게 달궈진 코어를 감싼 톱니 강철 링. 불똥을 흩뿌려요.',
+      },
+      wasteland_bg: {
+        name: '황혼의 황무지',
+        desc: '배경 테마: 석양과 바위 대지, 갈라진 땅. 전봇대가 이어지고 풍차가 천천히 돌아요.',
+      },
     },
     theme: {
       buySet: '세트 교환',
@@ -1284,6 +1296,10 @@ export const ko: UiDict & { content: ContentOverrides } = {
       },
       ocean: { name: '심해 판타지', desc: '파랑과 청록빛 심해의 꿈. 조수의 물살, 심해 수정, 잠든 유적.' },
       forest: { name: '숲의 판타지', desc: '초록빛 치유의 숲. 푸른 잎 가지, 생명 보석, 빛 가득한 숲터.' },
+      wasteland: {
+        name: '녹슨 황무지',
+        desc: '주황빛 황혼의 황무지. 녹슨 강철 빔, 기어 코어, 석양의 바위 대지.',
+      },
     },
     ms: {
       perfect: '첫 퍼펙트 캐치｜패들 정중앙으로 공을 받아내기',

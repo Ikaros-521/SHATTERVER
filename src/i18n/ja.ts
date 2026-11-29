@@ -1279,6 +1279,18 @@ export const ja: UiDict & { content: ContentOverrides } = {
         desc: 'ボールテーマ：内側をエネルギーが流れる緑の宝石。蛍があとを追う。',
       },
       forest_bg: { name: '翠の森', desc: '背景テーマ：古木、蔦、滝。木漏れ日が差し、蛍が漂う森。' },
+      wasteland_paddle: {
+        name: '錆びた鋼桁',
+        desc: 'パドルテーマ：錆の浮かんだ鋼の桁。両端は六角ナット、中央の歯車は移動とともに回り、砂埃を巻き上げる。',
+      },
+      wasteland_ball: {
+        name: '歯車のコア',
+        desc: 'ボールテーマ：白熱のコアを包む歯付きの鋼リング。火花を散らす。',
+      },
+      wasteland_bg: {
+        name: '黄昏の荒原',
+        desc: '背景テーマ：沈む太陽と台地、ひび割れた大地。電柱が続き、風車がゆっくり回る。',
+      },
     },
     theme: {
       buySet: 'セットで交換',
@@ -1289,6 +1301,10 @@ export const ja: UiDict & { content: ContentOverrides } = {
       sakura: { name: '桜ファンタジー', desc: '桃と紫の夜桜の庭。夜桜の扇、桜コア、そして満月。' },
       ocean: { name: '深海ファンタジー', desc: '青と青緑の海底の夢。潮の水流、深海水晶、眠る遺跡。' },
       forest: { name: '森のファンタジー', desc: '緑の癒しの森。翠の枝、命の宝石、光あふれる空地。' },
+      wasteland: {
+        name: '錆色の荒野',
+        desc: 'オレンジの黄昏に染まる荒原。錆びた鋼桁、歯車のコア、夕日に浮かぶ台地。',
+      },
     },
     ms: {
       perfect: '初パーフェクトキャッチ｜パドル中央でボールを受け止める',

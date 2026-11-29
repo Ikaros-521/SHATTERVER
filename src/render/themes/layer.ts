@@ -47,6 +47,8 @@ const POOL_LIMIT = 0.75;
 const HIT_EASE = 6.5;
 /** The longest `sinceHit` reports, so it never grows without bound. */
 const SINCE_HIT_CAP = 30;
+/** Where a tumbleweed rolls: the ground in front of the arena's foot, a little below its edge. */
+const rollLine = (stage: AmbientStage): number => stage.ay + stage.ah + stage.aw * 0.07;
 
 /** The themes worn in each slot this frame. */
 export type { ThemeSlots };
@@ -162,7 +164,9 @@ export class ThemeLayer implements ThemeOverlay {
       field.setCount(spec.count[step] ?? 0);
       this.fields.push(field);
     }
-    if (this.stage) for (const field of this.fields) field.resize(this.stage.width, this.stage.height);
+    if (this.stage)
+      for (const field of this.fields)
+        field.resize(this.stage.width, this.stage.height, rollLine(this.stage));
   }
 
   /**
@@ -181,7 +185,7 @@ export class ThemeLayer implements ThemeOverlay {
   /** Tells the layer where the window puts the world, for the frame about to be drawn. */
   begin(stage: AmbientStage): void {
     this.stage = stage;
-    for (const field of this.fields) field.resize(stage.width, stage.height);
+    for (const field of this.fields) field.resize(stage.width, stage.height, rollLine(stage));
   }
 
   /** Starts watching a world's contacts. Returns what stops it. */

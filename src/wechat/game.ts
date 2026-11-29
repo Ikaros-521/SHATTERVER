@@ -40,7 +40,9 @@ import {
   buyProtocol,
   buySkin,
   buySupply,
+  buyTheme,
   equipSkin,
+  equipTheme,
   setTrialSupply,
   toggleLoadout,
   toggleWishlist,
@@ -53,6 +55,7 @@ import { resultsTree, type ResultsModel } from './screens/results';
 import { settingsTree } from './screens/settings';
 import { starterTree } from './screens/starter';
 import { WorldBinding } from './world';
+import { ensureImageShim } from './image';
 import { drawHud, hudSignature, pauseButtonRect } from './hud';
 import { UITextureLayer } from './uitexture';
 
@@ -74,6 +77,8 @@ type ShellScreen =
   | ({ kind: 'cloud' } & CloudBoardState);
 
 function boot(): void {
+  // The bosses' art loaders speak DOM `Image`; the runtime needs the wx shim before any run.
+  ensureImageShim();
   const sys = wx.getSystemInfoSync();
   const dpr = Math.min(DPR_CAP, sys.pixelRatio);
   const width = sys.windowWidth;
@@ -217,8 +222,16 @@ function boot(): void {
               buySkin(save, id);
               rebuild();
             },
+            buyTheme: (id: string): void => {
+              buyTheme(save, id);
+              rebuild();
+            },
             equipSkin: (id: string | null, kind): void => {
               equipSkin(save, id, kind);
+              rebuild();
+            },
+            equipTheme: (id: string | null): void => {
+              equipTheme(save, id);
               rebuild();
             },
             toggleWishlist: (id: string): void => {
@@ -609,7 +622,7 @@ function boot(): void {
 
   rebuild();
   // Debug/automation handle, same spirit as the DOM build's `__shatterverse`.
-  const makeWorld = (bot: boolean, level: number): void => {
+  const makeWorld = (bot: boolean, level: number, mode: RunMode = 'endless'): void => {
     if (world) {
       world.dispose();
       world = null;
@@ -620,11 +633,11 @@ function boot(): void {
     for (const def of rng.shuffle([...UPGRADES]).slice(0, rng.int(9, 13))) grants[def.id] = rng.int(1, 2);
     const starter: Starter = { id: 'debug', name: '', en: '', desc: '', color: 0, grants, crystals: 0 };
     // The debug run's results screen gets a working retry too: replay the same shape of run.
-    lastRun = { mode: 'endless', starter, difficulty: save.settings.difficulty };
+    lastRun = { mode, starter, difficulty: save.settings.difficulty };
     world = new WorldBinding(
       screen,
       save,
-      'endless',
+      mode,
       starter,
       save.settings.difficulty,
       width,

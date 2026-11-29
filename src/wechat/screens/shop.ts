@@ -14,7 +14,9 @@ import { DAILY_MISSION_REWARD, dailyMissionsFor } from '../../game/economy/daili
 import { MILESTONES } from '../../game/economy/milestones';
 import { PROTOCOLS, SLOT_GATES, SUPPLIES, slotLimit, supplyCost } from '../../game/economy/catalog';
 import { CHAPTERS } from '../../game/levels/definitions';
-import { SKINS, applyBgSkin } from '../../render/skins';
+import { SKINS, THEME_PARTS, applyBgSkin } from '../../render/skins';
+import { THEME_FACTS, themePartId, themeRemainder, type ThemeId } from '../../render/themes/catalog';
+import { THEME_PART_KINDS, type ThemePartKind } from '../../render/themes/ids';
 import { starterDesc, starterName } from '../../i18n/content';
 import { formatNumber } from '../../core/math';
 import type { SaveData } from '../../core/storage';
@@ -46,7 +48,11 @@ export interface ShopCallbacks {
   buyProtocol(id: string): void;
   buySupply(id: string): void;
   buySkin(id: string): void;
+  /** Spends 星尘 on every part of a theme the wallet lacks (the DOM's `buyTheme`). */
+  buyTheme(id: string): void;
   equipSkin(id: string | null, kind: 'ball' | 'paddle' | 'bg'): void;
+  /** Wears a theme whole — or, with null, takes every theme off. */
+  equipTheme(id: string | null): void;
   toggleWishlist(id: string): void;
   toggleLoadout(id: string): void;
   setTrial(id: string): void;
@@ -203,7 +209,10 @@ function skinsBody(save: SaveData, cb: ShopCallbacks): Widget[] {
       equipped: kind === 'ball' ? econ.skinBall === null : econ.skinPaddle === null,
       onEquip: () => cb.equipSkin(null, kind),
     });
-  out.push(label(t('shop.skinGroup.ball'), { size: 14, color: 'accent', weight: '700' }));
+  // The theme shelf leads: one set card per theme, then the part rows inside their kind groups
+  // (the DOM shop's order, minus its try-on preview).
+  out.push(label(t('shop.skinGroup.themes'), { size: 14, color: 'accent', weight: '700' }));
+  for (const theme of THEME_FACTS) out.push(themeCard(save, cb, theme.id));  out.push(label(t('shop.skinGroup.ball'), { size: 14, color: 'accent', weight: '700' }));
   out.push(classicCard('classic', 'ball', 'shop.skin.classic.name', 'shop.skin.classic.desc'));
   out.push(...byKind(save, cb, 'ball'));
   out.push(label(t('shop.skinGroup.paddle'), { size: 14, color: 'accent', weight: '700' }));
@@ -214,6 +223,58 @@ function skinsBody(save: SaveData, cb: ShopCallbacks): Widget[] {
   out.push(label(t('shop.skinGroup.bg'), { size: 14, color: 'accent', weight: '700' }));
   out.push(...byKind(save, cb, 'bg'));
   return out;
+}
+
+/**
+ * A whole theme on one card: which of its three parts the wallet holds, and the set's one door —
+ * 兑换套装/补齐套装 while pieces are missing, 一键装备/套装已装备 once it is whole.
+ */
+function themeCard(save: SaveData, cb: ShopCallbacks, themeId: ThemeId): Widget {
+  const econ = save.economy;
+  const owned = (kind: ThemePartKind): boolean => econ.skins.includes(themePartId(themeId, kind));
+  const missing = THEME_PART_KINDS.filter((kind) => !owned(kind));
+  const worn =
+    owned('paddle') &&
+    owned('ball') &&
+    owned('bg') &&
+    econ.skinPaddle === themePartId(themeId, 'paddle') &&
+    econ.skinBall === themePartId(themeId, 'ball') &&
+    econ.skinBg === themePartId(themeId, 'bg');
+  const facts = THEME_FACTS.find((theme) => theme.id === themeId)!;
+  // Nothing owned buys the set; something owned finishes it, for what is left of its price.
+  const action =
+    missing.length > 0
+      ? button(
+          `${t(begunLabel(missing.length))} · ✦ ${formatNumber(themeRemainder(econ.skins, themeId))}`,
+          () => cb.buyTheme(themeId),
+          { variant: econ.stardust >= themeRemainder(econ.skins, themeId) ? 'primary' : 'ghost', size: 13, stretch: true },
+        )
+      : button(t(worn ? 'shop.theme.worn' : 'shop.theme.wear'), () => cb.equipTheme(worn ? null : themeId), {
+          variant: worn ? 'ghost' : 'primary',
+          size: 13,
+          stretch: true,
+        });
+  const partChip = (kind: ThemePartKind): Widget =>
+    label(`${owned(kind) ? '✓ ' : ''}${t(`shop.theme.part.${kind}`)}`, {
+      size: 11,
+      weight: owned(kind) ? '700' : '500',
+      color: owned(kind) ? 'accent' : 'inkFaint',
+    });
+  return panel(
+    [
+      label(t(`shop.theme.${themeId}.name`), { size: 15, weight: '800' }),
+      paragraph(t(`shop.theme.${themeId}.desc`), { size: 12, color: 'inkDim' }),
+      row(THEME_PART_KINDS.map(partChip), { gap: 14, align: 'start' }),
+      spacer(2),
+      action,
+    ],
+    { padding: 12, gap: 5, bg: true, stroke: true, bar: facts.colors.accent },
+  );
+}
+
+/** 补齐套装 once a part is held, 兑换套装 from scratch — the DOM shop's wording. */
+function begunLabel(missingCount: number): string {
+  return missingCount < THEME_PART_KINDS.length ? 'shop.theme.complete' : 'shop.theme.buySet';
 }
 
 function byKind(save: SaveData, cb: ShopCallbacks, kind: 'ball' | 'paddle' | 'bg'): Widget[] {
@@ -252,6 +313,37 @@ function byKind(save: SaveData, cb: ShopCallbacks, kind: 'ball' | 'paddle' | 'bg
       }),
     );
   });
+  // A theme's parts share the shelf: bought and equipped as skins, drawn by the theme layer.
+  for (const part of THEME_PARTS) {
+    if (part.kind !== kind) continue;
+    const owned = econ.skins.includes(part.id);
+    const equipped =
+      (part.kind === 'ball' && econ.skinBall === part.id) ||
+      (part.kind === 'paddle' && econ.skinPaddle === part.id) ||
+      (part.kind === 'bg' && econ.skinBg === part.id);
+    const theme = THEME_FACTS.find((one) => one.id === part.theme)!;
+    out.push(
+      shopRow(save, {
+        id: part.id,
+        tint: theme.colors.accent,
+        glyph: `skin:${part.id}`,
+        name: t(`shop.skin.${part.id}.name`),
+        en: part.en,
+        desc: t(`shop.skin.${part.id}.desc`),
+        price: part.price,
+        owned,
+        onBuy: () => cb.buySkin(part.id),
+        // Equipping it again clears the slot; ball and paddle looks clear through 「原色」 too.
+        onEquip: owned
+          ? () =>
+              part.kind === 'bg'
+                ? cb.equipSkin(equipped ? null : part.id, 'bg')
+                : cb.equipSkin(part.id, part.kind)
+          : undefined,
+        equipped,
+      }),
+    );
+  }
   return out;
 }
 

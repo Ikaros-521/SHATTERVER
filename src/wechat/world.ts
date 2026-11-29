@@ -20,13 +20,34 @@ import { ARENA_W } from '../game/config';
 import { CHAPTERS } from '../game/levels/definitions';
 import { difficultyOf, type DifficultyId } from '../game/difficulty';
 import { Session } from '../game/session';
+import { HIYOU } from '../game/hiyou';
+import { FOX } from '../game/fox';
+import { VESPER } from '../game/vesper';
+import { KNIGHT } from '../game/knight';
 import type { Starter } from '../game/starters';
 import type { RunMode } from '../game/run';
 import type { World } from '../game/world';
+import { BossLayer, frameOf } from '../render/boss/layer';
+import { HIYOU_SHEET, HIYOU_SCALE } from '../render/boss/hiyou/draw/pieces';
+import { stageSource } from '../render/boss/stage/source';
+import { loadFOX } from '../render/boss/fox/art';
+import { FOX_STAGES } from '../render/boss/fox/layout';
+import { foxMotion } from '../render/boss/fox/motion';
+import { loadVESPER } from '../render/boss/vesper/art';
+import { VESPER_STAGES } from '../render/boss/vesper/layout';
+import { vesperMotion } from '../render/boss/vesper/motion';
+import { loadKNIGHT } from '../render/boss/knight/art';
+import { KNIGHT_STAGES } from '../render/boss/knight/layout';
+import { knightMotion } from '../render/boss/knight/motion';
 import { Fx, particleCapacity } from '../render/fx';
 import { computeLayout, type Layout } from '../render/layout';
-import { Renderer } from '../render/renderer';
-import { drawScene, type SceneInfo } from '../render/scene';
+import { Renderer, type ThemeFrame } from '../render/renderer';
+import { applyBgSkin, isBallSkinId, isBgSkinId, isPaddleSkinId, SKIN_MAP } from '../render/skins';
+import { drawScene, type BallSkinOverride, type PaddleSkinOverride, type SceneInfo } from '../render/scene';
+import { THEMES } from '../render/themes';
+import { themePart } from '../render/themes/catalog';
+import { ThemeLayer, themeDt } from '../render/themes/layer';
+import type { ThemeConfig, ThemeSlots } from '../render/themes/types';
 
 export interface WorldCallbacks {
   /**
@@ -43,9 +64,16 @@ export class WorldBinding {
   private readonly fx: Fx;
   private readonly audio: AudioDirector | null;
   private readonly renderer: Renderer;
+  /** The character bosses' shared layer: her sheet baked once into an atlas per world. */
+  private readonly boss: BossLayer;
+  /** The worn themes, worn per frame from the save's equips (the DOM App's `this.theme`). */
+  private readonly theme: ThemeLayer;
   private layout: Layout;
   /** Filled in by `drawScene` every frame (danger/energy); the shell only owns the object. */
   private readonly info: SceneInfo = { danger: 0, energy: 0 };
+  /** Shader faults the renderer swallowed here (theme scenes, boss atlases), for the harness. */
+  readonly faults: unknown[] = [];
+  private faultsSeen = 0;
   /** Unlisten hooks for the session/world wires, dropped on dispose. */
   private readonly wires: (() => void)[] = [];
   /** Unlisten hooks for the CURRENT world only — replaced on every level change. */
@@ -53,7 +81,7 @@ export class WorldBinding {
 
   constructor(
     canvas: HTMLCanvasElement,
-    save: SaveData,
+    private readonly save: SaveData,
     mode: RunMode,
     starter: Starter,
     difficultyId: DifficultyId,
@@ -76,6 +104,9 @@ export class WorldBinding {
       supplies: options.supplies ?? save.economy.loadout,
       bot: options.bot ?? false,
       level: options.level,
+      // The character bosses are part of the game now: their art rides in this package and
+      // the boss layer below draws them, so the build can raise its hand for them.
+      characterBoss: true,
     });
     const settings = save.settings;
     this.audio = audio ?? null;
@@ -86,6 +117,22 @@ export class WorldBinding {
     });
     this.layout = computeLayout(width, height, 'high', dpr, 1);
     this.renderer = new Renderer(canvas, { surfaces: 16384, lights: 46000, glyphs: 4096 });
+    // Who can be drawn, and how — the same registration the DOM App makes: 绯樱 is drawn with
+    // Canvas 2D the moment she is wanted; 灼华、薇斯珀 and 诺瓦 are cut from their cleaned
+    // pictures, fetched now so that they are in hand long before their sectors.
+    this.boss = new BossLayer();
+    this.boss.register(HIYOU.id, () => ({ sheet: HIYOU_SHEET, scale: HIYOU_SCALE }));
+    const fox = stageSource(loadFOX, FOX_STAGES, foxMotion, FOX.figure);
+    this.boss.register(FOX.id, fox);
+    void fox.preload();
+    const vesper = stageSource(loadVESPER, VESPER_STAGES, vesperMotion, VESPER.figure);
+    this.boss.register(VESPER.id, vesper);
+    void vesper.preload();
+    const knight = stageSource(loadKNIGHT, KNIGHT_STAGES, knightMotion, KNIGHT.figure);
+    this.boss.register(KNIGHT.id, knight);
+    void knight.preload();
+    // The package runs at the high quality step throughout; the layer's own capacity follows it.
+    this.theme = new ThemeLayer('high');
 
     this.wires.push(
       this.session.events.on('level', () => this.attachWorld(this.session.world)),
@@ -118,22 +165,142 @@ export class WorldBinding {
     const world = this.session.world;
     const timeScale = this.fx.update(dt, world);
     if (this.session.phase !== 'draft') this.session.update(dt * timeScale);
+    // The theme follows the same slowed clock as the gameplay FX, after the world has moved.
+    this.theme.update(themeDt(dt, timeScale), world);
     // The music sequencer feeds off this; 'quiet' keeps it from ramping up mid-draft.
     this.audio?.update(this.session.phase === 'draft' ? 'quiet' : 'play', world, false);
 
     const chapter = CHAPTERS[world.level.chapter] ?? CHAPTERS[0];
     const view = this.fx.camera.view(this.layout);
     this.fx.resolveView(view);
+    // Dress the theme layer first: everything below asks it what is worn.
+    this.theme.wear(this.wornThemes());
+    this.theme.begin({
+      width: this.layout.cssW,
+      height: this.layout.cssH,
+      scale: view.scale,
+      ox: view.tx,
+      oy: view.ty,
+      ax: this.layout.ax,
+      ay: this.layout.ay,
+      aw: this.layout.aw,
+      ah: this.layout.ah,
+    });
+    // A backdrop theme owns the frame's accent, and its scene takes the nebula's place. Its deep
+    // colours fill the palette anyway: should the scene ever fail to draw, the stock sky that
+    // stands in is at least the theme's own.
+    const scene = this.theme.slots().bg;
+    const skinned = scene ? null : this.bgSkin();
+    const dressed = skinned ? applyBgSkin(chapter.bg, chapter.accent, skinned) : null;
+    const palette = scene
+      ? {
+          a: scene.colors.depths[0],
+          b: scene.colors.depths[1],
+          c: scene.colors.depths[2],
+          accent: scene.colors.accent,
+        }
+      : dressed
+        ? { a: dressed.bg[0], b: dressed.bg[1], c: dressed.bg[2], accent: dressed.accent }
+        : { a: chapter.bg[0], b: chapter.bg[1], c: chapter.bg[2], accent: chapter.accent };
+    // The high quality step draws the scene at half resolution with full detail, every frame.
+    const background: ThemeFrame | null =
+      scene === null
+        ? null
+        : {
+            id: scene.id,
+            frag: scene.bg.frag,
+            parallax: this.theme.drift,
+            detail: 1,
+            scale: 2,
+            refresh: 1,
+          };
     this.renderer.pen.reset();
-    drawScene(this.renderer.pen, world, this.fx, chapter, timeSeconds, this.info);
+    // A character boss stands behind the field: her layer draws her from her atlas, then the
+    // scene lays the bricks over her.
+    if (world.character) this.boss.draw(this.renderer, world, frameOf(world));
+    drawScene(
+      this.renderer.pen,
+      world,
+      this.fx,
+      chapter,
+      timeSeconds,
+      this.info,
+      this.ballSkin(),
+      this.paddleSkin(),
+      this.theme.active ? this.theme : null,
+      // A theme's background owns the frame around it and the colour of a plain bounce.
+      scene?.colors.accent ?? null,
+    );
     this.renderer.render({
       layout: this.layout,
       time: timeSeconds,
-      palette: { a: chapter.bg[0], b: chapter.bg[1], c: chapter.bg[2], accent: chapter.accent },
+      palette,
       view,
       post: this.fx.post,
       info: this.info,
+      theme: background,
     });
+    // A fault the renderer swallowed (a theme scene or a boss atlas that would not compile)
+    // stays invisible to the player; an automated run still has to see it.
+    for (const fault of this.renderer.faults.slice(this.faultsSeen)) this.faults.push(fault);
+    this.faultsSeen = this.renderer.faults.length;
+  }
+
+  /**
+   * The themes the save's equips add up to, slot by slot — the DOM App's `wornThemes` without its
+   * try-on (the mini-game shop has no preview). Each slot is read on its own, so the paddle, the
+   * ball and the background may come from three different themes — or from none.
+   */
+  private wornThemes(): ThemeSlots {
+    const econ = this.save.economy;
+    const worn = (id: string | null, kind: 'paddle' | 'ball' | 'bg'): ThemeConfig | null => {
+      if (!id || !econ.skins.includes(id)) return null;
+      const part = themePart(id);
+      return part && part.kind === kind ? THEMES.get(part.theme) : null;
+    };
+    // A themed paddle and ball are made of sprites. If their program would not compile on this
+    // device, those two slots read as the stock look, while the background's scene — another
+    // program — keeps drawing. A paddle missing its body would be worse than a plain one.
+    const bare = this.renderer.spritesBroken;
+    return {
+      paddle: bare ? null : worn(econ.skinPaddle, 'paddle'),
+      ball: bare ? null : worn(econ.skinBall, 'ball'),
+      bg: worn(econ.skinBg, 'bg'),
+    };
+  }
+
+  /** The equipped ball skin as a draw-time override, or null. A theme's ball wears its glow. */
+  private ballSkin(): BallSkinOverride | null {
+    const theme = this.theme.slots().ball;
+    if (theme) {
+      return {
+        glow: theme.ball.glow.glow,
+        trail: theme.ball.glow.trail,
+        core: theme.ball.glow.core,
+        halo: theme.ball.halo,
+      };
+    }
+    const id = this.save.economy.skinBall;
+    const def = isBallSkinId(id) && this.save.economy.skins.includes(id) ? SKIN_MAP[id] : null;
+    return def && def.kind === 'ball' && 'colors' in def
+      ? { glow: def.colors.glow, trail: def.colors.trail, core: def.colors.core }
+      : null;
+  }
+
+  /** The equipped paddle skin as a draw-time override, or null. A theme's paddle draws itself. */
+  private paddleSkin(): PaddleSkinOverride | null {
+    const id = this.save.economy.skinPaddle;
+    const def = isPaddleSkinId(id) && this.save.economy.skins.includes(id) ? SKIN_MAP[id] : null;
+    return def && def.kind === 'paddle' && 'colors' in def
+      ? { body: def.colors.body, glow: def.colors.glow }
+      : null;
+  }
+
+  /** The equipped backdrop recolouring, or null for the chapters' own palettes (and a theme). */
+  private bgSkin(): import('../render/skins').BgSkinDef | null {
+    const id = this.save.economy.skinBg;
+    const def = isBgSkinId(id) && this.save.economy.skins.includes(id) ? SKIN_MAP[id] : null;
+    return def && def.kind === 'bg' && 'transform' in def ? def : null;
   }
 
   /** Maps a pointer's CSS x through the arena rect onto the paddle (same math as the DOM App). */

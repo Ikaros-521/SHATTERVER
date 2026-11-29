@@ -13,6 +13,7 @@ import { starterTree } from '../src/wechat/screens/starter';
 import { draftTree, type DraftModel } from '../src/wechat/screens/draft';
 import { resultsTree } from '../src/wechat/screens/results';
 import { settingsTree } from '../src/wechat/screens/settings';
+import { shopTree } from '../src/wechat/screens/shop';
 import { pauseTree } from '../src/wechat/screens/pause';
 import { cloudBoardTree } from '../src/wechat/screens/cloudboard';
 import { UPGRADES } from '../src/game/upgrades/defs';
@@ -39,6 +40,10 @@ const save: SaveData = defaultSave();
 save.economy.stardust = 420;
 save.economy.lifetime = 420;
 save.economy.wishlist = 'orbital';
+save.economy.skins = ['sakura_paddle', 'sakura_ball', 'sakura_bg', 'startrail'];
+save.economy.skinPaddle = 'sakura_paddle';
+save.economy.skinBall = 'sakura_ball';
+save.economy.skinBg = 'sakura_bg';
 save.records.bestCampaign = 12;
 save.records.runs = 30;
 const longName = UPGRADES[0] ?? UPGRADES[1]!;
@@ -163,6 +168,29 @@ function screens(width: number, height: number): [string, Widget][] {
     [
       'settings',
       settingsTree(save, { back(): void {}, update(): void {}, setLanguage(): void {} }, width, height, m),
+    ],
+    [
+      'shop',
+      shopTree(
+        save,
+        { tab: 'skins' },
+        {
+          back(): void {},
+          setTab(): void {},
+          buyProtocol(): void {},
+          buySupply(): void {},
+          buySkin(): void {},
+          buyTheme(): void {},
+          equipSkin(): void {},
+          equipTheme(): void {},
+          toggleWishlist(): void {},
+          toggleLoadout(): void {},
+          setTrial(): void {},
+        },
+        width,
+        height,
+        m,
+      ),
     ],
     ['pause', pauseTree({ resume(): void {}, abandon(): void {} }, width, height, m)],
     [

@@ -3,6 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The bundle's asset URLs are package-relative (`assets/*.webp`); from this page they
+         resolve under /dist-wechat/ the same way the real runtime resolves them at its root. -->
+    <base href="./dist-wechat/" />
     <title>碎界 · 构建产物模拟器</title>
     <style>
       html,

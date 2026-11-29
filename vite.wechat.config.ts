@@ -10,6 +10,11 @@ import { defineConfig } from 'vite';
  */
 export default defineConfig({
   define: { __TOY__: 'false', __WECHAT__: 'true' },
+  // Relative base: character-boss art is emitted as package files (`assets/*.webp`), and the
+  // runtime's `Image.src` resolves a relative path against the package root — an absolute
+  // `/assets/...` would point nowhere. Assets stay files rather than data URLs: the runtime's
+  // image loader is not trusted with base64.
+  base: './',
   // No public/ assets: the web-only SEO files must not enter the package (same rule as Toy).
   publicDir: false,
   build: {
@@ -17,6 +22,8 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: false,
     target: 'es2022',
+    // Art stays files, never data URLs: the runtime's image loader is not trusted with base64.
+    assetsInlineLimit: 0,
     rollupOptions: { input: 'src/wechat/game.ts', output: { format: 'iife', entryFileNames: 'game.js' } },
   },
 });

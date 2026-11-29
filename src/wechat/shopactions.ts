@@ -10,6 +10,15 @@
 import { storeSave, type SaveData } from '../core/storage';
 import { PROTOCOL_MAP, SUPPLY_MAP, isSupplyId, slotLimit, supplyCost } from '../game/economy/catalog';
 import { SKIN_MAP, canBuySkin, canEquipSkin, type SkinKind } from '../render/skins';
+import {
+  canBuyTheme,
+  canEquipTheme,
+  isThemeId,
+  themeMissing,
+  themePartId,
+  themeRemainder,
+  type ThemeId,
+} from '../render/themes/catalog';
 
 /** Buys an opening protocol. False when unknown, owned, or unaffordable. */
 export function buyProtocol(save: SaveData, id: string): boolean {
@@ -56,6 +65,45 @@ export function equipSkin(save: SaveData, id: string | null, kind: SkinKind): bo
   if (kind === 'ball') econ.skinBall = id;
   else if (kind === 'paddle') econ.skinPaddle = id;
   else econ.skinBg = id;
+  storeSave(save);
+  return true;
+}
+
+/**
+ * Spends 星尘 on a whole theme at once: every part of it the wallet lacks, at the set price less
+ * what its owned parts already cost (the DOM App's `buyTheme`, verdict-for-verdict).
+ */
+export function buyTheme(save: SaveData, id: string): boolean {
+  if (!isThemeId(id)) return false;
+  const econ = save.economy;
+  if (!canBuyTheme(econ.stardust, econ.skins, id)) return false;
+  econ.stardust -= themeRemainder(econ.skins, id);
+  for (const kind of themeMissing(econ.skins, id)) {
+    const part = themePartId(id, kind);
+    econ.skins.push(part);
+    if (econ.wishlist === part) econ.wishlist = null;
+  }
+  storeSave(save);
+  return true;
+}
+
+/**
+ * Wears a theme whole — its paddle, ball and background in the three slots at once — or, with
+ * null, takes every theme off. Only ever a change of what is drawn: nothing in the run is touched.
+ */
+export function equipTheme(save: SaveData, id: string | null): boolean {
+  const econ = save.economy;
+  if (id === null) {
+    econ.skinPaddle = null;
+    econ.skinBall = null;
+    econ.skinBg = null;
+    storeSave(save);
+    return true;
+  }
+  if (!isThemeId(id) || !canEquipTheme(econ.skins, id as ThemeId)) return false;
+  econ.skinPaddle = themePartId(id, 'paddle');
+  econ.skinBall = themePartId(id, 'ball');
+  econ.skinBg = themePartId(id, 'bg');
   storeSave(save);
   return true;
 }

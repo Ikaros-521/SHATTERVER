@@ -10,11 +10,14 @@ import {
   buyProtocol,
   buySkin,
   buySupply,
+  buyTheme,
   equipSkin,
+  equipTheme,
   setTrialSupply,
   toggleLoadout,
   toggleWishlist,
 } from '../src/wechat/shopactions';
+import { themeFacts, themePartId, themeRemainder } from '../src/render/themes/catalog';
 import { shopTree, type ShopCallbacks } from '../src/wechat/screens/shop';
 import { uniformMeasurer } from '../src/ui/canvas/text';
 import {
@@ -82,6 +85,40 @@ describe('shop mutations', () => {
     expect(save.economy.skinBall).toBeNull();
   });
 
+  it('buys a theme whole for what its missing parts cost, and wears it whole', () => {
+    const save = funded(6000);
+    const theme = themeFacts('sakura');
+    // From scratch: the set costs its full price, and all three parts land in the same list a
+    // single purchase would put them in.
+    expect(buyTheme(save, 'sakura')).toBe(true);
+    expect(save.economy.skins).toContain(themePartId('sakura', 'paddle'));
+    expect(save.economy.skins).toContain(themePartId('sakura', 'ball'));
+    expect(save.economy.skins).toContain(themePartId('sakura', 'bg'));
+    expect(save.economy.stardust).toBe(6000 - theme.price);
+    expect(themeRemainder(save.economy.skins, 'sakura')).toBe(0);
+    // Wearing a whole theme fills the three slots; taking it off clears all three at once.
+    expect(equipTheme(save, 'sakura')).toBe(true);
+    expect(save.economy.skinPaddle).toBe(themePartId('sakura', 'paddle'));
+    expect(save.economy.skinBall).toBe(themePartId('sakura', 'ball'));
+    expect(save.economy.skinBg).toBe(themePartId('sakura', 'bg'));
+    expect(equipTheme(save, null)).toBe(true);
+    expect(save.economy.skinPaddle).toBeNull();
+    expect(save.economy.skinBall).toBeNull();
+    expect(save.economy.skinBg).toBeNull();
+    // A half-owned theme buys only what is left: the remainder, not the whole set again.
+    const partial = funded(6000);
+    partial.economy.skins = [themePartId('sakura', 'ball')];
+    const remainder = themeRemainder(partial.economy.skins, 'sakura');
+    expect(remainder).toBeGreaterThan(0);
+    expect(remainder).toBeLessThan(theme.price);
+    expect(buyTheme(partial, 'sakura')).toBe(true);
+    expect(partial.economy.stardust).toBe(6000 - remainder);
+    // Broke: the buy refuses and nothing is written.
+    const broke = funded(1);
+    expect(buyTheme(broke, 'sakura')).toBe(false);
+    expect(broke.economy.skins).toHaveLength(0);
+  });
+
   it('toggles the wishlist and refuses non-catalog ids', () => {
     const save = funded(0);
     toggleWishlist(save, 'bulwark');
@@ -103,7 +140,9 @@ describe('shopTree', () => {
     buyProtocol(): void {},
     buySupply(): void {},
     buySkin(): void {},
+    buyTheme(): void {},
     equipSkin(): void {},
+    equipTheme(): void {},
     toggleWishlist(): void {},
     toggleLoadout(): void {},
     setTrial(): void {},
@@ -172,6 +211,35 @@ describe('shopTree', () => {
     const out = buttons(tree('skins'));
     expect(out.find((b) => b.text === t('shop.equipped'))).toBeDefined();
     expect(out.find((b) => b.text === t('shop.equip'))).toBeDefined();
+  });
+
+  it('skins tab leads with the theme shelf: a set card per theme, then part rows', () => {
+    save.economy.skins = [themePartId('sakura', 'ball')]; // one part held: the set says 补齐套装
+    const texts: string[] = [];
+    const walk = (w: Widget): void => {
+      if (w.kind === 'label' || w.kind === 'paragraph') texts.push(w.text);
+      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+      if (w.kind === 'scroll') walk(w.child);
+    };
+    walk(tree('skins'));
+    // The theme head and each theme's card.
+    expect(texts).toContain(t('shop.skinGroup.themes'));
+    expect(texts).toContain(t('shop.theme.sakura.name'));
+    expect(texts).toContain(t('shop.theme.wasteland.desc'));
+    // The set card answers the wallet's state, and the part chip shows what is held.
+    const out = buttons(tree('skins'));
+    expect(out.find((b) => b.text.startsWith(t('shop.theme.complete')))).toBeDefined();
+    // The part rows sit in their kind groups with their exchange buttons.
+    expect(texts).toContain(t('shop.skin.sakura_ball.name'));
+    expect(out.filter((b) => b.text === t('shop.buy')).length).toBeGreaterThan(6);
+    // An owned whole set wears with one tap.
+    save.economy.skins = [
+      themePartId('sakura', 'paddle'),
+      themePartId('sakura', 'ball'),
+      themePartId('sakura', 'bg'),
+    ];
+    expect(buttons(tree('skins')).find((b) => b.text === t('shop.theme.wear'))).toBeDefined();
+    save.economy.skins = [];
   });
 
   it('progress tab lists today missions and milestones', () => {

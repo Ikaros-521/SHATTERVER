@@ -2,9 +2,9 @@ import type { StageMotion } from '../stage/source';
 
 /**
  * How 诺瓦 moves and what light she throws, over her stage pictures: the one page of her
- * rendering that is hers and not the template's. Her pictures are one drawing darkening step by
- * step, so all that moves is the whole of her — a slow breath, and a lean that follows her sway —
- * and nothing is moved against anything else.
+ * rendering that is hers and not the template's. Her pictures are one drawing fading hard step
+ * by step, so all that moves is the whole of her — a slow breath, and a lean that follows her
+ * sway — and nothing is moved against anything else.
  */
 export const knightMotion: StageMotion = {
   // She stands her ground: the whole of her rises and settles, a little.
@@ -14,15 +14,16 @@ export const knightMotion: StageMotion = {
     x: Math.sin(frame.time * 0.85 + 0.3) * 0.6,
     y: Math.sin(frame.time * 1.25) * 0.3,
   }),
-  // Her light is her own cold steel against her silver armour, and the blue gem she carries; the
-  // deeper her picture, the steadier it burns — a dying light, not a rising one.
+  // Her light is her own cold steel against her silver armour, and the blue gem she carries;
+  // it gutters as she weakens — out almost entirely by her last picture, so the change of
+  // picture reads as more than a change of tone.
   lights: (stage) => [
     {
       x: -30,
       y: 96,
       reach: 110,
       color: 0xcfe0ff,
-      alpha: 0.15 - 0.02 * stage,
+      alpha: Math.max(0.02, 0.15 - 0.035 * stage),
       sharp: 0.3,
     },
     {
@@ -30,7 +31,7 @@ export const knightMotion: StageMotion = {
       y: 30,
       reach: 90,
       color: 0x6fb9ff,
-      alpha: 0.09 - 0.012 * stage,
+      alpha: Math.max(0.01, 0.09 - 0.022 * stage),
       sharp: 0.3,
     },
   ],

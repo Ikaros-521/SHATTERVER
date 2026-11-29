@@ -224,7 +224,7 @@ describe('the lattice bosses through the world', () => {
   });
 
   it('deep in the endless mode has the last rung too: the stream that dashes and the pair that steer', () => {
-    const world = stand(35, false);
+    const world = stand(40, false);
     play(world);
     expect(world.boss!.def.id).toBe('sovereign');
     enduring(world);

@@ -1,21 +1,22 @@
 import { dict } from '../core/i18n';
 import { bossName, bossTitle } from '../i18n/content';
+import { BOSS_LOOP } from './characterBoss';
 import { BOSSES } from './levels/definitions';
 import { BOSS_EVERY } from './levels/generator';
 
 /**
  * The Boss 图鉴's roster, in the order a run meets them.
  *
- * Derived from the registries themselves so a new boss walks in on its own: every campaign boss
- * sector names its boss through `CHARACTER_SLOTS` (the character ones) or falls back to the
- * lattice `BOSSES` entry, and every lattice boss the campaign hides behind a character still
- * shows here, at the endless level where it first stands. The copy per entry lives under
- * `codex.bossDesc.<id>`; `tests/boss-codex.test.ts` walks the registries against this roster and
- * those keys, so adding a boss without its 图鉴 entry fails the build.
+ * Derived from the registries themselves so a new boss walks in on its own: the campaign's boss
+ * levels are the character loop's (`BOSS_LOOP`) or fall back to the lattice `BOSSES` entry, and
+ * every lattice boss the campaign hides behind a character still shows here, at the endless level
+ * where it first stands. The copy per entry lives under `codex.bossDesc.<id>`;
+ * `tests/boss-codex.test.ts` walks the registries against this roster and those keys, so adding a
+ * boss without its 图鉴 entry fails the build.
  *
- * This module must stay cheap to import: the WeChat codex screen reads it, and the character
- * fights pull WebP art in through their own files — so the character slots are named here
- * outright (id and colour) rather than imported, and the test ties them to the real cast.
+ * Deriving the character slots from `BOSS_LOOP` pulls the fight definitions in; that is lighter
+ * than it sounds — the fights' own files bring layout tables, not the WebP art, which is fetched
+ * through `render/boss/<id>/art` alone and stays out of the WeChat codex screen's reach.
  */
 
 export interface BossCodexEntry {
@@ -29,12 +30,10 @@ export interface BossCodexEntry {
   color: number;
 }
 
-/** The campaign's character bosses, by their sector. Kept in step with `characterBoss.ts`'s cast by `tests/boss-codex.test.ts`. */
-const CHARACTER_SLOTS: readonly { level: number; id: string; color: number }[] = [
-  { level: 10, id: 'fox', color: 0x9adfff },
-  { level: 15, id: 'vesper', color: 0xffb347 },
-  { level: 20, id: 'hiyou', color: 0xff5fd8 },
-];
+/** The campaign's character bosses, derived from the loop itself: one less table to keep in step. */
+const CHARACTER_SLOTS: readonly { level: number; id: string; color: number }[] = BOSS_LOOP.map(
+  ({ level, def }) => ({ level, id: def.id, color: def.color }),
+);
 
 /** Every boss, in the order a run meets them. */
 export function bossCodexEntries(): BossCodexEntry[] {

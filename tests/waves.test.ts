@@ -100,16 +100,17 @@ const shape = (plan: LevelPlan): string =>
 
 describe('wave sectors: which levels are waves', () => {
   it('pairs the endless mode’s ordinary levels into two-wave sectors, and touches nothing else', () => {
-    expect(CAMPAIGN_LENGTH).toBe(20);
+    expect(CAMPAIGN_LENGTH).toBe(25);
     expect(ENDLESS_WAVES).toBe(2);
     for (let level = 1; level <= 150; level++) {
       expect(wavesInLevel(level), `level ${level}`).toBe(
         level > CAMPAIGN_LENGTH && !isBossLevel(level) ? ENDLESS_WAVES : 1,
       );
     }
-    // The campaign is as it was; past it, two waves, two waves, boss — for as long as the run lasts.
-    expect([15, 19, 20, 21, 22, 23, 24, 25, 40, 41].map(wavesInLevel)).toEqual([
-      1, 1, 1, 2, 2, 2, 2, 1, 1, 2,
+    // The campaign is single-wave throughout; past it, two waves, two waves, boss — for as long
+    // as the run lasts.
+    expect([15, 19, 20, 24, 25, 26, 27, 28, 29, 30, 31].map(wavesInLevel)).toEqual([
+      1, 1, 1, 1, 1, 2, 2, 2, 2, 1, 2,
     ]);
   });
 
@@ -133,22 +134,26 @@ describe('wave sectors: which levels are waves', () => {
       }
       expect(waveOf(sectorStart(level))).toBe(1);
     }
-    expect([21, 22, 23, 24, 25, 26, 27, 28, 29, 30].map(waveOf)).toEqual([1, 2, 1, 2, 1, 1, 2, 1, 2, 1]);
-    expect([21, 22, 23, 24, 25, 26].map(sectorStart)).toEqual([21, 21, 23, 23, 25, 26]);
+    // The campaign is single-wave; the endless mode pairs its ordinary levels from the twenty-sixth.
+    expect([21, 22, 23, 24, 25, 26, 27, 28, 29, 30].map(waveOf)).toEqual([
+      1, 1, 1, 1, 1, 1, 2, 1, 2, 1,
+    ]);
+    expect([21, 22, 23, 24, 25, 26].map(sectorStart)).toEqual([21, 22, 23, 24, 25, 26]);
     // Single-wave levels are a sector of their own.
-    expect([1, 5, 9, 15, 20].map((level) => [waveOf(level), sectorStart(level)])).toEqual([
+    expect([1, 5, 9, 15, 20, 25].map((level) => [waveOf(level), sectorStart(level)])).toEqual([
       [1, 1],
       [1, 5],
       [1, 9],
       [1, 15],
       [1, 20],
+      [1, 25],
     ]);
   });
 
   it('gives a sector its first level’s code, and leaves the campaign codes alone', () => {
     const code = (level: number): string => buildLevel(level, new RNG(3)).code;
-    // Two waves share a code; an endless chapter reads `5-1 · 5-2 · 5-3`.
-    expect([21, 22, 23, 24, 25].map(code)).toEqual(['5-1', '5-1', '5-2', '5-2', '5-3']);
+    // Two waves share a code; an endless chapter reads `6-1 · 6-2 · 6-3`.
+    expect([21, 22, 23, 24, 25].map(code)).toEqual(['5-1', '5-2', '5-3', '5-4', '5-5']);
     expect([26, 27, 28, 29, 30].map(code)).toEqual(['6-1', '6-1', '6-2', '6-2', '6-3']);
     expect([1, 2, 3, 4, 5].map(code)).toEqual(['1-1', '1-2', '1-3', '1-4', '1-5']);
     expect([16, 17, 18, 19, 20].map(code)).toEqual(['4-1', '4-2', '4-3', '4-4', '4-5']);
@@ -171,7 +176,7 @@ describe('wave sectors: which levels are waves', () => {
 
 describe('wave sectors: the session', () => {
   it('hands from the first wave to the second with no draft in between, and counts each as a level', () => {
-    const session = new Session('endless', 5, { level: 21, bot: true });
+    const session = new Session('endless', 5, { level: 26, bot: true });
     const log = record(session);
     const phases: string[] = [];
     session.events.on('phase', ({ phase }) => phases.push(phase));
@@ -179,11 +184,11 @@ describe('wave sectors: the session', () => {
     const first = clearWave(session);
     expect(session.phase).toBe('playing');
     // The wave was a level: counted, and written to the history under its own number.
-    expect(session.run.level).toBe(22);
+    expect(session.run.level).toBe(27);
     expect(session.run.levelsCleared).toBe(1);
     expect(session.run.history).toEqual([
       {
-        level: 21,
+        level: 26,
         name: first.level.name,
         time: first.time,
         killed: first.killed,
@@ -193,7 +198,7 @@ describe('wave sectors: the session', () => {
     ]);
     expect(log.drafts).toHaveLength(0);
     expect(log.clears).toHaveLength(0);
-    expect(log.levels.map(({ plan }) => [plan.index, plan.wave, plan.waves])).toEqual([[22, 2, 2]]);
+    expect(log.levels.map(({ plan }) => [plan.index, plan.wave, plan.waves])).toEqual([[27, 2, 2]]);
     // No phase went by: to the interface it is the same run of play, a new wall.
     expect(phases).toEqual([]);
     // What the first wave earned is already the run's, and its shield carried over.
@@ -207,11 +212,11 @@ describe('wave sectors: the session', () => {
 
     const second = clearWave(session);
     expect(session.phase).toBe('draft');
-    expect(session.run.level).toBe(22);
+    expect(session.run.level).toBe(27);
     expect(session.run.levelsCleared).toBe(2);
     expect(session.run.history.map((entry) => [entry.level, entry.time, entry.killed])).toEqual([
-      [21, first.time, first.killed],
-      [22, second.time, second.killed],
+      [26, first.time, first.killed],
+      [27, second.time, second.killed],
     ]);
     expect(log.clears).toHaveLength(1);
     expect(log.drafts).toHaveLength(1);
@@ -220,27 +225,27 @@ describe('wave sectors: the session', () => {
   });
 
   it('pays the sector once, at its end: crystals, a point of shield, and the drafts', () => {
-    const session = new Session('endless', 9, { level: 21, bot: true });
+    const session = new Session('endless', 9, { level: 26, bot: true });
     const log = record(session);
     clearWave(session);
     // Worn down by the first wave, as a real run would be.
     session.world.hp = 2;
     clearWave(session, true);
 
-    const crystals = 2 * (SECTOR_CLEAR_CRYSTALS_BASE + SECTOR_CLEAR_CRYSTALS_PER_LEVEL * 22);
-    expect(crystals).toBe(104);
+    const crystals = 2 * (SECTOR_CLEAR_CRYSTALS_BASE + SECTOR_CLEAR_CRYSTALS_PER_LEVEL * 27);
+    expect(crystals).toBe(124);
     expect(log.beforeClear).toHaveLength(1);
     expect(session.run.crystals).toBe((log.beforeClear[0] ?? 0) + crystals);
     expect(session.run.hp).toBe(3);
     expect(log.clears).toEqual([
-      { plan: expect.objectContaining({ index: 22, waves: 2, wave: 2 }), crystals, shield: 1, picks: 2 },
+      { plan: expect.objectContaining({ index: 27, waves: 2, wave: 2 }), crystals, shield: 1, picks: 2 },
     ]);
     expect(log.drafts).toHaveLength(1);
     expect(log.drafts[0]?.reward).toEqual({ crystals, shield: 1, picks: 2, pick: 1 });
   });
 
   it('restores no shield past the cap, and says so', () => {
-    const session = new Session('endless', 9, { level: 21, bot: true });
+    const session = new Session('endless', 9, { level: 26, bot: true });
     const log = record(session);
     session.world.hp = session.run.maxHp;
     clearWave(session);
@@ -252,7 +257,7 @@ describe('wave sectors: the session', () => {
   });
 
   it('deals each wave the draft it earned, back to back, before the next sector opens', () => {
-    const session = new Session('endless', 9, { level: 21, bot: true });
+    const session = new Session('endless', 9, { level: 26, bot: true });
     const log = record(session);
     const taken: UpgradeDef[] = [];
     session.events.on('pick', ({ def }) => taken.push(def));
@@ -262,29 +267,29 @@ describe('wave sectors: the session', () => {
 
     for (const pick of [1, 2]) {
       expect(session.phase, `draft ${pick}`).toBe('draft');
-      expect(session.run.level, `still level 22 at draft ${pick}`).toBe(22);
+      expect(session.run.level, `still level 27 at draft ${pick}`).toBe(27);
       expect(log.drafts.at(-1)?.reward?.pick).toBe(pick);
       expect(session.draft).toHaveLength(3);
       // Each draft is priced as the level that earned it: the first as level 21's, the second as 22's.
-      expect(session.rerollCost, `reroll at draft ${pick}`).toBe(15 + (20 + pick) * 6);
+      expect(session.rerollCost, `reroll at draft ${pick}`).toBe(15 + (25 + pick) * 6);
       expect(session.choose(session.draft[0]?.id ?? '')).toBe(true);
     }
     expect(taken).toHaveLength(2);
     expect(session.phase).toBe('playing');
-    expect(session.run.level).toBe(23);
+    expect(session.run.level).toBe(28);
     expect(session.world.level.wave).toBe(1);
-    expect(session.world.level.code).toBe('5-2');
+    expect(session.world.level.code).toBe('6-2');
     expect(session.run.levelsCleared).toBe(2);
     // The waves paid for two drafts and no more: the next sector brings none of its own.
     expect(log.drafts).toHaveLength(2);
     expect(log.levels.map(({ plan }) => [plan.index, plan.wave])).toEqual([
-      [22, 2],
-      [23, 1],
+      [27, 2],
+      [28, 1],
     ]);
   });
 
   it('starts each draft’s rerolls afresh, as a draft of its own', () => {
-    const session = new Session('endless', 9, { level: 21, bot: true });
+    const session = new Session('endless', 9, { level: 26, bot: true });
     const log = record(session);
     clearWave(session);
     clearWave(session);
@@ -301,7 +306,7 @@ describe('wave sectors: the session', () => {
   });
 
   it('pays a skipped draft like any other, every time', () => {
-    const session = new Session('endless', 9, { level: 21, bot: true });
+    const session = new Session('endless', 9, { level: 26, bot: true });
     clearWave(session);
     clearWave(session);
     const before = session.run.crystals;
@@ -312,11 +317,11 @@ describe('wave sectors: the session', () => {
     }
     expect(session.run.crystals).toBe(before + 2 * reward);
     expect(session.phase).toBe('playing');
-    expect(session.run.level).toBe(23);
+    expect(session.run.level).toBe(28);
   });
 
   it('counts a loss in the second wave as the level it died in, exactly once', () => {
-    const session = new Session('endless', 3, { level: 21, bot: true });
+    const session = new Session('endless', 3, { level: 26, bot: true });
     const log = record(session);
     const first = clearWave(session);
     const second = session.world;
@@ -325,8 +330,8 @@ describe('wave sectors: the session', () => {
     expect(session.phase).toBe('over');
     // One level cleared (the first wave), the second one reached: level 22 is where it ended.
     expect(session.run.levelsCleared).toBe(1);
-    expect(session.run.level).toBe(22);
-    expect(session.run.history.map((entry) => entry.level)).toEqual([21]);
+    expect(session.run.level).toBe(27);
+    expect(session.run.history.map((entry) => entry.level)).toEqual([26]);
     expect(session.run.hp).toBe(0);
     expect(session.run.kills).toBe(first.killed + second.killed);
     expect(session.run.damageTaken).toBe(first.damageTaken + second.damageTaken);
@@ -361,7 +366,7 @@ describe('wave sectors: the session', () => {
   });
 
   it('walks from a sector through its drafts and the next one to a boss with nothing left over', () => {
-    const session = new Session('endless', 8, { level: 22, bot: true });
+    const session = new Session('endless', 8, { level: 27, bot: true });
     const log = record(session);
     const opened = (): [number, number, number][] =>
       log.levels.map(({ plan }) => [plan.index, plan.wave, plan.waves]);
@@ -372,8 +377,8 @@ describe('wave sectors: the session', () => {
     expect(log.drafts[0]?.reward?.picks).toBe(2);
     session.choose(session.draft[0]?.id ?? '');
     session.choose(session.draft[0]?.id ?? '');
-    expect(opened()).toEqual([[23, 1, 2]]);
-    expect(session.run.level).toBe(23);
+    expect(opened()).toEqual([[28, 1, 2]]);
+    expect(session.run.level).toBe(28);
 
     clearWave(session);
     expect(session.phase).toBe('playing');
@@ -384,9 +389,9 @@ describe('wave sectors: the session', () => {
     session.choose(session.draft[0]?.id ?? '');
     session.choose(session.draft[0]?.id ?? '');
     expect(opened()).toEqual([
-      [23, 1, 2],
-      [24, 2, 2],
-      [25, 1, 1],
+      [28, 1, 2],
+      [29, 2, 2],
+      [30, 1, 1],
     ]);
     expect(session.world.level.boss).not.toBeNull();
 
@@ -396,9 +401,9 @@ describe('wave sectors: the session', () => {
     expect(log.drafts.at(-1)?.reward).toBeNull();
     expect(log.clears).toHaveLength(2);
     session.choose(session.draft[0]?.id ?? '');
-    expect(opened().at(-1)).toEqual([26, 1, 2]);
+    expect(opened().at(-1)).toEqual([31, 1, 2]);
     expect(session.run.levelsCleared).toBe(4);
-    expect(session.run.history.map((entry) => entry.level)).toEqual([22, 23, 24, 25]);
+    expect(session.run.history.map((entry) => entry.level)).toEqual([27, 28, 29, 30]);
   });
 });
 
@@ -439,9 +444,9 @@ describe('wave sectors: a played sector', () => {
 
   // Each starts on a sector's first wave and settles onto a level that opens a sector of its own.
   for (const [seed, level] of [
-    [11, 21],
-    [12, 23],
-    [13, 26],
+    [11, 26],
+    [12, 28],
+    [13, 31],
   ] as const) {
     it(`plays levels ${level}–${level + 1} wave by wave (seed ${seed}) and settles them as one sector`, () => {
       const session = new Session('endless', seed, { level, bot: true, starter });

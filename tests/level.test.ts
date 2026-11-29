@@ -38,7 +38,7 @@ describe('level generation', () => {
     expect(build(10)).not.toEqual(build(11));
   });
 
-  it('lays out all 15 campaign levels inside the lattice', () => {
+  it('lays out all 25 campaign levels inside the lattice', () => {
     for (let level = 1; level <= CAMPAIGN_LENGTH; level++) {
       assertWellFormed(buildLevel(level, new RNG(1000 + level)));
     }
@@ -59,23 +59,24 @@ describe('level generation', () => {
         expect(plan.descent).toBe(0);
       }
     }
-    expect(CAMPAIGN_LENGTH).toBe(20);
+    expect(CAMPAIGN_LENGTH).toBe(25);
   });
 
-  it('walks through the four chapters in order and wraps in endless', () => {
-    expect([1, 2, 3, 4, 5, 6, 7, 10, 11, 15, 16, 20, 21, 30, 31].map(chapterOf)).toEqual([
-      0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 0, 1, 2,
+  it('walks through the five chapters in order and wraps in endless', () => {
+    expect([1, 5, 6, 10, 11, 15, 16, 20, 21, 25, 26, 30, 31].map(chapterOf)).toEqual([
+      0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 0, 0, 1,
     ]);
-    expect([1, 15, 20, 21, 40, 41].map(cycleOf)).toEqual([0, 0, 0, 1, 1, 2]);
+    expect([1, 15, 20, 25, 40, 41].map(cycleOf)).toEqual([0, 0, 0, 0, 1, 1]);
     expect(buildLevel(16, new RNG(1)).code).toBe('4-1');
     expect(buildLevel(20, new RNG(1)).code).toBe('4-5');
     expect(buildLevel(21, new RNG(1)).code).toBe('5-1');
+    expect(buildLevel(25, new RNG(1)).code).toBe('5-5');
     expect(buildLevel(15, new RNG(1)).code).toBe('3-5');
   });
 
   it('cycles bosses and scales them up on each endless lap', () => {
     const first = buildLevel(5, new RNG(1));
-    const again = buildLevel(25, new RNG(1));
+    const again = buildLevel(30, new RNG(1));
     expect(first.boss?.id).toBe(BOSSES[0]?.id);
     expect(again.boss?.id).toBe(BOSSES[0]?.id);
     expect(again.hpUnit).toBeGreaterThan(first.hpUnit);
@@ -122,7 +123,7 @@ describe('level generation', () => {
   });
 
   it('uses every chapter and place name', () => {
-    expect(CHAPTERS).toHaveLength(4);
+    expect(CHAPTERS).toHaveLength(5);
     for (const chapter of CHAPTERS) expect(chapter.places.length).toBeGreaterThanOrEqual(5);
   });
 });

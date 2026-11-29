@@ -59,6 +59,21 @@ const characterBossCopy = {
       defeated: 'This reading… is yours. The night is long; we shall meet again.',
     },
   },
+  knight: {
+    name: 'Nova the Silver Knight',
+    title: 'Keeper of the grey ridge keep',
+    code: 'NOA',
+    armor: 'Armour integrity',
+    shieldUp: 'The oath stands',
+    lines: {
+      intro: 'Stop there. What lies behind this gate is mine to keep.',
+      phase2: 'You have weight to you. Then I shall meet you properly.',
+      phase3: 'Armour may break. An oath does not.',
+      phase4: 'The keep still stands. One last push, then.',
+      partDown: 'Still standing — so still not beaten.',
+      defeated: 'My oath… is in your hands now.',
+    },
+  },
 };
 
 export const en: UiDict & { content: ContentOverrides } = {
@@ -122,7 +137,7 @@ export const en: UiDict & { content: ContentOverrides } = {
   starter: {
     title: 'Pick a starting protocol',
     sub: 'The protocol is where your build begins. Every three-way draft after that is yours to call.',
-    campaignEyebrow: 'CAMPAIGN · 20 SECTORS · 4 BOSSES',
+    campaignEyebrow: 'CAMPAIGN · 25 SECTORS · 5 BOSSES',
     endlessEyebrow: 'ENDLESS · NO FINAL SECTOR',
     crystals: '+{n} crystals',
     diffRowLabel: 'Difficulty',
@@ -172,7 +187,7 @@ export const en: UiDict & { content: ContentOverrides } = {
   over: {
     titleWon: 'The rift has been shattered',
     titleLost: 'Shield breached',
-    subWon: 'Four bosses, twenty sectors, one completely absurd build.',
+    subWon: 'Five bosses, twenty-five sectors, one completely absurd build.',
     diffSuffix: '{name} · ',
     campaignMode: 'Campaign',
     endlessMode: 'Endless',
@@ -302,6 +317,10 @@ export const en: UiDict & { content: ContentOverrides } = {
       sovereign:
         'The throne at the bottom is the final exam: curtains with two gaps, a slow three-armed spiral, darts that hang then dash, and a pair that steer towards you, all at once. Every landing is marked — read the marks faster than you react. The throne is armoured in layers; grind it down with steady output.',
       moon: 'Met deep in the endless mode: rows of hung foxfire dash down one after another, and the curtain presses through its gaps. The same school as the tenth level’s maiden at a denser pace — everything that worked there works here, only faster.',
+      knight:
+        'The Silver Knight behind her lowered visor: five pictures of one drawing, each darker than the last — the weaker she stands, the deeper the tone. Her signature is the blade stream, a chain that re-aims with every wave: standing still is how you catch it. The hammer hangs, then drops; a cross of blades curls back in; her last stand is nine aimed blades, one chasing chain. Her skirt takes the most blows and her visor the fewest — aiming pays.',
+      bastion:
+        'The garrison of the grey ridge: curtains drop a column at a time with gaps to stand in, the turrets keep up their plinking, and deeper in a stream that re-aims with every shot. Follow the landing marks and stand under a gap; the keep is armoured in layers — grind it down.',
     },
     ruleCrystals: 'Crystals',
     ruleCrystalsBody:
@@ -388,7 +407,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         title: 'Welcome to the rift',
         html: `
       <p>SHATTERVERSE is a <b>roguelite brick-breaker that gets more absurd the longer you play</b>: shatter every level's bricks and grow the paddle and the balls into your own ridiculous school of thought.</p>
-      <p>The campaign runs 20 sectors and 4 bosses; Endless has no final sector — the deeper you go, the harder it gets.</p>
+      <p>The campaign runs 25 sectors and 5 bosses; Endless has no final sector — the deeper you go, the harder it gets.</p>
       <p>The next few pages take a minute. In a hurry? <b>Skip</b> at any time — you can always come back via "How to play" in the main menu.</p>`,
       },
       {
@@ -454,6 +473,18 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuLabel: 'Release notes',
     menuAria: 'Release notes',
     versions: [
+      {
+        version: '0.7.0',
+        date: '2026-11-29',
+        title: 'Chapter Five, the Grey Ridge, and the Silver Knight',
+        notes: [
+          '<b>New chapter</b>: the campaign grows to 25 sectors — Chapter Five, the Grey Ridge, at dusk behind its stone walls, closing on the lattice boss Grey Keep.',
+          '<b>New boss</b>: Nova the Silver Knight holds the twenty-fifth — five pictures of one drawing, each darker than the last; the weaker she stands, the deeper the tone.',
+          '<b>New barrage</b>: the blade — a long cold edge of steel. The stream is her signature: a chain that re-aims with every wave; her last stand is nine aimed blades, one chasing chain.',
+          '<b>A longer ladder</b>: the twenty-fifth stands one step tougher and denser than the twentieth — and the ladder keeps climbing from here.',
+          '<b>Boss codex</b>: Nova and the Grey Keep join the roster, and the roster now grows out of the boss loop on its own.',
+        ],
+      },
       {
         version: '0.6.0',
         date: '2026-11-29',
@@ -1166,6 +1197,17 @@ export const en: UiDict & { content: ContentOverrides } = {
           'Night Maple Hill',
         ],
       },
+      {
+        places: [
+          'Crenellated Stair',
+          'Chalk Tower',
+          'Signal Banner Terrace',
+          'Stone Bridge Crossing',
+          'The Quiet Gallery',
+          'Deep Behind the Wall',
+          'Watch Platform',
+        ],
+      },
     ],
     mutators: {
       gravity: {
@@ -1209,6 +1251,10 @@ export const en: UiDict & { content: ContentOverrides } = {
       moon: {
         name: 'Moon Lantern',
         title: 'The night-light of the moonlit trail',
+      },
+      bastion: {
+        name: 'Grey Keep',
+        title: 'The garrison of the grey ridge keep',
       },
     },
     reactions: {

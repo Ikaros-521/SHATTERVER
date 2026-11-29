@@ -91,6 +91,20 @@ export interface CharacterDef {
 }
 
 /**
+ * How tough a character boss stands, by the level she fights on: the campaign's durability curve.
+ *
+ * A part wears by the blow, so this is blows, and it grows a step every five levels — 薇斯珀
+ * tuned to 216 at the fifteenth, 绯樱 to 294 at the twentieth, and the same step again for
+ * whoever stands deeper. A boss's own file cuts its regions out of this total as shares, so a
+ * new boss arrives already on the curve and the old ones keep the numbers they were tuned with.
+ */
+export const BOSS_DURABILITY_STEP = 1.36;
+
+export function bossDurabilityAt(level: number): number {
+  return Math.round(294 * Math.pow(BOSS_DURABILITY_STEP, (level - 20) / 5));
+}
+
+/**
  * A disc of hers at one moment, in world units: what the sweep and the renderer both read. The id is the part's for the renderer, and a negative number for the ball sweep, which keys by brick id.
  */
 export interface BossDisc {

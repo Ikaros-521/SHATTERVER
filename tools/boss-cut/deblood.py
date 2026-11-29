@@ -69,7 +69,11 @@ def hsv_to_rgb(h, s, v):
     return np.stack([r, g, b], -1)
 
 
-def deblood(path, quality=86):
+def deblood(path, quality=86, target_hue=TARGET_HUE, sat_keep=SAT_KEEP):
+    """Recolour one picture in place. `target_hue`/`sat_keep` exist for other casts than the
+    violet-costumed one this was written for: a knight in silver takes her blood toward a warm
+    rust-brown (shadow and grime), and an open shouting mouth must not be caught at all — it is
+    red-brown already, and warm keeps it so."""
     im = Image.open(path).convert('RGBA')
     rgba = np.asarray(im).astype(np.float32)
     h, s, v = rgb_to_hsv(rgba[..., :3])
@@ -78,8 +82,8 @@ def deblood(path, quality=86):
     dark_maroon = (h >= HUE2_LOW) & (h <= HUE2_HIGH) & (s >= SAT2_MIN) & (v <= VAL2_MAX)
     blood = (in_band & (s >= band_sat) & (v >= VAL_MIN)) | dark_maroon
     if blood.any():
-        new_h = np.where(blood, TARGET_HUE, h)
-        new_s = np.where(blood, np.minimum(s * SAT_KEEP, 0.5), s)
+        new_h = np.where(blood, target_hue, h)
+        new_s = np.where(blood, np.minimum(s * sat_keep, 0.5), s)
         rgb = hsv_to_rgb(new_h, new_s, v)
         rgba[..., :3] = rgb * 255.0
     out = Image.fromarray(rgba.clip(0, 255).astype(np.uint8), 'RGBA')

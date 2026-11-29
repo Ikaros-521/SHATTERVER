@@ -101,11 +101,12 @@ describe('score: per-brick cap', () => {
   it('binds once the endless mode opens, and not before', () => {
     const overTheLine = (level: number): boolean =>
       worldAtLevel(level).bricks.some((brick) => hpPerWeight(brick) > SCORE_BRICK_CAP);
-    // The campaign ends on the last bricks still scoring as they are. The endless mode's first
-    // ordinary level is already over the line — its stacked walls are the deepest ordinary ones
-    // there are — and by level 30 even a plain brick is far over it.
-    expect(overTheLine(19)).toBe(false);
-    expect(overTheLine(21)).toBe(true);
+    // The campaign ends on the last bricks still scoring as they are — all twenty-five sectors
+    // of it. The endless mode's first ordinary level is already over the line — its stacked
+    // walls are the deepest ordinary ones there are — and by level 30 even a plain brick is far
+    // over it.
+    expect(overTheLine(24)).toBe(false);
+    expect(overTheLine(26)).toBe(true);
     expect(overTheLine(30)).toBe(true);
   });
 });

@@ -614,6 +614,18 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
     pen.surface(bullet.x, bullet.y, hw * 0.5, hh * 0.42, 0xeaffff, { rot: angle, radius: hh * 0.42 });
     if (dash < 0.35) pen.ring(bullet.x, bullet.y, bullet.r + 7, 1.2, 0xffffff, 0.5 - 0.3 * dash);
   },
+  // A blade: the knight's steel. Longer and narrower than a shard, a cold pale edge with a white
+  // line laid down its middle, trailing a little of its own light — hers should read as steel
+  // against the warm casts, and as a sword's edge rather than a splinter.
+  blade(pen, bullet) {
+    const color = bullet.tint ?? 0xcfe0ff;
+    const angle = Math.atan2(bullet.vy, bullet.vx);
+    pen.light(bullet.x, bullet.y, 26, 9, color, 0.4, 0.45, angle);
+    rimmed(pen, bullet.x, bullet.y, 14, 2.4, angle, 2.4);
+    pen.surface(bullet.x, bullet.y, 14, 2.4, color, { rot: angle, radius: 2.4 });
+    pen.light(bullet.x, bullet.y, 13, 1, 0xf4f9ff, 0.85, 0.9, angle, 0.5);
+    pen.light(bullet.x - bullet.vx * 0.04, bullet.y - bullet.vy * 0.04, 14, 3, color, 0.35, 0.35, angle);
+  },
 };
 
 /** The Aegis: a live wire under the paddle that bullets die on, for as long as the buff stands. */

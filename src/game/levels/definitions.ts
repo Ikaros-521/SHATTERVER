@@ -46,6 +46,14 @@ export const CHAPTERS: ChapterDef[] = [
     accent: 0x9adfff,
     places: ['灯笼坡道', '月下石阶', '红叶山径', '风铃渡口', '苔石小径', '古径深处', '夜枫坂'],
   },
+  {
+    name: '灰岭要塞',
+    en: 'GREY RIDGE',
+    bg: [0x252e42, 0x3d3148, 0x070a10],
+    bricks: [0xcdd6e4, 0x9fc0ff, 0xe8d9a8, 0x7d95c9],
+    accent: 0x9fc0ff,
+    places: ['垛口长阶', '白垩塔楼', '旗语高台', '石桥要冲', '静默回廊', '壁垒深处', '了望平台'],
+  },
 ];
 
 export type ModifierId = 'gravity' | 'rush' | 'regen' | 'stealth' | 'flak' | 'gold';
@@ -282,6 +290,39 @@ export const BOSSES: BossDef[] = [
       },
       { kind: 'sweep', gaps: 2, shot: { radius: 8, visual: 'mote', tint: 0x9adfff } },
       { kind: 'fan', shots: 5, shot: { radius: 8, visual: 'mote', tint: 0x9adfff } },
+    ],
+  },
+  {
+    id: 'bastion',
+    name: '灰岭戍卫',
+    en: 'GREY KEEP',
+    title: '灰岭要塞的戍守者',
+    rows: [
+      '..########..',
+      '.###@@@@###.',
+      '.##@@@@@@##.',
+      '.#t#@##@#t#.',
+      '.##@@@@@@##.',
+      '.###@@@@###.',
+      '..########..',
+    ],
+    color: 0x9fc0ff,
+    coreColor: 0xffd76b,
+    ampX: 140,
+    sway: 0.8,
+    ampY: 28,
+    bob: 2.4,
+    shootInterval: 1.6,
+    summonInterval: 7,
+    summon: 'row',
+    enrage: 85,
+    // The keep the campaign's last character stands in front of shows in the endless mode, from
+    // the fiftieth level on. Its own: the curtain dropped a column at a time, and — from the
+    // thirtieth level, one lap before that — the stream, the ladder's last rung.
+    attacks: [
+      { kind: 'sweep', shot: { radius: 8, visual: 'mote', tint: 0xbcd2ff } },
+      { kind: 'fan', shots: 4, shot: { radius: 8, visual: 'mote', tint: 0xbcd2ff } },
+      { kind: 'stream', level: 30, shot: { radius: 8, visual: 'mote', tint: 0xbcd2ff } },
     ],
   },
 ];

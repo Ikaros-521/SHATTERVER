@@ -21,6 +21,8 @@ const FOX_LEVEL = 10;
 const VESPER_LEVEL = 15;
 /** The campaign's last boss: guarded more loosely below, since the bot cannot aim at her. */
 const LAST = 20;
+/** 诺瓦, one sector deeper still — the loop's present end. */
+const KNIGHT_LEVEL = 25;
 
 interface Fight {
   /** Seconds the level took, where she was beaten. */
@@ -228,3 +230,47 @@ describe("the twentieth level's boss, through campaigns", () => {
  * lowered for it alone; every other build is held to the minute.
  */
 const floorOf = (fight: Fight): number => (fight.homing > 0 ? 45 : 60);
+
+describe("the twenty-fifth level's boss, through campaigns", () => {
+  let fought: Fight[] | null = null;
+  /** The twelve fights, played once however many times they are asked for. */
+  const fights = (): Fight[] => (fought ??= SEEDS.map((seed) => fightAt(seed, KNIGHT_LEVEL)));
+  const hers = (): [number, Fight][] => SEEDS.map((seed, at) => [seed, fights()[at]!]);
+
+  it('is reached at all: half the builds or more live to see her sector', () => {
+    // Her sector sits past four more walls than the bot was first tuned against — the deepest
+    // stretch the loop asks for. Half its builds getting there is where the drafter stands; the
+    // rest end in the chapters before her, and every build that does reach her has a real fight.
+    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+    expect(reached.length, 'fights that reached her').toBeGreaterThanOrEqual(6);
+  }, 300_000);
+
+  it('is beaten by half the builds or more, and no win is a walk-over', () => {
+    const won = hers()
+      .filter(([, fight]) => fight.cleared)
+      .map(([, fight]) => fight);
+    expect(won.length, 'fights that beat her').toBeGreaterThanOrEqual(6);
+    for (const fight of won) expect(fight.time, 'seconds').toBeGreaterThan(floorOf(fight));
+  }, 300_000);
+
+  it('throws nothing but steel: her blades and her hammer, never the plain diamond', () => {
+    // Asked only of fights that reached her: a build that fell in the chapters before her never
+    // saw her throw at all.
+    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+    for (const [seed, fight] of reached) {
+      expect(fight.visuals.has('blade'), `seed ${seed}: her blades`).toBe(true);
+      expect(fight.visuals.size, `seed ${seed}: her looks`).toBeLessThanOrEqual(2);
+    }
+    for (const [seed, fight] of hers())
+      expect(fight.plainRush, `seed ${seed}: nothing plain`).toBe(0);
+  }, 300_000);
+
+  it('runs her deep: most fights see her third phase, and her steel at volume there', () => {
+    // The spiral opens her third phase; only a fight that lived there long enough to the end of
+    // its round has seen it. The storm waits for her fourth and is asked of no one.
+    const deep = hers().filter(([, fight]) => fight.phases[2]! >= 6);
+    expect(deep.length, 'fights that reached her third phase').toBeGreaterThanOrEqual(5);
+    for (const [seed, fight] of deep)
+      expect(fight.visuals.has('blade'), `seed ${seed}: her spiral`).toBe(true);
+  }, 300_000);
+});

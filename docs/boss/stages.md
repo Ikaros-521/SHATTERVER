@@ -72,12 +72,16 @@ export const WHOEVER: CharacterDef = {
 - `REGION`：工具把打击区按**头 / 上身 / 裙摆 / 左右侧**分成 5 个区域，每个区域给耐打和重量。
   怎么定这两个数见第六节——别照搬绯樱的思路只堆耐打。
 
-### 3. 登记三处
+### 3. 登记四处
 
-- `src/game/characterBoss.ts` 的 `CAST`：把她放进对应的 Boss 槽位（第 5 / 10 / 15 关）。
+- `src/game/characterBoss.ts` 的 `BOSS_LOOP`：加一行 `{ level, def }`——下一个角色 Boss 的关卡
+  就定在这里（现在 10 / 15 / 20 / 25，之后每 5 关一位），战役长度随 `CHAPTERS` 一起伸到这里。
+  图鉴名册（`bossCodex.ts`）从这份循环自动派生，不用单独登记。
 - `src/app.ts`：`this.boss.register(<id>, stageSource(load<ID>, <ID>_STAGES, <id>Motion, <id>.figure))`，然后 `void <source>.preload()`。
 - `src/i18n/{zh,en,ja,ko}.ts` 的 `characterBoss.<id>`：名字、称号、代号、装甲条标注、六句台词——
-  **守 `AGENTS.md` 第二节的每一条红线**。
+  **守 `AGENTS.md` 第二节的每一条红线**；`codex.bossDesc.<id>` 同步补上图鉴弹幕说明。
+- 耐打总量走关卡曲线 `bossDurabilityAt(level)`（`character.ts`）：按总量的**份额**切 `REGION`，
+  新 Boss 落地即在曲线上（每 5 关 ×1.36），不用拍脑袋。
 
 ## 三、规则是怎么跑的
 
@@ -156,6 +160,8 @@ python tools/boss-cut/stages.py sheet.png src/render/boss/<id> --id <id> --rows 
 
 参考：薇斯珀 头 36 / 上身 42 / 裙摆 120 / 两侧各 9，第 10 关机器人中位约 57 秒
 （第 5 关砖阵 Boss 约 25 秒，第 15 关绯樱约 180 秒，机器人 32 局赢 15 局）。
+诺瓦（第 25 关）的耐打是曲线上的一点：总 400 = `bossDurabilityAt(25)`，按份额切
+头 13.75% / 上身 22.5% / 裙摆 52.5% / 两侧 5% + 6.25%。
 
 ## 七、招式与弹丸：模块化弹幕（`src/game/bossShots.ts` + `src/game/bulletFlight.ts`）
 
@@ -227,7 +233,7 @@ python tools/boss-cut/stages.py sheet.png src/render/boss/<id> --id <id> --rows 
 
 - **阶梯** `PATTERN_LEVELS`：每种图案有「从第几关起才会放」的门槛，条目可用 `level` 另指。
   第 5 关只有瞄准类，第 10 关（薇斯珀）带来星幕与环，第 15 关（绯樱）带来会拐弯 / 冲刺 / 追踪的，
-  第 25 关起有连射。
+  第 25 关（诺瓦）带来连射。
 - **档位** `bossRank(level)`（第 5 关为 0，之后每 5 关 +1）：弹数、波数随档位增加，节奏变密但有下限
   （同招连续落地间隔 ≥ 0.2 秒）。**环射是例外，任何档位都是 8 发**（`RING_SHOTS`）：45° 间隔是唯一让左右
   对称两颗落在同一块挡板范围内的角度，第 9 发那对会相距 300+ 同时落地、必漏一颗——别给它加弹数。

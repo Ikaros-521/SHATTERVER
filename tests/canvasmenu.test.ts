@@ -73,7 +73,7 @@ describe('menuTree', () => {
     // Every entry shows its index in the leading column, the DOM menu's 01..08.
     expect(all[0]?.index).toBe('01');
     expect(all[7]?.index).toBe('08');
-    expect(all[0]?.sub).toBe('CAMPAIGN · 20 SECTORS');
+    expect(all[0]?.sub).toBe('CAMPAIGN · 25 SECTORS');
   });
 
   it('hides the stardust line on a brand-new player', () => {
@@ -221,7 +221,7 @@ describe('button with sub and trailing', () => {
     const b = button('开始闯关', () => undefined, {
       size: 17,
       paddingH: 16,
-      sub: 'CAMPAIGN · 20 SECTORS',
+      sub: 'CAMPAIGN · 25 SECTORS',
       trailing: '01',
     });
     layoutWidget(b, 0, 0, 300, m);

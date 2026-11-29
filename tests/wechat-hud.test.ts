@@ -61,7 +61,7 @@ describe('gain systems (shared core, WeChat parity)', () => {
   });
 
   it('hudSignature follows a wave sector from wave to wave', () => {
-    const session = new Session('endless', 9, { level: 21, bot: true });
+    const session = new Session('endless', 9, { level: 26, bot: true });
     const first = hudSignature(session, 0);
     session.update(1.5); // the launch countdown
     // Shatter the whole wall at once; the next wave opens once the clear has played out.

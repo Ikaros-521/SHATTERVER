@@ -18,6 +18,7 @@ import {
 } from '../src/game/characterBoss';
 import { HIYOU } from '../src/game/hiyou';
 import { FOX } from '../src/game/fox';
+import { KNIGHT } from '../src/game/knight';
 import { makeBall } from '../src/game/entities';
 import { buildLevel } from '../src/game/levels/generator';
 import { createRun } from '../src/game/run';
@@ -52,13 +53,14 @@ function play(world: World): void {
 }
 
 describe('薇斯珀 as a fight', () => {
-  it('stands on the third boss sector of the campaign, as 灼华 does on the second and 绯樱 on the last', () => {
+  it('stands on the third boss sector of the campaign, as 灼华 does on the second and 诺瓦 closes it', () => {
     expect(characterFor(5)).toBeNull();
     expect(characterFor(10)).toBe(FOX);
     expect(characterFor(15)).toBe(VESPER);
     expect(characterFor(20)).toBe(HIYOU);
+    expect(characterFor(25)).toBe(KNIGHT);
     expect(characterFor(7)).toBeNull();
-    expect(characterFor(25)).toBeNull();
+    expect(characterFor(30)).toBeNull();
   });
 
   it('is five regions of one drawing that are all of her, each laid over with hitboxes', () => {

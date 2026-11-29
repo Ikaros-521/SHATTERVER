@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RNG } from '../src/core/rng';
 import { makeBall } from '../src/game/entities';
-import { CAMPAIGN_LENGTH, buildLevel } from '../src/game/levels/generator';
+import { buildLevel } from '../src/game/levels/generator';
 import { createRun } from '../src/game/run';
 import { World } from '../src/game/world';
 import type { BossDisc } from '../src/game/character';
@@ -14,10 +14,13 @@ import type { BossDisc } from '../src/game/character';
 
 const DT = 1 / 60;
 
+/** 绯樱's own sector: the twentieth, whatever the campaign's length grows to. */
+const HIYOU_LEVEL = 20;
+
 function makeFight(): World {
   const rng = new RNG(7);
   const run = createRun('campaign', 7);
-  return new World(run, buildLevel(CAMPAIGN_LENGTH, rng), rng.fork(), { bot: true, character: true });
+  return new World(run, buildLevel(HIYOU_LEVEL, rng), rng.fork(), { bot: true, character: true });
 }
 
 /** Steps the world until `predicate` holds or `seconds` of game time pass. */

@@ -1,4 +1,4 @@
-import { BOSS_EVERY, CAMPAIGN_LENGTH, isBossLevel } from './levels/generator';
+import { CAMPAIGN_LENGTH, isBossLevel } from './levels/generator';
 import { hasAtLevel } from './latticeBoss';
 import {
   discsOf,
@@ -16,6 +16,7 @@ import {
 import { HIYOU } from './hiyou';
 import { VESPER } from './vesper';
 import { FOX } from './fox';
+import { KNIGHT } from './knight';
 import type { BossPartId } from '../render/boss/types';
 
 /**
@@ -33,20 +34,32 @@ import type { BossPartId } from '../render/boss/types';
 export type LineMoment = 'intro' | 'phase2' | 'phase3' | 'phase4' | 'partDown' | 'defeated';
 
 /**
- * Who stands on the boss sectors of the campaign, by the sector's boss slot: the first keeps its
- * lattice, the second is 灼华's, the third 薇斯珀's and the last 绯樱's. Past the campaign the
- * lattice takes over.
+ * The campaign's boss loop, in the order a run meets them: one entry per character boss and the
+ * level she stands on, one every `BOSS_EVERY` from the tenth. The first sector keeps its lattice.
+ * Past the campaign the lattice takes over again, and the endless mode cycles `BOSSES`.
  *
- * Her pictures are the cleaned art (the bloody originals the review flagged are gone, and
- * `stages.py` re-bleeds nothing), and her lines are the compliant rewrite (AGENTS.md §2.7) — so
- * she ships in every build again.
+ * Adding a boss is one entry here plus the three things every boss brings anyway — her pictures
+ * (`render/boss/<id>`, registered in `app.ts`), her copy (`i18n`'s `characterBoss.<id>` and
+ * `codex.bossDesc.<id>`, and the codex roster derives from this list) and her fight (`game/<id>.ts`).
+ * The campaign stretches to meet her: `CHAPTERS` gains the chapter she closes.
  */
-const CAST: readonly (CharacterDef | null)[] = [null, FOX, VESPER, HIYOU];
+export interface BossLoopEntry {
+  /** The campaign level she stands on. */
+  level: number;
+  def: CharacterDef;
+}
+
+export const BOSS_LOOP: readonly BossLoopEntry[] = [
+  { level: 10, def: FOX },
+  { level: 15, def: VESPER },
+  { level: 20, def: HIYOU },
+  { level: 25, def: KNIGHT },
+];
 
 /** The character standing on a level, if any: `opts.character` in the world is the build's say on whether she may. */
 export function characterFor(level: number): CharacterDef | null {
   if (!isBossLevel(level) || level > CAMPAIGN_LENGTH) return null;
-  return CAST[level / BOSS_EVERY - 1] ?? null;
+  return BOSS_LOOP.find((one) => one.level === level)?.def ?? null;
 }
 
 /** How long the white of a hit takes to fade. */
@@ -88,16 +101,14 @@ export interface CharacterBoss {
   stageMix: number;
 }
 
-/** The boss sector of the campaign a character stands on: the tenth for the one in its second slot, the fifteenth for the last. Nowhere, for a character the cast does not know. */
-const levelOf = (def: CharacterDef): number => {
-  const slot = CAST.indexOf(def);
-  return slot >= 0 ? BOSS_EVERY * (slot + 1) : Infinity;
-};
+/** The campaign level a character stands on, by the loop: her entry's, or nowhere for one it does not know. */
+const levelOf = (def: CharacterDef): number =>
+  BOSS_LOOP.find((one) => one.def === def)?.level ?? Infinity;
 
 /**
  * Starts her, whole, at the top of the arena. 绯樱 if nobody is named; and at the level of the
  * sector she stands on if none is given — so that she has just what she has there. A character
- * the cast does not know has every attack there is.
+ * the loop does not know has every attack there is.
  */
 export function startCharacterBoss(def: CharacterDef = HIYOU, level = levelOf(def)): CharacterBoss {
   const look = {} as Record<BossPartId, PartLookState>;

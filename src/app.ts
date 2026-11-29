@@ -41,10 +41,14 @@ import { foxMotion } from './render/boss/fox/motion';
 import { loadVESPER } from './render/boss/vesper/art';
 import { VESPER_STAGES } from './render/boss/vesper/layout';
 import { vesperMotion } from './render/boss/vesper/motion';
+import { loadKNIGHT } from './render/boss/knight/art';
+import { KNIGHT_STAGES } from './render/boss/knight/layout';
+import { knightMotion } from './render/boss/knight/motion';
 import { stageSource } from './render/boss/stage/source';
 import { HIYOU } from './game/hiyou';
 import { VESPER } from './game/vesper';
 import { FOX } from './game/fox';
+import { KNIGHT } from './game/knight';
 import { THEMES } from './render/themes';
 import {
   canBuyTheme,
@@ -437,9 +441,9 @@ export class App implements UiActions {
     this.governor = new QualityGovernor(wanted, start);
     this.renderer = new Renderer(canvas, { surfaces: 16384, lights: 46000, glyphs: 4096 });
     this.boss = new BossLayer();
-    // Who can be drawn, and how: 绯樱 is drawn with Canvas 2D the moment she is wanted; 灼华 and
-    // 薇斯珀 are cut from their cleaned pictures, which are fetched now so that they are in hand
-    // long before their sectors.
+    // Who can be drawn, and how: 绯樱 is drawn with Canvas 2D the moment she is wanted; 灼华、
+    // 薇斯珀 and 诺瓦 are cut from their cleaned pictures, which are fetched now so that they are
+    // in hand long before their sectors.
     this.boss.register(HIYOU.id, () => ({ sheet: HIYOU_SHEET, scale: HIYOU_SCALE }));
     const fox = stageSource(loadFOX, FOX_STAGES, foxMotion, FOX.figure);
     this.boss.register(FOX.id, fox);
@@ -447,6 +451,9 @@ export class App implements UiActions {
     const vesper = stageSource(loadVESPER, VESPER_STAGES, vesperMotion, VESPER.figure);
     this.boss.register(VESPER.id, vesper);
     void vesper.preload();
+    const knight = stageSource(loadKNIGHT, KNIGHT_STAGES, knightMotion, KNIGHT.figure);
+    this.boss.register(KNIGHT.id, knight);
+    void knight.preload();
     this.fx = new Fx(particleCapacity(this.governor.current.quality), this.fxSettings());
     this.theme = new ThemeLayer(this.governor.current.quality);
     this.audio.setVolumes(this.save.settings.music, this.save.settings.sfx);

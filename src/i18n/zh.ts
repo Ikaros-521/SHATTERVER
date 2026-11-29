@@ -85,6 +85,21 @@ const characterBossCopy = {
       defeated: '这一卦……是我输了。夜还长，后会有期。',
     },
   },
+  knight: {
+    name: '白银骑士·诺瓦',
+    title: '灰岭要塞的守誓者',
+    code: 'NOA',
+    armor: '甲胄完整度',
+    shieldUp: '誓约未熄',
+    lines: {
+      intro: '止步。这道门后，是我守护的东西。',
+      phase2: '有份量。那便认真相待。',
+      phase3: '甲胄会碎，誓约不断。',
+      phase4: '壁垒未陷，最后一搏。',
+      partDown: '还站着，就还没输。',
+      defeated: '誓约……托付给你了。',
+    },
+  },
 };
 
 export const zh = {
@@ -147,7 +162,7 @@ export const zh = {
   starter: {
     title: '选择初始协议',
     sub: '协议决定这局构筑的起点。之后的每一次三选一，都由你决定。',
-    campaignEyebrow: 'CAMPAIGN · 20 SECTORS · 4 BOSSES',
+    campaignEyebrow: 'CAMPAIGN · 25 SECTORS · 5 BOSSES',
     endlessEyebrow: 'ENDLESS · 没有终点',
     crystals: '+{n} 碎晶',
     diffRowLabel: '难度',
@@ -197,7 +212,7 @@ export const zh = {
   over: {
     titleWon: '深渊已被碾碎',
     titleLost: '护盾击穿',
-    subWon: '四个 BOSS，二十个扇区，一套离谱到没边的构筑。',
+    subWon: '五个 BOSS，二十五个扇区，一套离谱到没边的构筑。',
     diffSuffix: '{name}难度 · ',
     campaignMode: '闯关模式',
     endlessMode: '无尽模式',
@@ -321,6 +336,10 @@ export const zh = {
       sovereign:
         '深渊王座是弹幕的期末考：横幕留出双空档、三臂螺旋缓转，悬停后窜落的飞镖与一对追踪弹同期登场。所有落点都有标记，读标记要比反应快；王座层层叠甲，得靠持续输出慢慢拆。',
       moon: '无尽深处相遇的满月灯壳：狐火悬灯一排排挂起再逐颗窜落，星幕留出空档压下。招式与第 10 关的巫女同源、密度更高——第 10 关的应对在这里原样适用，只是更快。',
+      knight:
+        '护面压下的白银骑士：五张画是同一幅图渐渐压暗——她越弱，画越沉。招牌是连射光刃，一连发逐波重新瞄准，站定原地反而接得住；重锤悬停后骤落，弧刃会拐回来十字合围，终幕九连光刃逐波追随。裙摆最厚、护面最脆——瞄准有回报。',
+      bastion:
+        '灰岭要塞的戍守者：横幕一列列压下留出空档，炮台点射不停，深处还有连射——每一发都重新瞄准。跟着落点提示走，站在空档下就能全接；垛口层层叠甲，靠持续输出慢慢拆。',
     },
     ruleCrystals: '碎晶',
     ruleCrystalsBody: '击碎砖块掉落碎晶，可用于<b>刷新</b>三选一，或<b>跳过</b>换取更多碎晶。',
@@ -404,7 +423,7 @@ export const zh = {
           title: '欢迎来到碎界',
           html: `
       <p>《碎界》是一款<b>越打越离谱的肉鸽打砖块</b>：击碎每一关的砖块，一路把挡板和球养成你的离谱流派。</p>
-      <p>闯关模式共 20 个扇区、4 个 BOSS；无尽模式没有终点，越往深走越难。</p>
+      <p>闯关模式共 25 个扇区、5 个 BOSS；无尽模式没有终点，越往深走越难。</p>
       <p>下面几页一分钟就能翻完。赶时间也可以随时点<b>跳过</b>——之后随时能在主菜单的「新手说明」里回来看。</p>`,
         },
         {
@@ -474,6 +493,18 @@ export const zh = {
     // play, in the words the game itself uses for things, and within the platform review vocabulary
     // (no combat-flavoured terms, no inflated numbers, nothing that points off-platform).
     versions: [
+      {
+        version: '0.7.0',
+        date: '2026-11-29',
+        title: '第五章节「灰岭要塞」与白银骑士',
+        notes: [
+          '<b>新章节</b>：战役扩充到 25 个扇区——第五章「灰岭要塞」登场，石垣暮色作底，收尾砖阵 Boss「灰岭戍卫」。',
+          '<b>新 Boss</b>：白银骑士·诺瓦坐镇第 25 关——五张画随战局渐渐压暗，她越弱、画面越沉。',
+          '<b>新弹幕</b>：光刃——细长的钢之刃。连射是她的招牌：一连发逐波重新瞄准，站定原地反而接得住；终幕九连逐波追随。',
+          '<b>更深的阶梯</b>：第 25 关比第 20 关更耐打、更密集——阶梯自此往下延伸，之后每五关一级。',
+          '<b>Boss图鉴</b>：诺瓦与灰岭戍卫入册，图鉴名册自此由 Boss 循环自动生成。',
+        ],
+      },
       {
         version: '0.6.0',
         date: '2026-11-29',
@@ -560,7 +591,7 @@ export const zh = {
         date: '2026-11-25',
         title: '初版上线',
         notes: [
-          '越打越离谱的肉鸽打砖块：20 个扇区的闯关模式与无尽模式，39 种强化、元素反应、4 个多部件 BOSS，以及本地战绩排行。',
+          '越打越离谱的肉鸽打砖块：25 个扇区的闯关模式与无尽模式，39 种强化、元素反应、5 个多部件 BOSS，以及本地战绩排行。',
         ],
       },
     ] as ChangelogEntry[],

@@ -202,7 +202,7 @@ if (limb < 0.02) {
   float lit = max(dot(normalize(offCentre(slope)), normalize(vec2(-0.45 * side, 0.89))), 0.0);
   bark = mix(bark, vec3(0.27, 0.20, 0.34), pow(lit, 1.5));
 }
-col = mix(col, bark, fill(limb));
+col = mix(col, bark, fillCulled(limb));
 
 // ── sakura in bloom: a garland of it along every limb, thickest where each one ends ──
 // A cluster is a density, not a disc: its distance from the heart, roughened by a noise field
@@ -243,7 +243,7 @@ for (int i = 0; i < 2; i++) {
 float blossom = 1.0 - smoothstep(0.80, 0.88, bloomD);
 // The boughs show faintly through the blossom covering them, as they do on a real tree; the
 // twigs do not, so no thin line is drawn across a mass of flowers.
-blossom *= 1.0 - 0.5 * fill(tree.x + 0.003);
+blossom *= 1.0 - 0.5 * fillCulled(tree.x + 0.003);
 // Lit from within: pale at the heart, violet towards the rim, flecked with single flowers and
 // with the dark leaves that show between them.
 vec3 bloom = mix(vec3(0.96, 0.66, 0.84), vec3(0.42, 0.20, 0.52), smoothstep(0.0, 0.95, bloomD) * 0.9);

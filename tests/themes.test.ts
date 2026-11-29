@@ -368,10 +368,15 @@ describe('theme catalog', () => {
     // the blossom: a handful of black sticks where a tree should be. The limbs now leave a trunk
     // in order and thin as they go, and the blossom is what shows in front of them.
     const frag = THEMES.get('sakura')!.bg.frag;
-    const limbs = frag.indexOf('col = mix(col, bark, fill(limb));');
+    const limbs = frag.indexOf('col = mix(col, bark, fillCulled(limb));');
     const bloom = frag.indexOf('col = mix(col, bloom, blossom * 0.97);');
     expect(limbs).toBeGreaterThan(0);
     expect(bloom).toBeGreaterThan(limbs);
+    // The tree's fills read a distance that jumps at the culling box, so they go through
+    // fillCulled: plain fill() painted the box's last row and column as bark, a black line
+    // across the side columns that came and went with the window's size.
+    expect(frag).toContain('col = mix(col, bark, fillCulled(limb));');
+    expect(frag).toContain('blossom *= 1.0 - 0.5 * fillCulled(tree.x + 0.003);');
     // Tapered rods along a curve, joined without a corner, where the blossom hangs: not a rod
     // drawn in the nearer layer, which would slide over the flowers as the paddle moves.
     expect(frag).toMatch(/float branch\(vec2 p, vec2 a, vec2 b, float bow, float ra, float rb\)/);
@@ -384,6 +389,22 @@ describe('theme catalog', () => {
     expect(tapered.length).toBe(8);
     for (const [, from, to] of tapered) {
       expect(Number(to), `${from} to ${to}`).toBeLessThan(Number(from));
+    }
+  });
+
+  it('the forest pool distances its rim truly, inside its own box', () => {
+    // The cheap ellipse approximation swells its contours over a flat ellipse: the pool's rim
+    // came out thick at the flats with a stray band crossing the water. The pool now measures
+    // to the nearest point of its outline through the parametric angle, inside a bounding box,
+    // and both its fills are culled so the box's edge never reads as the shape.
+    const frag = THEMES.get('forest')!.bg.frag;
+    expect(frag).toContain('float pool = 1e5;');
+    expect(frag).toContain('float ta = atan(qs.y / 0.035, qs.x / 0.17);');
+    expect(frag).toContain('fillCulled(pool) * 0.8');
+    expect(frag).toContain('fillCulled(abs(pool) - 0.004)');
+    // The shared preamble carries the helper, so every scene has it.
+    for (const theme of THEME_CONFIGS) {
+      expect(theme.bg.frag, theme.id).toContain('float fillCulled(float d)');
     }
   });
 

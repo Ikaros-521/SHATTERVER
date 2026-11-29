@@ -140,6 +140,16 @@ float fill(float d) {
   return 1.0 - smoothstep(0.0, max(fwidth(d), 1e-5), d);
 }
 
+/** Coverage of a shape whose distance jumps where a culling box ends. fill() reads the jump as a
+ * feather a hundred pixels wide, and the box's last row or column comes out painted (the black
+ * lines the sakura trees grew along their boxes). Capping the feather at three window pixels
+ * keeps those fills honest while leaving every real edge — whose fwidth is a pixel or two —
+ * untouched. Scenes opt in per fill; most distances here are continuous and want plain fill(). */
+float fillCulled(float d) {
+  float pixel = max(fwidth(vUv.x) * uCss.x, fwidth(vUv.y) * uCss.y) / uArena.w;
+  return 1.0 - smoothstep(0.0, max(min(fwidth(d), 3.0 * pixel), 1e-5), d);
+}
+
 /** Coverage that feathers over ±w instead of an edge. */
 float soft(float d, float w) {
   return 1.0 - smoothstep(-w, w, d);

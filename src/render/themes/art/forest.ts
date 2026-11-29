@@ -55,9 +55,22 @@ col = mix(col, vec3(0.14, 0.13, 0.08), trodden * 0.45);
   vec3 falling = mix(vec3(0.35, 0.70, 0.78), vec3(0.92, 1.0, 1.0), smoothstep(0.35, 0.8, pour));
   col = mix(col, falling, inFall * (0.35 + 0.65 * smoothstep(0.30, 0.75, pour)) * 0.85);
   col += vec3(0.55, 0.85, 0.85) * glow(length(w - vec2(0.0, foot)), 0.10) * 0.28 * lift;
-  float pool = sdEllipse(mid - vec2(fx - 0.02, foot - 0.02), vec2(0.17, 0.035));
-  col = mix(col, vec3(0.10, 0.30, 0.30), fill(pool) * 0.8);
-  col += vec3(0.40, 0.70, 0.70) * fill(abs(pool) - 0.004) * 0.5 * (0.6 + 0.4 * sin(uTime * 2.0));
+  // The pool. A rim of even width needs a true distance: the cheap k0(k0-1)/k1 ellipse
+  // approximation swells its contours over a flat ellipse, which thickened the rim and left
+  // stray bands inside the water. So the distance is to the nearest point of the outline,
+  // found through the parametric angle, and computed only inside the pool's box — the fills
+  // that read it are fillCulled, so the box's own edge never shows.
+  vec2 pq = mid - vec2(fx - 0.02, foot - 0.02);
+  float pool = 1e5;
+  if (abs(pq.x) < 0.20 && abs(pq.y) < 0.06) {
+    vec2 qs = offCentre(pq);
+    float ta = atan(qs.y / 0.035, qs.x / 0.17);
+    vec2 on = vec2(0.17 * cos(ta), 0.035 * sin(ta));
+    float inside = dot(qs / vec2(0.17, 0.035), qs / vec2(0.17, 0.035)) < 1.0 ? -1.0 : 1.0;
+    pool = inside * length(pq - on);
+  }
+  col = mix(col, vec3(0.10, 0.30, 0.30), fillCulled(pool) * 0.8);
+  col += vec3(0.40, 0.70, 0.70) * fillCulled(abs(pool) - 0.004) * 0.5 * (0.6 + 0.4 * sin(uTime * 2.0));
 }
 
 // ── a hut in the wood, its one window lit ──

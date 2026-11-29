@@ -83,6 +83,13 @@ export const PERPETUUM_GAIN = 3;
 export const THUNDER_INTERVAL = 2.5;
 export const THUNDER_DAMAGE = 3;
 
+/**
+ * Lingering ground — holes, fire pools, the singularity — takes a character boss at most one blow
+ * this often, however fast the zones tick: her parts take hurt by the blow, and a hole chews every
+ * 0.12 seconds.
+ */
+export const AURA_BLOW_CD = 1;
+
 /** 临界质量: bricks shattered per extension, and how much Overdrive can grow in total. */
 export const CRITICAL_MASS_KILLS = 5;
 export const CRITICAL_MASS_BONUS = 0.5;

@@ -10,11 +10,17 @@ import {
   stepCharacterBoss,
 } from '../src/game/characterBoss';
 import type { CharacterDef } from '../src/game/character';
-import { HIT_ORDER, HIYOU, HIYOU_PARTS, PART_WEIGHT, hitsPerState } from '../src/game/hiyou';
+import { HIT_ORDER, HIYOU, HIYOU_PARTS, PART_WEIGHT } from '../src/game/hiyou';
+// The def's parts are CharacterParts, so the blow counts come from the fight's own pace function.
+import { hitsPerState } from '../src/game/character';
 import type { BossPartId } from '../src/render/boss/types';
 
 /** The parts, least weighted first, for tests that want to break her in a known order. */
-const BY_WEIGHT = [...HIYOU_PARTS].sort((a, b) => PART_WEIGHT[a.id] - PART_WEIGHT[b.id]);
+const BY_WEIGHT = [...HIYOU.parts].sort((a, b) => PART_WEIGHT[a.id] - PART_WEIGHT[b.id]);
+
+/** A part of hers as the fight reads it: `hp` as scaled for the protocols (`HIYOU`, not the raw table). */
+const fightPart = (id: BossPartId): (typeof HIYOU.parts)[number] =>
+  HIYOU.parts.find((part) => part.id === id)!;
 
 /** Wears a part through with blows of a known power, one at a time, and reports its state after each. */
 function wearThrough(id: BossPartId, blows: number, power = 10) {
@@ -52,17 +58,17 @@ describe('绯樱 as a fight', () => {
   });
 
   it('wears a part through three states and then off, at the pace its hp sets', () => {
-    // A part wears by the blow: the body takes 12 a state (36 hp over three), whatever the blow's
+    // A part wears by the blow: the body takes 18 a state (54 hp over three), whatever the blow's
     // strength, and her armour shows up as less hurt per blow — 10 turned to 7 by the body's 30%.
-    const states = wearThrough('Body', 14, 10);
-    // 12 blows keep the body whole, and the 13th wears it into its second state.
-    expect(states[10]).toContain('intact');
-    expect(states[11]).toContain('damaged_1');
-    expect(states[13]).toContain('damaged_1');
+    const states = wearThrough('Body', 20, 10);
+    // 18 blows keep the body whole, and the 19th wears it into its second state.
+    expect(states[16]).toContain('intact');
+    expect(states[17]).toContain('damaged_1');
+    expect(states[19]).toContain('damaged_1');
     expect(states.every((state) => state.endsWith(':7'))).toBe(true);
-    // 36 blows wear the whole body off.
-    const full = wearThrough('Body', 36, 10);
-    expect(full[35]).toContain('destroyed');
+    // 54 blows wear the whole body off.
+    const full = wearThrough('Body', 54, 10);
+    expect(full[53]).toContain('destroyed');
     // A weaker blow hurts less but counts the same.
     const soft = startCharacterBoss();
     expect(hitCharacterPart(soft, 'Body', 4, 0, 1)).toBeCloseTo(2.8, 5);
@@ -89,7 +95,7 @@ describe('绯樱 as a fight', () => {
     expect(boss.state.shielded).toBe(true);
     expect(characterPhase(boss).phase).toBe(1);
     const wearOut = (id: BossPartId): void => {
-      const part = HIYOU_PARTS.find((each) => each.id === id)!;
+      const part = fightPart(id);
       // A third of its blows to a state; rounding may ask for one more in the last of them.
       for (let i = 0; i < Math.ceil(part.hp / 3) * 3; i++) hitCharacterPart(boss, id, 100, 0, 1);
     };
@@ -115,7 +121,7 @@ describe('绯樱 as a fight', () => {
   it('tears the shield off herself at the third phase, if it is still on her', () => {
     const boss = startCharacterBoss();
     const wearOut = (id: BossPartId): void => {
-      const part = HIYOU_PARTS.find((each) => each.id === id)!;
+      const part = fightPart(id);
       for (let i = 0; i < Math.ceil(part.hp / 3) * 3; i++) hitCharacterPart(boss, id, 100, 0, 1);
     };
     for (const id of [
@@ -144,7 +150,7 @@ describe('绯樱 as a fight', () => {
     const boss = startCharacterBoss();
     const whole = characterDiscsOf(boss);
     expect(whole).toHaveLength(10);
-    for (let i = 0; i < 18; i++) hitCharacterPart(boss, 'Head', 100, 0, 1);
+    for (let i = 0; i < 27; i++) hitCharacterPart(boss, 'Head', 100, 0, 1);
     expect(boss.state.look.Head.state).toBe('destroyed');
     const left = characterDiscsOf(boss);
     expect(left).toHaveLength(9);
@@ -154,7 +160,7 @@ describe('绯樱 as a fight', () => {
       whole.filter((disc) => disc.id !== 'Head').map((disc) => disc.key),
     );
     // A part still on her, worn or whole, is still swept.
-    for (let i = 0; i < 7; i++) hitCharacterPart(boss, 'LeftArm', 100, 0, 1);
+    for (let i = 0; i < 10; i++) hitCharacterPart(boss, 'LeftArm', 100, 0, 1);
     expect(characterDiscsOf(boss).find((disc) => disc.id === 'LeftArm')?.state).toBe('damaged_1');
   });
 
@@ -169,7 +175,7 @@ describe('绯樱 as a fight', () => {
 
   it('lets her gauge fall with every blow, not in steps when a part changes state', () => {
     const boss = startCharacterBoss();
-    const body = HIYOU_PARTS.find((part) => part.id === 'Body')!;
+    const body = fightPart('Body');
     const hps = hitsPerState(body);
     const seen: number[] = [];
     for (let i = 0; i < hps; i++) {
@@ -313,7 +319,7 @@ const BURST = GAUGED.attacks.length - 1;
 
 /** Wears every blow but the last one out of every part of hers, so many states deep. */
 function wearEverywhere(boss: ReturnType<typeof startCharacterBoss>, states: number): void {
-  for (const part of HIYOU_PARTS) {
+  for (const part of HIYOU.parts) {
     // The core is behind its shield: a test that wears everything opens it first.
     if (part.id === 'Core') boss.state.shielded = false;
     for (let i = 0; i < hitsPerState(part) * states; i++) hitCharacterPart(boss, part.id, 100, 0, 1);
@@ -340,7 +346,7 @@ describe('a character whose phases are cut on her gauge', () => {
     const boss = startCharacterBoss(GAUGED);
     wearEverywhere(boss, 2);
     // Every part one blow from its last state but whole: the gauge says a twelfth of her stands.
-    for (const part of HIYOU_PARTS) {
+    for (const part of HIYOU.parts) {
       for (let i = 0; i < hitsPerState(part) - 1; i++) hitCharacterPart(boss, part.id, 100, 0, 1);
     }
     expect(boss.state.integrity).toBeLessThan(0.22);
@@ -429,7 +435,7 @@ describe('where she throws from', () => {
       const disc = discs.find((each) => each.id === muzzle.id)!;
       expect([muzzle.x, muzzle.y, muzzle.radius]).toEqual([disc.x, disc.y, disc.radius]);
     }
-    for (let i = 0; i < 18; i++) hitCharacterPart(boss, 'Head', 100, 0, 1);
+    for (let i = 0; i < 27; i++) hitCharacterPart(boss, 'Head', 100, 0, 1);
     expect(characterMuzzlesOf(boss).map((disc) => disc.id)).not.toContain('Head');
   });
 });

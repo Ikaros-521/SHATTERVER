@@ -77,6 +77,14 @@ export const PART_WEIGHT: Record<BossPartId, number> = {
 /** The parts, in the order a ball meets them: the ones on top of the others first. */
 export const HIT_ORDER: readonly BossPart[] = [...HIYOU_PARTS].sort((a, b) => b.order - a.order);
 
+/**
+ * The protocols strike her too — the laser's lane, the lance, the thunderhead, the blasts and the
+ * shards her reforge leaves behind (`combat.ts`) — so she asks for more blows than the ball-only
+ * fight her parts were cut from. One number for her, set against the gates in
+ * `boss-balance.test.ts`.
+ */
+const PROTOCOL_BLOWS = 1.5;
+
 /** She as a fight reads her. */
 export const HIYOU: CharacterDef = {
   id: 'hiyou',
@@ -85,7 +93,7 @@ export const HIYOU: CharacterDef = {
     id: part.id,
     discs: [{ fx: part.fx, fy: part.fy, radius: part.radius }],
     defense: part.defense,
-    hp: part.hp,
+    hp: Math.round(part.hp * PROTOCOL_BLOWS),
     weight: PART_WEIGHT[part.id]!,
     order: part.order,
   })),

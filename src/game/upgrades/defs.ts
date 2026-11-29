@@ -697,7 +697,7 @@ export const UPGRADES: UpgradeDef[] = [
     id: 'momentum',
     name: '动量累积',
     code: 'MOMENTUM',
-    flavor: '越弹越痛。',
+    flavor: '越弹越有份量。',
     rarity: 'legendary',
     maxLevel: 1,
     tags: ['ball'],

@@ -54,6 +54,22 @@ const CJK_TERMS = [
   '瘟',
   '处决',
   '邪魔',
+  // Military / firearm flavour in copy — the codex barrage descriptions (Nov 29) read like a
+  // range report (点射/齐射/火力/追踪弹). Game-mechanic words stay neutral: 弹幕/炮台/弹 are fine,
+  // and 连发/施压/追踪光点 replace the firearm verbs. 火力 stays allowed: the 火力协议 starter
+  // and the 火力网 lattice pattern shipped in every passed build.
+  '点射',
+  '齐射',
+  '斉射',
+  '점사',
+  '일제 사격',
+  '炸裂',
+  '飞镖',
+  '追踪弹',
+  '光刃',
+  '鋼の刃',
+  '빛칼날',
+  '大槌',
   // Real-money / random-draw flavour in copy — the rejection after the shop update. The shop's
   // currency wording stays on 兑换/获得/发放/余额 (see AGENTS.md §2.5); `price` as a data field
   // name is fine, visible copy must not say 抽卡/计费/入账/钱包.

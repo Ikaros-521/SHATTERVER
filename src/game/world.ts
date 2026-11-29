@@ -11,6 +11,7 @@ import {
   BALL_DRY_NUDGE,
   BALL_RADIUS,
   BALL_SPEED,
+  AURA_BLOW_CD,
   BUFF_FIRST_MAX,
   BUFF_FIRST_MIN,
   BUFF_INTERVAL_MAX,
@@ -1035,39 +1036,75 @@ export class World {
   }
 
   /**
-   * Where a guided ball may aim on her (`guidance.ts`): every disc drawn and standing, less the
-   * core while her shield holds it — a blow there is turned away, and spends a charge on nothing.
-   * Read once a step, before the balls fly: she has already moved by then.
+   * Her discs a strike may land on — a ball's or a protocol's: every disc drawn and standing, less
+   * the core while her shield holds it — a blow there is turned away, and spends itself on nothing.
+   * `guidance.ts` aims by the same rule; read before placing anything else over the buffer.
    */
-  private guideAims(): readonly BossAim[] {
+  strikableDiscs(): BossDisc[] {
     const her = this.character;
-    if (!her || her.state.defeated) return NO_AIMS;
+    if (!her || her.state.defeated) return [];
     const core = her.state.shielded ? her.def.core : null;
     return this.characterDiscs().filter((disc) => disc.id !== core);
   }
 
-  /** One blow lands on a part of her: it scores, it flinches, and the fight knows. */
+  /**
+   * Where a guided ball may aim on her: the same discs a strike may land on. Read once a step,
+   * before the balls fly: she has already moved by then.
+   */
+  private guideAims(): readonly BossAim[] {
+    const discs = this.strikableDiscs();
+    if (discs.length === 0) return NO_AIMS;
+    return discs.map(({ x, y, key }) => ({ x, y, key }));
+  }
+
+  /** One blow from a ball lands on a part of hers: the ball pays a charge, and the fight knows. */
   onCharacterPartHit(ball: Ball, key: number, nx: number, ny: number, cx: number, cy: number): void {
     const boss = this.character;
     if (!boss) return;
     const s = this.live;
     const power = ballPower(this, ball);
     const crit = this.rng.chance(s.critChance);
-    // The sweep keys her parts by negative number; the part they name is looked up here. Where
-    // every part sits is taken first: one this blow tears off is gone from the list after.
-    const before = this.characterDiscs();
-    const disc = before.find((each) => each.key === key);
+    // The sweep keys her parts by negative number; the part they name is looked up here.
+    const disc = this.characterDiscs().find((each) => each.key === key);
     if (!disc) return;
-    const id = disc.id;
-    const look = boss.state.look[id as keyof typeof boss.state.look];
-    const was = look.state;
-    const dealt = hitCharacterPart(boss, id, power * (crit ? s.critMult : 1), nx, ny);
-    if (!(dealt > 0)) return;
+    if (!(this.characterBlow(disc, power, crit, 'ball', nx, ny, cx, cy) > 0)) return;
 
     ball.dryT = 0;
     if (ball.guided > 0) ball.guided--;
     ball.lock = 0;
     if (s.momentumPerHit > 0) ball.momentum = Math.min(s.momentumMax, ball.momentum + s.momentumPerHit);
+  }
+
+  /**
+   * One protocol strike — a laser, a lance, a blast — lands on a disc of hers: no ball, no crit,
+   * and the blow counts all the same. Her parts take hurt by the blow, not by the point, so every
+   * source that reaches her is worth exactly what a ball's contact is worth.
+   */
+  strikeCharacterDisc(disc: BossDisc, power: number, nx: number, ny: number, cx: number, cy: number): void {
+    this.characterBlow(disc, power, false, 'secondary', nx, ny, cx, cy);
+  }
+
+  /** One blow lands on a part of her: it scores, it flinches, and the fight knows. */
+  private characterBlow(
+    disc: BossDisc,
+    power: number,
+    crit: boolean,
+    source: DamageSource,
+    nx: number,
+    ny: number,
+    cx: number,
+    cy: number,
+  ): number {
+    const boss = this.character;
+    if (!boss) return 0;
+    const s = this.live;
+    // Where every part sits is taken first: one this blow tears off is gone from the list after.
+    const before = this.characterDiscs();
+    const id = disc.id;
+    const look = boss.state.look[id as keyof typeof boss.state.look];
+    const was = look.state;
+    const dealt = hitCharacterPart(boss, id, power * (crit ? s.critMult : 1), nx, ny);
+    if (!(dealt > 0)) return 0;
 
     // Her armour is worth what a brick's is: score counts the damage dealt, as the lattice's does.
     this.totalDamage += dealt;
@@ -1079,7 +1116,7 @@ export class World {
       dmg: dealt,
       crit,
       execute: false,
-      source: 'ball',
+      source,
       // No brick: the part is hers, and the impact draws in her colour.
       brick: null as never,
       color: boss.def.color,
@@ -1139,6 +1176,7 @@ export class World {
         color: boss.def.color,
       });
     }
+    return dealt;
   }
 
   /**
@@ -1426,16 +1464,31 @@ export class World {
     }
   }
 
-  /** Thunderhead: lightning finds the brick closest to the danger line, so it always earns its keep. */
+  /**
+   * Thunderhead: lightning finds what stands closest to the danger line — brick or disc of hers —
+   * so it always earns its keep, and when her discs are all that is left of the field it is her it
+   * strikes.
+   */
   private callThunder(ranks: number): void {
     let target: Brick | null = null;
     for (const brick of this.bricks) {
       if (!brick.dead && (!target || brick.y > target.y)) target = brick;
     }
-    if (!target) return;
+    let discTarget: BossDisc | null = null;
+    for (const disc of this.strikableDiscs()) {
+      if (!discTarget || disc.y > discTarget.y) discTarget = disc;
+    }
+    if (!target && !discTarget) return;
     const power = basePower(this);
-    this.events.emit('strike', { x: target.x, y: target.y });
-    strikeLightning(this, target, power * THUNDER_DAMAGE * ranks, power);
+    // A disc lower than any brick takes the bolt; a bolt on her does not chain — a part of hers
+    // holds no ailments to supercharge the discharge with.
+    if (discTarget && (!target || discTarget.y > target.y)) {
+      this.events.emit('strike', { x: discTarget.x, y: discTarget.y });
+      this.strikeCharacterDisc(discTarget, power * THUNDER_DAMAGE * ranks, 0, 1, discTarget.x, discTarget.y);
+      return;
+    }
+    this.events.emit('strike', { x: target!.x, y: target!.y });
+    strikeLightning(this, target!, power * THUNDER_DAMAGE * ranks, power);
   }
 
   /** Damages every brick whose centre lies within `radius` of a point. */
@@ -1464,6 +1517,26 @@ export class World {
         });
       }
     }
+    // Lingering ground — holes, fire pools, the singularity — takes her too, where she stands in it.
+    for (const disc of this.strikableDiscs()) {
+      const dx = disc.x - x;
+      const dy = disc.y - y;
+      if (dx * dx + dy * dy <= r2) this.strikeDiscByZone(disc, amount, -dx, -dy);
+    }
+  }
+
+  /**
+   * The zones tick far faster than her parts take blows — a hole chews every 0.12 seconds — so
+   * their hurt on her shares one clock: standing in everything at once is worth a blow a second,
+   * no more, to whichever disc the ground reaches first.
+   */
+  private auraBlowCd = 0;
+
+  private strikeDiscByZone(disc: BossDisc, power: number, dx: number, dy: number): void {
+    if (this.auraBlowCd > 0) return;
+    this.auraBlowCd = AURA_BLOW_CD;
+    const d = Math.hypot(dx, dy) || 1;
+    this.strikeCharacterDisc(disc, power, -dx / d, -dy / d, disc.x, disc.y);
   }
 
   singularityPos(): { x: number; y: number } {
@@ -1473,6 +1546,7 @@ export class World {
 
   private updateZones(dt: number): void {
     const s = this.live;
+    if (this.auraBlowCd > 0) this.auraBlowCd -= dt;
 
     for (const hole of this.holes) {
       if (hole.dead) continue;
@@ -1717,6 +1791,7 @@ export class World {
   }
 
   private updateShards(dt: number): void {
+    const discs = this.strikableDiscs();
     for (const shard of this.shards) {
       if (shard.dead) continue;
       shard.life -= dt;
@@ -1738,6 +1813,18 @@ export class World {
         ) {
           shard.dead = true;
           hitShard(this, brick, shard.x, shard.y, shard.power);
+          break;
+        }
+      }
+      // A shard that flies on past the field meets her, where a disc of hers stands in its way.
+      if (shard.dead) continue;
+      for (const disc of discs) {
+        const dx = shard.x - disc.x;
+        const dy = shard.y - disc.y;
+        if (dx * dx + dy * dy <= (disc.radius + 3) ** 2) {
+          shard.dead = true;
+          const d = Math.hypot(dx, dy) || 1;
+          this.strikeCharacterDisc(disc, shard.power, -dx / d, -dy / d, shard.x, shard.y);
           break;
         }
       }

@@ -61,13 +61,13 @@ function heard(world: World): { parts: { id: string; state: string }[]; moments:
 
 /** Arms, head, shoulders and wings: 0.56 of her, past the 0.55 the third phase is cut at. */
 const TO_PHASE_THREE = [
-  ['LeftArm', 21],
-  ['RightArm', 21],
-  ['Head', 18],
-  ['LeftShoulder', 24],
-  ['RightShoulder', 24],
-  ['LeftWing', 30],
-  ['RightWing', 30],
+  ['LeftArm', 30],
+  ['RightArm', 30],
+  ['Head', 27],
+  ['LeftShoulder', 36],
+  ['RightShoulder', 36],
+  ['LeftWing', 45],
+  ['RightWing', 45],
 ] as const;
 
 describe('a character boss through the world', () => {
@@ -83,8 +83,8 @@ describe('a character boss through the world', () => {
   it('says when a part of hers changes, all the way to torn off', () => {
     const world = makeFight();
     const { parts } = heard(world);
-    // The head goes in six blows a state: eighteen tear it off.
-    tearOff(world, 'Head', 18);
+    // The head goes in nine blows a state: twenty-seven tear it off.
+    tearOff(world, 'Head', 27);
     expect(world.character!.state.look.Head.state).toBe('destroyed');
     expect(parts.filter((each) => each.id === 'Head').map((each) => each.state)).toEqual([
       'damaged_1',
@@ -111,7 +111,7 @@ describe('a character boss through the world', () => {
     };
     // Whole, the wing turns the ball back short of its middle.
     expect(furthest(wing)).toBeLessThan(wing.x - 20);
-    tearOff(world, 'LeftWing', 30);
+    tearOff(world, 'LeftWing', 45);
     expect(world.characterDiscs().map((each) => each.id)).not.toContain('LeftWing');
     // Torn off, there is nothing there: the ball goes on past where it hung.
     expect(furthest(wing)).toBeGreaterThan(wing.x - 20);
@@ -140,8 +140,8 @@ describe('a character boss through the world', () => {
     const world = makeFight();
     const { moments } = heard(world);
     for (const [id, blows] of TO_PHASE_THREE) tearOff(world, id, blows);
-    tearOff(world, 'Body', 36);
-    tearOff(world, 'Core', 54);
+    tearOff(world, 'Body', 54);
+    tearOff(world, 'Core', 75);
     expect(world.characterDiscs()).toHaveLength(0);
     expect(world.character!.state.defeated).toBe(true);
     expect(moments).toContain('defeated');
@@ -150,7 +150,7 @@ describe('a character boss through the world', () => {
   it('fires from the wings she has, and says nothing of the one she has lost', () => {
     const world = makeFight();
     runUntil(world, () => world.state === 'playing', 3);
-    tearOff(world, 'LeftWing', 30);
+    tearOff(world, 'LeftWing', 45);
     world.character!.attackAt = 0;
     world.character!.attackCd = 0;
     const before = world.bullets.length;

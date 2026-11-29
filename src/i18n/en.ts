@@ -307,18 +307,18 @@ export const en: UiDict & { content: ContentOverrides } = {
     bossDesc: {
       warden:
         'The first lesson in barrages: curtains drop a column at a time with gaps to stand in, turrets keep up their plinking, and a ring of shots bursts out all round on its last stretch. It has no parts to tear off — the whole fight is rhythm. Follow the landing marks: stand under a gap and every shot is met.',
-      fox: 'One whole drawing that changes three times through the fight — standing, leaning, masked. Every shot of hers is a wandering foxfire: volleys that sway, a sheaf that closes as it drifts, hung lanterns that wait out a beat and dash down one after another. The shots bend, and the landing marks have the bend priced in; her two tails are small and brittle — take them and she goes quiet for most of the fight.',
+      fox: 'One whole drawing that changes three times through the fight — standing, leaning, masked. Every shot of hers is a wandering foxfire: rows that sway, a sheaf that closes as it drifts, hung lanterns that wait out a beat and dash down one after another. The shots bend, and the landing marks have the bend priced in; her two tails are small and brittle — take them and she goes quiet for most of the fight.',
       vesper:
-        'Lamp volleys and slow heavy orbs alternate, her star-curtain presses down a column at a time from her second phase, rings of stars open all round, and on her last stretch the lamp pours out eight at once. An orb that is blocked never bursts, and taking the lamp first silences her volleys. Her skirt takes the most blows and her head the fewest — aiming pays.',
+        'Lamp rows and slow heavy orbs alternate, her star-curtain presses down a column at a time from her second phase, rings of stars open all round, and on her last stretch the lamp pours out eight at once. An orb that is blocked never bursts, and taking the lamp first silences her rows. Her skirt takes the most blows and her head the fewest — aiming pays.',
       hiyou:
-        'Her fan opens into a closing cross, darts hang then dash, and her last stretch winds a three-armed spiral in with steering shots and a curtain all round. Her core wears a shield that only falls for good in her third phase — tear parts off early, and the more that goes, the quieter she gets.',
+        'Her fan opens into a closing cross, lights hang then dash, and her last stretch winds a three-armed spiral in with guiding lights and a curtain all round. Her core wears a shield that only falls for good in her third phase — tear parts off early, and the more that goes, the quieter she gets.',
       solar:
         'The overloaded furnace that never rests: rings of sparks let go all round from its second phase, deeper in with arcs that curl back into a cross. Its sparks rebound once off a wall and break on the next, and the one thrown straight up comes back off the ceiling — never stand directly below for long. The furnace body is thick; grind it with steady output.',
       sovereign:
-        'The throne at the bottom is the final exam: curtains with two gaps, a slow three-armed spiral, darts that hang then dash, and a pair that steer towards you, all at once. Every landing is marked — read the marks faster than you react. The throne is armoured in layers; grind it down with steady output.',
+        'The throne at the bottom is the final exam: curtains with two gaps, a slow three-armed spiral, lights that hang then dash, and a pair that steer towards you, all at once. Every landing is marked — read the marks faster than you react. The throne is armoured in layers; grind it down with steady output.',
       moon: 'Met deep in the endless mode: rows of hung foxfire dash down one after another, and the curtain presses through its gaps. The same school as the tenth level’s maiden at a denser pace — everything that worked there works here, only faster.',
       knight:
-        'The Silver Knight behind her lowered visor: five pictures of one drawing, each darker than the last — the weaker she stands, the deeper the tone. Her signature is the blade stream, a chain that re-aims with every wave: standing still is how you catch it. The hammer hangs, then drops; a cross of blades curls back in; her last stand is nine aimed blades, one chasing chain. Her skirt takes the most blows and her visor the fewest — aiming pays.',
+        'The Silver Knight behind her lowered visor: five pictures of one drawing, each darker than the last — the weaker she stands, the deeper the tone. Her signature is the light stream, a chain that re-aims with every wave: standing still is how you catch it. The weight hangs, then drops; a cross of beams curls back in; her last stand is nine aimed beams, one chasing chain. Her skirt takes the most blows and her visor the fewest — aiming pays.',
       bastion:
         'The garrison of the grey ridge: curtains drop a column at a time with gaps to stand in, the turrets keep up their plinking, and deeper in a stream that re-aims with every shot. Follow the landing marks and stand under a gap; the keep is armoured in layers — grind it down.',
     },
@@ -835,7 +835,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       },
       momentum: {
         name: 'Momentum',
-        flavor: 'It hurts more with every bounce.',
+        flavor: 'It carries more force with every bounce.',
         describe: () =>
           `Each brick a ball strikes grants ${b('+12%')} damage (resets on paddle touch, up to ${b('+300%')}).`,
       },

@@ -29,7 +29,14 @@ const HAMMER = { ...BLADE, radius: 10, speed: 110, accel: 720, top: 520, hold: 0
  * gauge moves evenly however the player aims. Her skirt is the broad band behind everything; her
  * sides are small and cost a few blows each.
  */
-const TOTAL = bossDurabilityAt(25);
+/**
+ * The protocols strike her too — the laser's lane, the lance, the thunderhead, the blasts and the
+ * shards her keep leaves behind (`combat.ts`) — so she asks for more blows than the ball-only
+ * curve she stands on. One number for her, set against the gates in `boss-balance.test.ts`.
+ */
+export const PROTOCOL_BLOWS = 1.7;
+
+const TOTAL = Math.round(bossDurabilityAt(25) * PROTOCOL_BLOWS);
 
 const REGION: Record<string, { defense: number; hp: number; weight: number; order: number }> = {
   // Her head under its lowered visor: small, high, and the mark of a good aim.

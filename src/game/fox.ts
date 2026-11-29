@@ -48,8 +48,18 @@ const REGION: Record<string, { defense: number; hp: number; weight: number; orde
   tails: { defense: 0.25, hp: 9, weight: 0.095, order: 1 },
 };
 
-/** Every hitbox the cut laid over her, gathered by the region it belongs to. The cut's left and
- * right tail discs both belong to her one tails region (`REGION`). */
+/**
+ * The protocols strike her too — the laser's lane, the lance, the thunderhead, the blasts and the
+ * shards her lanterns leave behind (`combat.ts`) — so she asks for more blows than the ball-only
+ * fight her regions were cut from. One number for her, set against the gates in
+ * `boss-balance.test.ts`.
+ */
+const PROTOCOL_BLOWS = 2;
+
+/**
+ * Every hitbox the cut laid over her, gathered by the region it belongs to. The cut's left and
+ * right tail discs both belong to her one tails region (`REGION`).
+ */
 function partsOf(): CharacterPart[] {
   const byRegion = new Map<string, DiscAt[]>();
   for (const [cut, fx, fy, radius, live] of FOX_DISCS) {
@@ -63,6 +73,7 @@ function partsOf(): CharacterPart[] {
     id,
     discs: byRegion.get(id) ?? [],
     ...tune,
+    hp: Math.round(tune.hp * PROTOCOL_BLOWS),
   }));
 }
 

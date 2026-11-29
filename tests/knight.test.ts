@@ -18,6 +18,7 @@ import {
   stepCharacterBoss,
 } from '../src/game/characterBoss';
 import { bossDurabilityAt } from '../src/game/character';
+import { PROTOCOL_BLOWS } from '../src/game/knight';
 import { KNIGHT } from '../src/game/knight';
 import { BOSSES, CHAPTERS } from '../src/game/levels/definitions';
 import { BOSS_EVERY, CAMPAIGN_LENGTH, buildLevel, chapterOf } from '../src/game/levels/generator';
@@ -83,9 +84,11 @@ describe('诺瓦 as a fight', () => {
   it('is five regions of one drawing, wearing the campaign curve for her level', () => {
     expect(KNIGHT.parts.map((part) => part.id)).toEqual(['head', 'body', 'skirt', 'side.L', 'side.R']);
     expect(KNIGHT.parts.reduce((sum, part) => sum + part.weight, 0)).toBeCloseTo(1, 5);
-    // Her toughness is the curve's, not a number of her own: one step past 绯樱.
+    // Her toughness is the curve's, not a number of her own: one step past 绯樱, then scaled for
+    // the protocols that strike her too (`knight.ts`). Five regions, each its own rounding of the
+    // total: within a few blows of the curve.
     const total = KNIGHT.parts.reduce((sum, part) => sum + part.hp, 0);
-    expect(total).toBe(bossDurabilityAt(25));
+    expect(Math.abs(total - bossDurabilityAt(25) * PROTOCOL_BLOWS)).toBeLessThanOrEqual(3);
     expect(total).toBeGreaterThan(bossDurabilityAt(20));
     for (const part of KNIGHT.parts) {
       expect(part.discs.length, part.id).toBeGreaterThan(0);
@@ -194,10 +197,13 @@ describe('诺瓦 as a fight', () => {
     expect(characterPhase(boss)).toMatchObject({ phase: 2, changed: true });
     expect(boss.pendingLine).toBe('phase2');
     expect(boss.state.stage).toBe(2);
-    // The other side, then fifty-five blows into her skirt: 0.3875 standing — past 0.4, her third.
+    // The other side, then enough of her skirt to pass 0.4 — her third — however her blows are
+    // counted this tuning.
     wearOut(boss, 'side.R');
-    for (let i = 0; i < 55; i++) hitCharacterPart(boss, 'skirt', 100, 0, 1);
-    expect(boss.state.integrity).toBeCloseTo(0.3875, 5);
+    const skirt = KNIGHT.parts.find((part) => part.id === 'skirt')!;
+    const into = Math.ceil(skirt.hp * (1 - 0.4 / skirt.weight) - 1e-9);
+    for (let i = 0; i < into; i++) hitCharacterPart(boss, 'skirt', 100, 0, 1);
+    expect(boss.state.integrity).toBeCloseTo(0.4, 2);
     expect(characterPhase(boss)).toMatchObject({ phase: 3, changed: true });
     // Wear her down past 0.24: her last, with the storm due.
     while (boss.state.phase < 4 && boss.state.look.skirt.state !== 'destroyed') {
@@ -320,9 +326,7 @@ describe('what 诺瓦 says', () => {
     for (const dict of [zh, en, ja, ko]) {
       const hers = dict.characterBoss.knight;
       const vesper = dict.characterBoss.vesper;
-      expect(Object.keys(hers).sort(), 'same kinds of thing as 薇斯珀').toEqual(
-        Object.keys(vesper).sort(),
-      );
+      expect(Object.keys(hers).sort(), 'same kinds of thing as 薇斯珀').toEqual(Object.keys(vesper).sort());
       expect(Object.keys(hers.lines).sort()).toEqual(Object.keys(vesper.lines).sort());
       expect(hers.code).toBe('NOA');
       for (const line of ['intro', 'phase2', 'phase3', 'phase4', 'partDown', 'defeated']) {

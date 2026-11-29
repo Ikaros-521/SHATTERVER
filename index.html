@@ -123,6 +123,18 @@
         <div id="side-right" class="side-right">
           <div id="toasts" class="toasts"></div>
           <aside id="panel-stats" class="panel">
+            <!-- Portrait folds the list into this pill (live DPS stays readable); desktop hides it. -->
+            <button
+              id="stats-toggle"
+              class="stats-toggle"
+              type="button"
+              aria-expanded="false"
+              aria-controls="stats-list"
+              data-i18n-aria="hud.statsToggle"
+            >
+              <span data-i18n="hud.statsToggle">属性</span>
+              <span id="stats-toggle-dps" class="stats-toggle-dps">0</span>
+            </button>
             <div id="combo" class="combo">
               <span class="combo-label">COMBO</span>
               <span id="combo-value" class="combo-value">0</span>

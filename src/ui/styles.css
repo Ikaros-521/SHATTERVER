@@ -591,6 +591,12 @@ button.sigil-tile:hover {
   margin: 16px 0 0;
 }
 
+/* The portrait fold pill. The desktop list is always open, so the button has no job beside
+   the arena — it only gets a shape inside the portrait media query below. */
+.stats-toggle {
+  display: none;
+}
+
 .stat {
   display: flex;
   align-items: baseline;
@@ -2794,7 +2800,10 @@ button.sigil-tile:hover {
     margin: 6px 0 0;
   }
 
-  /* Combo floats over the arena's top-right; the DPS list is dropped, it is a desktop luxury. */
+  /* The stats column floats over the arena's top-right. Folded, it is one pill riding the
+     brick-free strip above the lattice (on a phone the grid starts ~35px below the arena's
+     top edge, and the pill ends before that). Expanded, the list keeps to a short translucent
+     two-column card — an opt-in overlay the player collapses when done. */
   .side-right {
     top: calc(var(--band-top, 58px) + env(safe-area-inset-top, 0px) + 8px);
     right: 8px;
@@ -2805,18 +2814,88 @@ button.sigil-tile:hover {
     align-items: flex-end;
   }
 
-  .stats {
-    display: none;
-  }
-
   /* The combo floats over the arena, so it must read as a ghost, not a card: strip the
      panel chrome (on touch glass is 90% opaque) and let the bricks show through. */
   #panel-stats {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
     padding: 0;
     background: none;
     border: 0;
     backdrop-filter: none;
     clip-path: none;
+  }
+
+  .stats-toggle {
+    display: flex;
+    order: 0;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgb(5 6 15 / 0.66);
+    color: var(--ink-dim);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    backdrop-filter: blur(6px);
+    cursor: pointer;
+  }
+
+  .stats-toggle:active {
+    transform: scale(0.96);
+  }
+
+  .stats-toggle-dps {
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    text-shadow: 0 0 10px var(--accent);
+  }
+
+  /* Expanded: a compact two-column card tucked under the pill, translucent so the field
+     reads through, and short enough to stay in the lattice's upper rows. */
+  .stats {
+    order: 1;
+    display: none;
+    grid-template-columns: auto auto;
+    column-gap: 18px;
+    row-gap: 4px;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: rgb(5 6 15 / 0.72);
+    backdrop-filter: blur(6px);
+    max-width: min(64vw, 260px);
+  }
+
+  #panel-stats.open .stats {
+    display: grid;
+  }
+
+  .stats .stat {
+    gap: 8px;
+    padding-bottom: 0;
+    border-bottom: 0;
+    font-size: 11px;
+  }
+
+  .stats .stat dt {
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
+
+  .stats .stat dd {
+    font-size: 11px;
+  }
+
+  /* The combo keeps the column's floor when the list opens (pill 0 / list 1 / combo 2). */
+  .combo {
+    order: 2;
   }
 
   .combo-value {

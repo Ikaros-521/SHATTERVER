@@ -1313,12 +1313,13 @@ export class App implements UiActions {
     window.addEventListener('pointermove', (event) => {
       if (!this.isPlaying()) return;
       // A finger that taps the overdrive prompt must not teleport the paddle. Touch pointers keep
-      // targeting the element they landed on, so this also covers a tap that slides off the pill.
+      // targeting the element they landed on, so this also covers a tap that slides off the pill
+      // — or across the stats panel, which on portrait floats over the field when unfolded.
       // The mouse keeps steering everywhere: its cursor is a hair-thin pointer, not a thumb.
       if (
         event.pointerType !== 'mouse' &&
         event.target instanceof Element &&
-        event.target.closest('#od-hint')
+        event.target.closest('#od-hint, #panel-stats')
       ) {
         return;
       }

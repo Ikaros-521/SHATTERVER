@@ -51,6 +51,10 @@ export class HUD {
   private readonly statsList = byId('stats-list');
   private readonly odHint = byId('od-hint');
   private readonly statsPanel = byId('panel-stats');
+  /** Portrait's collapsed pill: one tap opens the full list, its value reads the live DPS. */
+  private readonly statsToggle = byId('stats-toggle');
+  private readonly statsToggleDps = byId('stats-toggle-dps');
+  private statsOpen = false;
   private readonly buildPanel = byId('panel-build');
   /** A character boss's line, shown while she speaks and hidden after a beat. */
   private readonly characterBox = byId('hud-character');
@@ -67,7 +71,16 @@ export class HUD {
   private maxLivesDrawn = -1;
   private owned = new Set<string>();
 
-  constructor(private readonly host: HudHost) {}
+  constructor(private readonly host: HudHost) {
+    // The portrait pill folds the whole list away; expanded, it rides over the arena, so it is
+    // the player's own call when to trade a slice of the field for the numbers.
+    this.statsToggle.addEventListener('click', () => {
+      this.statsOpen = !this.statsOpen;
+      this.statsPanel.classList.toggle('open', this.statsOpen);
+      this.statsToggle.setAttribute('aria-expanded', String(this.statsOpen));
+      pop(this.statsToggle, 1.06, 130);
+    });
+  }
 
   setVisible(visible: boolean): void {
     this.root.hidden = !visible;
@@ -201,9 +214,16 @@ export class HUD {
 
     // ── stats ──
     const s = run.stats;
+    // The portrait pill keeps the headline number readable even folded away.
+    this.put(this.statsToggleDps, formatNumber(dps));
+    const mult = (value: number) => `×${value >= 100 ? Math.round(value) : value.toFixed(2)}`;
     const rows: [string, string][] = [
       ['DPS', formatNumber(dps)],
-      [t('hud.statDamage'), formatNumber(run.totalDamage + world.totalDamage)],
+      [t('hud.statAttack'), mult(s.damageMult)],
+      [t('hud.statCrit'), `${Math.round(Math.min(1, s.critChance) * 100)}%`],
+      [t('hud.statCritMult'), mult(s.critMult)],
+      [t('hud.statLuck'), s.luck > 0 ? `+${formatNumber(s.luck)}` : '0'],
+      [t('hud.statCrystal'), mult(s.crystalMult)],
       [t('hud.statBalls'), String(world.balls.filter((ball) => ball.alive && !ball.child).length)],
       [
         t('hud.statComboBonus'),
@@ -211,7 +231,7 @@ export class HUD {
           ? `+${Math.round(Math.floor(world.combo / 10) * s.comboDamagePer10 * 100)}%`
           : '—',
       ],
-      [t('hud.statCrit'), `${Math.round(Math.min(1, s.critChance) * 100)}%`],
+      [t('hud.statDamage'), formatNumber(run.totalDamage + world.totalDamage)],
     ];
     if (this.statsList.childElementCount !== rows.length) {
       this.statsList.replaceChildren(...rows.map(() => el('div', { class: 'stat' }, el('dt'), el('dd'))));
@@ -234,6 +254,9 @@ export class HUD {
   }
 
   reset(): void {
+    this.statsOpen = false;
+    this.statsPanel.classList.remove('open');
+    this.statsToggle.setAttribute('aria-expanded', 'false');
     this.buildSignature = '';
     this.reactionSignature = '';
     this.comboSignature = '';

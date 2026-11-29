@@ -31,12 +31,19 @@ export function bossPortraitSrc(id: string): string {
 }
 
 function renderPortrait(id: string): string {
+  // The Toy probe package ships no character-boss imagery (AGENTS.md §三): the photographed
+  // casts' portraits are left out of its bundle, and the 图鉴 frame for them stays empty.
+  if (__TOY__ && (id === 'fox' || id === 'vesper')) return TRANSPARENT_PIXEL;
   if (id === 'fox') return foxStage0;
   if (id === 'vesper') return vesperStage0;
   if (id === 'hiyou') return renderHiyou();
   const def = BOSSES.find((one) => one.id === id);
   return def ? renderLattice(def.rows, def.color, def.coreColor) : '';
 }
+
+/** A 1×1 transparent GIF: the portrait slot stays empty without a broken image. */
+const TRANSPARENT_PIXEL =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
 
 /** 绯樱, laid out whole on an offscreen canvas and cropped to her outline.
  *

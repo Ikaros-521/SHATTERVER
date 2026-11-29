@@ -443,17 +443,21 @@ export class App implements UiActions {
     this.boss = new BossLayer();
     // Who can be drawn, and how: 绯樱 is drawn with Canvas 2D the moment she is wanted; 灼华、
     // 薇斯珀 and 诺瓦 are cut from their cleaned pictures, which are fetched now so that they are
-    // in hand long before their sectors.
-    this.boss.register(HIYOU.id, () => ({ sheet: HIYOU_SHEET, scale: HIYOU_SCALE }));
-    const fox = stageSource(loadFOX, FOX_STAGES, foxMotion, FOX.figure);
-    this.boss.register(FOX.id, fox);
-    void fox.preload();
-    const vesper = stageSource(loadVESPER, VESPER_STAGES, vesperMotion, VESPER.figure);
-    this.boss.register(VESPER.id, vesper);
-    void vesper.preload();
-    const knight = stageSource(loadKNIGHT, KNIGHT_STAGES, knightMotion, KNIGHT.figure);
-    this.boss.register(KNIGHT.id, knight);
-    void knight.preload();
+    // in hand long before their sectors. The Toy probe package registers none of them: its
+    // levels fall back to lattice bosses while the review question is settled (see
+    // characterBoss.ts's BOSS_LOOP).
+    if (!__TOY__) {
+      this.boss.register(HIYOU.id, () => ({ sheet: HIYOU_SHEET, scale: HIYOU_SCALE }));
+      const fox = stageSource(loadFOX, FOX_STAGES, foxMotion, FOX.figure);
+      this.boss.register(FOX.id, fox);
+      void fox.preload();
+      const vesper = stageSource(loadVESPER, VESPER_STAGES, vesperMotion, VESPER.figure);
+      this.boss.register(VESPER.id, vesper);
+      void vesper.preload();
+      const knight = stageSource(loadKNIGHT, KNIGHT_STAGES, knightMotion, KNIGHT.figure);
+      this.boss.register(KNIGHT.id, knight);
+      void knight.preload();
+    }
     this.fx = new Fx(particleCapacity(this.governor.current.quality), this.fxSettings());
     this.theme = new ThemeLayer(this.governor.current.quality);
     this.audio.setVolumes(this.save.settings.music, this.save.settings.sfx);

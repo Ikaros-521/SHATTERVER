@@ -49,12 +49,14 @@ export interface BossLoopEntry {
   def: CharacterDef;
 }
 
-export const BOSS_LOOP: readonly BossLoopEntry[] = [
-  { level: 10, def: FOX },
-  { level: 15, def: VESPER },
-  { level: 20, def: HIYOU },
-  { level: 25, def: KNIGHT },
-];
+export const BOSS_LOOP: readonly BossLoopEntry[] = __TOY__
+  ? []
+  : [
+      { level: 10, def: FOX },
+      { level: 15, def: VESPER },
+      { level: 20, def: HIYOU },
+      { level: 25, def: KNIGHT },
+    ];
 
 /** The character standing on a level, if any: `opts.character` in the world is the build's say on whether she may. */
 export function characterFor(level: number): CharacterDef | null {

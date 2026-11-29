@@ -75,6 +75,14 @@ async function main() {
     const js = fs.readFileSync(path.join(assetsDir, jsFile), 'utf8');
     for (const file of fs.readdirSync(assetsDir)) {
       if (!/\.(webp|png|jpe?g)$/i.test(file)) continue;
+      // Character-boss art is out of the platform package by design (the roster is empty under
+      // __TOY__, so nothing ever fetches these files): drop them even though the bundle still
+      // carries their URL strings.
+      if (/^(stage|glow)-\d+-/.test(file)) {
+        fs.rmSync(path.join(assetsDir, file));
+        removed.push(`assets/${file} (character-boss art)`);
+        continue;
+      }
       if (!js.includes(file)) {
         fs.rmSync(path.join(assetsDir, file));
         removed.push(`assets/${file} (unreferenced by bundle)`);

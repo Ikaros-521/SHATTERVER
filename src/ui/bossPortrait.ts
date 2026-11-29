@@ -38,22 +38,28 @@ function renderPortrait(id: string): string {
   return def ? renderLattice(def.rows, def.color, def.coreColor) : '';
 }
 
-/** 绯樱, laid out whole on an offscreen canvas and cropped to her outline. */
+/** 绯樱, laid out whole on an offscreen canvas and cropped to her outline.
+ *
+ * She is drawn at the sheet's own pixel scale, which runs past two thousand units across once
+ * her wings are out — so the canvas is generous and the anchor sits well inside it, and the crop
+ * finds her afterwards. Whatever sticks out past the canvas would be lost, which is exactly the
+ * "incomplete" portrait this generous size exists to avoid.
+ */
 function renderHiyou(): string {
   const canvas = document.createElement('canvas');
-  canvas.width = 640;
-  canvas.height = 640;
+  canvas.width = 2400;
+  canvas.height = 2400;
   const ctx = canvas.getContext('2d')!;
   drawHiyou(ctx, {
-    x: 320,
-    y: 130,
+    x: 1200,
+    y: 1000,
     time: 0,
     face: 'idle',
     look: restingLook(HIYOU.parts.map((part) => part.id)),
     stage: null,
     stageMix: 1,
   });
-  return cropToContent(canvas, 220);
+  return cropToContent(canvas, 220, 90);
 }
 
 /** A lattice boss's own body: the arena rows as coloured bricks, on transparent ground. */
@@ -94,7 +100,7 @@ function renderLattice(rows: readonly string[], color: number, coreColor: number
 }
 
 /** Trims fully transparent margins and, if what is left is bigger than `maxSide`, scales it down. */
-function cropToContent(canvas: HTMLCanvasElement, maxSide: number): string {
+function cropToContent(canvas: HTMLCanvasElement, maxSide: number, threshold = 8): string {
   const ctx = canvas.getContext('2d')!;
   const { width, height } = canvas;
   const data = ctx.getImageData(0, 0, width, height).data;
@@ -104,7 +110,7 @@ function cropToContent(canvas: HTMLCanvasElement, maxSide: number): string {
   let y1 = 0;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      if (data[(y * width + x) * 4 + 3]! > 8) {
+      if (data[(y * width + x) * 4 + 3]! > threshold) {
         if (x < x0) x0 = x;
         if (x > x1) x1 = x;
         if (y < y0) y0 = y;

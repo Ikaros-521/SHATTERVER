@@ -9,6 +9,13 @@
  */
 
 import { t } from '../../core/i18n';
+import {
+  bossCodexCode,
+  bossCodexDesc,
+  bossCodexEntries,
+  bossCodexName,
+  bossCodexTitle,
+} from '../../game/bossCodex';
 import { BUFFS } from '../../game/buffs/defs';
 import { buffColor } from '../../game/buffs/present';
 import { REACTIONS } from '../../game/levels/definitions';
@@ -43,7 +50,7 @@ import {
   type Widget,
 } from '../../ui/canvas/widgets';
 
-export type CodexTab = 'upgrades' | 'reactions' | 'buffs' | 'rules';
+export type CodexTab = 'upgrades' | 'reactions' | 'buffs' | 'bosses' | 'rules';
 
 export interface CodexState {
   tab: CodexTab;
@@ -56,10 +63,12 @@ export interface CodexActions {
   setTab(tab: CodexTab): void;
 }
 
-const TABS: { id: CodexTab; label: string }[] = [
+/** The tab list, exported for the boss-codex sync test: a Boss tab is part of the contract. */
+export const TABS: { id: CodexTab; label: string }[] = [
   { id: 'upgrades', label: t('codex.tabUpgrades') },
   { id: 'reactions', label: t('codex.tabReactions') },
   { id: 'buffs', label: t('codex.tabBuffs') },
+  { id: 'bosses', label: t('codex.tabBosses') },
   { id: 'rules', label: t('codex.tabRules') },
 ];
 
@@ -123,6 +132,8 @@ function progressLine(state: CodexState): string {
       return t('codex.progressReactions');
     case 'buffs':
       return t('codex.progressBuffs');
+    case 'bosses':
+      return t('codex.progressBosses');
     default:
       return t('codex.progressRules');
   }
@@ -134,17 +145,16 @@ function tabBody(state: CodexState): Widget[] {
       return upgradeGroups(state);
     case 'reactions':
       return REACTIONS.map((reaction) =>
-        codexRow(
-          `reaction:${reaction.id}`,
-          reaction.color,
-          reaction.color,
-          [
-            entryHead(reactionName(reaction), reaction.en, null, rgba(reaction.color, 1)),
-            // The recipe reads as one big tinted line (the DOM `.recipe`).
-            label(reactionRecipe(reaction), { size: 18, weight: '800', colorOverride: rgba(reaction.color, 1) }),
-            paragraph(reactionDesc(reaction), { size: 14, color: 'inkDim' }),
-          ],
-        ),
+        codexRow(`reaction:${reaction.id}`, reaction.color, reaction.color, [
+          entryHead(reactionName(reaction), reaction.en, null, rgba(reaction.color, 1)),
+          // The recipe reads as one big tinted line (the DOM `.recipe`).
+          label(reactionRecipe(reaction), {
+            size: 18,
+            weight: '800',
+            colorOverride: rgba(reaction.color, 1),
+          }),
+          paragraph(reactionDesc(reaction), { size: 14, color: 'inkDim' }),
+        ]),
       );
     case 'buffs':
       return [
@@ -155,25 +165,60 @@ function tabBody(state: CodexState): Widget[] {
           spacing: 3,
         }),
         ...BUFFS.map((def) =>
-          codexRow(
-            `buff:${def.id}`,
-            buffColor(def.id),
-            0x9fb0cf,
-            [
-              entryHead(
-                buffName(def),
-                def.code,
-                def.duration > 0 ? t('codex.buffTimed', { n: def.duration }) : t('codex.buffInstant'),
-                rgba(buffColor(def.id), 1),
-              ),
-              paragraph(buffDesc(def), { size: 13, color: 'inkDim' }),
-            ],
-          ),
+          codexRow(`buff:${def.id}`, buffColor(def.id), 0x9fb0cf, [
+            entryHead(
+              buffName(def),
+              def.code,
+              def.duration > 0 ? t('codex.buffTimed', { n: def.duration }) : t('codex.buffInstant'),
+              rgba(buffColor(def.id), 1),
+            ),
+            paragraph(buffDesc(def), { size: 13, color: 'inkDim' }),
+          ]),
         ),
       ];
+    case 'bosses':
+      return bossGroups();
     default:
       return rulesBody();
   }
+}
+
+/**
+ * The Boss roster: character bosses by their campaign sector, then the lattice bosses the
+ * endless mode cycles through. The same rows as the DOM: sigil, name plate, where they stand,
+ * and how their barrage plays. The roster derives itself from the registries
+ * (`tests/boss-codex.test.ts` guards it), so a new boss needs only its `codex.bossDesc` copy.
+ */
+function bossGroups(): Widget[] {
+  const widgets: Widget[] = [];
+  let group: 'character' | 'lattice' | null = null;
+  for (const entry of bossCodexEntries()) {
+    if (entry.kind !== group) {
+      group = entry.kind;
+      widgets.push(
+        label(t(entry.kind === 'character' ? 'codex.bossGroupCharacter' : 'codex.bossGroupLattice'), {
+          size: 12,
+          color: 'accent',
+          weight: '800',
+          spacing: 3,
+        }),
+      );
+    }
+    const where = [
+      entry.level !== null ? t('codex.bossLevel', { n: entry.level }) : null,
+      entry.endlessFrom !== null ? t('codex.bossEndless', { n: entry.endlessFrom }) : null,
+    ]
+      .filter(Boolean)
+      .join(t('common.listSep'));
+    widgets.push(
+      codexRow(`boss:${entry.id}`, entry.color, entry.color, [
+        entryHead(bossCodexName(entry), bossCodexCode(entry), where, rgba(entry.color, 1)),
+        label(bossCodexTitle(entry), { size: 12, color: 'inkFaint' }),
+        paragraph(bossCodexDesc(entry), { size: 14, color: 'inkDim', lineHeight: 1.6 }),
+      ]),
+    );
+  }
+  return widgets;
 }
 
 /**
@@ -183,10 +228,16 @@ function tabBody(state: CodexState): Widget[] {
 function codexRow(glyph: string, color: number, bar: number, text: Widget[]): Widget {
   return panel(
     [
-      row([sigil(glyph, color, 56), panel(text, { padding: 0, gap: 3, bg: false, stroke: false, stretch: true })], {
-        gap: 14,
-        align: 'start',
-      }),
+      row(
+        [
+          sigil(glyph, color, 56),
+          panel(text, { padding: 0, gap: 3, bg: false, stroke: false, stretch: true }),
+        ],
+        {
+          gap: 14,
+          align: 'start',
+        },
+      ),
     ],
     { padding: 12, gap: 0, bg: true, stroke: true, bar },
   );
@@ -217,34 +268,38 @@ function upgradeGroups(state: CodexState): Widget[] {
         : '';
       const undiscovered = !state.discovered.has(def.id);
       groups.push(
-        codexRow(
-          def.id,
-          color,
-          info.color,
-          [
-            entryHead(upgradeName(def), def.code, def.maxLevel > 1 ? t('codex.maxLevel', { n: def.maxLevel }) : t('codex.unique'), tint),
-            // `upgradeDescribe` is HTML for the DOM cards; the canvas draws plain text.
-            paragraph(upgradeDescribe(def, 1).replace(/<[^>]+>/g, ''), { size: 14, color: undiscovered ? 'inkDim' : 'ink', lineHeight: 1.6 }),
-            ...(requires
-              ? [paragraph(t('codex.requires', { list: requires }), { size: 12, color: 'inkFaint' })]
-              : []),
-            row(
-              [
-                ...def.tags.map((tag) =>
-                  label(TAG_INFO[tag]?.name ?? tag, {
-                    size: 11,
-                    weight: '700',
-                    colorOverride: rgba(color, 1),
-                  }),
-                ),
-                ...(undiscovered
-                  ? [label(t('codex.undiscovered'), { size: 11, weight: '700', color: 'inkFaint' })]
-                  : []),
-              ],
-              { gap: 8, align: 'start' },
-            ),
-          ],
-        ),
+        codexRow(def.id, color, info.color, [
+          entryHead(
+            upgradeName(def),
+            def.code,
+            def.maxLevel > 1 ? t('codex.maxLevel', { n: def.maxLevel }) : t('codex.unique'),
+            tint,
+          ),
+          // `upgradeDescribe` is HTML for the DOM cards; the canvas draws plain text.
+          paragraph(upgradeDescribe(def, 1).replace(/<[^>]+>/g, ''), {
+            size: 14,
+            color: undiscovered ? 'inkDim' : 'ink',
+            lineHeight: 1.6,
+          }),
+          ...(requires
+            ? [paragraph(t('codex.requires', { list: requires }), { size: 12, color: 'inkFaint' })]
+            : []),
+          row(
+            [
+              ...def.tags.map((tag) =>
+                label(TAG_INFO[tag]?.name ?? tag, {
+                  size: 11,
+                  weight: '700',
+                  colorOverride: rgba(color, 1),
+                }),
+              ),
+              ...(undiscovered
+                ? [label(t('codex.undiscovered'), { size: 11, weight: '700', color: 'inkFaint' })]
+                : []),
+            ],
+            { gap: 8, align: 'start' },
+          ),
+        ]),
       );
     }
   }

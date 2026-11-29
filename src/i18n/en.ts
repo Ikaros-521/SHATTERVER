@@ -248,6 +248,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     tabUpgrades: 'Upgrades',
     tabReactions: 'Reactions',
     tabBuffs: 'Power-ups',
+    tabBosses: 'Bosses',
     tabRules: 'Basics',
     progressUpgrades:
       'Encountered {n} of {total} upgrades. Upgrades from the same school show up together more often.',
@@ -257,7 +258,12 @@ export const en: UiDict & { content: ContentOverrides } = {
       'Bricks drop capsules now and then; a capsule falls straight down and must be caught on the paddle (a magnet pulls it in). Its power-up lasts a few seconds — for the current level only.',
     buffTimed: '{n}s',
     buffInstant: 'Instant',
+    progressBosses: 'Stand under a landing mark and no shot gets past you.',
     progressRules: 'Thirty seconds to learn, a lifetime to escalate.',
+    bossGroupCharacter: 'Character bosses · campaign',
+    bossGroupLattice: 'Lattice bosses',
+    bossLevel: 'Level {n}',
+    bossEndless: 'Endless, from level {n}',
     maxLevel: 'Max Lv {n}',
     unique: 'Unique',
     undiscovered: 'Not yet seen',
@@ -283,6 +289,20 @@ export const en: UiDict & { content: ContentOverrides } = {
     ruleBuffs: 'Power-ups',
     ruleBuffsBody:
       'Shattering bricks drops <b>capsules</b> from time to time — ball splits, giant balls, a longer paddle, time stop… A capsule falls straight down from where it dropped: catch it on the paddle or it is gone for good; a <b>magnet</b> pulls it in. A caught power-up lasts a few seconds, with the time left shown on screen. Power-ups last for the current level only; the <b>Resonance</b> school makes them come sooner and last longer.',
+    bossDesc: {
+      warden:
+        'The first lesson in barrages: curtains drop a column at a time with gaps to stand in, and a ring of shots bursts out all round when it is nearly gone. Follow the landing marks — stand under a gap and every shot is met.',
+      fox: 'Every shot of hers is a wandering foxfire: volleys that sway, a sheaf that closes as it drifts, and hung lanterns that wait out a beat before dashing down one after another. The shots bend, and the landing marks have the bend already priced in — stand under them and you are safe.',
+      vesper:
+        'Lamp volleys and slow heavy orbs alternate, her star-curtain presses down a column at a time from her second phase, and a ring of stars closes her out. An orb that is blocked never bursts; take the lamp first and her volleys go quiet.',
+      hiyou:
+        'Her fan opens into a closing cross, darts hang then dash, and her last stretch winds a three-armed spiral in with a pair of shots that steer. Her shots bend: the marks follow the curve, so stand where they say and stay there.',
+      solar:
+        'The overloaded heart: rings of sparks let go all round from its second phase, deeper in with arcs that curl back into a cross. Its sparks shatter on a wall, and only the one straight beneath it lands — do not stand directly below.',
+      sovereign:
+        'The throne at the bottom is the final exam: curtains with two gaps, a slow three-armed spiral, darts that hang then dash, and a pair that steer towards you. Every landing is marked; read the marks faster than you react.',
+      moon: 'Met deep in the endless mode: rows of hung foxfire dash down one after another, and the curtain presses through its gaps. The same school as the tenth level’s maiden, at a denser pace.',
+    },
     ruleCrystals: 'Crystals',
     ruleCrystalsBody:
       'Shattered bricks drop crystals ◆ — spend them to <b>reroll</b> a draft, or <b>skip</b> the draft to bank more.',
@@ -443,6 +463,7 @@ export const en: UiDict & { content: ContentOverrides } = {
           '<b>New boss</b>: Foxfire Maiden · Shakka takes the tenth level — one whole drawing that changes three times through the fight, and every shot of hers a wandering foxfire.',
           '<b>The veterans move</b>: Vesper the Stargazer now stands on the fifteenth, and Hiyou closes the campaign on the twentieth — the deeper the sector, the denser the barrage.',
           '<b>New barrage</b>: the lanterns — hung overhead, dashing down one after another; alongside them, swaying volleys and a swaying sheaf of foxfire.',
+          '<b>Boss codex</b>: the codex grows a Bosses page — where each of the seven stands, and how their barrages play.',
         ],
       },
       {

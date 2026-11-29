@@ -24,6 +24,13 @@ import {
   upgradeName,
   upgradeNameById,
 } from '../i18n/content';
+import {
+  bossCodexCode,
+  bossCodexDesc,
+  bossCodexEntries,
+  bossCodexName,
+  bossCodexTitle,
+} from '../game/bossCodex';
 import { BUFFS } from '../game/buffs/defs';
 import { buffColor } from '../game/buffs/present';
 import { difficultyOf, DIFFICULTIES, type DifficultyId } from '../game/difficulty';
@@ -204,7 +211,7 @@ export class UI implements HudHost {
   private difficulty: DifficultyId;
   /** Roster sort on the starter screen; remembered across sessions via settings. */
   private starterSort: StarterSortId;
-  private codexTab = 'upgrades';
+  private codexTab: 'upgrades' | 'reactions' | 'buffs' | 'bosses' | 'rules' = 'upgrades';
   private historyTab: 'campaign' | 'endless' = 'campaign';
   private shopTab: 'protocols' | 'supplies' | 'skins' | 'progress' = 'protocols';
   private accent = DEFAULT_ACCENT;
@@ -326,7 +333,17 @@ export class UI implements HudHost {
       const tab = (event.target as HTMLElement).closest<HTMLButtonElement>('.tab');
       if (!tab?.dataset.tab) return;
       this.audio.ui('uiClick');
-      this.codexTab = tab.dataset.tab;
+      const picked = tab.dataset.tab;
+      if (
+        picked !== 'upgrades' &&
+        picked !== 'reactions' &&
+        picked !== 'buffs' &&
+        picked !== 'bosses' &&
+        picked !== 'rules'
+      )
+        return;
+      this.audio.ui('uiClick');
+      this.codexTab = picked;
       this.renderCodex();
     });
 
@@ -2310,6 +2327,52 @@ export class UI implements HudHost {
           }),
         ),
       );
+      return;
+    }
+
+    if (this.codexTab === 'bosses') {
+      setText(byId('codex-progress'), t('codex.progressBosses'));
+      let group: 'character' | 'lattice' | null = null;
+      for (const entry of bossCodexEntries()) {
+        if (entry.kind !== group) {
+          group = entry.kind;
+          body.append(
+            el(
+              'section',
+              { class: 'codex-group', style: `--rarity:${hexCss(entry.color)}` },
+              el('h3', {
+                text: t(entry.kind === 'character' ? 'codex.bossGroupCharacter' : 'codex.bossGroupLattice'),
+              }),
+            ),
+          );
+        }
+        const where = [
+          entry.level !== null ? t('codex.bossLevel', { n: entry.level }) : null,
+          entry.endlessFrom !== null ? t('codex.bossEndless', { n: entry.endlessFrom }) : null,
+        ]
+          .filter(Boolean)
+          .join(t('common.listSep'));
+        body.append(
+          el(
+            'article',
+            { class: 'codex-row', style: `--rarity:${hexCss(entry.color)};--c:${hexCss(entry.color)}` },
+            el('img', { src: sigil(`boss:${entry.id}`, entry.color), alt: '', draggable: 'false' }),
+            el(
+              'div',
+              {},
+              el(
+                'header',
+                {},
+                el('h4', { text: bossCodexName(entry) }),
+                el('span', { class: 'code', text: bossCodexCode(entry) }),
+                el('span', { class: 'lv', text: where }),
+              ),
+              el('p', { class: 'req', text: bossCodexTitle(entry) }),
+              el('p', { class: 'desc', text: bossCodexDesc(entry) }),
+            ),
+          ),
+        );
+      }
       return;
     }
 

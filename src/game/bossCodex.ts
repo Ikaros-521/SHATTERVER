@@ -1,0 +1,103 @@
+import { dict } from '../core/i18n';
+import { bossName, bossTitle } from '../i18n/content';
+import { BOSSES } from './levels/definitions';
+import { BOSS_EVERY } from './levels/generator';
+
+/**
+ * The Boss 图鉴's roster, in the order a run meets them.
+ *
+ * Derived from the registries themselves so a new boss walks in on its own: every campaign boss
+ * sector names its boss through `CHARACTER_SLOTS` (the character ones) or falls back to the
+ * lattice `BOSSES` entry, and every lattice boss the campaign hides behind a character still
+ * shows here, at the endless level where it first stands. The copy per entry lives under
+ * `codex.bossDesc.<id>`; `tests/boss-codex.test.ts` walks the registries against this roster and
+ * those keys, so adding a boss without its 图鉴 entry fails the build.
+ *
+ * This module must stay cheap to import: the WeChat codex screen reads it, and the character
+ * fights pull WebP art in through their own files — so the character slots are named here
+ * outright (id and colour) rather than imported, and the test ties them to the real cast.
+ */
+
+export interface BossCodexEntry {
+  /** The roster key: the copy lives under `codex.bossDesc.<id>`. */
+  id: string;
+  kind: 'lattice' | 'character';
+  /** The campaign level it stands on, where it does. */
+  level: number | null;
+  /** The first endless level it stands at, where the campaign hides it behind a character. */
+  endlessFrom: number | null;
+  color: number;
+}
+
+/** The campaign's character bosses, by their sector. Kept in step with `characterBoss.ts`'s cast by `tests/boss-codex.test.ts`. */
+const CHARACTER_SLOTS: readonly { level: number; id: string; color: number }[] = [
+  { level: 10, id: 'fox', color: 0x9adfff },
+  { level: 15, id: 'vesper', color: 0xffb347 },
+  { level: 20, id: 'hiyou', color: 0xff5fd8 },
+];
+
+/** Every boss, in the order a run meets them. */
+export function bossCodexEntries(): BossCodexEntry[] {
+  const entries: BossCodexEntry[] = [];
+  const hidden = new Map<string, number>(); // lattice id → its place in BOSSES
+
+  for (let slot = 1; slot <= BOSSES.length; slot++) {
+    const level = BOSS_EVERY * slot;
+    const def = BOSSES[slot - 1];
+    if (!def) continue;
+    const character = CHARACTER_SLOTS.find((who) => who.level === level);
+    if (character) {
+      entries.push({ id: character.id, kind: 'character', level, endlessFrom: null, color: character.color });
+      hidden.set(def.id, slot - 1);
+    } else {
+      entries.push({ id: def.id, kind: 'lattice', level, endlessFrom: null, color: def.color });
+    }
+  }
+
+  // What the campaign hid behind a character still stands in the endless mode: the first boss
+  // level past the campaign whose slot cycles round to it.
+  for (const [id, index] of hidden) {
+    const def = BOSSES[index];
+    if (!def) continue;
+    let level = BOSS_EVERY * (BOSSES.length + 1);
+    while (mod(level / BOSS_EVERY - 1, BOSSES.length) !== index) level += BOSS_EVERY;
+    entries.push({ id, kind: 'lattice', level: null, endlessFrom: level, color: def.color });
+  }
+  return entries;
+}
+
+/** The non-negative short way round: an index into a cycle of `n`, from any integer. */
+function mod(a: number, n: number): number {
+  return ((a % n) + n) % n;
+}
+
+/** The boss's name, as the locale writes it: the cast's name plate, or the lattice def's. */
+export function bossCodexName(entry: BossCodexEntry): string {
+  if (entry.kind === 'character') return castPlate()[entry.id]?.name ?? entry.id;
+  const def = BOSSES.find((one) => one.id === entry.id);
+  return def ? bossName(def) : entry.id;
+}
+
+/** The boss's title, likewise. */
+export function bossCodexTitle(entry: BossCodexEntry): string {
+  if (entry.kind === 'character') return castPlate()[entry.id]?.title ?? '';
+  const def = BOSSES.find((one) => one.id === entry.id);
+  return def ? bossTitle(def) : '';
+}
+
+/** The boss's code line: the cast's KITSUNE, or the lattice def's romanised WARDEN-0. */
+export function bossCodexCode(entry: BossCodexEntry): string {
+  if (entry.kind === 'character') return castPlate()[entry.id]?.code ?? '';
+  return BOSSES.find((one) => one.id === entry.id)?.en ?? '';
+}
+
+/** The barrage description under `codex.bossDesc.<id>`. */
+export function bossCodexDesc(entry: BossCodexEntry): string {
+  const descs = dict().codex.bossDesc as Partial<Record<string, string>> | undefined;
+  return descs?.[entry.id] ?? '';
+}
+
+/** The character bosses' name plates, keyed the way the roster keys them. */
+function castPlate(): Record<string, { name: string; title: string; code: string } | undefined> {
+  return dict().characterBoss as Record<string, { name: string; title: string; code: string } | undefined>;
+}

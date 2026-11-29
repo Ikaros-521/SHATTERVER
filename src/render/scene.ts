@@ -14,12 +14,13 @@ import {
   FLAG_FROST,
   FLAG_METAL,
 } from './shaders/instances';
-import { SHAPE_BLOSSOM, SHAPE_BUBBLE, SHAPE_LEAF, SHAPE_PETAL } from './shaders/sprites';
+import { SHAPE_BLOSSOM, SHAPE_BUBBLE, SHAPE_LEAF, SHAPE_PETAL, SHAPE_PUFF } from './shaders/sprites';
 
 import type { Fx } from './fx';
 import {
   PK_BLOSSOM,
   PK_BUBBLE,
+  PK_DUST,
   PK_FIRE,
   PK_LEAF,
   PK_PETAL,
@@ -746,6 +747,26 @@ export function drawParticlePool(pen: Pen, pool: readonly Particle[], time: numb
           [p.r * p.intensity, p.g * p.intensity, p.b * p.intensity],
           p.alpha * blink * Math.min(1, (1 - t) * 5),
           0.6,
+        );
+        break;
+      }
+      case PK_DUST: {
+        // Dust does not glow: a dull cloud that is up at once and thins over the last of its life.
+        const size = particleSize(p, t);
+        pen.sprite(
+          SHAPE_PUFF,
+          p.x,
+          p.y,
+          size,
+          size * 0.8,
+          0,
+          particleColor(p),
+          p.alpha * Math.min(1, t * 2.5),
+          {
+            p0: 0.25,
+            p1: 0.45,
+            p2: p.rot * 0.8,
+          },
         );
         break;
       }

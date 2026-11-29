@@ -12,6 +12,8 @@ export const PK_LEAF = 6;
 export const PK_BLOSSOM = 7;
 /** A firefly: a point of light that blinks on its own rhythm. `rot` is its phase. */
 export const PK_FIRE = 8;
+/** A puff of dust: a matte cloud that spreads as it thins. `rot` seeds its ragged rim. */
+export const PK_DUST = 9;
 
 export interface Particle {
   alive: boolean;

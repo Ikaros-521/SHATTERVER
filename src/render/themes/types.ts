@@ -113,7 +113,7 @@ export interface Burst {
 }
 
 /** What drifts across a theme's background. */
-export type AmbientKind = 'petal' | 'bubble' | 'leaf' | 'firefly' | 'mote' | 'fish';
+export type AmbientKind = 'petal' | 'bubble' | 'leaf' | 'firefly' | 'mote' | 'fish' | 'tumbleweed';
 
 export interface AmbientSpec {
   kind: AmbientKind;
@@ -123,7 +123,7 @@ export interface AmbientSpec {
   colors: readonly number[];
   /**
    * Speed along the kind's own way in CSS px per second: petals, leaves and dust fall, bubbles
-   * rise, fish hold their depth and only bob.
+   * rise, fish hold their depth and only bob, a tumbleweed comes off the ground this fast.
    */
   drift: readonly [number, number];
   /** Speed across it. Fish take this as how fast they swim, either way; the rest as a wind. */

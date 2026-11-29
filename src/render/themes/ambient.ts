@@ -1,12 +1,13 @@
 import { smoothstep, TAU } from '../../core/math';
 import { RNG } from '../../core/rng';
 import type { Pen } from '../batch';
-import { SHAPE_BUBBLE, SHAPE_FISH, SHAPE_LEAF, SHAPE_PETAL } from '../shaders/sprites';
+import { SHAPE_BUBBLE, SHAPE_FISH, SHAPE_LEAF, SHAPE_PETAL, SHAPE_TUMBLE } from '../shaders/sprites';
 
 import type { AmbientKind, AmbientSpec } from './types';
 
 /**
- * The background's drifting layer: petals, bubbles, leaves, fireflies, dust, small fish.
+ * The background's drifting layer: petals, bubbles, leaves, fireflies, dust, small fish and
+ * tumbleweeds.
  *
  * It lives in window space (CSS pixels), not the world's: it is scenery behind the field, so it
  * must not shake with the camera or scale with a zoom. Each frame every particle is projected
@@ -16,6 +17,9 @@ import type { AmbientKind, AmbientSpec } from './types';
  * A field is a fixed set of slots in typed arrays, allocated once. Nothing is created or
  * destroyed while it runs: a particle that dies, or drifts out, is respawned in place.
  */
+
+/** How hard a tumbleweed is pulled back to the floor, in CSS px per second per second. */
+const HOP_GRAVITY = 900;
 
 /** How a field sees the window this frame. */
 export interface AmbientStage {
@@ -81,12 +85,14 @@ export class AmbientField {
   private readonly phase: Float32Array;
   private readonly rate: Float32Array;
   private readonly colors: Uint8Array;
-  /** Fish only: which way it heads, -1 or 1. */
+  /** Fish and tumbleweed only: which way it heads, -1 or 1. */
   private readonly headings: Int8Array;
 
   private active = 0;
   private width = 0;
   private height = 0;
+  /** Tumbleweed only: the line they roll along, in CSS px from the top of the window. */
+  private floor = 0;
 
   constructor(
     readonly spec: AmbientSpec,
@@ -124,9 +130,14 @@ export class AmbientField {
     this.active = next;
   }
 
-  /** Tells the field the window's size. The first call scatters the field across it. */
-  resize(width: number, height: number): void {
-    if (width <= 0 || height <= 0 || (width === this.width && height === this.height)) return;
+  /**
+   * Tells the field the window's size. The first call scatters the field across it. `floor` is
+   * where a tumbleweed rolls, in CSS px from the top; left out, it is a little above the foot.
+   */
+  resize(width: number, height: number, floor = height * 0.92): void {
+    if (width <= 0 || height <= 0) return;
+    this.floor = Math.min(floor, height - 1);
+    if (width === this.width && height === this.height) return;
     const first = this.width <= 0 || this.height <= 0;
     this.width = width;
     this.height = height;
@@ -140,12 +151,18 @@ export class AmbientField {
 
   update(dt: number, time: number): void {
     const sway = this.spec.sway;
+    const hopping = this.kind === 'tumbleweed';
     for (let i = 0; i < this.active; i++) {
       this.life[i] -= dt;
       // A sway is a sinusoidal detour about the straight course: its velocity is the cosine.
       const detour = Math.cos(time * this.rate[i] + this.phase[i]) * this.rate[i] * sway;
       this.xs[i] += (this.vx[i] + detour) * dt;
       this.ys[i] += this.vy[i] * dt;
+      if (hopping) {
+        // A tumbleweed falls, and comes off the floor with less spring than it landed with.
+        this.vy[i] += HOP_GRAVITY * dt;
+        if (this.ys[i] >= this.groundOf(i) && this.vy[i] > 0) this.bounce(i);
+      }
       this.rot[i] += this.spin[i] * dt;
       const x = this.xs[i];
       const y = this.ys[i];
@@ -171,8 +188,9 @@ export class AmbientField {
       if (dim <= 0.01) continue;
       const life = this.life[i];
       const age = this.span[i] - life;
-      // Fish enter from off screen, so they never pop; everything else fades at both ends.
-      const fade = this.kind === 'fish' ? 1 : Math.min(1, age / FADE, life / FADE);
+      // Fish and tumbleweeds enter from off screen, so they never pop; the rest fade at both ends.
+      const fade =
+        this.kind === 'fish' || this.kind === 'tumbleweed' ? 1 : Math.min(1, age / FADE, life / FADE);
       const alpha = fade * dim;
       if (alpha <= 0.01) continue;
       const wx = (x - stage.ox) * inv;
@@ -213,6 +231,15 @@ export class AmbientField {
               halo: 0.1,
             },
           );
+          break;
+        }
+        case 'tumbleweed': {
+          // A ball of twigs turns in the air as it rolls: it narrows a little as it does.
+          const flip = 0.78 + 0.22 * Math.abs(Math.cos(this.rot[i] * 0.5 + phase));
+          pen.sprite(SHAPE_TUMBLE, wx, wy, s, s * flip, this.rot[i], color, 0.95 * alpha, {
+            p0: 1.1 * inv,
+            p1: 1,
+          });
           break;
         }
         case 'firefly': {
@@ -282,9 +309,37 @@ export class AmbientField {
         this.span[i] = (this.width + 2 * MARGIN) / Math.abs(cross);
         break;
       }
+      case 'tumbleweed': {
+        // Rolling the way the wind blows: in at the windward edge, out at the far one.
+        const heading = cross >= 0 ? 1 : -1;
+        this.headings[i] = heading;
+        this.vx[i] = heading * Math.abs(cross);
+        this.vy[i] = -speed * 0.5;
+        this.xs[i] = fresh
+          ? rng.range(-MARGIN, this.width + MARGIN)
+          : heading > 0
+            ? -MARGIN
+            : this.width + MARGIN;
+        this.ys[i] = this.groundOf(i) - rng.range(2, Math.max(2, (speed * speed) / (2 * HOP_GRAVITY)));
+        this.span[i] = (this.width + 2 * MARGIN) / Math.max(Math.abs(cross), 1);
+        // It turns as it rolls: once round for every circumference it travels.
+        this.spin[i] = (heading * Math.abs(cross)) / Math.max(this.size[i], 1);
+        break;
+      }
     }
     // A fresh particle is part-way through its life, so a field switches on without a wave of
-    // simultaneous fades.
-    this.life[i] = this.span[i] * (fresh ? rng.range(0.2, 1) : 1);
+    // simultaneous fades. A tumbleweed is not faded at either end, so it keeps its whole crossing.
+    this.life[i] = this.span[i] * (fresh && spec.kind !== 'tumbleweed' ? rng.range(0.2, 1) : 1);
+  }
+
+  /** Where a tumbleweed rolls: the floor, less a little for the ones further back. */
+  private groundOf(i: number): number {
+    return this.floor - (this.phase[i] / TAU) * 18;
+  }
+
+  /** A tumbleweed comes off the floor, with anything from half its spring to a little more than all of it. */
+  private bounce(i: number): void {
+    this.ys[i] = this.groundOf(i);
+    this.vy[i] = -this.rng.range(this.spec.drift[0], this.spec.drift[1]) * this.rng.range(0.45, 1.05);
   }
 }

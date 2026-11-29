@@ -11,7 +11,16 @@ import { computeStats } from '../src/game/upgrades/stats';
 import { World } from '../src/game/world';
 import { InstanceBatch, Pen, TextBatch } from '../src/render/batch';
 import { Fx } from '../src/render/fx';
-import { PK_BUBBLE, PK_FIRE, PK_LEAF, PK_PETAL, PK_RING, ParticleSystem } from '../src/render/particles';
+import {
+  PK_BUBBLE,
+  PK_DUST,
+  PK_FIRE,
+  PK_LEAF,
+  PK_PETAL,
+  PK_RING,
+  PK_SHARD,
+  ParticleSystem,
+} from '../src/render/particles';
 import { drawScene, type SceneInfo } from '../src/render/scene';
 import { SHAPE_BOX } from '../src/render/shaders/instances';
 import {
@@ -23,8 +32,11 @@ import {
   SHAPE_CURL,
   SHAPE_FAN,
   SHAPE_FISH,
+  SHAPE_GEAR,
+  SHAPE_GIRDER,
   SHAPE_LEAF,
   SHAPE_PETAL,
+  SHAPE_TUMBLE,
 } from '../src/render/shaders/sprites';
 
 import {
@@ -56,9 +68,11 @@ import {
 import { FOREST } from '../src/render/themes/facts/forest';
 import { OCEAN } from '../src/render/themes/facts/ocean';
 import { SAKURA } from '../src/render/themes/facts/sakura';
+import { WASTELAND } from '../src/render/themes/facts/wasteland';
 import { FOREST_ART } from '../src/render/themes/art/forest';
 import { OCEAN_ART } from '../src/render/themes/art/ocean';
 import { SAKURA_ART } from '../src/render/themes/art/sakura';
+import { WASTELAND_ART } from '../src/render/themes/art/wasteland';
 import { THEMES, THEME_CONFIGS, ThemeRegistry } from '../src/render/themes/index';
 import { ThemeLayer, themeParticleCapacity } from '../src/render/themes/layer';
 import { emitBurst } from '../src/render/themes/recipes';
@@ -304,12 +318,18 @@ describe('theme catalog', () => {
     }
   });
 
-  it('the three themes are different looks, not three palettes', () => {
+  it('the themes are different looks, not so many palettes', () => {
     expect(new Set(THEME_CONFIGS.map((theme) => theme.colors.primary)).size).toBe(THEME_CONFIGS.length);
     expect(new Set(THEME_CONFIGS.map((theme) => theme.paddle.paint)).size).toBe(THEME_CONFIGS.length);
     expect(new Set(THEME_CONFIGS.map((theme) => theme.ball.paint)).size).toBe(THEME_CONFIGS.length);
-    // Each scene is its own piece of work, built around its own landmark: a torii, coral, a hut.
-    const landmarks: Record<string, string> = { sakura: 'torii', ocean: 'coral', forest: 'hut' };
+    // Each scene is its own piece of work, built around its own landmark: a torii, coral, a hut,
+    // a wind pump.
+    const landmarks: Record<string, string> = {
+      sakura: 'torii',
+      ocean: 'coral',
+      forest: 'hut',
+      wasteland: 'windPump',
+    };
     for (const theme of THEME_CONFIGS) {
       const frag = theme.bg.frag;
       expect(frag.length, theme.id).toBeGreaterThan(4000);
@@ -318,6 +338,29 @@ describe('theme catalog', () => {
         else expect(frag, `${theme.id} must not build ${other}'s scene`).not.toContain(mark);
       }
     }
+  });
+
+  it('the wasteland keeps its one light, and turns its wheel over the sun', () => {
+    // What the scene is built around, as order in its source: the sun goes down before the wind
+    // pump is drawn over it, so the wheel is a silhouette against the disc; and the bus's tail lamp
+    // goes on after the bus, so nothing paints over the one light on the land. The anchors are
+    // structural — what is drawn, not how brightly — so tuning a colour does not redden this.
+    const frag = THEMES.get('wasteland')!.bg.frag;
+    const sun = frag.indexOf('* disc * mix(');
+    const bus = frag.indexOf('col = mix(col, paint, fill(shell)');
+    const lamp = frag.indexOf(' * lit *');
+    const pump = frag.indexOf('vec2 pump = windPump(');
+    expect(sun).toBeGreaterThan(0);
+    expect(bus).toBeGreaterThan(0);
+    expect(lamp).toBeGreaterThan(bus);
+    expect(pump).toBeGreaterThan(sun);
+    // The grass is a dozen tufts of a dozen rods each. It is only summed up where a tuft can
+    // reach — the rows along the ground, and the pair in the window's near corners — or the scene
+    // would pay for every rod of it on every pixel of sky.
+    const boxes = frag.match(
+      /if \(abs\(s\.x\) < size \* [\d.]+ && s\.y > -[\d.]+ && s\.y < size \* [\d.]+\) \{/g,
+    );
+    expect(boxes).toHaveLength(2);
   });
 
   it('the sakura limbs are a tapered tree, under the blossom and in its own layer', () => {
@@ -381,7 +424,7 @@ describe('theme catalog', () => {
   });
 
   it('every theme on the shelf is registered complete', () => {
-    expect(THEME_IDS).toEqual(['sakura', 'ocean', 'forest']);
+    expect(THEME_IDS).toEqual(['sakura', 'ocean', 'forest', 'wasteland']);
     expect(THEME_CONFIGS.map((theme) => theme.id)).toEqual([...THEME_IDS]);
     for (const id of THEME_IDS) {
       const theme = THEMES.get(id);
@@ -399,7 +442,7 @@ describe('theme catalog', () => {
   it('keeps the facts free of the art: what a shop loads carries no shader source', () => {
     // The skin catalog, the save and the wallet mirror import the facts and nothing else of a
     // theme. A package that never draws one (the WeChat shell) must not pay for its scenes.
-    const facts = [SAKURA, OCEAN, FOREST];
+    const facts = [SAKURA, OCEAN, FOREST, WASTELAND];
     expect(THEME_FACTS).toEqual(facts);
     const text = JSON.stringify(facts);
     expect(text.length).toBeLessThan(4000);
@@ -414,7 +457,7 @@ describe('theme catalog', () => {
       expect(Object.hasOwn(theme, 'effects'), `${theme.id} effects`).toBe(false);
     }
     // The shader source and the recipes are in the art, once per theme, under the same id.
-    const art = [SAKURA_ART, OCEAN_ART, FOREST_ART];
+    const art = [SAKURA_ART, OCEAN_ART, FOREST_ART, WASTELAND_ART];
     expect(art.map((a) => a.id)).toEqual(facts.map((f) => f.id));
     for (const a of art) {
       expect(Object.keys(a).sort()).toEqual(['effects', 'id', 'scene']);
@@ -809,6 +852,10 @@ describe('ThemeLayer through drawScene', () => {
         must: [SHAPE_BRANCH, SHAPE_CRYSTAL, SHAPE_LEAF],
         allowed: [SHAPE_BRANCH, SHAPE_CRYSTAL, SHAPE_LEAF],
       },
+      wasteland: {
+        must: [SHAPE_GIRDER, SHAPE_GEAR],
+        allowed: [SHAPE_GIRDER, SHAPE_GEAR, SHAPE_ARC],
+      },
     };
     for (const id of THEME_IDS) {
       const world = flyingWorld();
@@ -884,6 +931,51 @@ describe('ThemeLayer through drawScene', () => {
     for (let i = 0; i < 60; i++) layer.update(DT, world);
     expect(onTheBough(frame(world, layer))).toBe(6);
   });
+
+  it('the wasteland beam is the collision box, a nut beyond either end, the gear on its middle', () => {
+    const world = flyingWorld();
+    const layer = new ThemeLayer('high');
+    layer.wear({ paddle: THEMES.get('wasteland')!, ball: null, bg: null });
+    const front = layerOf(frame(world, layer), 'front');
+    const beams = front.filter((s) => s.shape === SHAPE_GIRDER);
+    const gears = front.filter((s) => s.shape === SHAPE_GEAR);
+    // One plate, exactly as long and as thick as the box the ball bounces off.
+    expect(beams).toHaveLength(1);
+    const p = world.paddle;
+    expect(beams[0]!.x).toBe(p.x);
+    expect(beams[0]!.y).toBe(p.y);
+    expect(beams[0]!.hw).toBeCloseTo(p.halfW, 5);
+    expect(beams[0]!.hh).toBeCloseTo(PADDLE_H / 2, 5);
+    // Three gears: the wheel in the middle of the beam, bigger than the nut past either end.
+    expect(gears).toHaveLength(3);
+    const middle = gears.filter((s) => s.x === p.x);
+    const ends = gears.filter((s) => s.x !== p.x);
+    expect(middle).toHaveLength(1);
+    expect(ends).toHaveLength(2);
+    expect(ends[0]!.x * ends[1]!.x).toBeLessThan(p.x * p.x);
+    expect(Math.min(...ends.map((s) => s.x))).toBeLessThan(p.x - p.halfW + 2);
+    expect(Math.max(...ends.map((s) => s.x))).toBeGreaterThan(p.x + p.halfW - 2);
+    expect(middle[0]!.hw).toBeGreaterThan(ends[0]!.hw);
+  });
+
+  it('a landing on the wasteland beam throws up dust, rust, a ring and sparks, and turns its gear a tooth', () => {
+    const world = flyingWorld();
+    const layer = new ThemeLayer('high');
+    layer.wear({ paddle: THEMES.get('wasteland')!, ball: null, bg: null });
+    layer.attach(world);
+    const gearWidth = (pen: Pen): number =>
+      layerOf(pen, 'front').find((s) => s.shape === SHAPE_GEAR && s.x === world.paddle.x)!.hw;
+    const rest = gearWidth(frame(world, layer));
+    expect(layer.particles).toBe(0);
+    world.events.emit('paddle', { x: 360, off: 0, perfect: false });
+    // Six puffs of dust, seven flakes of rust, a ring and six sparks.
+    expect(layer.particles).toBe(20);
+    expect(layer.liveKinds()).toEqual([PK_SHARD, PK_RING, PK_FIRE, PK_DUST]);
+    // The wheel swells on the landing, and eases back.
+    expect(gearWidth(frame(world, layer))).toBeGreaterThan(rest);
+    for (let i = 0; i < 120; i++) layer.update(DT, world);
+    expect(gearWidth(frame(world, layer))).toBeCloseTo(rest, 5);
+  });
 });
 
 describe('the drifting layer', () => {
@@ -906,6 +998,7 @@ describe('the drifting layer', () => {
       ...SAKURA_ART.effects.ambient,
       ...OCEAN_ART.effects.ambient,
       ...FOREST_ART.effects.ambient,
+      ...WASTELAND_ART.effects.ambient,
     ];
     for (const spec of specs) {
       const field = new AmbientField(spec, 40, new RNG(3));
@@ -955,6 +1048,7 @@ describe('the drifting layer', () => {
       ['fish', SHAPE_FISH],
       ['firefly', null],
       ['mote', null],
+      ['tumbleweed', SHAPE_TUMBLE],
     ];
     const spec = SAKURA_ART.effects.ambient[0]!;
     for (const [kind, shape] of cases) {
@@ -972,6 +1066,72 @@ describe('the drifting layer', () => {
         expect(pen.haze.mock.calls.length, kind).toBe(0);
       }
     }
+  });
+  it('a tumbleweed rolls the way the wind blows, hopping along the floor and turning over as it goes', () => {
+    const spec = WASTELAND_ART.effects.ambient.find((entry) => entry.kind === 'tumbleweed')!;
+    const floor = 560;
+    const field = new AmbientField(spec, 1, new RNG(11));
+    field.resize(800, 600, floor);
+    field.setCount(1);
+    const places: { x: number; y: number; turn: number }[] = [];
+    for (let i = 0; i < 60 * 20; i++) {
+      field.update(DT, i * DT);
+      const pen = spyPen();
+      field.draw(pen, { ...STAGE, width: 800, height: 600 }, i * DT);
+      const call = pen.sprite.mock.calls[0] as unknown[] | undefined;
+      if (call) places.push({ x: call[1] as number, y: call[2] as number, turn: call[5] as number });
+    }
+    expect(places.length).toBeGreaterThan(1000);
+    // With the wind behind it, it makes across the window and comes round again from the left:
+    // each time it leaves on the right it enters again on the left.
+    let crossings = 0;
+    for (let i = 1; i < places.length; i++) if (places[i]!.x < places[i - 1]!.x - 400) crossings++;
+    expect(crossings).toBeGreaterThanOrEqual(1);
+    const furthest = Math.max(...places.map((at) => at.x));
+    expect(furthest).toBeGreaterThan(700);
+    // And all the while it is over on it, rolling to the right, it turns clockwise: its turn only
+    // ever goes round one way, from one entering to the next.
+    let turnedBack = 0;
+    for (let i = 1; i < places.length; i++) {
+      if (places[i]!.x < places[i - 1]!.x - 400) continue;
+      if (places[i]!.turn <= places[i - 1]!.turn) turnedBack++;
+    }
+    expect(turnedBack).toBe(0);
+    // It never sinks into the ground it rolls on, nor flies: a hop is a few sizes high.
+    const lowest = Math.max(...places.map((at) => at.y));
+    const highest = Math.min(...places.map((at) => at.y));
+    expect(lowest).toBeLessThanOrEqual(floor + 0.5);
+    expect(lowest).toBeGreaterThan(floor - 19);
+    expect(highest).toBeGreaterThan(floor - 80);
+    expect(highest).toBeLessThan(floor - 20);
+    // …and it is hopping, not sliding: the floor is touched again and again.
+    let landings = 0;
+    for (let i = 1; i < places.length - 1; i++) {
+      const at = places[i]!;
+      if (at.y >= floor - 19 && at.y >= places[i - 1]!.y && at.y > places[i + 1]!.y) landings++;
+    }
+    expect(landings).toBeGreaterThan(8);
+  });
+
+  it('the floor a tumbleweed rolls on is the ground in front of the arena\u2019s foot', () => {
+    const layer = new ThemeLayer('high');
+    layer.wear({ paddle: null, ball: null, bg: THEMES.get('wasteland')! });
+    const at = { ...stage(), ay: 80, ah: 640, aw: 480 };
+    layer.begin(at);
+    const world = flyingWorld();
+    const pen = spyPen();
+    let lowest = 0;
+    for (let i = 0; i < 60 * 12; i++) {
+      layer.update(DT, world);
+      pen.sprite.mockClear();
+      layer.under(pen as unknown as Pen);
+      for (const call of pen.sprite.mock.calls as unknown[][]) {
+        if (call[0] === SHAPE_TUMBLE) lowest = Math.max(lowest, call[2] as number);
+      }
+    }
+    const floor = at.ay + at.ah + at.aw * 0.07;
+    expect(lowest).toBeGreaterThan(floor - 19);
+    expect(lowest).toBeLessThanOrEqual(floor + 0.5);
   });
 });
 
@@ -1034,7 +1194,7 @@ describe('recipes', () => {
   });
 
   it('every theme\u2019s recipes only name kinds and colours the renderer can draw', () => {
-    const drawable = new Set([PK_PETAL, PK_BUBBLE, PK_LEAF, 7, PK_RING, PK_FIRE]);
+    const drawable = new Set([PK_PETAL, PK_BUBBLE, PK_LEAF, 7, PK_RING, PK_FIRE, PK_DUST, PK_SHARD]);
     for (const theme of THEME_CONFIGS) {
       const e = theme.effects;
       for (const burst of [e.paddleTrail, e.ballTrail, ...e.paddleHit, ...e.bounce]) {

@@ -190,9 +190,10 @@ pnpm test          # 全量测试，含文案词汇守门
 | `tools/boss-cut/`                 | 立绘 → 对齐的 WebP 与打击区表（Python，不进包；原图在 `art-src/`，不进仓库）           |
 | `src/game/character.ts`           | 角色类 Boss 的通用定义与圆盘；各角色在 `src/game/hiyou.ts`、`src/game/vesper.ts`       |
 | `src/game/bossShots.ts`           | Boss 招式与弹丸：投放图案注册表 + 弹丸规格，加招式/弹丸看 `docs/boss/stages.md` 第七节 |
-| `src/game/bulletFlight.ts`        | 弹丸飞行模块（弧线 / 追踪 / 变速 / 摆动 / 寿命）与机器人落点预判                       |
+| `src/game/bulletFlight.ts`        | 弹丸飞行模块与机器人落点预判；**墙体反弹规则 `offWalls`**（三面墙各弹一次、第二次撞墙碎）——世界步进 / 机器人 / 落点标记共用，改规则只改这里 |
+| `src/game/guidance.ts`            | 制导：按次锁定目标。角色类 Boss 的圆盘优先于砖（`World.guideAims`，护盾护着的核心不锁）；砖阵 Boss 的部件仍是普通砖目标 |
 | `src/game/latticeBoss.ts`         | 砖块 Boss 的招式轮盘；图案按关卡解锁的阶梯在 `bossShots.ts` 的 `PATTERN_LEVELS`        |
-| `tests/boss-patterns.test.ts`     | 弹幕守门：新图案逐发验「落点在挡板够得着的范围」——加图案必过                           |
+| `tests/boss-patterns.test.ts`     | 弹幕守门：新图案逐发验「落点在挡板够得着的范围」——加图案必过；环射 / 螺旋验「一块挡板接得完」（`tests/landings.ts` 的 `coverable`），环射固定 8 发（`RING_SHOTS`）别加弹数 |
 | `tests/boss-balance.test.ts`      | 机器人打整场：守住第 10、15 关 Boss 的时长与残血连发——改招式或耐打值必跑，别拍脑袋     |
 
 ## 七、改名的连锁点

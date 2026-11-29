@@ -36,6 +36,8 @@ interface Fight {
   visuals: Set<string | undefined>;
   /** Seconds the fight spent in each of her phases, 1 to 4: how much of her it lived to see. */
   phases: number[];
+  /** Levels of the Guidance core the build had as the level opened: it homes on her now, and a build with it brings her down faster. */
+  homing: number;
 }
 
 /** Plays a campaign from the first level until the given one is won, lost or never reached. */
@@ -55,6 +57,7 @@ function fightAt(seed: number, level: number): Fight {
     volleyAll: 0,
     visuals: new Set(),
     phases: [0, 0, 0, 0],
+    homing: 0,
   };
   // Bullets are id'd as they are spawned, ever upwards within a level: the ones id'd past the
   // last frame's top are new since (the world drops spent ones from the middle).
@@ -67,6 +70,7 @@ function fightAt(seed: number, level: number): Fight {
       if (!opened) {
         opened = true;
         out.balls = world.balls.length;
+        out.homing = session.run.upgrades.homing ?? 0;
         top = 0;
       }
       const phase = world.character?.state.phase ?? 1;
@@ -212,6 +216,15 @@ describe("the twentieth level's boss, through campaigns", () => {
     // builds or more see her beaten — and that no win is a walk-over: a fight with her runs
     // minutes whatever she throws.
     expect(won.length).toBeGreaterThanOrEqual(6);
-    for (const fight of won) expect(fight.time).toBeGreaterThan(60);
+    for (const fight of won) expect(fight.time, 'seconds').toBeGreaterThan(floorOf(fight));
   }, 180_000);
 });
+
+/**
+ * How soon a fight with her may be won: a minute for a build as the drafter happens on it, and
+ * three quarters of one for a build with the Guidance core. Guidance homes on her since it could
+ * (`guidance.ts`): every charge of every trip is a blow on her, so such a build — a rare upgrade,
+ * three levels — brings her down in about a minute. That is the build's doing, and the floor is
+ * lowered for it alone; every other build is held to the minute.
+ */
+const floorOf = (fight: Fight): number => (fight.homing > 0 ? 45 : 60);

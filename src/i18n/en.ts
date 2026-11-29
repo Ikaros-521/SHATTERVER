@@ -298,7 +298,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       hiyou:
         'Her fan opens into a closing cross, darts hang then dash, and her last stretch winds a three-armed spiral in with steering shots and a curtain all round. Her core wears a shield that only falls for good in her third phase — tear parts off early, and the more that goes, the quieter she gets.',
       solar:
-        'The overloaded furnace that never rests: rings of sparks let go all round from its second phase, deeper in with arcs that curl back into a cross. Its sparks shatter on a wall, and only the one straight beneath it lands — never stand directly below. The furnace body is thick; grind it with steady output.',
+        'The overloaded furnace that never rests: rings of sparks let go all round from its second phase, deeper in with arcs that curl back into a cross. Its sparks rebound once off a wall and break on the next, and the one thrown straight up comes back off the ceiling — never stand directly below for long. The furnace body is thick; grind it with steady output.',
       sovereign:
         'The throne at the bottom is the final exam: curtains with two gaps, a slow three-armed spiral, darts that hang then dash, and a pair that steer towards you, all at once. Every landing is marked — read the marks faster than you react. The throne is armoured in layers; grind it down with steady output.',
       moon: 'Met deep in the endless mode: rows of hung foxfire dash down one after another, and the curtain presses through its gaps. The same school as the tenth level’s maiden at a denser pace — everything that worked there works here, only faster.',
@@ -464,6 +464,8 @@ export const en: UiDict & { content: ContentOverrides } = {
           '<b>The veterans move</b>: Vesper the Stargazer now stands on the fifteenth, and Hiyou closes the campaign on the twentieth — the deeper the sector, the denser the barrage.',
           '<b>New barrage</b>: the lanterns — hung overhead, dashing down one after another; alongside them, swaying volleys and a swaying sheaf of foxfire.',
           '<b>Boss codex</b>: the codex grows a Bosses page — where each of the seven stands, and how their barrages play.',
+          '<b>Guidance finds the boss</b>: the Guidance core and the SEEKER capsule now lock onto a character boss — a charged ball bends first to a part of her still standing (never the core while her shield holds it), and every charge of a trip lands on her.',
+          '<b>Ricochets</b>: boss shots rebound once off any wall — the two sides and the ceiling alike — and break on the second. A ring is eight shots: the one thrown straight up comes back to where it left, and its mirrored pair lands within one paddle’s reach.',
         ],
       },
       {
@@ -659,7 +661,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Guidance',
         flavor: 'They know where they need to go.',
         describe: (lv) =>
-          `Each paddle return loads ${b(String(2 + lv))} guidance charges: a ball locks onto a brick and bends to hit it. Steering force ${b('+' + lv)} grade.`,
+          `Each paddle return loads ${b(String(2 + lv))} guidance charges: a ball locks onto a brick — or onto a character boss, before any brick — and bends to hit it. Steering force ${b('+' + lv)} grade.`,
       },
       split: {
         name: 'Mitosis',

@@ -284,7 +284,7 @@ export interface FlightSpec {
    * straight. It ends well above the paddle, so there is time to step out of its way.
    */
   seek?: number;
-  /** Gone at this age in seconds, wherever it has got to: a shot thrown upwards has no floor to fall to. */
+  /** Gone at this age in seconds, wherever it has got to: a ceiling on how long a shot is about, not a floor's stand-in. */
   ttl?: number;
 }
 
@@ -317,8 +317,8 @@ export interface Bullet extends FlightSpec {
   damage?: number;
   /** 0xRRGGBB: the colour its painter draws it in, where the painter takes one. Absent: the painter's own. */
   tint?: number;
-  /** Comes apart on a side wall instead of bouncing off it: a ring's, which has no business coming back across the field. */
-  brittle?: boolean;
+  /** How many walls it has come off so far (`bulletFlight.ts`). Absent until it meets the first. */
+  rebounds?: number;
 }
 
 /** A temporary gravity well that chews bricks and bends ball trajectories. */

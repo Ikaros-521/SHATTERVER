@@ -12,6 +12,10 @@ import type { Bullet, FlightSpec } from './entities';
  * Nothing here knows who threw the shot or what it looks like. The shot module names the flight
  * (`ShotSpec`), the world steps it (`updateBullets`), the renderer reads it to draw where it is
  * headed, and the bot flies a copy of it forward to see where it lands.
+ *
+ * What the walls do to a shot is here too (`offWalls`), once, for every shot however it flies: the
+ * world keeps a real one inside the arena by it, and the lookahead below flies a copy by the same
+ * rule — so where a ricochet is going is one answer, not two that can drift apart.
  */
 
 /** How far this step moved the bullet beyond its own velocity: what the weaving module adds. */
@@ -166,6 +170,96 @@ export function startFlight(bullet: Bullet, spec: FlightSpec, pace = 1): void {
 /** Whether a bullet has a flight to step at all. The plain bullet has not, and is never touched. */
 export const isLive = (bullet: Bullet): boolean => bullet.age !== undefined;
 
+/** The walls a shot is kept inside of, in world units: the two sides and the ceiling. */
+export interface Walls {
+  left: number;
+  right: number;
+  top: number;
+}
+
+/**
+ * How many walls a shot may come off. The first turns it away like a ball; the next one it meets
+ * breaks it. A ring's petals ricochet once and come down, or shatter on the far wall — never
+ * ping-pong over the arena until the field is full of them.
+ */
+export const MAX_REBOUNDS = 1;
+
+/**
+ * The least share of its pace a shot keeps falling with once a side wall has turned it away. A
+ * shot thrown dead along the wall would otherwise run from side to side for ever; tilted to this,
+ * it is on its way down.
+ */
+const MIN_DESCENT = 0.5;
+
+/** The wall a shot met last step — which, where, and whether it broke on it. Reused: read it before the next call. */
+export const WALL_HIT: {
+  wall: 'none' | 'left' | 'right' | 'top';
+  x: number;
+  y: number;
+  nx: number;
+  ny: number;
+  broken: boolean;
+} = { wall: 'none', x: 0, y: 0, nx: 0, ny: 0, broken: false };
+
+/** One wall met: turned away from, or broken on where it stands once its rebounds are spent. */
+function meet(
+  bullet: Bullet,
+  wall: 'left' | 'right' | 'top',
+  x: number,
+  y: number,
+  nx: number,
+  ny: number,
+): void {
+  WALL_HIT.wall = wall;
+  WALL_HIT.x = x;
+  WALL_HIT.y = y;
+  WALL_HIT.nx = nx;
+  WALL_HIT.ny = ny;
+  bullet.x = x;
+  bullet.y = y;
+  WALL_HIT.broken = (bullet.rebounds ?? 0) >= MAX_REBOUNDS;
+  if (WALL_HIT.broken) return;
+  bullet.rebounds = (bullet.rebounds ?? 0) + 1;
+  if (ny === 0) {
+    bullet.vx = nx * Math.abs(bullet.vx);
+    // A shot leaving a side wall no flatter than the least descent — unless it is on its way up
+    // to the ceiling, which brings it down of its own.
+    const speed = Math.hypot(bullet.vx, bullet.vy);
+    if (bullet.vy >= 0 && bullet.vy < MIN_DESCENT * speed) {
+      bullet.vy = MIN_DESCENT * speed;
+      bullet.vx = nx * Math.sqrt(speed * speed - bullet.vy * bullet.vy);
+    }
+  } else {
+    bullet.vy = ny * Math.abs(bullet.vy);
+  }
+}
+
+/**
+ * Keeps a shot inside the walls once the caller has moved it: off a wall it is turned away like a
+ * ball — the sides and the ceiling alike — and a shot that has already come off `MAX_REBOUNDS`
+ * walls is broken by the next. Says whether it met one at all; which, and whether it broke, is
+ * left in `WALL_HIT`. The world steps a shot by this and so does the lookahead below, so the two
+ * can never disagree about where a ricochet is going.
+ */
+export function offWalls(bullet: Bullet, walls: Walls): boolean {
+  WALL_HIT.wall = 'none';
+  WALL_HIT.broken = false;
+  const r = bullet.r;
+  let met = false;
+  if (bullet.x < walls.left + r) {
+    met = true;
+    meet(bullet, 'left', walls.left + r, bullet.y, 1, 0);
+  } else if (bullet.x > walls.right - r) {
+    met = true;
+    meet(bullet, 'right', walls.right - r, bullet.y, -1, 0);
+  }
+  if (!WALL_HIT.broken && bullet.y < walls.top + r) {
+    met = true;
+    meet(bullet, 'top', bullet.x, walls.top + r, 0, 1);
+  }
+  return met;
+}
+
 /**
  * Advances a shot's flight one step: its age, then every module that is its own. What the modules
  * add beyond the shot's velocity is left in `drift`, for the caller to move it by — the caller
@@ -211,14 +305,14 @@ const drift: FlightDrift = { dx: 0, dy: 0 };
 
 /**
  * Where a live shot crosses the paddle's line, by flying a copy of it forward just as the world
- * would step it — every curl, weave and change of pace included — with the paddle held where it
- * is (a seeking shot is assumed to keep chasing that spot). Null where it never gets there: spent,
- * out of the top, come apart on a wall, or still going when the lookahead gives up.
+ * would step it — every curl, weave and change of pace included, every wall turned off — with the
+ * paddle held where it is (a seeking shot is assumed to keep chasing that spot). Null where it
+ * never gets there: spent, broken on a wall, or still going when the lookahead gives up.
  */
 export function flightLanding(
   bullet: Bullet,
   paddle: { x: number; y: number },
-  walls: { left: number; right: number },
+  walls: Walls,
 ): { t: number; x: number } | null {
   ghost.x = bullet.x;
   ghost.y = bullet.y;
@@ -234,23 +328,16 @@ export function flightLanding(
   ghost.sway = bullet.sway;
   ghost.swayRate = bullet.swayRate;
   ghost.ttl = bullet.ttl;
-  ghost.brittle = bullet.brittle;
+  ghost.rebounds = bullet.rebounds;
   for (let t = 0; t < LOOK_LIMIT; t += LOOK_DT) {
     drift.dx = 0;
     drift.dy = 0;
     stepFlight(ghost, LOOK_DT, paddle, drift);
     ghost.x += ghost.vx * LOOK_DT + drift.dx;
     ghost.y += ghost.vy * LOOK_DT + drift.dy;
-    // A brittle shot is gone where it meets a wall, as the world breaks it.
-    if (ghost.brittle && (ghost.x < walls.left + ghost.r || ghost.x > walls.right - ghost.r)) return null;
-    // Off the side walls it comes back in, as the world turns it.
-    if (ghost.x < walls.left + ghost.r) {
-      ghost.x = walls.left + ghost.r;
-      ghost.vx = Math.abs(ghost.vx);
-    } else if (ghost.x > walls.right - ghost.r) {
-      ghost.x = walls.right - ghost.r;
-      ghost.vx = -Math.abs(ghost.vx);
-    }
+    // Off the walls it comes back in — until one breaks it — as the world turns it.
+    offWalls(ghost, walls);
+    if (WALL_HIT.broken) return null;
     if (isSpent(ghost)) return null;
     if (ghost.vy > 0 && ghost.y >= paddle.y) return { t: t + LOOK_DT, x: ghost.x };
   }

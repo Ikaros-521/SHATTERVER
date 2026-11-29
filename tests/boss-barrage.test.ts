@@ -11,10 +11,12 @@ import { createRun } from '../src/game/run';
 import { HIYOU } from '../src/game/hiyou';
 import { VESPER } from '../src/game/vesper';
 import { World } from '../src/game/world';
+import { coverable, lands, REACH, type Landing } from './landings';
 
 /**
  * The barrage as the game plays it: what a boss has on a level, what it throws turn by turn, what
- * the world does with a shot that flies, and that all of it falls out the same way twice.
+ * the world does with a shot that flies — and with one that ricochets — and that all of it falls
+ * out the same way twice.
  *
  * The patterns on their own are `boss-patterns.test.ts`; how a shot flies on its own is
  * `bullet-flight.test.ts`. Here they meet the world.
@@ -293,6 +295,39 @@ describe('the lattice bosses through the world', () => {
     const thrown = barrage(world, 30);
     expect((thrown.get('mote') ?? 0) + (thrown.get('dart') ?? 0)).toBeGreaterThan(0);
   });
+
+  it('rings eight from wherever its turret stands, and a paddle can meet everything of it that comes down', () => {
+    // 熔阳之心's ring, kept for its second phase, at the tenth where the ladder first gives a
+    // lattice the ring: thrown through the world at eight places in the lattice's sway, from
+    // whichever of its turrets leads that turn. Eight at that rung as at every other — a ninth
+    // would lay its mirrored pair 300 apart.
+    for (let phase = 0; phase < 8; phase++) {
+      const world = stand(10, false);
+      play(world);
+      const boss = world.boss!;
+      expect(boss.def.id).toBe('solar');
+      enduring(world, 0.4);
+      boss.phase = 2;
+      boss.attackAt = 1;
+      boss.shootCd = 0;
+      boss.t = (phase / 8) * ((Math.PI * 2) / boss.def.sway);
+      const fresh = tally(world);
+      let rung: Bullet[] = [];
+      for (let t = 0; t < 1 && rung.length === 0; t += DT) {
+        world.update(DT);
+        // A shot laid all round is the one on a clock.
+        rung = fresh().filter((bullet) => bullet.ttl !== undefined);
+      }
+      const where = `sway ${phase}`;
+      expect(rung.length, where).toBe(8);
+      // The arc under it and the one back off the ceiling; the pair too unless the turret stands
+      // beside a wall, in which case one of them breaks on the far wall.
+      const landings = rung.map(lands).filter((landing): landing is Landing => landing !== null);
+      expect(landings.length, `${where}: what comes down`).toBeGreaterThanOrEqual(3);
+      expect(landings.length, `${where}: what comes down`).toBeLessThanOrEqual(4);
+      expect(coverable(landings), where).toBeNull();
+    }
+  });
 });
 
 describe("a character's barrage through the world", () => {
@@ -308,6 +343,8 @@ describe("a character's barrage through the world", () => {
     const told: number[] = [];
     world.events.on('charge', (event) => told.push(event.seconds));
     const fresh = tally(world);
+    // A shot laid all round is the one on a clock: it may yet come back off the ceiling.
+    const laid = (bullet: Bullet): boolean => bullet.ttl !== undefined;
     world.update(DT);
     expect(told).toEqual([0.45]);
     const gathering = world.charges();
@@ -317,12 +354,66 @@ describe("a character's barrage through the world", () => {
     expect(gathering[0]!.left).toBeGreaterThan(0.4);
     expect(gathering[0]!.color).toBe(VESPER.color);
     // Nothing of it has left her yet.
-    expect(fresh().filter((bullet) => bullet.brittle)).toHaveLength(0);
+    expect(fresh().filter(laid)).toHaveLength(0);
     step(world, 0.46);
-    const rung = fresh().filter((bullet) => bullet.brittle);
-    expect(rung.length).toBeGreaterThanOrEqual(8);
+    const rung = fresh().filter(laid);
+    expect(rung).toHaveLength(8);
     expect(world.charges()).toHaveLength(0);
     for (const shot of rung) expect(shot.visual).toBe('star');
+  });
+
+  it('rings her ring from wherever she stands, and a paddle can meet everything of it that comes down', () => {
+    // Both of hers that the campaign throws — 薇斯珀's at the fifteenth, 绯樱's at the twentieth —
+    // each through her own world, at eight places in her sway. The arc under her, the pair off the
+    // two side walls together, and the one back off the ceiling: reached one after another, never
+    // two at once out of reach. The rest breaks on its second wall.
+    for (const [level, def] of [
+      [15, VESPER],
+      [20, HIYOU],
+    ] as const) {
+      const at = def.attacks.findIndex((attack) => attack.kind === 'ring');
+      for (let phase = 0; phase < 8; phase++) {
+        const world = stand(level, true, false);
+        play(world);
+        const her = world.character!;
+        her.state.phase = 3;
+        her.attackAt = at;
+        her.attackCd = 0;
+        her.swayT = (phase / 8) * ((Math.PI * 2) / her.def.swayRate);
+        const fresh = tally(world);
+        // The gathering first (0.45 seconds), then the ring: one step past it, and nothing else has
+        // left her in between.
+        step(world, 0.46);
+        const rung = fresh().filter((bullet) => bullet.ttl !== undefined);
+        expect(rung.length, `${def.id}, sway ${phase}`).toBe(8);
+        // Her column: where the one thrown straight down is, and stays.
+        // By how each was thrown: the two straight up and down, the two out and down at 45°, and
+        // the four that break on their second wall — the two along the side walls and the two
+        // thrown up and out.
+        const vertical = rung.filter((bullet) => Math.abs(bullet.vx) < 1e-6);
+        const outward = rung.filter(
+          (bullet) =>
+            bullet.vx !== 0 && Math.abs(Math.abs(bullet.vx) - Math.abs(bullet.vy)) < 1e-9 && bullet.vy > 0,
+        );
+        expect(vertical).toHaveLength(2);
+        expect(outward).toHaveLength(2);
+        const column = vertical.find((bullet) => bullet.vy > 0)!.x;
+        const down = (shots: Bullet[]): Landing[] =>
+          shots.map(lands).filter((landing): landing is Landing => landing !== null);
+        // The arc under her, and the one back off the ceiling, land on her column...
+        const straight = down(vertical);
+        expect(straight.length, `${def.id}, sway ${phase}: what comes down`).toBe(2);
+        for (const landing of straight) expect(landing.x).toBeCloseTo(column, 0);
+        expect(straight[0]!.t).not.toBeCloseTo(straight[1]!.t, 2);
+        // ...and the pair off the two side walls lands together, inside one paddle's reach.
+        const pair = down(outward);
+        expect(pair.length, `${def.id}, sway ${phase}: the pair`).toBe(2);
+        expect(pair[0]!.t).toBeCloseTo(pair[1]!.t, 4);
+        expect(Math.abs(pair[0]!.x - pair[1]!.x)).toBeLessThan(2 * REACH);
+        // All of it, one after another.
+        expect(coverable([...straight, ...pair]), `${def.id}, sway ${phase}`).toBeNull();
+      }
+    }
   });
 
   it('waits out an attack thrown in waves: her next is due no sooner than a breath after its last shot leaves', () => {
@@ -411,13 +502,39 @@ describe('a shot that flies, through the world', () => {
     expect(shot.y).toBeCloseTo(300, 6);
   });
 
-  it('is gone once it has left the top of the field, where nothing comes back down from', () => {
+  it('comes back off the ceiling — a shot thrown upwards is on its way to the paddle line again', () => {
     const world = court();
+    const bounces: number[] = [];
+    world.events.on('bounce', (event) => bounces.push(event.ny));
     const shot = inject(world, { y: 300, vy: -300 });
     step(world, 1.1);
+    // Up 286 to the ceiling — met on its 58th frame of the 66, five a frame — and eight frames
+    // back down: 40 under it, and falling.
     expect(shot.dead).toBe(false);
-    step(world, 0.1);
+    expect(shot.y).toBeCloseTo(14 + 8 * 5, 6);
+    expect(shot.vy).toBe(300);
+    expect(shot.rebounds).toBe(1);
+    // The wall said so, the way the side walls do.
+    expect(bounces).toEqual([1]);
+    // And it goes on to the paddle, which is standing in its column.
+    let blocked = 0;
+    world.events.on('bulletPop', (event) => {
+      if (event.blocked) blocked++;
+    });
+    step(world, 3);
     expect(shot.dead).toBe(true);
+    expect(blocked).toBe(1);
+  });
+
+  it('leaves no shot running along a side wall: turned off it, a flat one is on its way down', () => {
+    const world = court();
+    const shot = inject(world, { x: WALL + 8 + 4, y: 300, vx: -400, vy: 0 });
+    step(world, DT);
+    expect(shot.dead).toBe(false);
+    expect(shot.vx).toBeGreaterThan(0);
+    // Its pace kept, and half of it downwards now.
+    expect(Math.hypot(shot.vx, shot.vy)).toBeCloseTo(400, 6);
+    expect(shot.vy).toBeCloseTo(200, 6);
   });
 
   it('comes apart where it is when its time is up', () => {
@@ -432,17 +549,25 @@ describe('a shot that flies, through the world', () => {
     expect(pops).toEqual([false]);
   });
 
-  it('comes apart on a side wall where it is brittle, and bounces off it where it is not', () => {
+  it('bounces off the first wall it meets, and breaks on the next — a pop where it stands, and no third chance', () => {
     const world = court();
     const pops: boolean[] = [];
     world.events.on('bulletPop', (event) => pops.push(event.blocked));
     const tough = inject(world, { x: WALL + 8 + 4, y: 300, vx: -400, vy: 60 });
-    const frail = inject(world, { x: WALL + 8 + 4, y: 500, vx: -400, vy: 60, brittle: true });
+    const spent = inject(world, { x: WALL + 8 + 4, y: 500, vx: -400, vy: 60, rebounds: 1 });
     step(world, DT);
     expect(tough.dead).toBe(false);
     expect(tough.vx).toBeGreaterThan(0);
-    expect(frail.dead).toBe(true);
+    expect(tough.rebounds).toBe(1);
+    expect(spent.dead).toBe(true);
     expect(pops).toEqual([false]);
+    // The one that bounced is now spent too: the next wall it meets is the end of it. Thrown
+    // steeply across, it reaches the other side long before the floor.
+    const across = inject(world, { x: 100, y: 150, vx: 400, vy: 60, rebounds: 1 });
+    for (let t = 0; t < 2 && !across.dead; t += DT) world.update(DT);
+    expect(across.dead).toBe(true);
+    expect(across.x).toBeLessThanOrEqual(714 - 8 + 1e-9);
+    expect(pops).toEqual([false, false]);
   });
 
   it('never outstays its welcome, however tight the circle it was thrown into', () => {

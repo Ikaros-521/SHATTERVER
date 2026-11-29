@@ -10,6 +10,7 @@ import {
   pickTarget,
   routeTo,
   turnToward,
+  type BossAim,
   type Route,
 } from '../src/game/guidance';
 import { buildLevel } from '../src/game/levels/generator';
@@ -277,6 +278,110 @@ describe('guidance: when a ball turns', () => {
   });
 });
 
+describe('guidance: the boss first', () => {
+  /** A disc of hers, as the world hands it over: by its sweep key, which is negative. */
+  const disc = (key: number, x: number, y: number): BossAim => ({ key, x, y });
+  const armed = (x = 360, y = 700): Ball => {
+    const ball = ballAt(x, y, UP);
+    ball.guided = 3;
+    return ball;
+  };
+
+  it('locks a disc of hers before any brick, however near the brick is', () => {
+    const brick = brickAt(360, 400);
+    const hers = disc(-3, 560, 220);
+    const ball = armed();
+    guide(ball, [brick], 4.8, DT, [hers]);
+    expect(ball.lock).toBe(-3);
+    // Bending to the right, towards her, and not straight on at the brick dead ahead.
+    expect(headingOf(ball)).toBeGreaterThan(UP);
+    expect(headingOf(ball)).toBeLessThanOrEqual(UP + 4.8 * DT + 1e-12);
+  });
+
+  it('takes the disc it can reach soonest, and keeps it while she sways', () => {
+    const ahead = disc(-1, 360, 250);
+    const aside = disc(-2, 90, 720);
+    const ball = armed();
+    guide(ball, [], 4.8, DT, [aside, ahead]);
+    expect(ball.lock).toBe(-1);
+    // Dead ahead: no turn at all.
+    expect(headingOf(ball)).toBe(UP);
+
+    // She sways to the right: the same disc, somewhere else, and the ball follows it there.
+    ball.lock = -1;
+    guide(ball, [], 4.8, DT, [disc(-2, 90, 720), disc(-1, 392, 248)]);
+    expect(ball.lock).toBe(-1);
+    expect(headingOf(ball)).toBeGreaterThan(UP);
+
+    // A disc nearer than the one locked does not tempt it away, any more than a brick would.
+    ball.lock = -1;
+    guide(ball, [], 4.8, DT, [disc(-1, 392, 248), disc(-2, 355, 640)]);
+    expect(ball.lock).toBe(-1);
+  });
+
+  it('lets go of a disc once it is gone — torn off, or left out of the picture showing', () => {
+    const brick = brickAt(360, 400);
+    const ball = armed();
+    guide(ball, [brick], 4.8, DT, [disc(-5, 360, 250), disc(-9, 400, 120)]);
+    expect(ball.lock).toBe(-5);
+    // Dead ahead, it costs no turning at all.
+    expect(headingOf(ball)).toBe(UP);
+    // Gone from what the world hands over: the other disc of hers is taken, not the brick.
+    guide(ball, [brick], 4.8, DT, [disc(-9, 400, 120)]);
+    expect(ball.lock).toBe(-9);
+    // And with nothing left of her to aim at, the brick.
+    guide(ball, [brick], 4.8, DT, []);
+    expect(ball.lock).toBe(brick.id);
+  });
+
+  it('leaves the lattice to the bricks’ own ranking — its parts are bricks — and puts a disc of hers before both', () => {
+    // A part of the lattice off the course and a plain brick dead ahead: the sooner route wins, as
+    // it always did. What the lattice summons sinks towards the danger line, and a ball that
+    // passed it over for the lattice would let it through.
+    const plain = brickAt(360, 400);
+    const part = brickAt(420, 300);
+    part.boss = true;
+    const ball = armed();
+    guide(ball, [plain, part], 4.8, DT);
+    expect(ball.lock).toBe(plain.id);
+    expect(headingOf(ball)).toBe(UP);
+
+    // With a character on the field, her disc outranks them both.
+    guide(ball, [plain, part], 4.8, DT, [disc(-3, 560, 220)]);
+    expect(ball.lock).toBe(-3);
+    // And a brick a ball was on gives way to her the moment she has a disc to aim at.
+    const late = armed();
+    guide(late, [plain], 4.8, DT);
+    expect(late.lock).toBe(plain.id);
+    guide(late, [plain], 4.8, DT, [disc(-3, 560, 220)]);
+    expect(late.lock).toBe(-3);
+  });
+
+  it('ignores the boss once its charges are gone: the drift is towards the bricks, and nothing else', () => {
+    const brick = brickAt(360, 400);
+    const hers = disc(-3, 560, 220);
+    const spent = armed();
+    spent.guided = 0;
+    spent.lock = -3;
+    guide(spent, [brick], 4.8, DT, [hers]);
+    expect(headingOf(spent)).toBe(UP);
+
+    // Dry for long enough, it drifts towards the brick — never towards her.
+    spent.dryT = BALL_ANTI_STALL + 1;
+    guide(spent, [brick], 4.8, DT, [hers]);
+    expect(spent.lock).toBe(brick.id);
+    expect(headingOf(spent)).toBe(UP);
+    // A disc beside the course, with a brick straight ahead: the drift bends for the brick.
+    const near = brickAt(360, 400);
+    const aside = armed(340, 700);
+    aside.guided = 0;
+    aside.dryT = BALL_ANTI_STALL + 1;
+    guide(aside, [near], 4.8, DT, [disc(-3, 560, 220)]);
+    expect(aside.lock).toBe(near.id);
+    expect(headingOf(aside)).toBeGreaterThan(UP);
+  });
+});
+
 // ───────────────────────── in play ─────────────────────────
 
 interface WorldOptions {
@@ -517,5 +622,107 @@ describe('guidance: in play', () => {
     expect(turnsWhileArmed).toBeGreaterThan(0);
     expect(trips).toBeGreaterThan(20);
     expect(onTarget / trips).toBeGreaterThan(0.9);
+  });
+});
+
+// ───────────────────────── against the boss, in play ─────────────────────────
+
+/** A character boss's level stood on — 灼华 on the tenth, 薇斯珀 the fifteenth, 绯樱 the twentieth — with the build's hand raised to show her. */
+function makeFight(level: number, upgrades: Record<string, number>, seed = 1): World {
+  const run = createRun('campaign', seed);
+  Object.assign(run.upgrades, upgrades);
+  run.stats = { ...computeStats(run.upgrades, 0), ballCount: 1 };
+  const rng = new RNG(seed * 31 + level);
+  return new World(run, buildLevel(level, rng), rng.fork(), { bot: true, character: true });
+}
+
+describe('guidance: against the boss, in play', () => {
+  it('locks onto her from the launch, and spends its charges on blows to her — she is all there is to aim at', () => {
+    for (const level of [10, 15, 20]) {
+      const world = makeFight(level, { homing: 3 });
+      expect(world.character, `level ${level}: she stands here`).not.toBeNull();
+      expect(world.bricks, `level ${level}: an empty lattice where she stands`).toHaveLength(0);
+      startPlaying(world);
+      const ball = world.balls[0]!;
+      let hits = 0;
+      let onHer = 0;
+      let armedFrames = 0;
+      let lockless = 0;
+      // A blow that lands clears its frame's lock, and the next is taken as the next frame opens:
+      // that frame is not asked. Nor is a ball that was not already in flight as the frame opened —
+      // one just launched, returned or reborn has not been steered yet.
+      let spent = 0;
+      world.events.on('hit', (event) => {
+        if (event.source !== 'ball') return;
+        hits++;
+        // A blow to her carries no brick (`World.onCharacterPartHit`).
+        if (event.brick === null) onHer++;
+        spent++;
+      });
+      // ...and so does a paddle that returns it.
+      world.events.on('paddle', () => spent++);
+      // Twenty seconds: some of them pour bricks into the field from halfway through, so the lock
+      // is watched on every armed frame rather than only at the hits.
+      for (let t = 0; t < 20 && world.state === 'playing'; t += DT) {
+        dropCapsules(world);
+        spent = 0;
+        const flying = ball.alive && !ball.docked;
+        world.update(DT);
+        if (!flying || !(ball.guided > 0)) continue;
+        armedFrames++;
+        if (spent > 0) continue;
+        if (world.characterDiscs().some((disc) => disc.key === ball.lock)) continue;
+        lockless++;
+      }
+      expect(hits, `level ${level}: it found something to hit`).toBeGreaterThan(10);
+      expect(onHer, `level ${level}: blows that landed on her`).toBeGreaterThan(10);
+      expect(armedFrames, `level ${level}: armed frames`).toBeGreaterThan(120);
+      expect(lockless, `level ${level}: armed frames with nothing of her locked`).toBe(0);
+    }
+  });
+
+  it('never locks the core while her shield holds it: a blow there is turned away, and spends a charge on nothing', () => {
+    const world = makeFight(20, { homing: 3 });
+    const her = world.character!;
+    expect(her.def.core).not.toBeNull();
+    expect(her.state.shielded).toBe(true);
+    startPlaying(world);
+    const ball = world.balls[0]!;
+    let locked = 0;
+    let shielded = 0;
+    for (let t = 0; t < 40 && world.state === 'playing'; t += DT) {
+      dropCapsules(world);
+      world.update(DT);
+      if (ball.lock >= 0) continue;
+      const disc = world.characterDiscs().find((each) => each.key === ball.lock);
+      expect(disc, `frame ${Math.round(t / DT)}: locked onto a disc that is drawn`).toBeDefined();
+      locked++;
+      if (!her.state.shielded) continue;
+      shielded++;
+      expect(disc!.id, 'the shielded core').not.toBe(her.def.core);
+    }
+    expect(locked).toBeGreaterThan(120);
+    expect(shielded, 'the fight was watched while her shield stood').toBeGreaterThan(60);
+  });
+
+  it('is as it ever was on the lattice: its parts are bricks among the rest, and what it summons is still seen to', () => {
+    const world = makeWorld({ homing: 3 }, { level: 5, balls: 1 });
+    startPlaying(world);
+    const ball = world.balls[0]!;
+    let onParts = 0;
+    let onSummons = 0;
+    for (let t = 0; t < 90 && world.state === 'playing'; t += DT) {
+      dropCapsules(world);
+      // A ball already in flight as the frame opened: its lock is where it is being steered.
+      const flying = ball.alive && !ball.docked;
+      world.update(DT);
+      if (!flying || !(ball.guided > 0) || ball.lock <= 0) continue;
+      const brick = world.bricks.find((each) => each.id === ball.lock);
+      if (!brick) continue;
+      if (brick.boss) onParts++;
+      else onSummons++;
+    }
+    expect(onParts, 'armed frames locked onto a part of it').toBeGreaterThan(120);
+    expect(onSummons, 'armed frames locked onto a brick it summoned').toBeGreaterThan(0);
   });
 });

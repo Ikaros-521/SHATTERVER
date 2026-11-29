@@ -15,7 +15,27 @@ import type { Ball, Brick } from './entities';
  * across the field without end. So a ball locks onto the brick it can reach soonest (a rebound off a
  * wall counts as a way there), keeps that brick until it arrives, and only takes a new one when the
  * old one is gone or can no longer be lined up on.
+ *
+ * The boss comes before any brick — a character boss, that is. While a charged ball has a disc of
+ * hers to aim at (`BossAim`) it aims there, and takes a brick only where she has nothing a ball may
+ * strike. She is one crowd, so her discs are ranked by the route alone. The lattice's parts are
+ * bricks, and stay ranked with the rest of the field as they always were: what it summons sinks
+ * towards the danger line, and a ball that passed those over for the lattice would let them through.
  */
+
+/** Somewhere a ball may be steered towards: the middle of a brick or of a disc. */
+interface Spot {
+  x: number;
+  y: number;
+}
+
+/**
+ * A disc of a character boss as the guidance sees it: where its middle is, and the key the ball
+ * sweep knows it by (`character.ts`) — negative, and so never a brick's id, which is what a ball
+ * locks onto it with. The world hands over the discs a ball may strike (`World.guideAims`).
+ */ export interface BossAim extends Spot {
+  key: number;
+}
 
 /** Turn rate (rad/s) of the anti-stall drift: a ball that has touched no brick for a while bends towards one. */
 export const ANTI_STALL_TURN = 1.6;
@@ -121,7 +141,7 @@ type Wall = 'left' | 'right' | 'top';
  * The wall can arrive before the heading has lined up with the image; the rest is then measured from
  * the rebound, where the ball is heading for the brick the mirrored way round.
  */
-function rebound(ball: Ball, turn: number, brick: Brick, wall: Wall, ix: number, iy: number): number {
+function rebound(ball: Ball, turn: number, spot: Spot, wall: Wall, ix: number, iy: number): number {
   const radius = ball.speed / turn;
   const heading = Math.atan2(ball.vy, ball.vx);
   const toImage = turnThenStraight(ball.x, ball.y, heading, ball.speed, turn, ix, iy);
@@ -167,11 +187,11 @@ function rebound(ball: Ball, turn: number, brick: Brick, wall: Wall, ix: number,
     wall === 'top' ? -turned : Math.PI - turned,
     ball.speed,
     turn,
-    brick.x,
-    brick.y,
+    spot.x,
+    spot.y,
   );
   return (
-    radius * impact + (Number.isFinite(rest) ? rest : radius * TAU + Math.hypot(brick.x - px, brick.y - py))
+    radius * impact + (Number.isFinite(rest) ? rest : radius * TAU + Math.hypot(spot.x - px, spot.y - py))
   );
 }
 
@@ -190,38 +210,38 @@ export interface Route {
 const WALLS: readonly Wall[] = ['left', 'right', 'top'];
 
 /**
- * The best way for this ball to reach `brick` from where it is now, written to `out`: head-on when
- * it can line up, otherwise off a wall.
+ * The best way for this ball to reach the middle of `spot` from where it is now, written to `out`:
+ * head-on when it can line up, otherwise off a wall.
  */
-export function routeTo(ball: Ball, turn: number, brick: Brick, out: Route): void {
+export function routeTo(ball: Ball, turn: number, spot: Spot, out: Route): void {
   const edge = WALL + ball.radius;
   const right = ARENA_W - edge;
   const heading = Math.atan2(ball.vy, ball.vx);
-  const headOn = turnThenStraight(ball.x, ball.y, heading, ball.speed, turn, brick.x, brick.y);
+  const headOn = turnThenStraight(ball.x, ball.y, heading, ball.speed, turn, spot.x, spot.y);
 
-  out.x = brick.x;
-  out.y = brick.y;
+  out.x = spot.x;
+  out.y = spot.y;
   out.bank = false;
   out.reachable = Number.isFinite(headOn);
   // A loop around is worth no more than one full circle before the distance still to cover.
   out.path = out.reachable
     ? headOn
-    : (ball.speed / turn) * TAU + Math.hypot(brick.x - ball.x, brick.y - ball.y);
+    : (ball.speed / turn) * TAU + Math.hypot(spot.x - ball.x, spot.y - ball.y);
 
   for (const wall of WALLS) {
-    let ix = brick.x;
-    let iy = brick.y;
+    let ix = spot.x;
+    let iy = spot.y;
     if (wall === 'top') {
-      if (brick.y <= edge) continue;
-      iy = 2 * edge - brick.y;
+      if (spot.y <= edge) continue;
+      iy = 2 * edge - spot.y;
     } else if (wall === 'left') {
-      if (brick.x <= edge) continue;
-      ix = 2 * edge - brick.x;
+      if (spot.x <= edge) continue;
+      ix = 2 * edge - spot.x;
     } else {
-      if (brick.x >= right) continue;
-      ix = 2 * right - brick.x;
+      if (spot.x >= right) continue;
+      ix = 2 * right - spot.x;
     }
-    const path = rebound(ball, turn, brick, wall, ix, iy);
+    const path = rebound(ball, turn, spot, wall, ix, iy);
     if (path < out.path) {
       out.path = path;
       out.x = ix;
@@ -307,13 +327,42 @@ export function pickTarget(ball: Ball, bricks: readonly Brick[], turn: number, o
   return target;
 }
 
-/** The brick a ball is still steering towards, or null once it is gone, cloaked or was never locked. */
-function lockOf(ball: Ball, bricks: readonly Brick[]): Brick | null {
-  if (ball.lock === 0) return null;
+/** What a ball is still steering towards — a brick, or a disc of hers — or null once it is gone, hidden or was never locked. */
+function lockOf(ball: Ball, bricks: readonly Brick[], aims: readonly BossAim[]): Brick | BossAim | null {
+  const lock = ball.lock;
+  if (lock === 0) return null;
+  // A disc, by its key: negative, and so never one of the brick ids below.
+  if (lock < 0) return aims.find((aim) => aim.key === lock) ?? null;
   for (const brick of bricks) {
-    if (brick.id === ball.lock) return brick.dead || brick.cloaked ? null : brick;
+    if (brick.id === lock) return brick.dead || brick.cloaked ? null : brick;
   }
   return null;
+}
+
+/** The middle of the disc last chosen, for the route it is handed over with. */
+const WON: Spot = { x: 0, y: 0 };
+
+/**
+ * Of her discs, the one this ball can reach soonest, and the route to it, written to `out`.
+ * Returns the disc's key — what a ball locks onto it with — and zero where there is none. She is
+ * one crowd, so her discs are ranked by the route alone: no lonely-disc charge.
+ */
+function pickDisc(ball: Ball, aims: readonly BossAim[], turn: number, out: Route): number {
+  let best = Infinity;
+  let key = 0;
+  // No route is shorter than the distance it covers, so a disc farther off than the best route so
+  // far is skipped without a closer look.
+  for (const aim of aims) {
+    if ((aim.x - ball.x) ** 2 + (aim.y - ball.y) ** 2 >= best * best) continue;
+    routeTo(ball, turn, aim, out);
+    if (out.path >= best) continue;
+    best = out.path;
+    key = aim.key;
+    WON.x = aim.x;
+    WON.y = aim.y;
+  }
+  if (key !== 0) routeTo(ball, turn, WON, out);
+  return key;
 }
 
 /** True while guidance steers `ball`: charges loaded, and a turn rate to spend them with. */
@@ -321,19 +370,49 @@ export function isGuided(ball: Ball, homing: number): boolean {
   return ball.guided > 0 && homing > 0;
 }
 
+/** No boss to aim at, for a field that holds none — shared, and never written to. */
+export const NO_AIMS: readonly BossAim[] = [];
+
 /**
  * Steers `ball` for one frame, or leaves it alone when it has no reason to turn.
  *
- * With charges left the ball turns at the build's `homing` rate towards the brick it has locked
- * onto. Without them — charges spent, or no Guidance in the build — a ball that has touched no
- * brick for BALL_ANTI_STALL seconds drifts towards one at ANTI_STALL_TURN instead.
+ * With charges left, and a character boss on the field with something on her to strike (`aims`),
+ * the ball turns at the build's `homing` rate towards the disc of hers it can reach soonest, and
+ * no brick while there is one: the boss before the field. With charges and no such boss — or once
+ * she has nothing left to aim at — it turns towards the brick it has locked onto. Without charges
+ * — spent, or no Guidance in the build — a ball that has touched no brick for BALL_ANTI_STALL
+ * seconds drifts towards one at ANTI_STALL_TURN instead; the drift is a nudge towards the field,
+ * and knows nothing of the boss.
  */
-export function guide(ball: Ball, bricks: readonly Brick[], homing: number, dt: number): void {
+export function guide(
+  ball: Ball,
+  bricks: readonly Brick[],
+  homing: number,
+  dt: number,
+  aims: readonly BossAim[] = NO_AIMS,
+): void {
   const armed = isGuided(ball, homing);
   if (!armed && ball.dryT <= BALL_ANTI_STALL) return;
   const turn = armed ? homing : ANTI_STALL_TURN;
 
-  const locked = lockOf(ball, bricks);
+  if (armed && aims.length > 0) {
+    // The disc it had, for as long as it can still be lined up on...
+    const locked = ball.lock < 0 ? lockOf(ball, bricks, aims) : null;
+    if (locked) {
+      routeTo(ball, turn, locked, ROUTE);
+      if (ROUTE.reachable) {
+        turnToward(ball, ROUTE.x, ROUTE.y, turn * dt);
+        return;
+      }
+      // Flown past or knocked off course: the lock can no longer be lined up on, so a new one is taken.
+    }
+    // ...and failing that the soonest of hers — never a brick, so long as there is one of hers.
+    ball.lock = pickDisc(ball, aims, turn, ROUTE);
+    turnToward(ball, ROUTE.x, ROUTE.y, turn * dt);
+    return;
+  }
+
+  const locked = lockOf(ball, bricks, NO_AIMS);
   if (locked) {
     routeTo(ball, turn, locked, ROUTE);
     if (ROUTE.reachable) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSpent, stepFlight, type FlightDrift } from '../src/game/bulletFlight';
+import { MAX_REBOUNDS, stepFlight, type FlightDrift } from '../src/game/bulletFlight';
 import { fireAttack, PATTERNS, PATTERN_LEVELS, type ShotContext } from '../src/game/bossShots';
 import type { BossDisc } from '../src/game/character';
 import { HIYOU } from '../src/game/hiyou';
@@ -8,22 +8,22 @@ import { FOX } from '../src/game/fox';
 import { BOSSES } from '../src/game/levels/definitions';
 import type { Bullet } from '../src/game/entities';
 import { SHOT_PAINTERS } from '../src/render/scene';
+import { coverable, lands, landsAt, REACH, type Landing } from './landings';
 
 /**
  * The patterns the ladder brings beyond the aimed three — the fan, the arc, the ring, the sweep,
  * the spiral, the stream — thrown against a recording field and then flown out by the world's own
  * stepping, to land where they land.
  *
- * One property runs through all of them: a pattern is fair here iff a paddle standing where the
- * attack was aimed blocks every shot that comes down. That is what "within its reach" asserts,
- * shot by shot, for everything that is meant to be met — and for the ring, whose business is
- * elsewhere, that what does come down is only the arc under her.
+ * One property runs through all of them: a pattern is fair here iff a paddle can meet every shot
+ * that comes down. For what is aimed, that is a paddle standing where the attack was aimed; for
+ * what is laid all round — the ring and the spiral, whose shots ricochet off the walls — it is
+ * that every landing is reached from the one before it, and no two land at once out of one
+ * paddle's reach (`coverable`, `landings.ts`).
  */
 
 const DT = 1 / 60;
 const PADDLE_Y = 890;
-/** How far a shot's centre may be from the paddle's and still be blocked: half the paddle, the shot, and the block box's own grace. */
-const REACH = 62 + 8 + 8;
 
 /** One wave an attack has queued: when it is due, and what it was told of before it. */
 interface Due {
@@ -92,34 +92,7 @@ function thrown(attack: Parameters<typeof fireAttack>[2], record = field(), stan
   return record.spawned;
 }
 
-/**
- * Where a thrown shot crosses the paddle's line, by flying it exactly as the world steps it —
- * walls included — or null where it never gets there. The paddle is held where it was.
- */
-function landsAt(thrown: Bullet): number | null {
-  const shot = { ...thrown };
-  const drift: FlightDrift = { dx: 0, dy: 0 };
-  for (let i = 0; i < 1500; i++) {
-    drift.dx = 0;
-    drift.dy = 0;
-    stepFlight(shot, DT, { x: 360, y: PADDLE_Y }, drift);
-    shot.x += shot.vx * DT + drift.dx;
-    shot.y += shot.vy * DT + drift.dy;
-    if (shot.brittle && (shot.x < 6 + shot.r || shot.x > 714 - shot.r)) return null;
-    if (shot.x < 6 + shot.r) {
-      shot.x = 6 + shot.r;
-      shot.vx = Math.abs(shot.vx);
-    } else if (shot.x > 714 - shot.r) {
-      shot.x = 714 - shot.r;
-      shot.vx = -Math.abs(shot.vx);
-    }
-    if (isSpent(shot) || shot.y < -shot.r - 24) return null;
-    if (shot.vy > 0 && shot.y >= PADDLE_Y) return shot.x;
-  }
-  return null;
-}
-
-/** How far a shot stands off the straight line from where it was thrown to where it lands: how much it bows. */
+/** How far a shot swings off the straight line from where it was thrown to where it lands: how much it bows. */
 function bowsBy(thrown: Bullet): number {
   const shot = { ...thrown };
   const drift: FlightDrift = { dx: 0, dy: 0 };
@@ -196,32 +169,92 @@ describe('what the ladder brings', () => {
     expect(Math.hypot(slow[0]!.vx, slow[0]!.vy)).toBeCloseTo(Math.hypot(quick[0]!.vx, quick[0]!.vy) * 0.5, 6);
   });
 
-  it('a ring: its shots laid evenly all round, each on a clock and brittle against a wall', () => {
+  it('a ring: its shots laid evenly all round, each on a clock, and every one that comes down is met by standing under her', () => {
+    expect(MAX_REBOUNDS).toBe(1);
     const out = thrown({ kind: 'ring', from: ['head'], shots: 8, shot: { radius: 8, visual: 'star' } });
     expect(out).toHaveLength(8);
     const angles = out.map(heading).sort((a, b) => a - b);
     for (let i = 1; i < angles.length; i++) expect(angles[i]! - angles[i - 1]!).toBeCloseTo(Math.PI / 4, 6);
     expect(angles[0]! + Math.PI * 2 - angles[angles.length - 1]!).toBeCloseTo(Math.PI / 4, 6);
+    // The muzzle: just under her head, 24 across, at the top of the field.
+    const muzzle = 130 + 24 * 0.4;
     for (const shot of out) {
       expect(shot.visual).toBe('star');
-      expect(shot.brittle).toBe(true);
-      expect(shot.ttl).toBeCloseTo(3.9, 6);
+      expect('rebounds' in shot, 'not off a wall yet').toBe(false);
       expect(shot.age).toBe(0);
+      // On a clock: out past the time the one thrown straight up takes to come back off the
+      // ceiling and down, so it is never cut out of the air on its way.
+      const pace = Math.hypot(shot.vx, shot.vy);
+      expect(shot.ttl).toBeGreaterThan((2 * (muzzle - 6 - 8) + (PADDLE_Y - 6 - 8)) / pace);
     }
-    // Of it, only what is under her comes down — of eight, the one thrown straight down, straight
-    // under her, wherever the paddle is. The rest is gone before the floor — up out of the field,
-    // or come apart on a wall — and costs nothing. Which is why the gathering of light that tells
-    // of a ring is the time to be anywhere but under her, or braced to block.
-    const down = out.filter((shot) => landsAt(shot) !== null).length;
-    expect(down).toBe(1);
+    // What comes down, comes down on her column — so the paddle standing under her meets all of
+    // it. First the arc under her, the one thrown straight down; then the one thrown straight up,
+    // back off the ceiling to where it left; and the pair laid at 45°, each off its side wall and
+    // inside one paddle's reach of the other. The other four break on their second wall: the pair
+    // thrown along the walls, and the pair thrown up and out.
+    const down = out
+      .map((shot, at) => ({ at, landing: lands(shot) }))
+      .filter((each): each is { at: number; landing: Landing } => each.landing !== null);
+    expect(down.map((each) => each.at)).toEqual([0, 1, 4, 7]);
+    for (const { at, landing } of down) {
+      expect(Math.abs(landing.x - 360), `shot ${at}`).toBeLessThan(REACH);
+      expect(landing.t, `shot ${at}: on its clock`).toBeLessThan(out[at]!.ttl!);
+    }
+    const straightUp = down.find((each) => Math.abs(heading(out[each.at]!) + Math.PI / 2) < 1e-9)!;
+    expect(straightUp.landing.x).toBeCloseTo(360, 0);
     const steepest = out.find((shot) => Math.abs(heading(shot) - Math.PI / 2) < 1e-9)!;
     expect(landsAt(steepest)).toBeCloseTo(360, 0);
+    // The 45° pair comes off the two side walls together, a paddle's stride apart.
+    const pair = down.filter((each) => each.at === 1 || each.at === 7);
+    expect(pair[0]!.landing.t).toBeCloseTo(pair[1]!.landing.t, 5);
+    expect(Math.abs(pair[0]!.landing.x - pair[1]!.landing.x)).toBeLessThan(2 * REACH - 8);
+    expect(coverable(down.map((each) => each.landing))).toBeNull();
     // Not aimed: thrown the same with the paddle off under the other wall.
     const offside = thrown({ kind: 'ring', from: ['head'], shots: 8 }, field(600));
     expect(offside.map(heading)).toEqual(out.map(heading));
     expect(landsAt(offside[0]!)).toBeCloseTo(360, 0);
-    // A deeper boss level rings more of them: one more every boss level, to sixteen at most.
-    expect(thrown({ kind: 'ring', from: ['head'] }, field(360, 4))).toHaveLength(11);
+    // Eight at every rung — the one pattern that does not grow with the rank. A ninth shot is laid
+    // at 40°, and its pair comes down 300 apart, one of them through whatever the paddle does.
+    for (const rank of [1, 2, 3, 6, 12]) {
+      const deep = thrown({ kind: 'ring', from: ['head'] }, field(360, rank));
+      expect(deep, `rank ${rank}`).toHaveLength(8);
+    }
+  });
+
+  it('a ring from wherever a lattice throws it: eight, and what comes down a paddle can meet', () => {
+    // The lattice's turrets: a gun's throw under the brick it sits on, at the top of the field and
+    // anywhere across it — the body sways from wall to wall. From the middle of the field the pair
+    // out and down comes off the two side walls and lands a paddle's stride apart; from beside a
+    // wall one of them has the whole field to cross, and breaks on the far wall instead.
+    for (const rank of [1, 2, 4, 9]) {
+      for (const x of [50, 153, 300, 420, 566, 670]) {
+        for (const y of [127, 187]) {
+          const where = `rank ${rank}, from (${x}, ${y})`;
+          const out = thrown({ kind: 'ring', from: ['turret'] }, field(360, rank), [
+            part('turret', x, y, 14),
+          ]);
+          expect(out, where).toHaveLength(8);
+          const down = out
+            .map((shot) => lands(shot))
+            .filter((landing): landing is Landing => landing !== null);
+          expect(down.length, `${where}: what comes down`).toBeGreaterThanOrEqual(3);
+          expect(coverable(down), where).toBeNull();
+          if (x < 100 || x > 620) continue;
+          // From the middle of the field all four come down, the pair together.
+          expect(down.length, `${where}: what comes down`).toBe(4);
+          const pair = out
+            .filter(
+              (shot) =>
+                shot.vx !== 0 && shot.vy > 0 && Math.abs(Math.abs(shot.vx) - Math.abs(shot.vy)) < 1e-9,
+            )
+            .map((shot) => lands(shot))
+            .filter((landing): landing is Landing => landing !== null);
+          expect(pair, `${where}: the pair`).toHaveLength(2);
+          expect(pair[0]!.t).toBeCloseTo(pair[1]!.t, 5);
+          expect(Math.abs(pair[0]!.x - pair[1]!.x), `${where}: the pair's stride`).toBeLessThan(2 * REACH);
+        }
+      }
+    }
   });
 
   it('a lanterns: thrown slow to hang, dashing one beat after another, and landing inside the paddle’s reach', () => {
@@ -241,8 +274,7 @@ describe('what the ladder brings', () => {
         // The dashes come one beat after another: each lamp's hold a step above the one before,
         // so the paddle meets them in order, never all at once.
         const holds = out.map((lamp) => lamp.hold!).sort((a, b) => a - b);
-        for (let i = 1; i < holds.length; i++)
-          expect(holds[i]! - holds[i - 1]!).toBeCloseTo(0.16, 6);
+        for (let i = 1; i < holds.length; i++) expect(holds[i]! - holds[i - 1]!).toBeCloseTo(0.16, 6);
       }
     }
     // Grown by the ladder like a fan: one more shot a boss level, seven at most.
@@ -305,10 +337,24 @@ describe('what the ladder brings', () => {
         expect(Math.abs(by)).toBeCloseTo(0.55, 6);
       }
     }
+    // Every shot of it is on the ring's clock — laid all round, it may come back off the ceiling —
+    // and has not met a wall yet.
     for (const shot of record.spawned) {
-      expect(shot.brittle).toBe(true);
-      expect(shot.ttl).toBeCloseTo(3.9, 6);
+      expect('rebounds' in shot).toBe(false);
+      expect(shot.ttl).toBeCloseTo(thrown({ kind: 'ring', from: ['head'], shots: 8 })[0]!.ttl!, 6);
     }
+    // What comes down of it a paddle can meet: the arms wind, so their landings are one after
+    // another — each thrown as long after the one before as its wave was — never two at once out
+    // of reach. (The rest breaks on its second wall.)
+    const landings: Landing[] = [];
+    for (let wave = 0; wave < 4; wave++) {
+      for (const shot of record.spawned.slice(wave * 3, wave * 3 + 3)) {
+        const landing = lands(shot);
+        if (landing) landings.push({ t: landing.t + 0.45 + wave * 0.34, x: landing.x });
+      }
+    }
+    expect(landings.length).toBeGreaterThan(3);
+    expect(coverable(landings)).toBeNull();
   });
 
   it('a stream: one shot a wave, each wave aimed afresh at wherever the paddle has got to', () => {

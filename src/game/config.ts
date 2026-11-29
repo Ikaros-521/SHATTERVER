@@ -8,6 +8,13 @@ export const ARENA_W = 720;
 export const ARENA_H = 960;
 export const WALL = 6;
 
+/**
+ * The three walls a shot is kept inside of, as `bulletFlight.ts` takes them: both sides and the
+ * ceiling. One object for the world, the bot's lookahead and the landing marks, so none of them
+ * can hold a wall somewhere the others do not.
+ */
+export const ARENA_WALLS = { left: WALL, right: ARENA_W - WALL, top: WALL };
+
 /** Brick lattice. 12 columns fit inside the walls with a symmetric margin. */
 export const GRID = {
   cols: 12,

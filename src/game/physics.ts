@@ -1,7 +1,7 @@
 import { ARENA_H, ARENA_W, PADDLE_H, WALL } from './config';
 import { onBallHitBrick } from './combat';
 import type { Ball, Brick } from './entities';
-import { guide, turnToward } from './guidance';
+import { guide, turnToward, type BossAim } from './guidance';
 import type { World } from './world';
 
 interface Sweep {
@@ -212,13 +212,14 @@ function collidePaddle(world: World, ball: Ball): void {
  * The move is split into sub-steps of a few pixels each; per sub-step the whole brick list is swept
  * and the earliest contact wins. A ball either bounces off that brick or (pierce) phases through it.
  * A character boss on the field adds her discs to the same sweep: the earliest of brick and part
- * wins, and a part hit goes to her, not to the lattice.
+ * wins, and a part hit goes to her, not to the lattice. `aims` is where guidance may aim on her
+ * (`guidance.ts`): the world reads it once a step, before the balls fly.
  */
-export function stepBall(world: World, ball: Ball, dt: number): void {
+export function stepBall(world: World, ball: Ball, dt: number, aims: readonly BossAim[]): void {
   const stats = world.live;
-  // One aimed turn while guidance is armed; otherwise a ball that has found nothing to hit for a
-  // while drifts towards a brick on its own.
-  guide(ball, world.bricks, stats.homing, dt);
+  // One aimed turn while guidance is armed — at the boss first, where there is one; otherwise a
+  // ball that has found nothing to hit for a while drifts towards a brick on its own.
+  guide(ball, world.bricks, stats.homing, dt, aims);
   if (world.level.modifier?.id === 'gravity') {
     ball.vy += 620 * dt;
     renormalize(ball);

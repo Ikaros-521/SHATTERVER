@@ -97,8 +97,8 @@ export const VESPER: CharacterDef = {
     // She is the first boss with more than aimed shots to throw (`bossShots.ts`), and brings them
     // out as she is worn down. Her second phase: her star-curtain — dropped a column at a time
     // across the field, to be ridden with the paddle rather than found a way through. Her third:
-    // a ring of stars rung out all round her, told of by a gathering of light; of it only the arc
-    // under her skirt comes down.
+    // a ring of stars rung out all round her, told of by a gathering of light; what comes down of
+    // it, a paddle can meet (`bossShots.ts`).
     {
       kind: 'sweep',
       from: ['skirt', ANY_PART],

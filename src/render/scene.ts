@@ -1,5 +1,14 @@
 import { TAU, clamp, easeOutCubic } from '../core/math';
-import { AEGIS_Y, ARENA_H, ARENA_W, DANGER_BAND, DANGER_Y, PADDLE_H, WALL } from '../game/config';
+import {
+  AEGIS_Y,
+  ARENA_H,
+  ARENA_WALLS,
+  ARENA_W,
+  DANGER_BAND,
+  DANGER_Y,
+  PADDLE_H,
+  WALL,
+} from '../game/config';
 import { chargeOf, flightLanding, isLive } from '../game/bulletFlight';
 import type { Brick, Bullet } from '../game/entities';
 import { BUFF_MAP, type BuffId } from '../game/buffs/defs';
@@ -451,7 +460,7 @@ function drawHazards(pen: Pen, world: World, time: number): void {
     if (bullet.vy > 0 && bullet.y > ARENA_H * 0.45) {
       const byHeight = clamp((bullet.y - ARENA_H * 0.45) / (ARENA_H * 0.4), 0, 1);
       if (isLive(bullet)) {
-        const found = flightLanding(bullet, world.paddle, { left: WALL, right: ARENA_W - WALL });
+        const found = flightLanding(bullet, world.paddle, ARENA_WALLS);
         if (found) landing = { x: found.x, urgency: Math.max(byHeight, clamp(1 - found.t / 2.5, 0, 1)) };
       } else landing = { x: bullet.x, urgency: byHeight };
     }

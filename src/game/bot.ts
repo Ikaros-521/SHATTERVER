@@ -1,5 +1,5 @@
 import { clamp } from '../core/math';
-import { ARENA_W, PADDLE_BOUNCE_SPREAD, PADDLE_H, WALL } from './config';
+import { ARENA_WALLS, ARENA_W, PADDLE_BOUNCE_SPREAD, PADDLE_H, WALL } from './config';
 import { flightLanding, isLive } from './bulletFlight';
 import type { Ball, Bullet, Pickup } from './entities';
 import type { World } from './world';
@@ -14,6 +14,21 @@ function landingOf(ball: Ball, world: World): { x: number; t: number } {
   if (pos < 0) pos += span * 2;
   return { x: pos <= span ? lo + pos : lo + span * 2 - pos, t };
 }
+
+/** Where a plain shot crosses the paddle's line, straight along its velocity: nothing bends it. */
+function plainLanding(bullet: Bullet, paddle: { x: number; y: number }): { t: number; x: number } | null {
+  const t = (paddle.y - bullet.y) / bullet.vy;
+  return { t, x: bullet.x + bullet.vx * t };
+}
+
+/**
+ * How close together two landings must be to count as one beat: the paddle is eased to wherever
+ * it is put, and in this long closes nearly all of any gap — but not all of it.
+ */
+const TOGETHER = 0.08;
+
+/** The shots on their way down this frame, with where each lands and how far the paddle reaches to it. Reused: the bot runs every frame. */
+const DUE: { t: number; x: number; reach: number }[] = [];
 
 /**
  * Where along the paddle to catch so the return flight points at the most threatened brick.
@@ -45,6 +60,7 @@ function aimOffset(world: World, landingX: number): number {
  * Two jobs, one axis: catch the ball that arrives soonest (aimed), and block any bullet that
  * is about to reach the floor. When one position covers both it takes it; when two things
  * land at once on opposite sides it blocks the bullet, since a dropped ball costs only tempo.
+ * Bullets that come down together, near enough for one paddle to straddle, it straddles.
  */
 export function botTarget(world: World): number {
   const paddle = world.paddle;
@@ -65,24 +81,38 @@ export function botTarget(world: World): number {
   let bullet: Bullet | null = null;
   let bulletT = Infinity;
   let bulletX = 0;
+  // Every shot on its way down, and where it lands: the soonest is the one to block, and the
+  // others are read against it just below.
+  DUE.length = 0;
   for (const candidate of world.bullets) {
     if (candidate.dead || candidate.vy <= 0) continue;
-    // A shot that flies — curling, weaving, dashing, seeking — is landed by flying a copy of it
-    // forward just as the world would step it; a plain one, as ever, straight along its velocity.
-    if (isLive(candidate)) {
-      const landing = flightLanding(candidate, paddle, { left: WALL, right: ARENA_W - WALL });
-      if (!landing || landing.t >= bulletT) continue;
-      bulletT = landing.t;
-      bulletX = landing.x;
-      bullet = candidate;
-      continue;
+    // A shot that flies — curling, weaving, dashing, seeking, ricocheting — is landed by flying a
+    // copy of it forward just as the world would step it, walls included; a plain one, as ever,
+    // straight along its velocity. Null: it breaks on a wall or spends itself first.
+    const landing = isLive(candidate)
+      ? flightLanding(candidate, paddle, ARENA_WALLS)
+      : plainLanding(candidate, paddle);
+    if (!landing) continue;
+    const reach = paddle.halfW + candidate.r + 8;
+    DUE.push({ t: landing.t, x: landing.x, reach });
+    if (landing.t >= bulletT) continue;
+    bulletT = landing.t;
+    bulletX = landing.x;
+    bullet = candidate;
+  }
+  // Shots that come down together a paddle's stride apart — a ring's pair, off the two side walls
+  // at once — are both met by standing between them; at the nearer one, only it.
+  if (bullet) {
+    let from = bulletX;
+    let to = bulletX;
+    let reach = Infinity;
+    for (const due of DUE) {
+      if (Math.abs(due.t - bulletT) > TOGETHER) continue;
+      from = Math.min(from, due.x);
+      to = Math.max(to, due.x);
+      reach = Math.min(reach, due.reach);
     }
-    const t = (paddle.y - candidate.y) / candidate.vy;
-    if (t < bulletT) {
-      bulletT = t;
-      bulletX = candidate.x + candidate.vx * t;
-      bullet = candidate;
-    }
+    if (to - from <= 2 * reach - 4) bulletX = (from + to) / 2;
   }
 
   // A falling capsule is the one prize that can be missed, so the soonest one stands in for the

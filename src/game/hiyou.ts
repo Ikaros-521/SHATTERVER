@@ -130,10 +130,11 @@ export const HIYOU: CharacterDef = {
       spread: 0.06,
       shot: { radius: 8, visual: 'dart', speed: 110, accel: 900, top: 560, hold: 0.8 },
     },
-    // Third: petals bursting out all round her body — of which only the arc under her comes down,
-    // so the gathering of light that tells of it is the time to get under her; petals rained loose
-    // that weave as they fall; a spiral of three arms wound from her core; and two seekers that
-    // chase for a moment and then fly straight.
+    // Third: petals bursting out all round her body — the arc under her comes down first, and the
+    // gathering of light that tells of it is the time to get under her, where the one thrown
+    // straight up comes back to off the ceiling; petals rained loose that weave as they fall; a
+    // spiral of three arms wound from her core; and two seekers that chase for a moment and then
+    // fly straight.
     {
       kind: 'ring',
       from: ['Body', ANY_PART],

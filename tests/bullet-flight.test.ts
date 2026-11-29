@@ -7,9 +7,13 @@ import {
   hasFlight,
   isLive,
   isSpent,
+  MAX_REBOUNDS,
+  offWalls,
   startFlight,
   stepFlight,
+  WALL_HIT,
   type FlightDrift,
+  type Walls,
 } from '../src/game/bulletFlight';
 import type { ShotSpec } from '../src/game/bossShots';
 import type { Bullet } from '../src/game/entities';
@@ -249,8 +253,145 @@ describe('time to live', () => {
   });
 });
 
+describe('the walls', () => {
+  const walls: Walls = { left: 6, right: 714, top: 6 };
+
+  it('turn a shot away from each of the three like a ball, and count the rebound', () => {
+    const cases: [Partial<Bullet>, 'left' | 'right' | 'top', number, number][] = [
+      // Just inside the left wall, going into it and down: turned back to the right, still going down.
+      [{ x: 13, y: 300, vx: -220, vy: 150 }, 'left', 1, 150],
+      [{ x: 707, y: 300, vx: 220, vy: 150 }, 'right', -1, 150],
+      // Off the ceiling: one thrown upwards comes back down.
+      [{ x: 300, y: 13, vx: 60, vy: -200 }, 'top', 60, 1],
+    ];
+    for (const [over, wall, vx, vy] of cases) {
+      const bullet = shot(over);
+      expect(offWalls(bullet, walls), wall).toBe(true);
+      expect(WALL_HIT.wall, wall).toBe(wall);
+      expect(WALL_HIT.broken, wall).toBe(false);
+      expect(bullet.rebounds, wall).toBe(1);
+      expect(Math.sign(bullet.vx), `${wall}: vx`).toBe(Math.sign(vx));
+      // Down the wall's way: its own pace kept.
+      if (vy === 1) expect(bullet.vy, wall).toBe(200);
+      else expect(bullet.vy, wall).toBe(vy);
+      expect(speed(bullet), wall).toBeCloseTo(speed(shot(over)), 9);
+    }
+    // In the open, nothing happens: no wall, and no rebound counted.
+    const free = shot({ x: 300, y: 300 });
+    expect(offWalls(free, walls)).toBe(false);
+    expect(WALL_HIT.wall).toBe('none');
+    expect('rebounds' in free).toBe(false);
+    // The shot is kept inside however far past the wall a long step took it.
+    const through = shot({ x: -40, y: 300, vx: -220, vy: 150 });
+    offWalls(through, walls);
+    expect(through.x).toBe(14);
+  });
+
+  it('break a shot on the wall after its rebounds, where it stands, and turn it no further', () => {
+    expect(MAX_REBOUNDS).toBe(1);
+    // Already off one wall: the next one it meets is the end of it, whichever wall that is.
+    const cases: [Partial<Bullet>, boolean][] = [
+      [{ x: 13, y: 300, vx: -220, vy: 150 }, false],
+      [{ x: 300, y: 13, vx: 60, vy: -200 }, true],
+    ];
+    for (const [over, ceiling] of cases) {
+      const bullet = shot({ ...over, rebounds: MAX_REBOUNDS });
+      expect(offWalls(bullet, walls)).toBe(true);
+      expect(WALL_HIT.broken).toBe(true);
+      // Left where it met the wall, still headed into it: the world pops it there.
+      expect(bullet.x).toBe(ceiling ? 300 : 14);
+      expect(bullet.y).toBe(ceiling ? 14 : 300);
+      expect(bullet.vx).toBe(over.vx);
+      expect(bullet.vy).toBe(over.vy);
+      expect(bullet.rebounds).toBe(MAX_REBOUNDS);
+    }
+  });
+
+  it('leave no shot flatter than the least descent off a side wall, and only one that is on its way down', () => {
+    // Dead along the wall: it comes off it falling at half its pace — about 30 degrees — and so is
+    // on its way to the floor rather than side to side for ever.
+    const flat = shot({ x: 13, y: 300, vx: -220, vy: 0 });
+    offWalls(flat, walls);
+    expect(flat.vy).toBeCloseTo(0.5 * 220, 9);
+    expect(flat.vx).toBeCloseTo(Math.sqrt(220 ** 2 - 110 ** 2), 9);
+    expect(speed(flat)).toBeCloseTo(220, 9);
+    // A shallow shot, well under the least descent, is brought up to it...
+    const shallow = shot({ x: 13, y: 300, vx: -220, vy: 20 });
+    offWalls(shallow, walls);
+    expect(shallow.vy).toBeCloseTo(0.5 * Math.hypot(220, 20), 9);
+    // ...a steeper one keeps the angle it came in at, mirrored...
+    const steep = shot({ x: 13, y: 300, vx: -220, vy: 150 });
+    offWalls(steep, walls);
+    expect(steep.vx).toBe(220);
+    expect(steep.vy).toBe(150);
+    // ...and one on its way up keeps its course too: the ceiling will bring it down.
+    const rising = shot({ x: 13, y: 300, vx: -220, vy: -20 });
+    offWalls(rising, walls);
+    expect(rising.vx).toBe(220);
+    expect(rising.vy).toBe(-20);
+    // The ceiling turns a shot straight back the way it came, whatever its angle.
+    const up = shot({ x: 300, y: 13, vx: 0, vy: -240 });
+    offWalls(up, walls);
+    expect(up.vx).toBe(0);
+    expect(up.vy).toBe(240);
+  });
+
+  it('are where the world and the lookahead agree: a ricochet lands where flying it by hand has it land', () => {
+    // Thrown straight up from mid-field: off the ceiling and all the way back down the same column.
+    const up = shot({ x: 300, y: 300, vx: 0, vy: -200 });
+    startFlight(up, { ttl: 9 });
+    const landing = flightLanding(up, PADDLE, walls);
+    expect(landing).not.toBeNull();
+    // Up 286 and down 876 at 200: 5.8 seconds, to within the lookahead's own step.
+    expect(landing!.t).toBeCloseTo((286 + 876) / 200, 1);
+    expect(landing!.x).toBeCloseTo(300, 6);
+    // Flung into a wall, already off one: the next wall is the end of it, and it never lands.
+    const spent = shot({ x: 40, y: 300, vx: -220, vy: 0, rebounds: 1 });
+    startFlight(spent, { ttl: 9 });
+    expect(flightLanding(spent, PADDLE, walls)).toBeNull();
+    // Shots the walls have a hand in: each lands where flying it out by hand has it land — or
+    // breaks on its second wall where the hand has it break.
+    const byHand = (bullet: Bullet): { t: number; x: number } | null => {
+      for (let i = 0; i < 3000; i++) {
+        const t = i * DT;
+        bullet.x += bullet.vx * DT;
+        bullet.y += bullet.vy * DT;
+        offWalls(bullet, walls);
+        if (WALL_HIT.broken || isSpent(bullet)) return null;
+        if (bullet.vy > 0 && bullet.y >= PADDLE.y) return { t, x: bullet.x };
+      }
+      return null;
+    };
+    const cases: [Partial<Bullet>, boolean][] = [
+      // Along the left wall from low down: turned off it, and down before the far wall.
+      [{ x: 40, y: 600, vx: -220, vy: 0 }, true],
+      // Up and a little to the right: back off the ceiling, and down before the right wall.
+      [{ x: 300, y: 300, vx: 40, vy: -200 }, true],
+      // Down the right wall from high up: off it, and down before the left wall.
+      [{ x: 700, y: 150, vx: 60, vy: 200 }, true],
+      // Up and out: off the side wall, then broken on the ceiling.
+      [{ x: 650, y: 200, vx: 200, vy: -120 }, false],
+    ];
+    for (const [over, lands] of cases) {
+      const a = shot(over);
+      const b = shot(over);
+      startFlight(a, { ttl: 9 });
+      startFlight(b, { ttl: 9 });
+      const found = flightLanding(a, PADDLE, walls);
+      const hand = byHand(b);
+      expect(found !== null, JSON.stringify(over)).toBe(lands);
+      expect(hand !== null, JSON.stringify(over)).toBe(lands);
+      if (!found || !hand) continue;
+      // The lookahead steps at half this rate, so it stops up to half a step of its own past the
+      // line: a few units along the course.
+      expect(found.x).toBeCloseTo(hand.x, -1);
+      expect(found.t).toBeCloseTo(hand.t, 1);
+    }
+  });
+});
+
 describe('the lookahead', () => {
-  const walls = { left: 6, right: 714 };
+  const walls: Walls = { left: 6, right: 714, top: 6 };
 
   it('lands a straight live shot where the plain arithmetic would', () => {
     const bullet = shot({ x: 300, y: 300, vy: 200 });
@@ -292,20 +433,10 @@ describe('the lookahead', () => {
     expect(landing!.x).toBeCloseTo(300, 6);
   });
 
-  it('gives up on a shot that comes to its end first, or comes apart on a wall', () => {
+  it('gives up on a shot that comes to its end first', () => {
     const spent = shot({ x: 300, y: 300, vy: 100 });
     startFlight(spent, { ttl: 2 });
     expect(flightLanding(spent, PADDLE, walls)).toBeNull();
-    const brittle = shot({ x: 40, y: 300, vx: 220, vy: 0 });
-    startFlight(brittle, { ttl: 9 });
-    brittle.brittle = true;
-    expect(flightLanding(brittle, PADDLE, walls)).toBeNull();
-    // The same shot, tough, comes back off the wall and is still going.
-    const tough = shot({ x: 40, y: 300, vx: 220, vy: 150 });
-    startFlight(tough, { ttl: 9 });
-    const landing = flightLanding(tough, PADDLE, walls);
-    expect(landing).not.toBeNull();
-    expect(landing!.x).toBeGreaterThan(6);
   });
 
   it('never moves the shot it looks at', () => {

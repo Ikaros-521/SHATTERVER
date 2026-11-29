@@ -183,6 +183,12 @@ python tools/boss-cut/stages.py sheet.png src/render/boss/<id> --id <id> --rows 
 每个图案都满足：「挡板站在被瞄准的地方，就能挡下所有会落地的弹」——`tests/boss-patterns.test.ts`
 逐发断言。
 
+**触墙反弹（`bulletFlight.ts` 的 `offWalls`，全游戏只有这一份规则）**：子弹撞左右墙或顶墙都按镜面
+弹回**一次**，第二次撞墙才碎；贴着侧墙横飞的弹反弹后至少以 30° 往下落，不会左右横飞不落地。世界步进、
+机器人预判（`flightLanding`）、落点标记三处共用它，改规则只改这一处。环射 / 螺旋这类朝四面八方扔的
+图案因此会有弹回到场内，它们另守一条：**一块挡板接得完所有会落地的弹**（`tests/landings.ts` 的
+`coverable`：没有两颗同时落在挡板够不着的两端，其余落点之间来得及挪过去）。
+
 ### 7.2 图案（`kind`）
 
 | kind     | 对应的经典弹幕  | 做什么                                         | 怎么躲                 | 登场关卡 |
@@ -191,7 +197,7 @@ python tools/boss-cut/stages.py sheet.png src/render/boss/<id> --id <id> --rows 
 | `orb`    | 大玉 + 分裂     | 慢速大球；带引信则爆成扇                       | 把大球本身挡掉就不会爆 | 一直有   |
 | `rain`   | 小玉散布        | 横排星，聚向挡板                               | 站中间                 | 一直有   |
 | `sweep`  | 弹幕（幕 / 墙） | 一列一列放下的幕，等距留 `gaps` 个空档         | 跟着落点标记走         | 第 10 关 |
-| `ring`   | 全方位环射      | 绕一圈均匀放出；撞墙即碎，只有正下方那颗会落地 | 别站她正下方，或挡下   | 第 10 关 |
+| `ring`   | 全方位环射      | 固定 8 发（45° 间隔，不随档位加）：正下方先落；朝上那颗被顶墙送回原地；左右对称两颗各弹一次侧墙、同时落在相距一块挡板范围内；其余在第二面墙碎 | 站她正下方 / 跟着落点标记 | 第 10 关 |
 | `fan`    | 扇形自机狙      | 朝挡板的扇，落点收在挡板范围内                 | 站着不动               | 第 15 关 |
 | `arc`    | 曲射弹          | 向两侧张开后拐回来，合成十字落在瞄准点         | 站在瞄准点             | 第 15 关 |
 | `spiral` | 螺旋            | 三条旋臂逐波旋转，带蓄力预告                   | 读落点标记             | 第 15 关 |
@@ -212,10 +218,10 @@ python tools/boss-cut/stages.py sheet.png src/render/boss/<id> --id <id> --rows 
 | `seek`                   | 追踪挡板几秒，之后直线飞                               |
 | `accel` / `top` / `hold` | 悬停 `hold` 秒后沿方向加速到 `top`（飞镖）；负值是减速 |
 | `sway` / `swayRate`      | 沿航向的正弦摆动幅度 / 角速度                          |
-| `ttl`                    | 几秒后消失（朝上飞的弹没有地板可落）；飞行弹最长 10 秒 |
+| `ttl`                    | 几秒后消失；飞行弹最长 10 秒。环射 / 螺旋默认 7 秒（`RING_TTL`，够朝上那颗从顶墙回到挡板线） |
 
 这些字段随慢场按同一比例放慢，所以路径不变、只是更慢。普通子弹不带任何飞行字段，步进和以前逐位一样。
-**会拐弯 / 变速的弹，底部的落点标记按预测落点画**（`flightLanding`），机器人挡弹也用它。
+**会拐弯 / 变速 / 反弹的弹，底部的落点标记按预测落点画**（`flightLanding`），机器人挡弹也用它。
 
 ### 7.4 难度随关卡爬升
 
@@ -223,7 +229,8 @@ python tools/boss-cut/stages.py sheet.png src/render/boss/<id> --id <id> --rows 
   第 5 关只有瞄准类，第 10 关（薇斯珀）带来星幕与环，第 15 关（绯樱）带来会拐弯 / 冲刺 / 追踪的，
   第 25 关起有连射。
 - **档位** `bossRank(level)`（第 5 关为 0，之后每 5 关 +1）：弹数、波数随档位增加，节奏变密但有下限
-  （同招连续落地间隔 ≥ 0.2 秒）。
+  （同招连续落地间隔 ≥ 0.2 秒）。**环射是例外，任何档位都是 8 发**（`RING_SHOTS`）：45° 间隔是唯一让左右
+  对称两颗落在同一块挡板范围内的角度，第 9 发那对会相距 300+ 同时落地、必漏一颗——别给它加弹数。
 - **砖块 Boss**（`levels/definitions.ts` 的 `attacks` + `latticeBoss.ts`）：表里可以列出它一辈子会放的招，
   当前关卡有什么由阶梯决定；有招式的回合与普通射击**一回合隔一回合**，所以「接球间隙挡一发」的老节奏还在。
   炮台全被打掉后从身体中央出招。无尽模式里它们是仅有的 Boss，沿同一条阶梯往上爬。
@@ -231,7 +238,11 @@ python tools/boss-cut/stages.py sheet.png src/render/boss/<id> --id <id> --rows 
 ### 7.5 加东西
 
 - **加一种图案**：`bossShots.ts` 写一个 `Wave`（一波怎么出），用 `inWaves` 包成 `Pattern`（自动获得分波、蓄力、
-  按部位过滤），登记进 `PATTERNS` 和 `PATTERN_LEVELS`，在 `tests/boss-patterns.test.ts` 加「落点在挡板范围内」的断言。
+  按部位过滤），登记进 `PATTERNS` 和 `PATTERN_LEVELS`，在 `tests/boss-patterns.test.ts` 加「落点在挡板范围内」的断言；
+  朝四面八方扔的图案改用 `coverable`（一块挡板接得完）。
+- **改墙体规则**：只改 `bulletFlight.ts` 的 `offWalls`（反弹次数 `MAX_REBOUNDS`、侧墙反弹后的最小下落角），三处自动
+  一致；`tests/bullet-flight.test.ts` 的「the walls」用手算的数守着，`tests/boss-patterns.test.ts` 守着环射从任何炮台
+  位置扔出来都接得完。
 - **加一种飞行**：`entities.ts` 的 `FlightSpec` 加字段 → `bulletFlight.ts` 的 `FLIGHT_FIELDS` 登记、`FLIGHT` 加模块
   （`startFlight` 里拷贝、`flightLanding` 里同步）→ `tests/bullet-flight.test.ts` 用手算的数守着。
 - **加一种弹丸外观**：`scene.ts` 的 `SHOT_PAINTERS` 加画师。新弹用 `rimmed(...)` 先垫一圈深色再画弹体——
@@ -243,9 +254,13 @@ python tools/boss-cut/stages.py sheet.png src/render/boss/<id> --id <id> --rows 
 
 ## 八、相关的守门
 
-- `tests/bullet-flight.test.ts`：每个飞行模块的数学（圆弧半径、追踪转速、加减速、摆动、寿命）与机器人的落点预判。
-- `tests/boss-shots.test.ts` / `tests/boss-patterns.test.ts`：图案对着记录用的发射场逐个断言，新图案逐发验「落点在挡板范围内」。
-- `tests/boss-barrage.test.ts`：图案进世界之后——关卡阶梯、砖块 Boss 的一回合隔一回合、蓄力、波次不重叠、寿命、脆弹、确定性。
+- `tests/bullet-flight.test.ts`：每个飞行模块的数学（圆弧半径、追踪转速、加减速、摆动、寿命）、墙体反弹（三面墙、
+  第二次撞墙碎、横飞的弹保证往下落）与机器人的落点预判（预判与手算逐位一致）。
+- `tests/landings.ts`：落点与「一块挡板接得完」（`coverable`）的共用工具，给下面两条守门用。
+- `tests/boss-shots.test.ts` / `tests/boss-patterns.test.ts`：图案对着记录用的发射场逐个断言，新图案逐发验「落点在挡板范围内」；
+  环射 / 螺旋验「接得完」，环射在所有档位固定 8 发、从任何炮台位置都接得完。
+- `tests/boss-barrage.test.ts`：图案进世界之后——关卡阶梯、砖块 Boss 的一回合隔一回合、蓄力、波次不重叠、寿命、
+  反弹一次 / 第二面墙碎、真实出弹口（薇斯珀、绯樱、熔阳之心）的环射落点、确定性。
 - `tests/vesper.test.ts`：换图 Boss 的战斗与接线（门槛换图、打击区跟图走且打得完、阶段、进攻、残血连发）。
 - `tests/character-boss.test.ts`：战斗本身的数学（磨损、阶段、攒招、出招位置）。
 - `tests/boss-stage.test.ts`：换图模板（交叉淡入、亮闪、缺图不画、六张图对齐）。

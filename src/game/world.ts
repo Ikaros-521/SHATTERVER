@@ -6,6 +6,7 @@ import {
   AFTERGLOW_DAMAGE,
   AFTERGLOW_RADIUS,
   ARENA_H,
+  ARENA_WALLS,
   ARENA_W,
   BALL_DRY_NUDGE,
   BALL_RADIUS,
@@ -51,7 +52,7 @@ import {
 import { botTarget } from './bot';
 import { SECOND_WIND_HP } from './economy/catalog';
 import { difficultyOf, type Difficulty } from './difficulty';
-import { isGuided } from './guidance';
+import { isGuided, NO_AIMS, type BossAim } from './guidance';
 import { stepBall } from './physics';
 import {
   applyDamage,
@@ -86,7 +87,7 @@ import {
   type CharacterBoss,
 } from './characterBoss';
 import { fireAttack, type ShotContext } from './bossShots';
-import { isLive, isSpent, stepFlight, type FlightDrift } from './bulletFlight';
+import { isLive, isSpent, offWalls, stepFlight, WALL_HIT, type FlightDrift } from './bulletFlight';
 import { latticeAttack } from './latticeBoss';
 import type { BossDisc, CharacterDef } from './character';
 import { BUFFS, BUFF_MAP, COVER, OFFENCE, type ActiveBuff, type BuffDef, type BuffId } from './buffs/defs';
@@ -884,29 +885,21 @@ export class World {
           continue;
         }
       }
-      // A brittle shot — a ring's — comes apart where it meets the wall, instead of coming back
-      // off it and crossing the field again.
-      if (bullet.brittle && (bullet.x < WALL + bullet.r || bullet.x > ARENA_W - WALL - bullet.r)) {
-        bullet.dead = true;
-        this.events.emit('bulletPop', { x: bullet.x, y: bullet.y, blocked: false });
-        continue;
-      }
-      // Side walls bounce bullets like balls: an aimed shot that misses wide stays in the field
-      // instead of vanishing behind a wall and still claiming a hit from off-screen.
-      if (bullet.x < WALL + bullet.r) {
-        bullet.x = WALL + bullet.r;
-        bullet.vx = Math.abs(bullet.vx);
-        this.events.emit('bounce', { x: bullet.x - bullet.r, y: bullet.y, nx: 1, ny: 0 });
-      } else if (bullet.x > ARENA_W - WALL - bullet.r) {
-        bullet.x = ARENA_W - WALL - bullet.r;
-        bullet.vx = -Math.abs(bullet.vx);
-        this.events.emit('bounce', { x: bullet.x + bullet.r, y: bullet.y, nx: -1, ny: 0 });
-      }
-      // Gone once it has left the top of the field, where nothing comes back down from: a ring
-      // thrown upwards has no floor to fall to, and must not hover over the arena for ever.
-      if (bullet.y < -bullet.r - 24) {
-        bullet.dead = true;
-        continue;
+      // The walls turn a shot back the way they turn a ball — the ceiling too, so a ring thrown
+      // upwards comes back down — until it has had its rebounds and the next wall breaks it where
+      // it stands (`bulletFlight.ts`, which the bot's lookahead reads as well).
+      if (offWalls(bullet, ARENA_WALLS)) {
+        if (WALL_HIT.broken) {
+          bullet.dead = true;
+          this.events.emit('bulletPop', { x: bullet.x, y: bullet.y, blocked: false });
+          continue;
+        }
+        this.events.emit('bounce', {
+          x: bullet.x - WALL_HIT.nx * bullet.r,
+          y: bullet.y - WALL_HIT.ny * bullet.r,
+          nx: WALL_HIT.nx,
+          ny: WALL_HIT.ny,
+        });
       }
       // A bullet only hurts when it gets past the paddle: blocking it is the same skill as catching.
       // The block box is a little generous — being clipped by a near-miss never feels fair.
@@ -1039,6 +1032,18 @@ export class World {
     if (!this.character) return [];
     this.discBuffer = characterDiscsOf(this.character);
     return this.discBuffer;
+  }
+
+  /**
+   * Where a guided ball may aim on her (`guidance.ts`): every disc drawn and standing, less the
+   * core while her shield holds it — a blow there is turned away, and spends a charge on nothing.
+   * Read once a step, before the balls fly: she has already moved by then.
+   */
+  private guideAims(): readonly BossAim[] {
+    const her = this.character;
+    if (!her || her.state.defeated) return NO_AIMS;
+    const core = her.state.shielded ? her.def.core : null;
+    return this.characterDiscs().filter((disc) => disc.id !== core);
   }
 
   /** One blow lands on a part of her: it scores, it flinches, and the fight knows. */
@@ -1532,6 +1537,7 @@ export class World {
       BALL_SPEED * s.ballSpeed * (this.odActive ? 1.22 : 1) * this.level.speedMult * this.diff.ballSpeedMult;
     const radius = Math.min(MAX_BALL_RADIUS, BALL_RADIUS * s.ballRadius);
     const solar = s.solarDps > 0;
+    const aims = this.guideAims();
 
     for (const ball of this.balls) {
       if (!ball.alive) {
@@ -1564,7 +1570,7 @@ export class World {
 
       const px = ball.x;
       const py = ball.y;
-      stepBall(this, ball, dt);
+      stepBall(this, ball, dt, aims);
 
       // Watchdog: a ball that cannot move is teleported back to the paddle rather than stalling the level.
       if (Math.abs(ball.x - px) + Math.abs(ball.y - py) < 1.5) {

@@ -50,8 +50,6 @@ export interface ShotSpec extends FlightSpec {
   damage?: number;
   /** 0xRRGGBB. The colour it is drawn in, where its painter takes one — a boss throws in its own colour. */
   tint?: number;
-  /** It comes apart on a side wall instead of bouncing off it. A ring's shots do, whatever is said here. */
-  brittle?: boolean;
 }
 
 /**
@@ -216,7 +214,6 @@ function projectile(
     visual: spec.visual,
     damage: spec.damage,
     tint: spec.tint,
-    brittle: spec.brittle,
   };
   if (hasFlight(spec)) startFlight(bullet, spec, pace);
   return bullet;
@@ -323,19 +320,32 @@ const rainWave: Wave = (ctx, parts, attack) => {
 };
 
 /**
- * A shot laid all round lives this long where its entry says no longer: just over what the one
- * thrown straight down from the top of the field takes to reach the floor at the first pace that
- * throws it. The rest are gone before that — up out of the field, or come apart on a wall — so a
- * ring is never left hanging over the arena.
+ * A shot laid all round lives this long where its entry says no longer: past what the one thrown
+ * straight up takes to come back off the ceiling and down to the floor from the lowest place a
+ * ring is thrown, at the first pace that throws it. The rest are down or broken on a wall well
+ * inside it — so a ring is never left hanging over the arena.
  */
-const RING_TTL = 3.9;
+const RING_TTL = 7;
+
+/**
+ * How many shots a ring is laid with, at every rung: eight, a eighth of a turn apart. A ring is
+ * the one pattern that does not grow with the rank, because of what its shots do off a wall. Its
+ * mirrored pairs come down together, and a paddle can only meet a pair it can straddle: laid at
+ * 45°, the pair out and down comes off the two side walls and lands a paddle's stride apart,
+ * whoever throws it and from however high a place a ring is thrown; a ninth shot lays that pair at
+ * 40°, and it lands 300 apart — one of them through whatever the paddle does. (The deeper rungs
+ * grow by pace and rhythm instead.) `tests/boss-patterns.test.ts` holds every ring to this.
+ */
+const RING_SHOTS = 8;
 
 /**
  * A fan: `shots` laid evenly across `spread` about the course — by default aimed, and no wider
  * than a paddle's reach where it lands, so that they close on the paddle and arrive together
  * inside it: one clean beat, met by standing under it. `aim: 'down'` holds the course straight
- * down instead, and a `spread` of two whole turns lays them all round, a ring — of which what
- * reaches the floor is only the arc under her, the rest leaving the field and costing nothing.
+ * down instead, and a `spread` of two whole turns lays them all round, a ring — of which the arc
+ * under her comes down first, and the rest ricochet: the one thrown straight up returns off the
+ * ceiling to the same place, and the rest come off the side walls or break on the next one they
+ * meet (`bulletFlight.ts`).
  */
 const FAN_SPREAD = 0.18;
 
@@ -345,7 +355,7 @@ const fanWave: Wave = (ctx, parts, attack, at) => {
   const spec = attack.shot ?? {};
   const spread = attack.spread ?? FAN_SPREAD;
   const ring = spread >= Math.PI * 2;
-  const count = shotsOf(attack, ctx.rank, ring ? 8 : 3, ring ? 16 : 7);
+  const count = shotsOf(attack, ctx.rank, ring ? RING_SHOTS : 3, ring ? RING_SHOTS : 7);
   const { x, y } = lips(part);
   const base = heading(ctx, { x, y }, attack) + at * (attack.rotate ?? 0);
   const speed = spec.speed ?? shotPace(ctx);
@@ -356,9 +366,7 @@ const fanWave: Wave = (ctx, parts, attack, at) => {
       : count === 1
         ? base
         : base + (i / (count - 1) - 0.5) * spread;
-    ctx.spawn(
-      projectile(x, y, angle, speed, ring ? { ...spec, ttl: RING_TTL, brittle: true } : spec, ctx.pace),
-    );
+    ctx.spawn(projectile(x, y, angle, speed, ring ? { ...spec, ttl: spec.ttl ?? RING_TTL } : spec, ctx.pace));
   }
   ctx.announce(x, y);
 };
@@ -431,8 +439,11 @@ const fan: Pattern = (ctx, parts, attack) => inWaves(ctx, parts, attack, fanWave
 const arc: Pattern = (ctx, parts, attack) => inWaves(ctx, parts, attack, arcWave);
 
 /**
- * A ring: the same fan laid all round her, on a course of its own — straight down is its centre,
- * so that of it only what is under her comes down. See `fanWave`.
+ * A ring: the same fan laid all round her, on a course of its own — straight down is its centre.
+ * What comes down first is the arc under her; the rest ricochets once (`bulletFlight.ts`) — the
+ * shot thrown straight up returns off the ceiling to the same place, and the pair laid at 45°
+ * comes off the two side walls together, inside one paddle's reach — and what would need a second
+ * wall breaks on it. It is eight shots at every rung (`RING_SHOTS`). See `fanWave`.
  */
 const ring: Pattern = (ctx, parts, attack) =>
   inWaves(ctx, parts, { ...attack, aim: attack.aim ?? 'down', spread: Math.PI * 2 }, fanWave);
@@ -440,7 +451,7 @@ const ring: Pattern = (ctx, parts, attack) =>
 /**
  * A spiral: three narrow arms thrown wave after wave, each wave turned from the one before — the
  * arms wind, from straight down as their start. What comes down of it lands in a slow rotation
- * under her; the rest is the curtain, and leaves the field.
+ * under her; the rest comes off the ceiling or a side wall once, or breaks on the wall after.
  */
 const spiral: Pattern = (ctx, parts, attack) =>
   inWaves(

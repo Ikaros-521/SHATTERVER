@@ -1340,6 +1340,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     wish: 'Add to wishlist',
     wished: 'Remove wish',
     slots: 'Carried {used}/{limit}',
+    slotCost: 'Takes {n} loadout slots',
     gateRuns: 'Unlocks after {n} runs',
     gateClear: 'Unlocks after clearing the campaign',
     loadoutTitle: 'Supplies',

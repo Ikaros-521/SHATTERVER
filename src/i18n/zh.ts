@@ -677,6 +677,7 @@ export const zh = {
     wish: '设为心愿',
     wished: '取消心愿',
     slots: '携带 {used}/{limit}',
+    slotCost: '占 {n} 个携带槽位',
     gateRuns: '累计出击 {n} 局解锁',
     gateClear: '通关闯关模式解锁',
     loadoutTitle: '携带补给',

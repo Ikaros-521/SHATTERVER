@@ -1217,6 +1217,9 @@ export class UI implements HudHost {
         name: t(`shop.supply.${supply.id}.name`),
         en: supply.en,
         desc: t(`shop.supply.${supply.id}.desc`),
+        // Anything heavier than one slot states its weight on the card: the counter alone only
+        // jumps after carrying, which reads as a bug rather than a price.
+        slotNote: supply.slots > 1 ? t('shop.slotCost', { n: supply.slots }) : undefined,
         price: supply.price,
         owned,
         ownedLabel: carried ? t('shop.carried') : t('shop.owned'),
@@ -1581,6 +1584,8 @@ export class UI implements HudHost {
     onEquip?: () => boolean;
     equipped?: boolean;
     equipLabel?: string;
+    /** Slot-cost pill under the code line; supplies heavier than one slot must say so up front. */
+    slotNote?: string;
   }): HTMLElement {
     const econ = this.save.economy;
     const affordable = econ.stardust >= opts.price;
@@ -1603,6 +1608,7 @@ export class UI implements HudHost {
         { class: 'shop-body' },
         el('h3', { class: 'shop-name', text: opts.name }),
         el('div', { class: 'shop-code', text: opts.en }),
+        opts.slotNote ? el('div', { class: 'shop-slot-note', text: opts.slotNote }) : null,
         el('p', { class: 'shop-desc', text: opts.desc }),
       ),
       el(

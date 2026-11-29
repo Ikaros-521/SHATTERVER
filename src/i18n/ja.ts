@@ -1324,6 +1324,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
     wish: 'ウィッシュリストに追加',
     wished: 'ウィッシュリストから外す',
     slots: '持ち込み {used}/{limit}',
+    slotCost: '持ち込み枠を {n} 使用',
     gateRuns: '累計 {n} 戦で解放',
     gateClear: 'キャンペーンクリアで解放',
     loadoutTitle: '持ち込み補給',

@@ -21,6 +21,10 @@ import {
   supplyCost,
 } from '../src/game/economy/catalog';
 import { MILESTONES, MILESTONE_TOTAL, settleMilestones } from '../src/game/economy/milestones';
+import { en } from '../src/i18n/en';
+import { ja } from '../src/i18n/ja';
+import { ko } from '../src/i18n/ko';
+import { zh } from '../src/i18n/zh';
 import { UPGRADE_MAP } from '../src/game/upgrades/defs';
 import { MAX_HP_BASE } from '../src/game/config';
 import { STARTERS, type Starter } from '../src/game/starters';
@@ -99,6 +103,15 @@ describe('catalog', () => {
     for (const supply of SUPPLIES) {
       expect(supply.slots).toBeGreaterThanOrEqual(1);
       expect(supply.slots).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('announces the slot weight of multi-slot supplies in all four languages', () => {
+    // The card must state the price up front: the slot counter alone only jumps after carrying.
+    const heavy = SUPPLIES.filter((supply) => supply.slots > 1);
+    expect(heavy.map((supply) => supply.id)).toEqual(['secondwind']);
+    for (const dict of [zh.shop, en.shop, ja.shop, ko.shop]) {
+      expect(dict.slotCost).toContain('{n}');
     }
   });
 

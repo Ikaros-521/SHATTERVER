@@ -3764,6 +3764,17 @@ button.sigil-tile:hover {
   color: var(--ink-dim);
 }
 
+/* Slot weight pill for supplies heavier than one loadout slot, shown under the code line. */
+.shop-slot-note {
+  margin-top: 3px;
+  width: fit-content;
+  border: 1px dashed rgb(255 210 74 / 0.6);
+  border-radius: 999px;
+  padding: 1px 9px;
+  font-size: 11.5px;
+  color: var(--gold);
+}
+
 .shop-side {
   margin-left: auto;
   display: flex;
@@ -3791,7 +3802,6 @@ button.sigil-tile:hover {
 }
 
 .shop-wish,
-.shop-carry,
 .shop-trial,
 .shop-preview {
   background: none;
@@ -3804,9 +3814,28 @@ button.sigil-tile:hover {
 }
 
 .shop-wish.on,
-.shop-carry.on,
 .shop-trial.on {
   color: var(--gold);
+}
+
+/* The carry toggle is the step players miss after buying — a purchase only takes effect once
+   carried, so the tap target reads as a real button: gold outline while waiting, filled once on. */
+.shop-carry {
+  background: rgb(255 210 74 / 0.08);
+  border: 1px solid rgb(255 210 74 / 0.65);
+  border-radius: 999px;
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 3px 14px;
+  white-space: nowrap;
+}
+
+.shop-carry.on {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #04060f;
 }
 
 .shop-slots {
@@ -4059,21 +4088,23 @@ button.sigil-tile:hover {
   white-space: nowrap;
 }
 
-/* Cosmetic skins: the equip toggle beside the owned mark (ball skins) or the buy button (themes). */
+/* Cosmetic skins: the equip toggle beside the owned mark (ball skins) or the buy button (themes).
+   Same affordance as the carry toggle — gold outline while waiting, filled once worn. */
 .shop-equip {
-  background: none;
-  border: 1px solid var(--line);
+  background: rgb(255 210 74 / 0.08);
+  border: 1px solid rgb(255 210 74 / 0.65);
   border-radius: 999px;
-  color: var(--ink-dim);
+  color: var(--gold);
   font-size: 12px;
+  font-weight: 700;
   cursor: pointer;
-  padding: 3px 12px;
+  padding: 3px 14px;
   white-space: nowrap;
 }
 
 .shop-equip.on {
-  color: var(--gold);
-  border-color: var(--gold);
+  background: var(--gold);
+  color: #04060f;
 }
 
 /* Theme sets, at the top of the skin shelf: the set's preview, its three parts, one button.

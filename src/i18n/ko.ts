@@ -1310,6 +1310,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
     wish: '위시리스트에 추가',
     wished: '위시리스트에서 제외',
     slots: '장착 {used}/{limit}',
+    slotCost: '장착 슬롯 {n}개 사용',
     gateRuns: '누적 {n}판 달성 시 해금',
     gateClear: '캠페인 클리어 시 해금',
     loadoutTitle: '보유 보급',

@@ -91,6 +91,50 @@ def deblood(path, quality=86, target_hue=TARGET_HUE, sat_keep=SAT_KEEP):
     return int(blood.sum())
 
 
+def heal_grazes(path, quality=86, passes=3, strength=0.85):
+    """Heal faint red graze marks in place by blending them toward their surroundings.
+
+    The hue-band recolour above only catches saturated blood; armour art can also carry
+    desaturated scrape marks on bare skin and faint spatter on pale cloth (the knight's thighs,
+    Nov 2026), which sit far below every saturation threshold. Those this pass *heals* rather
+    than recolours: each faint red-dominant pixel is pulled toward the mean of its unmarked,
+    fully opaque neighbours, so streaks smooth into skin/cloth shading instead of changing into
+    bruises — and semi-transparent torn-cloth edges are never touched (they would go black).
+    Safe on casts whose face is covered (the knight's helm); on bare-faced casts lips would
+    gray out — run per-stage with the face checked, or not at all.
+    """
+    from scipy import ndimage as ndi
+
+    im = Image.open(path).convert('RGBA')
+    rgba = np.asarray(im).astype(np.float32)
+    opaque = rgba[..., 3] >= 250
+    healed_total = 0
+    for _ in range(passes):
+        r, g, b = rgba[..., 0], rgba[..., 1], rgba[..., 2]
+        faint = (
+            opaque
+            & (r > g + 8)
+            & (r > b + 8)
+            & (r > 60)
+        )
+        if not faint.any():
+            break
+        healed_total += int(faint.sum())
+        keep = (opaque & ~faint).astype(np.float32)
+        for _ in range(2):
+            num = np.stack(
+                [ndi.uniform_filter(rgba[..., c] * keep, 11) for c in range(3)], -1
+            )
+            den_map = ndi.uniform_filter(keep, 11)
+            ok = den_map > 0.15
+            blend = num / np.maximum(den_map[..., None], 1e-3)
+            w = (faint & ok)[..., None].astype(np.float32) * strength
+            rgba[..., :3] = rgba[..., :3] * (1 - w) + blend * w
+    out = Image.fromarray(rgba.clip(0, 255).astype(np.uint8), 'RGBA')
+    out.save(path, quality=quality)
+    return healed_total
+
+
 def main(argv):
     for path in argv[1:]:
         n = deblood(path)

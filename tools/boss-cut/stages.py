@@ -48,6 +48,9 @@ ap.add_argument('--quality', type=int, default=86)
 ap.add_argument('--blood-hue', type=float, default=248.0,
                 help='the hue blood is recoloured toward: 248 is this cast violet, 24 a warm rust')
 ap.add_argument('--blood-sat', type=float, default=0.55, help='the share of its saturation blood keeps')
+ap.add_argument('--heal-grazes', action='store_true',
+                help='after the recolour, heal faint scrape/spatter marks toward their surroundings. '
+                     'Covered-face casts only — a bare-faced cast would lose its lips.')
 ap.add_argument('--no-glow', action='store_true')
 ap.add_argument('--only', default='', help='stages to keep, counting from 0: "0,1,2,3". All if left out')
 ap.add_argument('--max-discs', type=int, default=80, help='the most hitboxes to lay over her; she is covered from her middle outwards')
@@ -207,6 +210,10 @@ def save(rgba, name, quality):
         import deblood
 
         deblood.deblood(path, quality=quality, target_hue=args.blood_hue, sat_keep=args.blood_sat)
+        if args.heal_grazes:
+            # Covered-face casts only: the heal blends faint marks toward their opaque
+            # neighbours, which would grey out the lips of a bare-faced cast.
+            deblood.heal_grazes(path, quality=quality)
     return im.size, os.path.getsize(path)
 
 

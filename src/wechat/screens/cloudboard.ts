@@ -64,7 +64,7 @@ export function cloudBoardTree(
 
   const children: Widget[] = [
     label('CLOUD · RANKING', { size: 11, color: 'accent', weight: '700', alpha: 0.85 }),
-    label(t('cloud.title'), { size: 26, weight: '900' }),
+    label(t('cloud.title'), { size: 24, weight: '900' }),
     label(model.nickname ? t('cloud.currentNickname', { name: model.nickname }) : t('cloud.nicknameLabel'), {
       size: 12,
       color: 'inkDim',
@@ -72,26 +72,26 @@ export function cloudBoardTree(
     spacer(6),
   ];
 
-  // Tabs in two rows: the fan-out trio, then the category boards.
+  // Tabs in two rows: the fan-out trio, then the category boards — bare text tabs, the board on
+  // screen underlined in the accent (the DOM `.tab`).
   const fanout = model.tabs.slice(0, 3);
   const categories = model.tabs.slice(3);
   const tabRow = (ids: BoardInfo[]): Widget =>
     row(
       ids.map((board) =>
         button(board.name, () => actions.setTab(board.scoreboardId), {
-          variant: board.scoreboardId === state.tab ? 'primary' : 'ghost',
-          size: 13,
-          paddingH: 12,
+          variant: 'tab',
+          selected: board.scoreboardId === state.tab,
+          size: 14,
+          paddingH: 14,
         }),
       ),
-      { gap: 8, align: 'start' },
+      { gap: 2, align: 'start', justify: 'start', wrap: true },
     );
   children.push(tabRow(fanout));
   if (categories.length > 0) {
-    children.push(spacer(4));
     children.push(tabRow(categories));
   }
-  children.push(spacer(4));
 
   // ── the board body ──
   const view = state.views[state.tab];
@@ -130,32 +130,40 @@ export function cloudBoardTree(
   return root;
 }
 
-/** One ranked row: score headline with the name, streak as the small note. */
+/** One ranked row, the DOM `.rank-row` shape: a big rank badge, then the score over the name. */
 function rowWidget(entry: CloudEntry): Widget {
-  const top = entry.rank <= 3;
+  const medal = entry.rank === 1 ? '#ffd24a' : entry.rank === 2 ? '#cdd7ea' : entry.rank === 3 ? '#d99a6c' : null;
   return panel(
     [
-      label(`${String(entry.rank).padStart(2, '0')} · ${entry.nickname}`, {
-        size: 15,
-        weight: '700',
-        color: top ? 'gold' : 'ink',
-      }),
       row(
         [
-          label(formatScore(entry.score), {
-            size: 17,
-            color: 'accent',
-            weight: '900',
-          }),
-          label(entry.streak > 0 ? t('cloud.streak', { n: entry.streak }) : '', {
-            size: 11,
+          label(String(entry.rank), {
+            size: 26,
+            weight: '800',
+            align: 'center',
             color: 'inkFaint',
-            alpha: 0.85,
+            ...(medal ? { colorOverride: medal, glow: medal } : {}),
           }),
+          panel(
+            [
+              label(formatScore(entry.score), {
+                size: 22,
+                weight: '800',
+                color: 'accent',
+                glow: 'rgba(39, 224, 255, 0.4)',
+                ...(entry.rank === 1 ? { colorOverride: '#ffd24a', glow: 'rgba(255, 210, 74, 0.45)' } : {}),
+              }),
+              label(entry.nickname, { size: 14, color: 'ink' }),
+              ...(entry.streak > 0
+                ? [label(t('cloud.streak', { n: entry.streak }), { size: 11, color: 'inkFaint' })]
+                : []),
+            ],
+            { padding: 0, gap: 2, bg: false, stroke: false, stretch: true },
+          ),
         ],
-        { gap: 10, align: 'start' },
+        { gap: 14, align: 'start' },
       ),
     ],
-    { padding: 12, gap: 2, bg: top, stroke: false },
+    { padding: 12, gap: 0, bg: true, stroke: true },
   );
 }

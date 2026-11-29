@@ -17,7 +17,13 @@ import {
 } from '../src/wechat/shopactions';
 import { shopTree, type ShopCallbacks } from '../src/wechat/screens/shop';
 import { uniformMeasurer } from '../src/ui/canvas/text';
-import { layoutWidget, type ButtonWidget, type Widget } from '../src/ui/canvas/widgets';
+import {
+  layoutWidget,
+  type ButtonWidget,
+  type PanelWidget,
+  type RowWidget,
+  type Widget,
+} from '../src/ui/canvas/widgets';
 
 const m = uniformMeasurer(0.5);
 
@@ -128,15 +134,36 @@ describe('shopTree', () => {
   });
 
   it('shows owned supplies with carry toggles instead of buy buttons', () => {
-    // Own two, carry one: the carried card flips its button, the owned-idle one offers 携带.
+    // Own two, carry one: the carried card's link reads as on (underlined, like the DOM's
+    // `.on` state), the owned-idle one offers 携带.
     save.economy.supplies = [SUPPLIES[0]!.id, SUPPLIES[1]!.id];
     save.economy.loadout = [SUPPLIES[0]!.id];
     const all = buttons(tree('supplies'));
-    expect(all.find((b) => b.text === t('shop.carried'))?.variant).toBe('primary');
+    expect(all.find((b) => b.text === t('shop.carried'))?.selected).toBe(true);
     expect(all.find((b) => b.text === t('shop.carry'))).toBeDefined();
     expect(all.find((b) => b.text === t('shop.supply.trial'))).toBeDefined(); // unowned others
     save.economy.supplies = [];
     save.economy.loadout = [];
+  });
+
+  it('lays each shelf item out like the DOM row: glyph, text, buy button, then the links', () => {
+    const root = tree('protocols');
+    // Every protocol row is a bar-tinted glass panel carrying a sigil and a buy button.
+    const rows: PanelWidget[] = [];
+    const walk = (w: Widget): void => {
+      if (w.kind === 'panel' && w.bar !== undefined) rows.push(w);
+      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+      if (w.kind === 'scroll') walk(w.child);
+    };
+    walk(root);
+    expect(rows).toHaveLength(PROTOCOLS.length);
+    for (const r of rows) {
+      const head = r.children[0] as RowWidget;
+      expect(head.children[0]?.kind).toBe('sigil');
+      expect(head.children.some((c) => c.kind === 'button' && c.text === t('shop.buy'))).toBe(true);
+      // The wish link rides on its own line under the row's head.
+      expect(buttons(r).some((b) => b.variant === 'tab')).toBe(true);
+    }
   });
 
   it('skins tab groups by kind with the stock cards and equip toggles', () => {

@@ -48,11 +48,13 @@ describe('cloudBoardTree', () => {
       walk(tree());
       return found.filter((b) => FANOUT_BOARDS.some((board) => board.name === b.text));
     })();
-    expect(tabs.find((b) => b.text === '总榜')?.variant).toBe('primary');
-    expect(tabs.find((b) => b.text === '今日')?.variant).toBe('ghost');
+    // Bare text tabs (the DOM `.tab`): the board on screen is the selected one.
+    expect(tabs.find((b) => b.text === '总榜')?.variant).toBe('tab');
+    expect(tabs.find((b) => b.text === '总榜')?.selected).toBe(true);
+    expect(tabs.find((b) => b.text === '今日')?.selected).toBe(false);
   });
 
-  it('renders ranked rows with the top three tinted, best score first', () => {
+  it('renders ranked rows with big rank badges, best score first', () => {
     const out = texts(
       tree({
         loaded: { 'all-time': true },
@@ -64,7 +66,9 @@ describe('cloudBoardTree', () => {
         },
       }),
     );
-    expect(out.some((line) => line.includes('阿碎') && line.includes('01'))).toBe(true);
+    // The rank is its own badge line now, not glued to the name.
+    expect(out).toContain('1');
+    expect(out.some((line) => line.includes('阿碎'))).toBe(true);
     expect(out.some((line) => line.includes('guest_7'))).toBe(true);
     expect(out.some((line) => line.includes(t('cloud.streak', { n: 99 })))).toBe(true);
   });

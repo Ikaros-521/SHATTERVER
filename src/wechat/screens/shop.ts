@@ -18,7 +18,6 @@ import { SKINS, applyBgSkin } from '../../render/skins';
 import { starterDesc, starterName } from '../../i18n/content';
 import { formatNumber } from '../../core/math';
 import type { SaveData } from '../../core/storage';
-import { rgba } from '../../ui/canvas/theme';
 import type { TextMeasurer } from '../../ui/canvas/text';
 import { uniformMeasurer } from '../../ui/canvas/text';
 import {
@@ -29,6 +28,7 @@ import {
   paragraph,
   row,
   scroll,
+  sigil,
   spacer,
   type ScrollWidget,
   type Widget,
@@ -71,26 +71,23 @@ export function shopTree(
   const econ = save.economy;
   const children: Widget[] = [
     label('STARDUST SHOP', { size: 11, color: 'accent', weight: '700', alpha: 0.85 }),
-    row(
-      [
-        label(t('shop.title'), { size: 26, weight: '900' }),
-        label(`✦ ${formatNumber(econ.stardust)}`, { size: 18, color: 'gold', weight: '900', align: 'right' }),
-      ],
-      { gap: 10, align: 'start' },
-    ),
+    label(t('shop.title'), { size: 24, weight: '900' }),
     paragraph(t('shop.sub'), { size: 12, color: 'inkDim' }),
-    spacer(6),
+    // The wallet on its own line under the blurb, as the DOM shop lays it out.
+    label(`✦ ${formatNumber(econ.stardust)}`, { size: 15, color: 'gold', weight: '900' }),
+    spacer(4),
+    // The DOM `.tabs`: bare text tabs, the shelf on screen underlined in the accent.
     row(
       TABS.map((tab) =>
         button(tab.label, () => cb.setTab(tab.id), {
-          variant: state.tab === tab.id ? 'primary' : 'ghost',
-          size: 13,
-          paddingH: 12,
+          variant: 'tab',
+          selected: state.tab === tab.id,
+          size: 14,
+          paddingH: 16,
         }),
       ),
-      { gap: 8, align: 'start' },
+      { gap: 2, align: 'start', justify: 'start' },
     ),
-    spacer(4),
     ...tabBody(save, state, cb),
   ];
 
@@ -121,6 +118,8 @@ function tabBody(save: SaveData, state: ShopState, cb: ShopCallbacks): Widget[] 
         shopRow(save, {
           id: protocol.id,
           tint: protocol.color,
+          // The protocol's own mark — the same sigil its starter card shows.
+          glyph: `starter:${protocol.id}`,
           name: starterName(protocol),
           en: protocol.en,
           desc: starterDesc(protocol),
@@ -167,6 +166,7 @@ function suppliesBody(save: SaveData, cb: ShopCallbacks): Widget[] {
       shopRow(save, {
         id: supply.id,
         tint: 0xffd24a,
+        glyph: `supply:${supply.id}`,
         name: t(`shop.supply.${supply.id}.name`),
         en: supply.en,
         desc: t(`shop.supply.${supply.id}.desc`),
@@ -193,6 +193,7 @@ function skinsBody(save: SaveData, cb: ShopCallbacks): Widget[] {
     shopRow(save, {
       id,
       tint: 0xe6faff,
+      glyph: `skin:${id}`,
       name: t(nameKey),
       en: 'CLASSIC',
       desc: t(descKey),
@@ -232,6 +233,7 @@ function byKind(save: SaveData, cb: ShopCallbacks, kind: 'ball' | 'paddle' | 'bg
       shopRow(save, {
         id: skin.id,
         tint,
+        glyph: `skin:${skin.id}`,
         name: t(`shop.skin.${skin.id}.name`),
         en: skin.en,
         desc: t(`shop.skin.${skin.id}.desc`),
@@ -339,73 +341,64 @@ function shopRow(
     carried?: boolean;
     onEquip?: () => void;
     equipped?: boolean;
+    /** The sigil's identity; defaults to a shop glyph of `id`. */
+    glyph?: string;
   },
 ): Widget {
   const affordable = save.economy.stardust >= opts.price;
   const wished = save.economy.wishlist === opts.id;
-  const tint = rgba(opts.tint, 0.9);
-  const side: Widget[] = [];
+  // The DOM's bare text links under the buy button (wish / carry / trial / equip).
+  const links: Widget[] = [];
+  const link = (text: string, onTap: () => void, on = false): Widget =>
+    button(text, onTap, { variant: 'tab', selected: on, size: 12, paddingH: 8 });
   if (opts.owned) {
-    side.push(label(opts.ownedNote ?? t('shop.owned'), { size: 12, color: 'inkFaint' }));
-  } else {
-    side.push(
-      button(t('shop.buy'), opts.onBuy, {
-        variant: affordable ? 'primary' : 'ghost',
-        size: 13,
-        paddingH: 14,
-        sub: `✦ ${formatNumber(opts.price)}`,
-        disabled: !affordable,
-      }),
-    );
-    if (opts.onWish) {
-      side.push(
-        button(t(wished ? 'shop.wished' : 'shop.wish'), opts.onWish, {
-          variant: wished ? 'primary' : 'ghost',
-          size: 12,
-          paddingH: 10,
-        }),
-      );
-    }
+    links.push(link(opts.ownedNote ?? t('shop.owned'), () => undefined, true));
+  } else if (opts.onWish) {
+    links.push(link(t(wished ? 'shop.wished' : 'shop.wish'), opts.onWish, wished));
   }
   if (opts.onTrial) {
-    side.push(
-      button(t(opts.trialed ? 'shop.supply.trialOn' : 'shop.supply.trial'), opts.onTrial, {
-        variant: opts.trialed ? 'primary' : 'ghost',
-        size: 12,
-        paddingH: 10,
-      }),
-    );
+    links.push(link(t(opts.trialed ? 'shop.supply.trialOn' : 'shop.supply.trial'), opts.onTrial, !!opts.trialed));
   }
   if (opts.onCarry) {
-    side.push(
-      button(t(opts.carried ? 'shop.carried' : 'shop.carry'), opts.onCarry, {
-        variant: opts.carried ? 'primary' : 'ghost',
-        size: 12,
-        paddingH: 10,
-      }),
-    );
+    links.push(link(t(opts.carried ? 'shop.carried' : 'shop.carry'), opts.onCarry, !!opts.carried));
   }
   if (opts.onEquip) {
-    side.push(
-      button(opts.equipped ? t('shop.equipped') : t('shop.equip'), opts.onEquip, {
-        variant: opts.equipped ? 'primary' : 'ghost',
-        size: 12,
-        paddingH: 10,
-      }),
-    );
+    links.push(link(opts.equipped ? t('shop.equipped') : t('shop.equip'), opts.onEquip, !!opts.equipped));
   }
-  return panel(
-    [
-      row(
-        [
-          label(opts.name, { size: 16, weight: '700', colorOverride: tint }),
-          label(opts.en, { size: 11, color: 'inkFaint' }),
-        ],
-        { gap: 10, align: 'start' },
-      ),
-      paragraph(opts.desc, { size: 12, color: 'inkDim' }),
-      row(side, { gap: 8, align: 'start' }),
-    ],
-    { padding: 12, gap: 3, bg: opts.owned, stroke: false },
-  );
+  const body: Widget[] = [
+    label(opts.name, { size: 16, weight: '700' }),
+    label(opts.en, { size: 11, color: 'inkFaint', weight: '700', spacing: 1.5 }),
+    paragraph(opts.desc, { size: 13, color: 'inkDim', lineHeight: 1.5 }),
+  ];
+  // The DOM row: a 40px glyph, the text block, and the buy button at the far right — the glyph
+  // and the button centred against the text; on a phone the actions wrap to their own
+  // right-aligned line under everything.
+  const head: Widget[] = [
+    row(
+      [
+        sigil(opts.glyph ?? `shop:${opts.id}`, opts.tint, 40),
+        panel(body, { padding: 0, gap: 2, bg: false, stroke: false, stretch: true }),
+        ...(opts.owned
+          ? []
+          : [
+              button(t('shop.buy'), opts.onBuy, {
+                variant: affordable ? 'primary' : 'ghost',
+                size: 13,
+                paddingH: 12,
+                sub: `✦ ${formatNumber(opts.price)}`,
+                disabled: !affordable,
+              }),
+            ]),
+      ],
+      { gap: 12, align: 'center' },
+    ),
+  ];
+  if (links.length > 0) head.push(row(links, { gap: 2, align: 'center', justify: 'end' }));
+  return panel(head, {
+    padding: 12,
+    gap: 0,
+    bg: true,
+    stroke: true,
+    bar: opts.tint,
+  });
 }

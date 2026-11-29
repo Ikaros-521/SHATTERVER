@@ -15,8 +15,8 @@ import { DEFAULT_THEME } from './theme';
 import { rgba } from './theme';
 import type { Surface } from './surface';
 import type { Theme } from './theme';
-import { drawWidget, hitTest, layoutWidget } from './widgets';
-import type { ButtonWidget, ScrollWidget, Widget } from './widgets';
+import { drawWidget, hitTest, isTapTarget, layoutWidget } from './widgets';
+import type { ScrollWidget, TapTarget, Widget } from './widgets';
 
 /** Movement past this many px turns a press into a drag. */
 const TAP_SLOP = 6;
@@ -40,7 +40,7 @@ export class CanvasUi {
   private downY = 0;
   private tracking = false;
   private dragging = false;
-  private pressed: ButtonWidget | null = null;
+  private pressed: TapTarget | null = null;
   /** What the last `pointerDown` hit, for `__shell`-style automation probes. */
   lastProbe: { x: number; y: number; hit: string | null } | null = null;
   private scroller: ScrollWidget | null = null;
@@ -96,7 +96,7 @@ export class CanvasUi {
     // Automation probe (the shell's `__shell.ui` reads it): what this press actually landed on.
     const target = hit as { kind: string; text?: string } | null;
     this.lastProbe = { x, y, hit: target ? `${target.kind}${target.text ? `:${target.text}` : ''}` : null };
-    if (hit?.kind === 'button' && !hit.disabled) this.pressed = hit;
+    if (isTapTarget(hit)) this.pressed = hit;
     // The deepest scroll region containing the point owns the drag, if it turns into one.
     const scrolls: ScrollWidget[] = [];
     this.forEachUnder(x, y, (widget) => {

@@ -12,7 +12,14 @@ import { Session } from '../src/game/session';
 import { settleFinishedRun } from '../src/game/finish';
 import { resultsTree } from '../src/wechat/screens/results';
 import { uniformMeasurer } from '../src/ui/canvas/text';
-import type { ButtonWidget, Widget } from '../src/ui/canvas/widgets';
+import {
+  layoutWidget,
+  type ButtonWidget,
+  type LabelWidget,
+  type PanelWidget,
+  type RowWidget,
+  type Widget,
+} from '../src/ui/canvas/widgets';
 
 const m = uniformMeasurer(0.5);
 
@@ -96,31 +103,94 @@ describe('resultsTree', () => {
   const acts = {
     retry(): void {},
     menu(): void {},
+    history(): void {},
+    cloud(): void {},
   };
 
   function tree(model: Parameters<typeof resultsTree>[0]): Widget {
-    return resultsTree(model, acts, 400, m);
+    return resultsTree(model, acts, 400, 800, m);
   }
 
-  it('shows outcome, score, tiles and both buttons on a scored run', () => {
+  it('shows outcome, score, tiles and every button on a scored run', () => {
     const save = defaultSave();
     const s = session();
     const result = settleFinishedRun(save, s, false, true, 'blank');
     const texts: string[] = [];
     const btns: ButtonWidget[] = [];
     const walk = (w: Widget): void => {
-      if (w.kind === 'label') texts.push(w.text);
+      if (w.kind === 'label' || w.kind === 'paragraph') texts.push(w.text);
       if (w.kind === 'button') btns.push(w);
       if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
       if (w.kind === 'scroll') walk(w.child);
     };
-    walk(tree({ won: false, ...result, uploadLine: t('net.uploaded'), uploadOk: true }));
+    walk(tree({ won: false, ...result, uploadLine: t('net.uploaded'), uploadOk: true, build: [] }));
     expect(texts).toContain(t('over.titleLost'));
     expect(texts).toContain(t('over.newRecord'));
     expect(texts).toContain(t('over.tileScore'));
     expect(texts).toContain(t('over.tileTime'));
     expect(texts).toContain(t('net.uploaded'));
-    expect(btns.map((b) => b.text)).toEqual([t('over.retry'), t('over.backToMenu')]);
+    // The DOM footer's four entries: retry, then the boards, then back to the menu.
+    expect(btns.map((b) => b.text)).toEqual([
+      t('over.retry'),
+      t('over.viewHistory'),
+      t('over.cloudBoard'),
+      t('over.backToMenu'),
+    ]);
+  });
+
+  it('lays the stat tiles three to a row, the score tile lit in the accent', () => {
+    const save = defaultSave();
+    const result = settleFinishedRun(save, session(), false, true, 'blank');
+    const root = tree({ won: false, ...result, uploadLine: null, uploadOk: false, build: [] });
+    layoutWidget(root, 0, 0, 400, m);
+    // Find the tile rows: each holds three stretch panels with a tracked caption.
+    const rows: RowWidget[] = [];
+    const walk = (w: Widget): void => {
+      if (w.kind === 'row' && w.children.length === 3 && w.children.every((c) => c.kind === 'panel' && c.bg)) {
+        rows.push(w);
+      }
+      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+      if (w.kind === 'scroll') walk(w.child);
+    };
+    walk(root);
+    expect(rows).toHaveLength(2);
+    for (const line of rows) {
+      const xs = line.children.map((c) => c.x);
+      expect(new Set(xs).size).toBe(3); // side by side, not stacked
+      const last = line.children[2]!;
+      expect(last.x + last.w).toBeLessThanOrEqual(400.5);
+    }
+    // The first tile is the score, drawn in the accent with its glow.
+    const score = (rows[0]!.children[0] as PanelWidget).children[1] as LabelWidget;
+    expect(score.colorOverride).toBe('#27e0ff');
+  });
+
+  it('shows the final build as a sigil grid, and nothing when the run had no upgrades', () => {
+    const save = defaultSave();
+    const result = settleFinishedRun(save, session(), false, true, 'blank');
+    const collect = (build: { id: string; level: number }[]): { marks: number; texts: string[] } => {
+      let marks = 0;
+      const texts: string[] = [];
+      const walk = (w: Widget): void => {
+        if (w.kind === 'sigil') marks++;
+        if (w.kind === 'label') texts.push(w.text);
+        if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+        if (w.kind === 'scroll') walk(w.child);
+      };
+      walk(tree({ won: false, ...result, uploadLine: null, uploadOk: false, build }));
+      return { marks, texts };
+    };
+    const withBuild = collect([
+      { id: 'laser', level: 2 },
+      { id: 'multiball', level: 1 },
+    ]);
+    expect(withBuild.marks).toBe(2);
+    expect(withBuild.texts).toContain('FINAL BUILD');
+    expect(withBuild.texts).toContain('2'); // the level sits at the tile's corner
+    expect(withBuild.texts).toContain('1');
+    const bare = collect([]);
+    expect(bare.marks).toBe(0);
+    expect(bare.texts).not.toContain('FINAL BUILD');
   });
 
   it('reduces to the outcome headline on an unscored run', () => {
@@ -139,6 +209,7 @@ describe('resultsTree', () => {
         payout: null,
         uploadLine: null,
         uploadOk: false,
+        build: [],
       }),
     );
     expect(texts).toContain(t('over.titleLost'));

@@ -9,7 +9,8 @@ import { STARTERS, type StarterSortId } from '../src/game/starters';
 import { PROTOCOLS } from '../src/game/economy/catalog';
 import { starterTree, type StarterActions } from '../src/wechat/screens/starter';
 import { uniformMeasurer } from '../src/ui/canvas/text';
-import type { ButtonWidget, Widget } from '../src/ui/canvas/widgets';
+import type { ButtonWidget, PanelWidget, Widget } from '../src/ui/canvas/widgets';
+import { layoutWidget } from '../src/ui/canvas/widgets';
 import type { DifficultyId } from '../src/game/difficulty';
 
 const m = uniformMeasurer(0.5);
@@ -36,6 +37,32 @@ function paragraphsOf(root: Widget): number {
   return found;
 }
 
+/** The protocol cards: the DOM `.card` — tappable panels carrying a sigil mark. */
+function cardsOf(root: Widget): PanelWidget[] {
+  const found: PanelWidget[] = [];
+  const walk = (w: Widget): void => {
+    if (w.kind === 'panel' && w.card !== undefined && w.onTap) found.push(w);
+    if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+    if (w.kind === 'scroll') walk(w.child);
+  };
+  walk(root);
+  return found;
+}
+
+/** A card's displayed name: its biggest label. */
+function cardName(card: PanelWidget): string {
+  const labels = card.children.filter((c) => c.kind === 'label');
+  let best = '';
+  let size = -1;
+  for (const l of labels) {
+    if (l.kind === 'label' && l.size > size && !l.text.startsWith('PROTOCOL')) {
+      best = l.text;
+      size = l.size;
+    }
+  }
+  return best;
+}
+
 function actions(seed: Partial<StarterActions> = {}): StarterActions {
   return {
     back(): void {},
@@ -53,12 +80,9 @@ function tree(
   difficulty: DifficultyId = 'standard',
   sort: StarterSortId = 'default',
 ): Widget {
-  return starterTree(save, { mode: 'campaign', difficulty, sort }, acts, 400, 800, m);
-}
-
-/** The protocol-card buttons: a sub label without the difficulty row's × multiplier. */
-function cardsOf(root: Widget): ButtonWidget[] {
-  return buttonsOf(root).filter((b) => b.sub && !b.sub.includes('×'));
+  const root = starterTree(save, { mode: 'campaign', difficulty, sort }, acts, 400, 800, m);
+  layoutWidget(root, 0, 0, 400, m); // re-lay so nested probe rows carry final frames too
+  return root;
 }
 
 /** The three sort chips by their labels. */
@@ -85,8 +109,19 @@ describe('starterTree', () => {
     expect(abyss?.variant).toBe('primary');
   });
 
-  it('shows one card per free starter, with crystals or grants as the footnote', () => {
-    expect(cardsOf(tree(defaultSave()))).toHaveLength(STARTERS.length);
+  it('shows one big card per free starter, two to a row, each with its sigil and number', () => {
+    const cards = cardsOf(tree(defaultSave()));
+    expect(cards).toHaveLength(STARTERS.length);
+    // Two-up like the DOM phone layout: the first pair shares a top edge and a height.
+    expect(cards[0]?.y).toBe(cards[1]?.y);
+    expect(cards[0]?.h).toBe(cards[1]?.h);
+    expect(cards[0]?.w).toBeGreaterThan(150);
+    // Every card leads with its PROTOCOL number and carries the protocol's sigil.
+    for (const [i, card] of cards.entries()) {
+      expect(card.children[0]?.kind).toBe('label');
+      expect((card.children[0] as { text: string }).text).toBe(`PROTOCOL 0${i + 1}`);
+      expect(card.children.some((c) => c.kind === 'sigil')).toBe(true);
+    }
   });
 
   it('dispatches card taps to start with the tapped starter', () => {
@@ -94,7 +129,7 @@ describe('starterTree', () => {
     const cards = cardsOf(
       tree(defaultSave(), actions({ start: (starter) => void started.push(starter.id) })),
     );
-    cards[1]?.onTap();
+    cards[1]?.onTap?.();
     expect(started).toEqual([STARTERS[1]?.id]);
   });
 
@@ -141,7 +176,7 @@ describe('starterTree', () => {
     save.economy.protocols = ['chrono'];
     save.economy.picksByStarter = { barrage: 4 };
     const cards = cardsOf(tree(save, actions(), 'standard', 'frequent'));
-    expect(cards.map((b) => b.text)).toEqual([
+    expect(cards.map(cardName)).toEqual([
       starterNameOf('barrage'),
       starterNameOf('blank'),
       starterNameOf('battery'),
@@ -152,15 +187,24 @@ describe('starterTree', () => {
 
   it('drops the description and the numbering once the roster goes compact', () => {
     const save = defaultSave();
-    // Six cards — the compact threshold: only the two screen paragraphs remain (sub + detail),
-    // and the card buttons lose their trailing numbers.
+    // Six cards — the compact threshold: three to a row, art + name + grant line only, no
+    // description and no PROTOCOL number. The two screen paragraphs (sub + detail) remain.
     save.economy.protocols = PROTOCOLS.slice(0, 2).map((p) => p.id);
+    const compact = cardsOf(tree(save));
+    expect(compact).toHaveLength(6);
+    expect(compact[0]?.y).toBe(compact[1]?.y);
+    expect(compact[1]?.y).toBe(compact[2]?.y);
+    expect(compact[3]?.y).toBeGreaterThan(compact[0]?.y ?? 0);
     expect(paragraphsOf(tree(save))).toBe(2);
-    expect(cardsOf(tree(save)).every((b) => b.trailing === undefined)).toBe(true);
+    for (const card of compact) {
+      expect(card.children.some((c) => c.kind === 'paragraph')).toBe(false);
+      expect(card.children.some((c) => c.kind === 'label' && c.text.startsWith('PROTOCOL'))).toBe(false);
+    }
 
     // Five cards stay big: every card keeps its description paragraph and its number.
     save.economy.protocols = PROTOCOLS.slice(0, 1).map((p) => p.id);
+    const big = cardsOf(tree(save));
     expect(paragraphsOf(tree(save))).toBe(2 + 5);
-    expect(cardsOf(tree(save)).filter((b) => b.trailing !== undefined)).toHaveLength(5);
+    expect(big.filter((c) => c.children.some((k) => k.kind === 'label' && k.text.startsWith('PROTOCOL')))).toHaveLength(5);
   });
 });

@@ -22,6 +22,7 @@ import {
   layoutWidget,
   panel,
   row,
+  rule,
   scroll,
   spacer,
   type ScrollWidget,
@@ -76,31 +77,26 @@ export function settingsTree(
 ): Widget {
   const pad = Math.max(16, Math.min(26, width * 0.045));
   const s = save.settings;
+  // The DOM `.setting`: the label on the left, its control on the right, a faint dashed rule
+  // between rows. The controls stay button groups — the canvas has no select or range input.
   const children: Widget[] = [
     label('SETTINGS', { size: 11, color: 'accent', weight: '700', alpha: 0.85 }),
-    label(t('settings.title'), { size: 26, weight: '900' }),
+    label(t('settings.title'), { size: 24, weight: '900' }),
     spacer(8),
-    captionRow(t('settings.language'), langsRow(s.language, actions)),
-    captionRow(
-      t('settings.music'),
-      volumesRow(s.music, (v) => actions.update({ music: v })),
-    ),
-    captionRow(
-      t('settings.sfx'),
-      volumesRow(s.sfx, (v) => actions.update({ sfx: v })),
-    ),
-    captionRow(
-      t('settings.shake'),
-      toggleRow(s.shake, (v) => actions.update({ shake: v })),
-    ),
-    captionRow(
-      t('settings.flashes'),
-      toggleRow(s.flashes, (v) => actions.update({ flashes: v })),
-    ),
-    captionRow(t('settings.quality'), qualitiesRow(s.quality, actions)),
-    spacer(10),
-    label(`v${APP_VERSION}`, { size: 11, color: 'inkFaint' }),
   ];
+  const settings: [string, Widget][] = [
+    [t('settings.language'), langsRow(s.language, actions)],
+    [t('settings.music'), volumesRow(s.music, (v) => actions.update({ music: v }))],
+    [t('settings.sfx'), volumesRow(s.sfx, (v) => actions.update({ sfx: v }))],
+    [t('settings.shake'), toggleRow(s.shake, (v) => actions.update({ shake: v }))],
+    [t('settings.flashes'), toggleRow(s.flashes, (v) => actions.update({ flashes: v }))],
+    [t('settings.quality'), qualitiesRow(s.quality, actions)],
+  ];
+  settings.forEach(([caption, control], i) => {
+    children.push(settingRow(caption, control));
+    if (i < settings.length - 1) children.push(rule(0xffffff));
+  });
+  children.push(spacer(10), label(`v${APP_VERSION}`, { size: 11, color: 'inkFaint' }));
 
   const build = (viewportH: number): Widget =>
     panel(
@@ -122,13 +118,19 @@ export function settingsTree(
   return root;
 }
 
-/** A muted caption with its control row directly beneath. */
-function captionRow(caption: string, control: Widget): Widget {
-  return panel([label(caption, { size: 13, color: 'inkDim', weight: '700' }), control], {
-    padding: 0,
-    gap: 4,
-    bg: false,
-    stroke: false,
+/**
+ * The DOM `.setting` row: the label on the left, the control pinned to the right edge and
+ * centred against it (the DOM's `1fr 190px` grid). A control group wider than the phone's
+ * right column wraps under the label instead of overflowing.
+ */
+function settingRow(caption: string, control: Widget): Widget {
+  if (control.kind === 'row') control.wrap = true;
+  // The flexible spacer takes whatever the label and the control leave, so the control lands
+  // flush right however long the label is.
+  return row([label(caption, { size: 15, weight: '600' }), spacer(0, { flex: true }), control], {
+    gap: 16,
+    align: 'center',
+    justify: 'start',
   });
 }
 

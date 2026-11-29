@@ -126,14 +126,16 @@ function tabButton(
   active: string,
   actions: HistoryActions,
 ): Widget {
+  // The DOM `.tab`: bare text, underlined in the accent while selected.
   return button(text, () => actions.setTab(tab), {
-    variant: tab === active ? 'primary' : 'ghost',
+    variant: 'tab',
+    selected: tab === active,
     size: 14,
     paddingH: 18,
   });
 }
 
-/** One ranked run: rank+score headline, where/WIN line, then the meta row. */
+/** One ranked run: the DOM `.rank-row` — rank badge, score + chips, where it ended, stats. */
 function rowWidget(entry: RunRecord, index: number, newest: number): Widget {
   const rank = index + 1;
   const fresh = entry.date === newest && newest > 0;
@@ -141,36 +143,72 @@ function rowWidget(entry: RunRecord, index: number, newest: number): Widget {
     entry.mode === 'campaign'
       ? t(entry.won ? 'history.whereWon' : 'history.whereLost', { code: entry.code, name: entry.name }).trim()
       : t('history.whereEndless', { level: entry.level });
-  const tags: string[] = [];
-  if (entry.difficulty !== 'standard') tags.push(difficultyName(difficultyOf(entry.difficulty)));
-  if (entry.won) tags.push('WIN');
-  if (fresh) tags.push(t('history.chipLatest'));
 
-  const headline = `${String(rank).padStart(2, '0')} · ${formatScore(entry.score)}`;
+  // A 58px rank badge in a leading column, then the score line with its chips, the "where it
+  // ended" line and the stats line. Top three badges (and the champion's score) take their
+  // medal colours; the latest run's row is lit.
+  const medal = rank === 1 ? '#ffd24a' : rank === 2 ? '#cdd7ea' : rank === 3 ? '#d99a6c' : null;
+  const chips: Widget[] = [];
+  if (entry.difficulty !== 'standard') chips.push(chip(difficultyName(difficultyOf(entry.difficulty))));
+  if (entry.won) chips.push(chip('WIN', true));
+  if (fresh) chips.push(chip(t('history.chipLatest')));
   return panel(
     [
-      label(headline, {
-        size: 17,
-        weight: '700',
-        color: rank <= 3 ? 'gold' : 'ink',
-      }),
-      label(`${where}${tags.length > 0 ? ` · ${tags.join(' · ')}` : ''}`, {
-        size: 12,
-        color: 'accent',
-        alpha: 0.8,
-      }),
-      label(
-        t('history.stats', {
-          combo: formatNumber(entry.combo),
-          damage: formatNumber(entry.damage),
-          time: formatTime(entry.time),
-          date: dateLabel(entry.date),
-        }),
-        { size: 11, color: 'inkFaint' },
+      row(
+        [
+          label(String(rank), {
+            size: 26,
+            weight: '800',
+            align: 'center',
+            color: 'inkFaint',
+            ...(medal ? { colorOverride: medal, glow: medal } : {}),
+          }),
+          panel(
+            [
+              row(
+                [
+                  label(formatScore(entry.score), {
+                    size: 25,
+                    weight: '800',
+                    color: 'accent',
+                    glow: 'rgba(39, 224, 255, 0.4)',
+                    ...(rank === 1 ? { colorOverride: '#ffd24a', glow: 'rgba(255, 210, 74, 0.45)' } : {}),
+                  }),
+                  ...chips,
+                ],
+                // Vertically centred chips, the line starting flush left like the DOM's.
+                { gap: 10, align: 'center', wrap: true, justify: 'start' },
+              ),
+              label(where, { size: 13, color: 'ink' }),
+              label(
+                t('history.stats', {
+                  combo: formatNumber(entry.combo),
+                  damage: formatNumber(entry.damage),
+                  time: formatTime(entry.time),
+                  date: dateLabel(entry.date),
+                }),
+                { size: 11, color: 'inkFaint' },
+              ),
+            ],
+            { padding: 0, gap: 3, bg: false, stroke: false, stretch: true },
+          ),
+        ],
+        { gap: 14, align: 'start' },
       ),
     ],
-    { padding: 12, gap: 3, bg: rank <= 3, stroke: false },
+    // The latest run's row is lit in the accent, like `.rank-row.fresh`.
+    { padding: 12, gap: 0, bg: true, stroke: true, ...(fresh ? { bar: 0x27e0ff } : {}) },
   );
+}
+
+/** A bordered text chip (the DOM `.rank-chip`): 10px, wide tracking, tinted when it marks a win. */
+function chip(text: string, win = false): Widget {
+  return label(text, {
+    size: 10,
+    weight: '800',
+    spacing: 2,
+    color: win ? 'gold' : 'inkDim',
+  });
 }
 
 /** `MM.DD hh:mm`, same shape as the DOM build's date label. */

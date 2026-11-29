@@ -16,6 +16,36 @@
       canvas {
         display: block;
       }
+      /* ?phone：按 iPhone 13 的逻辑尺寸模拟，画布居中显示并带刘海外框——与开发者工具模拟器
+         同一视口（390×844、safeArea.top 47），用来对照真机排版。窗口不够高时整体等比缩小。 */
+      body.phone {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #17181f;
+      }
+      body.phone canvas#screen {
+        border-radius: 44px;
+        box-shadow:
+          0 0 0 10px #000,
+          0 30px 80px rgba(0, 0, 0, 0.7);
+        /* JS 在载入后按窗口高度设置 --phone-scale。 */
+        transform: scale(var(--phone-scale, 1));
+        transform-origin: center center;
+      }
+      body.phone::after {
+        content: '';
+        /* JS 定位：贴在画布顶边正中（画布缩放后的位置由 --phone-* 变量给出）。 */
+        position: fixed;
+        top: var(--phone-top, 0);
+        left: 50%;
+        width: calc(148px * var(--phone-scale, 1));
+        height: calc(30px * var(--phone-scale, 1));
+        transform: translateX(-50%);
+        background: #000;
+        border-radius: 0 0 20px 20px;
+        pointer-events: none;
+      }
     </style>
   </head>
   <body>
@@ -23,6 +53,24 @@
       // 与 src/wechat/harness.ts 相同的最小 wx 实现,但加载的是 dist-wechat/game.js 构建产物。
       window.__errs = [];
       window.addEventListener('error', (e) => window.__errs.push(String(e.message)));
+      // ?phone：逻辑视口固定为 390×844（iPhone 13），与窗口大小无关。
+      const PHONE = new URLSearchParams(location.search).has('phone');
+      const LOGICAL = PHONE
+        ? { windowWidth: 390, windowHeight: 844, pixelRatio: 2, safeArea: { top: 47, left: 0, right: 390, bottom: 810, width: 390, height: 763 } }
+        : null;
+      if (PHONE) {
+        document.body.classList.add('phone');
+        // 留出外框与上下边距后，窗口能容下的最大等比缩放。
+        const fit = () => {
+          const scale = Math.min(1, (window.innerHeight - 48) / (844 + 20), (window.innerWidth - 48) / (390 + 20));
+          const root = document.documentElement.style;
+          root.setProperty('--phone-scale', String(scale));
+          // 刘海贴在画布顶边：画布（含 10px 外框）在窗口里垂直居中。
+          root.setProperty('--phone-top', `${(window.innerHeight - 864 * scale) / 2 + 10 * scale}px`);
+        };
+        fit();
+        window.addEventListener('resize', fit);
+      }
       const handlers = { start: [], move: [], end: [] };
       let created = 0;
       window.wx = {
@@ -33,33 +81,43 @@
             canvas.id = 'screen';
             // 真机运行时把首块画布铺满屏幕；浏览器 stub 得自己定 CSS 尺寸，
             // 否则画布按 backing-store 像素显示，画面放大裁切。
-            canvas.style.width = window.innerWidth + 'px';
-            canvas.style.height = window.innerHeight + 'px';
+            canvas.style.width = (LOGICAL ? LOGICAL.windowWidth : window.innerWidth) + 'px';
+            canvas.style.height = (LOGICAL ? LOGICAL.windowHeight : window.innerHeight) + 'px';
             document.body.appendChild(canvas);
           }
           return canvas;
         },
-        getSystemInfoSync: () => ({
-          windowWidth: window.innerWidth,
-          windowHeight: window.innerHeight,
-          pixelRatio: window.devicePixelRatio || 1,
-        }),
+        getSystemInfoSync: () =>
+          LOGICAL ?? {
+            windowWidth: window.innerWidth,
+            windowHeight: window.innerHeight,
+            pixelRatio: window.devicePixelRatio || 1,
+          },
         onTouchStart: (cb) => handlers.start.push(cb),
         onTouchMove: (cb) => handlers.move.push(cb),
         onTouchEnd: (cb) => handlers.end.push(cb),
         getStorageSync: () => null,
         setStorageSync: () => undefined,
       };
+      // 触摸坐标换算到逻辑视口：手机模式下画布是居中的固定尺寸元素。
+      const toLogical = (e) => {
+        if (!LOGICAL) return { clientX: e.clientX, clientY: e.clientY };
+        const rect = document.getElementById('screen').getBoundingClientRect();
+        return {
+          clientX: ((e.clientX - rect.left) / rect.width) * LOGICAL.windowWidth,
+          clientY: ((e.clientY - rect.top) / rect.height) * LOGICAL.windowHeight,
+        };
+      };
       document.addEventListener('pointerdown', (e) => {
-        const t = { clientX: e.clientX, clientY: e.clientY };
+        const t = toLogical(e);
         handlers.start.forEach((cb) => cb({ touches: [t], changedTouches: [t] }));
       });
       document.addEventListener('pointermove', (e) => {
-        const t = { clientX: e.clientX, clientY: e.clientY };
+        const t = toLogical(e);
         handlers.move.forEach((cb) => cb({ touches: [t], changedTouches: [t] }));
       });
       document.addEventListener('pointerup', (e) => {
-        const t = { clientX: e.clientX, clientY: e.clientY };
+        const t = toLogical(e);
         handlers.end.forEach((cb) => cb({ touches: [], changedTouches: [t] }));
       });
     </script>

@@ -114,6 +114,8 @@ function boot(): void {
   /** The last scored run's choices, for the results screen's retry. */
   let lastRun: { mode: RunMode; starter: Starter; difficulty: DifficultyId } | null = null;
   let resultsModel: ResultsModel | null = null;
+  /** True while a board is open on top of the results screen; its back button returns there. */
+  let resultsReturn = false;
   // The WeChat cloud channel, this package's own leaderboard backend. In the browser harness
   // `wx.cloud` is absent and every submit resolves to the offline wording — which is exactly
   // the degradation a dead network gets on device.
@@ -163,7 +165,7 @@ function boot(): void {
         ),
       );
     } else if (current.kind === 'results' && resultsModel) {
-      ui.setTree(resultsTree(resultsModel, resultsActions, width, surface));
+      ui.setTree(resultsTree(resultsModel, resultsActions, width, uiH, surface));
     } else if (current.kind === 'pause') {
       ui.setTree(pauseTree(pauseActions, width, uiH, surface));
     } else if (current.kind === 'settings') {
@@ -310,24 +312,18 @@ function boot(): void {
       rebuild();
     },
     cloud: (): void => {
-      current = { kind: 'cloud', tab: 'all-time', views: {}, loaded: {} };
-      rebuild();
-      loadCurrentTab();
-      // The tab list itself is async on the channel; refresh the tabs row when it lands.
-      void cloud.knownBoards().then((tabs) => {
-        cloudTabs = tabs;
-        if (current.kind === 'cloud') rebuild();
-      });
+      resultsReturn = false;
+      openCloud();
     },
     history: (): void => {
+      resultsReturn = false;
       current = { kind: 'history', tab: 'campaign' };
       rebuild();
     },
   };
   const historyActions = {
     back: (): void => {
-      current = { kind: 'menu' };
-      rebuild();
+      leaveBoard();
     },
     setTab: (tab: 'campaign' | 'endless'): void => {
       current = { kind: 'history', tab };
@@ -435,6 +431,17 @@ function boot(): void {
       current = { kind: 'menu' };
       rebuild();
     },
+    // The DOM results' secondary entries: the boards open over the results, and their back
+    // button returns here rather than to the menu (the DOM's `returnTo`).
+    history: (): void => {
+      resultsReturn = true;
+      current = { kind: 'history', tab: 'campaign' };
+      rebuild();
+    },
+    cloud: (): void => {
+      resultsReturn = true;
+      openCloud();
+    },
   };
   const settingsActions = {
     back: (): void => {
@@ -459,8 +466,7 @@ function boot(): void {
   let cloudTabs: readonly BoardInfo[] = FANOUT_BOARDS;
   const cloudActions = {
     back: (): void => {
-      current = { kind: 'menu' };
-      rebuild();
+      leaveBoard();
     },
     setTab: (id: string): void => {
       if (current.kind !== 'cloud') return;
@@ -468,6 +474,31 @@ function boot(): void {
       rebuild();
       loadCurrentTab();
     },
+  };
+  /** Opens the cloud board on its first tab and starts its reads (from the menu or the results). */
+  const openCloud = (): void => {
+    current = { kind: 'cloud', tab: 'all-time', views: {}, loaded: {} };
+    rebuild();
+    loadCurrentTab();
+    // The tab list itself is async on the channel; refresh the tabs row when it lands.
+    void cloud.knownBoards().then((tabs) => {
+      cloudTabs = tabs;
+      if (current.kind === 'cloud') rebuild();
+    });
+  };
+  /**
+   * A board's back button: back to the results screen it was opened over, or else to the menu.
+   * The results model is kept until a new run starts, so returning needs no re-settling.
+   */
+  const leaveBoard = (): void => {
+    if (resultsReturn && resultsModel) {
+      resultsReturn = false;
+      current = { kind: 'results' };
+      rebuild();
+      return;
+    }
+    current = { kind: 'menu' };
+    rebuild();
   };
   /** Reads the current tab through the channel, then repaints the screen with the rows. */
   const loadCurrentTab = (): void => {
@@ -503,8 +534,11 @@ function boot(): void {
         if (!finished) return;
         // Records, 星尘, the stored entry and its rank — the shared game rule (`game/finish.ts`).
         const result = settleFinishedRun(save, finished.session, won, scoring, lastRun?.starter.id ?? null);
+        // The final build is read before the session is let go of.
+        const build = Object.entries(finished.session.run.upgrades).map(([id, level]) => ({ id, level }));
         finished.dispose();
         world = null;
+        resultsReturn = false;
         resultsModel = {
           won,
           record: result.record,
@@ -513,6 +547,7 @@ function boot(): void {
           payout: result.payout,
           uploadLine: null,
           uploadOk: false,
+          build,
         };
         current = { kind: 'results' };
         ui.markDirty();
@@ -663,7 +698,12 @@ function boot(): void {
     if (current.kind === 'run' && !paused) {
       // The pause button is the only tap target; everything else steers the paddle.
       const rect = pauseButtonRect(width, safeTop);
-      if (touch.clientX >= rect.x && touch.clientX <= rect.x + rect.w && touch.clientY <= rect.h + 10) {
+      if (
+        touch.clientX >= rect.x &&
+        touch.clientX <= rect.x + rect.w &&
+        touch.clientY >= rect.y &&
+        touch.clientY <= rect.y + rect.h + 6
+      ) {
         tapDragged = true; // a press on the button is never an overdrive tap
         pauseRun();
         return;

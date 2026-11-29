@@ -30,6 +30,7 @@ import {
   upgradeNameById,
 } from '../../i18n/content';
 import type { RunMode } from '../../game/run';
+import { rgba } from '../../ui/canvas/theme';
 import type { TextMeasurer } from '../../ui/canvas/text';
 import { uniformMeasurer } from '../../ui/canvas/text';
 import {
@@ -40,6 +41,7 @@ import {
   paragraph,
   row,
   scroll,
+  sigil,
   spacer,
   type ScrollWidget,
   type Widget,
@@ -82,35 +84,39 @@ export function starterTree(
   // description leaves the tile and the roster reads as compact tiles, same as the DOM.
   const compact = roster.length > STARTERS.length + 1;
 
+  // The DOM dialog's centred head and its segmented difficulty row: small two-line chips that
+  // wrap, the chosen one lit in its tier colour.
   const children: Widget[] = [
     label(state.mode === 'campaign' ? t('starter.campaignEyebrow') : t('starter.endlessEyebrow'), {
       size: 11,
       color: 'accent',
       weight: '700',
       alpha: 0.85,
+      align: 'center',
+      spacing: 3,
     }),
-    label(t('starter.title'), { size: 26, weight: '900' }),
-    paragraph(t('starter.sub'), { size: 12, color: 'inkDim' }),
+    label(t('starter.title'), { size: 24, weight: '900', align: 'center' }),
+    paragraph(t('starter.sub'), { size: 12, color: 'inkDim', align: 'center' }),
     spacer(6),
-  ];
-
-  for (const tier of DIFFICULTIES) {
-    const selected = tier.id === state.difficulty;
-    children.push(
-      button(difficultyName(tier), () => actions.setDifficulty(tier.id), {
-        variant: selected ? 'primary' : 'ghost',
-        size: 15,
-        paddingH: 16,
-        sub: `${tier.en} · ×${tier.scoreMult}`,
-        ...(selected ? { trailing: '✓' } : {}),
-        stretch: true,
+    row(
+      DIFFICULTIES.map((tier) => {
+        const selected = tier.id === state.difficulty;
+        return button(difficultyName(tier), () => actions.setDifficulty(tier.id), {
+          size: 14,
+          paddingH: 10,
+          sub: `${tier.en} · ×${tier.scoreMult}`,
+          chamfer: true,
+          ...(selected
+            ? { variant: 'primary', strokeOverride: rgba(tier.color, 1) }
+            : { variant: 'ghost' }),
+        });
       }),
-    );
-  }
-  children.push(
-    paragraph(difficultyDetail(state.difficulty).join(' · '), { size: 12, color: 'inkFaint' }),
+      // The DOM row wraps and centres its chips; a phone fits three or four to a line.
+      { gap: 6, align: 'start', wrap: true, justify: 'center' },
+    ),
+    paragraph(difficultyDetail(state.difficulty).join(' · '), { size: 12, color: 'inkFaint', align: 'center' }),
     spacer(4),
-  );
+  ];
 
   // Carried supplies, only when the player owns any (the DOM hides the row otherwise).
   if (save.economy.supplies.length > 0) {
@@ -155,29 +161,59 @@ export function starterTree(
     );
   }
 
-  roster.forEach((starter, index) => {
+  // The roster as the DOM lays it out: a two-up grid of tall cards (three-up compact tiles once
+  // the roster outgrows the tall cards). Cards in a row share the tallest one's height, like
+  // `align-items: stretch`.
+  const perRow = compact ? 3 : 2;
+  const makeCard = (starter: Starter, index: number, minHeight: number): Widget => {
     const grants = Object.entries(starter.grants)
       .map(([id, level]) => (upgradeNameById(id) ? `${upgradeNameById(id)} Lv${level}` : null))
       .filter((text): text is string => text !== null);
-    const card: Widget[] = [
-      button(starterName(starter), () => actions.start(starter), {
-        size: compact ? 15 : 17,
-        paddingH: compact ? 10 : 14,
-        sub: starter.en,
-        ...(compact ? {} : { trailing: `0${index + 1}` }),
-        stretch: true,
-      }),
-    ];
-    if (!compact) card.push(paragraph(starterDesc(starter), { size: 12, color: 'inkDim' }));
-    card.push(
-      label(grants.length > 0 ? grants.join(' · ') : t('starter.crystals', { n: starter.crystals }), {
-        size: 12,
-        color: 'gold',
-        alpha: 0.85,
-      }),
+    const grantLine = grants.length > 0 ? grants.join(' · ') : t('starter.crystals', { n: starter.crystals });
+    const tint = rgba(starter.color, 1);
+    const children: Widget[] = compact
+      ? // The compact tile: art, name, grant line — the description rides on the shop screen.
+        [
+          sigil(`starter:${starter.id}`, starter.color, 52),
+          label(starterName(starter), { size: 15, weight: '800', align: 'center' }),
+          label(grantLine, { size: 10.5, weight: '700', color: 'inkDim', align: 'center' }),
+        ]
+      : [
+          label(`PROTOCOL 0${index + 1}`, {
+            size: 11,
+            weight: '800',
+            colorOverride: tint,
+            align: 'center',
+            spacing: 3,
+          }),
+          sigil(`starter:${starter.id}`, starter.color, 60),
+          label(starterName(starter), { size: 17, weight: '800', align: 'center', spacing: 1 }),
+          label(starter.en, { size: 10, weight: '700', color: 'inkFaint', align: 'center', spacing: 3 }),
+          paragraph(starterDesc(starter), { size: 11.5, color: 'ink', align: 'center', lineHeight: 1.5 }),
+          label(grantLine, { size: 11, weight: '800', color: 'inkDim', align: 'center', spacing: 1 }),
+        ];
+    return panel(children, {
+      padding: compact ? 12 : 14,
+      gap: compact ? 4 : 6,
+      stretch: true,
+      card: starter.color,
+      onTap: () => actions.start(starter),
+      minHeight,
+    });
+  };
+  for (let i = 0; i < roster.length; i += perRow) {
+    const line = roster.slice(i, i + perRow);
+    // Measure the line's cards at their natural height, then re-make them at the tallest.
+    const probeCards = line.map((starter, j) => makeCard(starter, i + j, 0));
+    layoutWidget(row(probeCards, { gap: 10, align: 'start' }), 0, 0, width - pad * 2, m);
+    const tallest = Math.max(...probeCards.map((c) => c.h));
+    children.push(
+      row(
+        line.map((starter, j) => makeCard(starter, i + j, tallest)),
+        { gap: 10, align: 'start' },
+      ),
     );
-    children.push(panel(card, { padding: compact ? 8 : 12, gap: 4, bg: false, stroke: false }));
-  });
+  }
 
   const build = (viewportH: number): Widget =>
     panel(

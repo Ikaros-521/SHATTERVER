@@ -19,6 +19,12 @@ export interface BoxStyle {
   radius?: number;
   /** Cuts the top-right corner by this many px (the menu's chamfered entries); beats `radius`. */
   chamfer?: number;
+  /** Vertical gradient [top, bottom] that replaces the flat fill (the cards). */
+  gradient?: [string, string];
+  /** Soft outer glow in this colour around the box (the cards' rarity light). */
+  glow?: string;
+  /** A 3px bar in this colour down the left edge, past the corner (the shop's tinted rows). */
+  bar?: string;
 }
 
 export interface TextStyle {
@@ -45,6 +51,11 @@ export interface Surface {
   clear(color: string): void;
   /** One rounded rectangle. */
   box(x: number, y: number, w: number, h: number, style: BoxStyle): void;
+  /**
+   * Draws a cached image (an offscreen sigil canvas) into the rectangle. Optional: a test
+   * double or a bare surface may skip it, and a `sigil` widget then draws nothing.
+   */
+  image?(source: CanvasImageSource, x: number, y: number, w: number, h: number, glow?: string): void;
   /** Runs `draw` with clipping to the rectangle; state is restored afterwards. */
   clip(x: number, y: number, w: number, h: number, draw: () => void): void;
   /** Draws one line of text with its top edge at `y`. */
@@ -69,26 +80,52 @@ export class CanvasSurface implements Surface {
 
   box(x: number, y: number, w: number, h: number, style: BoxStyle): void {
     const { ctx } = this;
-    ctx.beginPath();
-    const cut = style.chamfer ?? 0;
-    if (cut > 0) {
-      // Chamfered top-right corner (the DOM menu's clip-path look).
-      const c = Math.min(cut, w, h);
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + w - c, y);
-      ctx.lineTo(x + w, y + c);
-      ctx.lineTo(x + w, y + h);
-      ctx.lineTo(x, y + h);
-      ctx.closePath();
-    } else {
-      const r = Math.min(style.radius ?? 0, w / 2, h / 2);
-      if (r > 0 && typeof ctx.roundRect === 'function') {
-        ctx.roundRect(x, y, w, h, r);
+    const trace = (): void => {
+      ctx.beginPath();
+      const cut = style.chamfer ?? 0;
+      if (cut > 0) {
+        // Chamfered top-right corner (the DOM menu's clip-path look).
+        const c = Math.min(cut, w, h);
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + w - c, y);
+        ctx.lineTo(x + w, y + c);
+        ctx.lineTo(x + w, y + h);
+        ctx.lineTo(x, y + h);
+        ctx.closePath();
       } else {
-        ctx.rect(x, y, w, h);
+        const r = Math.min(style.radius ?? 0, w / 2, h / 2);
+        if (r > 0 && typeof ctx.roundRect === 'function') {
+          ctx.roundRect(x, y, w, h, r);
+        } else {
+          ctx.rect(x, y, w, h);
+        }
       }
+    };
+    // The outer glow goes down first, behind the fill: a soft halo cast by the filled shape
+    // (the shape itself is covered by the opaque card fill drawn after it).
+    if (style.glow) {
+      ctx.save();
+      trace();
+      ctx.shadowColor = style.glow;
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#000';
+      ctx.globalAlpha = 0.9;
+      ctx.fill();
+      ctx.restore();
     }
-    if (style.fill) {
+    trace();
+    if (style.gradient) {
+      // 165deg: near-vertical with a slight lean, so the tint pools in the top-left corner and
+      // fades to near-black by 56% down — the DOM `.card`'s linear-gradient(165deg, …).
+      const reach = Math.abs(h * Math.cos((15 * Math.PI) / 180)) + Math.abs(w * Math.sin((15 * Math.PI) / 180));
+      const gx = x + w / 2 - (Math.sin((15 * Math.PI) / 180) * reach) / 2;
+      const gy = y + h / 2 - (Math.cos((15 * Math.PI) / 180) * reach) / 2;
+      const grad = ctx.createLinearGradient(gx, gy, gx + Math.sin((15 * Math.PI) / 180) * reach, gy + Math.cos((15 * Math.PI) / 180) * reach);
+      grad.addColorStop(0, style.gradient[0]);
+      grad.addColorStop(0.56, style.gradient[1]);
+      ctx.fillStyle = grad;
+      ctx.fill();
+    } else if (style.fill) {
       ctx.fillStyle = style.fill;
       ctx.fill();
     }
@@ -97,6 +134,27 @@ export class CanvasSurface implements Surface {
       ctx.lineWidth = style.strokeW ?? 1;
       ctx.stroke();
     }
+    if (style.bar) {
+      // The tinted left edge, clipped to the box so it follows the rounded corners.
+      ctx.save();
+      trace();
+      ctx.clip();
+      ctx.fillStyle = style.bar;
+      ctx.fillRect(x, y, 3, h);
+      ctx.restore();
+    }
+  }
+
+  image(source: CanvasImageSource, x: number, y: number, w: number, h: number, glow?: string): void {
+    const { ctx } = this;
+    if (glow) {
+      ctx.save();
+      ctx.shadowColor = glow;
+      ctx.shadowBlur = 16;
+      ctx.drawImage(source, x, y, w, h);
+      ctx.restore();
+    }
+    ctx.drawImage(source, x, y, w, h);
   }
 
   clip(x: number, y: number, w: number, h: number, draw: () => void): void {

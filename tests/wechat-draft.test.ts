@@ -6,10 +6,17 @@ import { t } from '../src/core/i18n';
 import { UPGRADES, UPGRADE_MAP } from '../src/game/upgrades/defs';
 import { RARITY_INFO } from '../src/game/upgrades/present';
 import type { UpgradeDef } from '../src/game/upgrades/types';
-import { rarityName } from '../src/i18n/content';
-import { rgba } from '../src/ui/canvas/theme';
+import { rarityName, upgradeName } from '../src/i18n/content';
 import { uniformMeasurer } from '../src/ui/canvas/text';
-import { layoutWidget, type ButtonWidget, type Widget } from '../src/ui/canvas/widgets';
+import {
+  hitTest,
+  isTapTarget,
+  layoutWidget,
+  type ButtonWidget,
+  type PanelWidget,
+  type RowWidget,
+  type Widget,
+} from '../src/ui/canvas/widgets';
 import { draftTree, type DraftActions, type DraftModel } from '../src/wechat/screens/draft';
 
 const m = uniformMeasurer(0.5);
@@ -64,32 +71,56 @@ function buttons(root: Widget): ButtonWidget[] {
   return found;
 }
 
+/** The option cards: the DOM `.card` — rarity-tinted tappable panels, in offer order. */
+function cards(root: Widget): PanelWidget[] {
+  const found: PanelWidget[] = [];
+  const walk = (w: Widget): void => {
+    // A card is a tappable tinted panel; the build strip's tiles are buttons, not panels.
+    if (w.kind === 'panel' && w.card !== undefined && w.onTap) found.push(w);
+    if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+    if (w.kind === 'scroll') walk(w.child);
+  };
+  walk(root);
+  return found;
+}
+
+/** Every label under a widget, depth-first. */
+function labels(root: Widget): string[] {
+  const found: string[] = [];
+  const walk = (w: Widget): void => {
+    if (w.kind === 'label') found.push(w.text);
+    if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+    if (w.kind === 'scroll') walk(w.child);
+  };
+  walk(root);
+  return found;
+}
+
 describe('draftTree', () => {
-  it('builds one tinted card per option plus the reroll/skip pair', () => {
+  it('builds one rarity-tinted card per option, laid out like the DOM phone card', () => {
     const { acts } = actions();
     const tree = draftTree(model(), acts, 400, 800, m);
     layoutWidget(tree, 0, 0, 400, m);
-    const all = buttons(tree);
-    // Three option cards + a ban pill each + a build tile + reroll + skip.
-    expect(all).toHaveLength(9);
-    const cards = all.filter((b) => b.sub?.includes(rarityName(options()[0]!.rarity)) ?? false);
-    expect(cards[0]?.sub).toContain(rarityName(options()[0]!.rarity));
-    expect(cards[0]?.strokeOverride).toBe(rgba(RARITY_INFO[options()[0]!.rarity].color, 0.9));
-    // Each card's ban pill quotes its own price.
-    const bans = all.filter((b) => b.text.startsWith(t('draft.ban')));
-    expect(bans).toHaveLength(3);
-    for (const pill of bans) expect(pill.text).toContain('◆30');
+    const optionCards = cards(tree);
+    expect(optionCards).toHaveLength(3);
+    const first = optionCards[0]!;
+    // Tinted by its rarity, and the whole card is the pick target.
+    expect(first.card).toBe(RARITY_INFO[options()[0]!.rarity].color);
+    expect(typeof first.onTap).toBe('function');
+    // Leading sigil column beside the rarity line + name + rule text.
+    const [body, foot] = first.children as [RowWidget, RowWidget];
+    expect(body.children[0]?.kind).toBe('sigil');
+    const text = labels(first);
+    expect(text[0]).toBe(`${rarityName(options()[0]!.rarity)} · ${RARITY_INFO[options()[0]!.rarity].en}`);
+    expect(text[1]).toBe(upgradeName(options()[0]!));
+    // The ban pill lives under the text, and quotes this card's price.
+    const bans = buttons(foot).filter((b) => b.text.startsWith(t('draft.ban')));
+    expect(bans).toHaveLength(1);
+    expect(bans[0]?.text).toContain('◆30');
   });
 
   it('words the level jump, NEW and maxed states like the DOM cards', () => {
-    const texts: string[] = [];
-    const walk = (w: Widget): void => {
-      if (w.kind === 'button') texts.push(w.trailing ?? w.text);
-      if (w.kind === 'label') texts.push(w.text);
-      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
-      if (w.kind === 'scroll') walk(w.child);
-    };
-    walk(draftTree(model(), actions().acts, 400, 800, m));
+    const texts = labels(draftTree(model(), actions().acts, 400, 800, m));
     expect(texts).toContain(t('draft.newUpgrade')); // level 0
     expect(texts.some((line) => line.includes('Lv 2 → 3'))).toBe(true); // mid-level
     expect(texts.some((line) => line.includes(t('draft.maxed')))).toBe(true); // at maxLevel
@@ -103,12 +134,32 @@ describe('draftTree', () => {
     expect(reroll?.disabled).toBe(true);
     expect(skip?.disabled).toBe(false);
 
-    const rich = buttons(draftTree(model({ crystals: 100 }), acts, 400, 800, m));
-    rich.find((b) => b.sub?.includes(rarityName(options()[0]!.rarity)))?.onTap();
-    rich.find((b) => b.text === t('draft.reroll'))?.onTap();
-    rich.find((b) => b.text === t('draft.skip'))?.onTap();
+    const rich = draftTree(model({ crystals: 100 }), acts, 400, 800, m);
+    layoutWidget(rich, 0, 0, 400, m);
+    cards(rich)[0]?.onTap?.();
+    buttons(rich).find((b) => b.text === t('draft.reroll'))?.onTap();
+    buttons(rich).find((b) => b.text === t('draft.skip'))?.onTap();
     expect(state.rerolled).toBe(1);
     expect(state.skipped).toBe(1);
+    expect(state.picked).toEqual([options()[0]?.id]);
+  });
+
+  it('pressing the ban pill inside a card never falls through to the pick', () => {
+    const { acts, state } = actions();
+    const tree = draftTree(model(), acts, 400, 800, m);
+    layoutWidget(tree, 0, 0, 400, m);
+    const first = cards(tree)[0]!;
+    // The deepest tap target under the pill is the pill itself, not the card around it.
+    const pill = buttons(first).find((b) => b.text.startsWith(t('draft.ban')))!;
+    const hit = hitTest(tree, pill.x + 2, pill.y + 2);
+    expect(hit).toBe(pill);
+    if (isTapTarget(hit)) hit.onTap();
+    expect(state.picked).toEqual([]); // the card did not pick
+    // A press on the card's name — a leaf with no action of its own — bubbles to the card.
+    const nameY = (first.children[0] as RowWidget).y + 14;
+    const onName = hitTest(tree, first.x + 100, nameY);
+    expect(onName).toBe(first);
+    if (isTapTarget(onName)) onName.onTap();
     expect(state.picked).toEqual([options()[0]?.id]);
   });
 

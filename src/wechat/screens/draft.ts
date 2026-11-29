@@ -12,7 +12,7 @@ import { t } from '../../core/i18n';
 import { formatNumber } from '../../core/math';
 import type { SectorReward } from '../../game/session';
 import type { UpgradeDef } from '../../game/upgrades/types';
-import { RARITY_INFO } from '../../game/upgrades/present';
+import { RARITY_INFO, upgradeColor } from '../../game/upgrades/present';
 import { UPGRADE_MAP } from '../../game/upgrades/defs';
 import { rarityName, upgradeDescribe, upgradeName } from '../../i18n/content';
 import { rgba } from '../../ui/canvas/theme';
@@ -25,6 +25,7 @@ import {
   panel,
   paragraph,
   row,
+  sigil,
   scroll,
   spacer,
   type ScrollWidget,
@@ -167,7 +168,7 @@ export function draftTree(
     const level = model.levels[index] ?? 0;
     const next = level + 1;
     const rarity = RARITY_INFO[def.rarity];
-    const tint = rgba(rarity.color, 0.9);
+    const tint = rgba(rarity.color, 1);
     const levelText =
       level === 0
         ? t('draft.newUpgrade')
@@ -179,51 +180,76 @@ export function draftTree(
     const banCost = model.banCosts[index] ?? 0;
     const banLocked = model.crystals < banCost || model.options.length <= 1;
     const armed = model.armedBan === def.id;
-    const cardChildren: Widget[] = [
-      button(upgradeName(def), () => actions.pick(def.id), {
-        size: 17,
-        paddingH: 14,
-        sub: `${rarityName(def.rarity)} · ${def.code}`,
-        trailing: levelText,
-        stretch: true,
-        strokeOverride: tint,
-      }),
-      paragraph(stripMarkup(upgradeDescribe(def, next)), { size: 13, color: 'inkDim' }),
-      label(`${rarity.name} · ${rarity.en}`, { size: 10, colorOverride: tint, weight: '700' }),
-    ];
-    if (armed) {
-      cardChildren.push(
-        row(
+    const banCorner: Widget = armed
+      ? row(
           [
             button(`${t('draft.banConfirm')} ◆${banCost}`, () => actions.ban(def.id), {
               size: 11,
               variant: 'danger',
               paddingH: 10,
-              stretch: true,
             }),
             button(t('draft.banCancel'), () => actions.banArm(null), {
               size: 11,
               variant: 'ghost',
               paddingH: 10,
-              stretch: true,
             }),
           ],
-          { gap: 8, align: 'start' },
-        ),
-      );
-    } else {
-      cardChildren.push(
-        button(`${t('draft.ban')} ◆${banCost}`, () => actions.banArm(def.id), {
+          { gap: 6, align: 'start' },
+        )
+      : button(`${t('draft.ban')} ◆${banCost}`, () => actions.banArm(def.id), {
           size: 11,
           variant: 'ghost',
           paddingH: 10,
           disabled: banLocked,
-          stretch: true,
-        }),
-      );
-    }
+        });
+
+    // The DOM phone draft card: a rarity-tinted card with the sigil in a leading column and the
+    // rarity line, the name and the rule text in the one beside it; the level and the ban corner
+    // share the line under them. The whole card picks — the ban pill inside it is the deeper tap
+    // target, so a press on it bans and never falls through to the pick (see hitTest).
     children.push(
-      panel(cardChildren, { padding: 12, gap: 4, bg: false, stroke: false }),
+      panel(
+        [
+          row(
+            [
+              sigil(def.id, upgradeColor(def.tags, def.rarity), 76),
+              panel(
+                [
+                  label(`${rarityName(def.rarity)} · ${rarity.en}`, {
+                    size: 10,
+                    weight: '800',
+                    colorOverride: tint,
+                    spacing: 2,
+                  }),
+                  label(upgradeName(def), { size: 21, weight: '800', spacing: 1 }),
+                  paragraph(stripMarkup(upgradeDescribe(def, next)), { size: 13, color: 'ink', lineHeight: 1.55 }),
+                ],
+                { padding: 0, gap: 3, bg: false, stroke: false, stretch: true },
+              ),
+            ],
+            { gap: 12, align: 'start' },
+          ),
+          row(
+            [
+              label(levelText, {
+                size: 12,
+                weight: '800',
+                color: 'inkDim',
+                colorOverride: level === 0 ? '#7dffe0' : undefined,
+                spacing: 1,
+              }),
+              panel([banCorner], { padding: 0, gap: 0, bg: false, stroke: false, stretch: true }),
+            ],
+            { gap: 10, align: 'center' },
+          ),
+        ],
+        {
+          padding: 12,
+          gap: 8,
+          card: rarity.color,
+          onTap: () => actions.pick(def.id),
+        },
+      ),
     );
   });
 

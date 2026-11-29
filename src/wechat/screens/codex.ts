@@ -3,9 +3,9 @@
  *
  * Mirrors the DOM dialog: upgrades grouped by rarity (undiscovered ones marked), the reactions
  * with their element recipes, the buff capsules, and the how-to-play rules. Descriptions come
- * from the shared content readers, so a language switch re-renders them; the DOM's per-row
- * sigil images are deferred (the name + code + colour carry the identity at canvas fidelity).
- * Pure view — the shell owns the save and the tab state.
+ * from the shared content readers, so a language switch re-renders them. Every row is the DOM
+ * `.codex-row`: the entry's own sigil in a leading column beside the text, a rarity bar down the
+ * left edge. Pure view — the shell owns the save and the tab state.
  */
 
 import { t } from '../../core/i18n';
@@ -37,6 +37,7 @@ import {
   paragraph,
   row,
   scroll,
+  sigil,
   spacer,
   type ScrollWidget,
   type Widget,
@@ -73,20 +74,21 @@ export function codexTree(
 
   const children: Widget[] = [
     label('CODEX', { size: 11, color: 'accent', weight: '700', alpha: 0.85 }),
-    label(t('codex.title'), { size: 26, weight: '900' }),
+    label(t('codex.title'), { size: 24, weight: '900' }),
     label(progressLine(state), { size: 12, color: 'inkDim' }),
     spacer(6),
+    // The DOM `.tabs`: bare text tabs, the shelf on screen underlined in the accent.
     row(
       TABS.map((tab) =>
         button(tab.label, () => actions.setTab(tab.id), {
-          variant: state.tab === tab.id ? 'primary' : 'ghost',
-          size: 13,
-          paddingH: 12,
+          variant: 'tab',
+          selected: state.tab === tab.id,
+          size: 14,
+          paddingH: 14,
         }),
       ),
-      { gap: 8, align: 'start' },
+      { gap: 2, align: 'start', justify: 'start' },
     ),
-    spacer(4),
     ...tabBody(state),
   ];
 
@@ -131,43 +133,63 @@ function tabBody(state: CodexState): Widget[] {
     case 'upgrades':
       return upgradeGroups(state);
     case 'reactions':
-      return REACTIONS.map((reaction) => {
-        const tint = rgba(reaction.color, 0.9);
-        return panel(
+      return REACTIONS.map((reaction) =>
+        codexRow(
+          `reaction:${reaction.id}`,
+          reaction.color,
+          reaction.color,
           [
-            entryHead(reactionName(reaction), reaction.en, null, tint),
-            paragraph(reactionRecipe(reaction), { size: 12, colorOverride: tint }),
-            paragraph(reactionDesc(reaction), { size: 13, color: 'inkDim' }),
+            entryHead(reactionName(reaction), reaction.en, null, rgba(reaction.color, 1)),
+            // The recipe reads as one big tinted line (the DOM `.recipe`).
+            label(reactionRecipe(reaction), { size: 18, weight: '800', colorOverride: rgba(reaction.color, 1) }),
+            paragraph(reactionDesc(reaction), { size: 14, color: 'inkDim' }),
           ],
-          { padding: 12, gap: 3, bg: false, stroke: false },
-        );
-      });
+        ),
+      );
     case 'buffs':
       return [
         label(`POWER-UPS · ${t('codex.tabBuffs')} × ${BUFFS.length}`, {
-          size: 14,
+          size: 12,
           color: 'accent',
-          weight: '700',
+          weight: '800',
+          spacing: 3,
         }),
-        ...BUFFS.map((def) => {
-          const tint = rgba(buffColor(def.id), 0.9);
-          return panel(
+        ...BUFFS.map((def) =>
+          codexRow(
+            `buff:${def.id}`,
+            buffColor(def.id),
+            0x9fb0cf,
             [
               entryHead(
                 buffName(def),
                 def.code,
                 def.duration > 0 ? t('codex.buffTimed', { n: def.duration }) : t('codex.buffInstant'),
-                tint,
+                rgba(buffColor(def.id), 1),
               ),
               paragraph(buffDesc(def), { size: 13, color: 'inkDim' }),
             ],
-            { padding: 12, gap: 3, bg: false, stroke: false },
-          );
-        }),
+          ),
+        ),
       ];
     default:
       return rulesBody();
   }
+}
+
+/**
+ * The DOM `.codex-row`: a 56px sigil in a leading column, the text block beside it, and a
+ * 3px bar down the left edge in the row's rarity (group) colour over a faintly lit panel.
+ */
+function codexRow(glyph: string, color: number, bar: number, text: Widget[]): Widget {
+  return panel(
+    [
+      row([sigil(glyph, color, 56), panel(text, { padding: 0, gap: 3, bg: false, stroke: false, stretch: true })], {
+        gap: 14,
+        align: 'start',
+      }),
+    ],
+    { padding: 12, gap: 0, bg: true, stroke: true, bar },
+  );
 }
 
 /** Upgrades grouped by rarity, legendary side first — the DOM order. */
@@ -177,12 +199,13 @@ function upgradeGroups(state: CodexState): Widget[] {
     const defs = UPGRADES.filter((def) => def.rarity === rarity);
     if (defs.length === 0) continue;
     const info = RARITY_INFO[rarity as Rarity];
-    const tint = rgba(info.color, 0.9);
+    const tint = rgba(info.color, 1);
     groups.push(
       label(`${info.en} · ${rarityName(rarity)} × ${defs.length}`, {
-        size: 14,
+        size: 12,
         colorOverride: tint,
-        weight: '700',
+        weight: '800',
+        spacing: 3,
       }),
     );
     for (const def of defs) {
@@ -192,27 +215,35 @@ function upgradeGroups(state: CodexState): Widget[] {
             .map(([id, min]) => `${upgradeNameById(id) ?? id} Lv${min}`)
             .join('、')
         : '';
+      const undiscovered = !state.discovered.has(def.id);
       groups.push(
-        panel(
+        codexRow(
+          def.id,
+          color,
+          info.color,
           [
-            entryHead(
-              upgradeName(def),
-              def.code,
-              def.maxLevel > 1 ? t('codex.maxLevel', { n: def.maxLevel }) : t('codex.unique'),
-              tint,
-              state.discovered.has(def.id) ? null : t('codex.undiscovered'),
-            ),
+            entryHead(upgradeName(def), def.code, def.maxLevel > 1 ? t('codex.maxLevel', { n: def.maxLevel }) : t('codex.unique'), tint),
             // `upgradeDescribe` is HTML for the DOM cards; the canvas draws plain text.
-            paragraph(upgradeDescribe(def, 1).replace(/<[^>]+>/g, ''), { size: 13, color: 'inkDim' }),
+            paragraph(upgradeDescribe(def, 1).replace(/<[^>]+>/g, ''), { size: 14, color: undiscovered ? 'inkDim' : 'ink', lineHeight: 1.6 }),
             ...(requires
-              ? [paragraph(t('codex.requires', { list: requires }), { size: 11, color: 'inkFaint' })]
+              ? [paragraph(t('codex.requires', { list: requires }), { size: 12, color: 'inkFaint' })]
               : []),
-            label(def.tags.map((tag) => TAG_INFO[tag]?.name ?? tag).join(' · '), {
-              size: 11,
-              colorOverride: rgba(color, 0.85),
-            }),
+            row(
+              [
+                ...def.tags.map((tag) =>
+                  label(TAG_INFO[tag]?.name ?? tag, {
+                    size: 11,
+                    weight: '700',
+                    colorOverride: rgba(color, 1),
+                  }),
+                ),
+                ...(undiscovered
+                  ? [label(t('codex.undiscovered'), { size: 11, weight: '700', color: 'inkFaint' })]
+                  : []),
+              ],
+              { gap: 8, align: 'start' },
+            ),
           ],
-          { padding: 12, gap: 3, bg: false, stroke: false },
         ),
       );
     }
@@ -220,24 +251,17 @@ function upgradeGroups(state: CodexState): Widget[] {
   return groups;
 }
 
-/** Name headline + code + level note (+ optional undiscovered mark), tinted by the row colour. */
-function entryHead(
-  name: string,
-  code: string,
-  levelNote: string | null,
-  tint: string,
-  extra: string | null = null,
-): Widget {
-  const notes = [levelNote, extra].filter((note): note is string => note !== null);
+/** Name headline + code + level note, the name tinted by the row colour. */
+function entryHead(name: string, code: string, levelNote: string | null, tint: string): Widget {
   return row(
     [
-      label(name, { size: 16, weight: '700', colorOverride: tint }),
-      label(code, { size: 11, color: 'inkFaint' }),
-      ...(notes.length > 0
-        ? [label(notes.join(' · '), { size: 11, color: 'inkFaint', align: 'right' })]
+      label(name, { size: 17, weight: '800', colorOverride: tint }),
+      label(code, { size: 10, weight: '700', color: 'inkFaint', spacing: 2.5 }),
+      ...(levelNote !== null
+        ? [label(levelNote, { size: 10, weight: '700', color: 'inkFaint', spacing: 2.5 })]
         : []),
     ],
-    { gap: 10, align: 'start' },
+    { gap: 10, align: 'start', wrap: true },
   );
 }
 
@@ -257,9 +281,9 @@ function rulesBody(): Widget[] {
       [
         label(heading, { size: 15, color: 'accent', weight: '700' }),
         // The rule bodies carry <b>/<em> for the DOM; the canvas draws plain text.
-        paragraph(body.replace(/<[^>]+>/g, ''), { size: 13, color: 'inkDim', lineHeight: 1.5 }),
+        paragraph(body.replace(/<[^>]+>/g, ''), { size: 14, color: 'inkDim', lineHeight: 1.6 }),
       ],
-      { padding: 12, gap: 4, bg: false, stroke: false },
+      { padding: 12, gap: 4, bg: true, stroke: true, bar: 0x27e0ff },
     ),
   );
 }

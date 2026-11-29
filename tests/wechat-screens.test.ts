@@ -7,7 +7,15 @@ import { t } from '../src/core/i18n';
 import { defaultSave, type RunRecord, type SaveData } from '../src/core/storage';
 import { buildMenuModel, recordsLine, wishlistLine } from '../src/wechat/menumodel';
 import { historyTree } from '../src/wechat/screens/history';
-import { layoutWidget, panel, type ButtonWidget, type Widget } from '../src/ui/canvas/widgets';
+import {
+  layoutWidget,
+  panel,
+  type ButtonWidget,
+  type LabelWidget,
+  type PanelWidget,
+  type RowWidget,
+  type Widget,
+} from '../src/ui/canvas/widgets';
 import { uniformMeasurer } from '../src/ui/canvas/text';
 
 const m = uniformMeasurer(0.5);
@@ -131,7 +139,7 @@ describe('historyTree', () => {
     expect(texts).toContain(t('history.emptyCampaign'));
   });
 
-  it('lays out without overlap and highlights only the top three', () => {
+  it('lays out without overlap, every row a glass card with a big rank badge', () => {
     const save = withHistory([
       run({ score: 700 }),
       run({ score: 600, date: 2 }),
@@ -141,24 +149,36 @@ describe('historyTree', () => {
     const tree = historyTree(save, { tab: 'campaign' }, { back(): void {}, setTab(): void {} }, 400, 800);
     const height = layoutWidget(tree, 0, 0, 400, m);
     expect(height).toBeGreaterThan(100);
-    // Top-3 rows get the glass background; rank 4 does not.
+    // The DOM `.rank-row`: every row sits on glass, and leads with a rank badge in its own
+    // column beside the score line. The medals live on the badges, not on the row background.
     const rootPanel = tree as { children: Widget[] };
     const scroller = rootPanel.children.find((child) => child.kind === 'scroll') as {
       child: { children: Widget[] };
     };
-    const rows = scroller.child.children;
+    const rows = scroller.child.children as PanelWidget[];
     expect(rows).toHaveLength(4);
-    expect((rows[0] as { bg: boolean }).bg).toBe(true);
-    expect((rows[2] as { bg: boolean }).bg).toBe(true);
-    expect((rows[3] as { bg: boolean }).bg).toBe(false);
+    for (const r of rows) expect(r.bg).toBe(true);
+    const badges = rows.map((r) => {
+      const head = r.children[0] as RowWidget;
+      return head.children[0] as LabelWidget;
+    });
+    expect(badges.map((b) => b.text)).toEqual(['1', '2', '3', '4']);
+    expect(badges[0]?.colorOverride).toBe('#ffd24a'); // the champion's gold
+    expect(badges[3]?.colorOverride).toBeUndefined(); // past the podium, plain
+    // Each score sits beside its badge, on the same line.
+    const firstHead = rows[0]!.children[0] as RowWidget;
+    expect(firstHead.children[0]!.x).toBeLessThan(firstHead.children[1]!.x);
+    expect(firstHead.children[1]!.x + firstHead.children[1]!.w).toBeLessThanOrEqual(400 + 0.5);
   });
 
-  it('keeps the tabs as real buttons that flip the variant when active', () => {
+  it('keeps the tabs as bare text tabs, the active one selected', () => {
     const save = withHistory([]);
     const active = historyTree(save, { tab: 'endless' }, { back(): void {}, setTab(): void {} }, 400, 800);
     const tabs = buttonsOf(active).slice(0, 2);
-    expect(tabs[0]?.variant).toBe('ghost');
-    expect(tabs[1]?.variant).toBe('primary');
+    expect(tabs[0]?.variant).toBe('tab');
+    expect(tabs[0]?.selected).toBe(false);
+    expect(tabs[1]?.variant).toBe('tab');
+    expect(tabs[1]?.selected).toBe(true);
   });
 
   void panel;

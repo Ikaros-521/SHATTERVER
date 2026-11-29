@@ -3,6 +3,7 @@
  * injected measurer (half-em per character) so tests are deterministic without a canvas.
  */
 import { describe, expect, it } from 'vitest';
+import { CanvasUi } from '../src/ui/canvas/root';
 import { DEFAULT_THEME } from '../src/ui/canvas/theme';
 import { CanvasSurface } from '../src/ui/canvas/surface';
 import { truncate, uniformMeasurer, wrapText } from '../src/ui/canvas/text';
@@ -131,10 +132,46 @@ describe('hitTest', () => {
     const { root, b } = tree();
     // Row starts at y = 10 + 27 + 10 = 47; the button is its only, centred child.
     expect(hitTest(root, b.x + 1, b.y + 1)).toBe(b);
-    // Inside the panel but in the gap between children: the panel answers for itself.
-    expect(hitTest(root, 50, 44)).toBe(root);
+    // Inside the panel but on nothing tappable (a caption, a gap): nothing to press. A press
+    // there must not fire, and must not be swallowed by the label either.
+    expect(hitTest(root, 50, 44)).toBeNull();
+    expect(hitTest(root, 15, 15)).toBeNull(); // on the title label
     // Outside everything.
     expect(hitTest(root, 500, 500)).toBeNull();
+  });
+
+  it('bubbles a press on a card caption to the tappable card', () => {
+    let fired = 0;
+    const card = panel([label('卡片标题', { size: 14 })], {
+      padding: 10,
+      card: 0x27e0ff,
+      onTap: () => fired++,
+    });
+    const root = panel([card], { padding: 0, bg: false, stroke: false });
+    layoutWidget(root, 0, 0, 200, m);
+    // The label is a leaf without its own action: the card answers for it.
+    expect(hitTest(root, card.x + 12, card.y + 12)?.kind).toBe('panel');
+    // A card without onTap stays inert.
+    const plain = panel([label('x', { size: 14 })], { padding: 10 });
+    layoutWidget(plain, 0, 0, 200, m);
+    expect(hitTest(plain, plain.x + 12, plain.y + 12)).toBeNull();
+    // And the gesture layer fires the card from anywhere on it.
+    const ui = new CanvasUi({
+      surface: {
+        width: 200,
+        height: 200,
+        clear: () => undefined,
+        box: () => undefined,
+        clip: (_x: number, _y: number, _w: number, _h: number, draw: () => void) => draw(),
+        text: () => undefined,
+        measure: (str: string, size: number) => m.measure(str, size),
+      },
+      theme: DEFAULT_THEME,
+    });
+    ui.setTree(root);
+    ui.pointerDown(card.x + 12, card.y + 12);
+    ui.pointerUp(card.x + 12, card.y + 12);
+    expect(fired).toBe(1);
   });
 
   it('answers for a scroll viewport and maps its offset', () => {

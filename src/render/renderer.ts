@@ -3,7 +3,7 @@ import { InstanceBatch, Pen, TextBatch } from './batch';
 import { BLUR_FRAG, BRIGHT_FRAG, COMPOSITE_FRAG, COPY_FRAG } from './shaders/post';
 import { BACKDROP_FRAG, NEBULA_FRAG } from './shaders/background';
 import { INSTANCE_FRAG, INSTANCE_VERT } from './shaders/instances';
-import { SPRITE_FRAG, SPRITE_VERT } from './shaders/sprites';
+import { SHAPE_BLOSSOM, SPRITE_FRAG, SPRITE_VERT } from './shaders/sprites';
 import { PART_FRAG, PART_VERT } from './shaders/boss';
 import { TEXT_FRAG, TEXT_VERT } from './shaders/text';
 import type { View } from './camera';
@@ -71,6 +71,10 @@ const CORNERS = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
 const SPRITE_CAPACITY = 8192;
 /** Boss parts in flight: a whole figure with its debris is a few hundred. */
 const PART_CAPACITY = 4096;
+/** Side of the sprite program's probe target, in pixels. A blossom of six units fills its middle. */
+const PROBE_SIZE = 32;
+/** Any probe pixel channel at or above this reads as "the program drew". */
+const PROBE_MIN_CHANNEL = 32;
 
 /**
  * The rendering pipeline.
@@ -88,8 +92,8 @@ const PART_CAPACITY = 4096;
  *
  * A worn theme adds up to two more instanced calls, in the same alpha-blended pass around the
  * surfaces: its sprites beneath them, and its sprites in front of them. Both are skipped when
- * empty, and their program is compiled the first time either has something to draw — a player in
- * the stock look never compiles it.
+ * empty, and their program is compiled — then probed once on real pixels — the first time either
+ * has something to draw; a player in the stock look never compiles it.
  *
  * A character boss on screen adds one more, beneath every surface: the parts its figure is drawn
  * from. It too is skipped when empty and compiled the first time it is needed.
@@ -106,6 +110,7 @@ export class Renderer {
   lost = false;
 
   private readonly canvas: HTMLCanvasElement;
+  private readonly corners: WebGLBuffer;
   private readonly progInstance: WebGLProgram;
   private readonly progText: WebGLProgram;
   private readonly progNebula: WebGLProgram;
@@ -127,11 +132,17 @@ export class Renderer {
   /** The theme sprites' program, compiled the first time a frame has a sprite to draw. */
   private progSprite: WebGLProgram | null = null;
   /**
-   * True once that program would not compile on this device. The sprites then simply are not
-   * drawn — and the app, which reads this, draws the stock paddle and ball instead of a themed
-   * one that would be missing its looks.
+   * True once that program would not compile — or, probed once on real pixels, would not draw —
+   * on this device. The sprites then simply are not drawn — and the app, which reads this, draws
+   * the stock paddle and ball instead of a themed one that would be missing its looks.
    */
   spritesBroken = false;
+  /**
+   * The sprite program's one-time probe: a batch holding one known blossom, its VAO, and a tiny
+   * 8-bit target the blossom is drawn into and read back from (see `probeSprites`).
+   */
+  private probe: { batch: InstanceBatch; vao: WebGLVertexArrayObject; tex: Target } | null = null;
+  private probePixels = new Uint8Array(PROBE_SIZE * PROBE_SIZE * 4);
   private readonly spriteFront: InstanceBatch;
   private readonly spriteBack: InstanceBatch;
   private readonly spriteVaos: [WebGLVertexArrayObject, WebGLVertexArrayObject];
@@ -198,9 +209,10 @@ export class Renderer {
     this.parts = new InstanceBatch(PART_CAPACITY);
     this.pen = new Pen(surfaces, lights, text, glyphs, this.spriteFront, this.spriteBack, this.parts);
 
-    // One static corner buffer shared by every instanced VAO.
+    // One static corner buffer shared by every instanced VAO (the probe's VAO included).
     const corners = g.createBuffer();
     if (!corners) throw new Error('Could not allocate the corner buffer');
+    this.corners = corners;
     g.bindBuffer(g.ARRAY_BUFFER, corners);
     g.bufferData(g.ARRAY_BUFFER, CORNERS, g.STATIC_DRAW);
 
@@ -560,8 +572,106 @@ export class Renderer {
         this.spritesBroken = true;
         return;
       }
+      // Compiling is not drawing. Some GPU/driver pairs link the program and then rasterize
+      // nothing, and a paddle drawn only by sprites must not be lost that quietly — so the
+      // program is verified once on real pixels before the frame leans on it.
+      if (!this.probeSprites()) return;
     }
-    this.drawFamily(this.progSprite, this.spriteVaos[which], batch);
+    this.drawFamily(this.progSprite!, this.spriteVaos[which], batch);
+  }
+
+  /**
+   * Draws one known blossom into a tiny 8-bit target and reads it back: does this program
+   * actually put pixels on a surface? The blossom is white and solid at its heart, the probe
+   * draws with blending off, so a working program leaves a bright centre whatever a theme's own
+   * colours would have done. `false` marks the program broken (the frame above skips its sprite
+   * draw; every later frame skips the program entirely) — the app reads `spritesBroken` and wears
+   * the stock look, the same verdict a failed compile gets. Everything the probe touches is
+   * saved and restored, so the frame continues exactly where it left off.
+   */
+  private probeSprites(): boolean {
+    const gl = this.gl;
+    const g = gl.gl;
+    try {
+      if (!this.probe) {
+        const batch = new InstanceBatch(1);
+        const i = batch.reserve(); // a batch of one is never full
+        const d = batch.data;
+        // A five-petal blossom at full bloom, white, opaque: solid colour right at r = 0. The
+        // quad carries it centred on the world origin, half extents past the petals like
+        // `Pen.sprite` would pad them — a degenerate quad would draw nothing by itself.
+        d[i + 2] = 10;
+        d[i + 3] = 10;
+        d[i + 5] = 1;
+        d[i + 6] = 1;
+        d[i + 7] = 1;
+        d[i + 8] = 1;
+        d[i + 9] = SHAPE_BLOSSOM;
+        d[i + 10] = 6;
+        d[i + 11] = 6;
+        d[i + 12] = 5;
+        d[i + 13] = 1;
+        const vao = this.makeInstanceVao(batch, this.corners);
+        // 8-bit, not HDR: readPixels of UNSIGNED_BYTE from RGBA8 is the one guaranteed path.
+        this.probe = { batch, vao, tex: gl.target(PROBE_SIZE, PROBE_SIZE, false) };
+      }
+      const { tex } = this.probe!;
+      const program = this.progSprite!;
+      // Whatever the frame had bound comes back after the probe.
+      const framebuffer = g.getParameter(g.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+      const viewport = g.getParameter(g.VIEWPORT) as Int32Array;
+      const blended = g.isEnabled(g.BLEND);
+      const srcRgb = g.getParameter(g.BLEND_SRC_RGB) as number;
+      const dstRgb = g.getParameter(g.BLEND_DST_RGB) as number;
+      const srcAlpha = g.getParameter(g.BLEND_SRC_ALPHA) as number;
+      const dstAlpha = g.getParameter(g.BLEND_DST_ALPHA) as number;
+      try {
+        gl.bind(tex);
+        g.viewport(0, 0, PROBE_SIZE, PROBE_SIZE);
+        g.disable(g.BLEND);
+        g.clearColor(0, 0, 0, 0);
+        g.clear(g.COLOR_BUFFER_BIT);
+        g.useProgram(program);
+        // World units map one-to-one onto the target's pixels, the sprite centred in it.
+        g.uniform4f(gl.uniform(program, 'uView'), 1, PROBE_SIZE / 2, PROBE_SIZE / 2, 0);
+        g.uniform2f(gl.uniform(program, 'uResolution'), PROBE_SIZE, PROBE_SIZE);
+        g.uniform1f(gl.uniform(program, 'uTime'), 0);
+        g.uniform1f(gl.uniform(program, 'uPixel'), 1);
+        this.drawBatch(this.probe!.vao, this.probe!.batch);
+        // Stale errors from before the probe must not count against the program.
+        for (let drained = 0; drained < 16 && g.getError() !== g.NO_ERROR; drained++);
+        // Read while the probe target is still bound: an 8-bit target reads back as plain bytes.
+        g.readPixels(0, 0, PROBE_SIZE, PROBE_SIZE, g.RGBA, g.UNSIGNED_BYTE, this.probePixels);
+      } finally {
+        g.bindFramebuffer(g.FRAMEBUFFER, framebuffer);
+        g.viewport(viewport[0]!, viewport[1]!, viewport[2]!, viewport[3]!);
+        if (blended) g.enable(g.BLEND);
+        else g.disable(g.BLEND);
+        g.blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
+        g.useProgram(this.progInstance);
+      }
+      let drew = false;
+      for (let p = 0; !drew && p < this.probePixels.length; p++) {
+        drew = this.probePixels[p]! >= PROBE_MIN_CHANNEL;
+      }
+      if (!drew || g.getError() !== g.NO_ERROR) {
+        const fault = new Error('sprite probe: the program linked but drew nothing');
+        console.error(fault);
+        this.faults.push(fault);
+        this.spritesBroken = true;
+        this.progSprite = null;
+        return false;
+      }
+      return true;
+    } catch (error) {
+      // A machine that cannot even allocate the probe's 32×32 target cannot be trusted with the
+      // sprites either: same verdict as a failed draw.
+      console.error(error);
+      this.faults.push(error);
+      this.spritesBroken = true;
+      this.progSprite = null;
+      return false;
+    }
   }
 
   /**

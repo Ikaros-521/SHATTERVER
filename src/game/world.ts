@@ -46,6 +46,7 @@ import {
   SPLIT_ANGLE,
   SPLIT_CLONE_MULT,
   SPLIT_CLONE_RADIUS,
+  SINGULARITY_CLEAR_RADIUS,
   THUNDER_DAMAGE,
   THUNDER_INTERVAL,
   WALL,
@@ -857,6 +858,10 @@ export class World {
   private updateBullets(dt: number): void {
     const paddle = this.paddle;
     const drift = this.drift;
+    // The singularity swallows shots only inside the small circle at its core — the rest of its
+    // wandering reach grinds bricks and nothing more. A roaming screen-wide shot-clearer would
+    // carry every boss fight on its back.
+    const core = this.singularity ? this.singularityPos() : null;
     for (const bullet of this.bullets) {
       if (bullet.dead) continue;
       // A shot with a flight — a curl, a seek, a dash, a weave — is moved by its modules as well
@@ -927,6 +932,16 @@ export class World {
         this.gainEnergy(1.5);
         this.events.emit('bulletPop', { x: bullet.x, y: AEGIS_Y, blocked: true });
         this.events.emit('aegis', { x: bullet.x });
+      }
+      // The singularity's core circle, hoisted above: a shot in flight dies the frame it enters.
+      if (core && !bullet.dead) {
+        const dx = bullet.x - core.x;
+        const dy = bullet.y - core.y;
+        const rr = SINGULARITY_CLEAR_RADIUS + bullet.r;
+        if (dx * dx + dy * dy < rr * rr) {
+          bullet.dead = true;
+          this.events.emit('bulletPop', { x: bullet.x, y: bullet.y, blocked: false });
+        }
       }
     }
   }

@@ -811,7 +811,8 @@ export const ko: UiDict & { content: ContentOverrides } = {
       singularity: {
         name: '특이점',
         flavor: '이것은 가리는 입맛이 없습니다.',
-        describe: () => `${b('특이점')} 하나가 필드를 배회하며 지나가는 모든 블록을 갈아버립니다.`,
+        describe: () =>
+          `${b('특이점')} 하나가 필드를 배회하며 지나가는 모든 블록을 갈아버립니다. 중심의 작은 원 안에서는 날아오는 탄도 삼킵니다.`,
       },
       phantom: {
         name: '팬텀 랜스',

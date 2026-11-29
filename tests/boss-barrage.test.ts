@@ -634,4 +634,22 @@ describe('a shot that flies, through the world', () => {
     expect(passed).toBe(1);
     expect(world.hp).toBe(hp - 1);
   });
+
+  it('the singularity eats shots only inside the small circle at its core — its wandering reach grinds bricks, not bullets', () => {
+    const world = court();
+    world.live.singularity = true;
+    world.singularity = { t: 0, tick: 0 };
+    const pos = world.singularityPos();
+    const pops: boolean[] = [];
+    world.events.on('bulletPop', (event) => pops.push(event.blocked));
+    // One shot parked in the core circle, one parked just outside it but inside the grinding
+    // radius: the first dies this frame, the second lives on. Neither one is moving — the
+    // singularity comes to them, and its drift over a frame is a hair of the clearing radius.
+    const inCore = inject(world, { x: pos.x, y: pos.y, vx: 0, vy: 0 });
+    const inGrind = inject(world, { x: pos.x + 80, y: pos.y, vx: 0, vy: 0 });
+    step(world, DT);
+    expect(inCore.dead).toBe(true);
+    expect(pops).toEqual([false]);
+    expect(inGrind.dead).toBe(false);
+  });
 });

@@ -645,7 +645,7 @@ export const UPGRADES: UpgradeDef[] = [
     apply: (s) => {
       s.singularity = true;
     },
-    describe: () => `一枚${b('奇点')}在场地中游荡，持续绞碎它经过的每一块砖。`,
+    describe: () => `一枚${b('奇点')}在场地中游荡，持续绞碎它经过的每一块砖；中心小圈还会吞掉飞来的子弹。`,
   }),
   def({
     id: 'phantom',

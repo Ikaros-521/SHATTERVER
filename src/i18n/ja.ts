@@ -816,7 +816,8 @@ export const ja: UiDict & { content: ContentOverrides } = {
       singularity: {
         name: 'シンギュラリティ',
         flavor: '奴はえり好みしない。',
-        describe: () => `${b('シンギュラリティ')}が1つフィールドを徘徊し、通過するブロックを挽き続ける。`,
+        describe: () =>
+          `${b('シンギュラリティ')}が1つフィールドを徘徊し、通過するブロックを挽き続ける。中心の小さな円は飛んできた弾も飲み込む。`,
       },
       phantom: {
         name: 'ファントムランス',

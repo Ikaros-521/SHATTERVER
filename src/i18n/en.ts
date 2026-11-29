@@ -819,7 +819,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Singularity',
         flavor: 'It is not a picky eater.',
         describe: () =>
-          `A ${b('singularity')} roams the field, continuously grinding up every brick it passes.`,
+          `A ${b('singularity')} roams the field, continuously grinding up every brick it passes; the small circle at its core also swallows incoming shots.`,
       },
       phantom: {
         name: 'Phantom Lance',

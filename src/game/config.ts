@@ -90,6 +90,9 @@ export const THUNDER_DAMAGE = 3;
  */
 export const AURA_BLOW_CD = 1;
 
+/** 奇点: only the small circle at its core swallows shots — the roaming body grinds bricks and nothing more. */
+export const SINGULARITY_CLEAR_RADIUS = 16;
+
 /** 临界质量: bricks shattered per extension, and how much Overdrive can grow in total. */
 export const CRITICAL_MASS_KILLS = 5;
 export const CRITICAL_MASS_BONUS = 0.5;

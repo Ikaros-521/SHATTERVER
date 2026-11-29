@@ -7,6 +7,7 @@ import {
   DANGER_BAND,
   DANGER_Y,
   PADDLE_H,
+  SINGULARITY_CLEAR_RADIUS,
   WALL,
 } from '../game/config';
 import { chargeOf, flightLanding, isLive } from '../game/bulletFlight';
@@ -665,6 +666,8 @@ function drawZones(pen: Pen, world: World, time: number): void {
     pen.light(pos.x, pos.y, 78, 78, 0xd9a6ff, 0.35, 0.2);
     pen.light(pos.x, pos.y, 24, 24, [-1.2, -1.2, -1.2], 1, 0.95);
     pen.ring(pos.x, pos.y, 40 + 5 * Math.sin(time * 7), 3.5, 0xffffff, 0.9);
+    // The clearing circle: shots die inside this ring, and nowhere else along the wandering path.
+    pen.ring(pos.x, pos.y, SINGULARITY_CLEAR_RADIUS + 2 * Math.sin(time * 7 + 2.5), 2, 0xe6d0ff, 0.6);
     pen.ring(pos.x, pos.y, 62 + 8 * Math.sin(time * 7 + 1.5), 2.5, 0xb06bff, 0.7);
     pen.light(pos.x, pos.y, 9, 9, [3.4, 2.6, 3.6], 1, 0.9);
   }

@@ -1,0 +1,509 @@
+import { describe, expect, it } from 'vitest';
+import { RNG } from '../src/core/rng';
+import { hasFlight, startFlight } from '../src/game/bulletFlight';
+import { PATTERN_LEVELS } from '../src/game/bossShots';
+import { WALL } from '../src/game/config';
+import { makeBall, type Bullet } from '../src/game/entities';
+import { attackLevel, hasAtLevel, latticeAttack } from '../src/game/latticeBoss';
+import { BOSSES } from '../src/game/levels/definitions';
+import { bossRank, buildLevel } from '../src/game/levels/generator';
+import { createRun } from '../src/game/run';
+import { HIYOU } from '../src/game/hiyou';
+import { VESPER } from '../src/game/vesper';
+import { World } from '../src/game/world';
+
+/**
+ * The barrage as the game plays it: what a boss has on a level, what it throws turn by turn, what
+ * the world does with a shot that flies, and that all of it falls out the same way twice.
+ *
+ * The patterns on their own are `boss-patterns.test.ts`; how a shot flies on its own is
+ * `bullet-flight.test.ts`. Here they meet the world.
+ */
+
+const DT = 1 / 60;
+const WARDEN = BOSSES.find((boss) => boss.id === 'warden')!;
+
+/** A level stood on. `character`: whether the build shows a character boss where one stands. */
+function stand(level: number, character: boolean, bot = true, seed = 11): World {
+  const rng = new RNG(seed);
+  return new World(createRun('campaign', seed), buildLevel(level, rng), rng.fork(), { bot, character });
+}
+
+function play(world: World): void {
+  for (let t = 0; world.state !== 'playing' && t < 3; t += DT) world.update(DT);
+  expect(world.state).toBe('playing');
+}
+
+function step(world: World, seconds: number): void {
+  for (let t = 0; t < seconds - 1e-9; t += DT) world.update(DT);
+}
+
+/** Hands back the shots new to the field since it was last asked. */
+function tally(world: World): () => Bullet[] {
+  let top = 0;
+  for (const bullet of world.bullets) top = Math.max(top, bullet.id);
+  return () => {
+    const fresh = world.bullets.filter((bullet) => bullet.id > top);
+    for (const bullet of fresh) top = Math.max(top, bullet.id);
+    return fresh;
+  };
+}
+
+/** A lattice fight that will not end: the player too tough to lose and the boss too tough to wear down, `share` of it left for its phase. */
+function enduring(world: World, share = 1): void {
+  // How much shield a player has and a brick had to begin with are the run's and the plan's to
+  // say, and read-only after; a fight that will not end is the test's to set.
+  (world as { maxHp: number }).maxHp = 99;
+  world.hp = 99;
+  const body = world.bricks.filter((brick) => brick.boss);
+  (world.boss as { maxHp: number }).maxHp = body.length * 1e9;
+  for (const brick of body) {
+    const tuned = brick as { maxHp: number; hp: number };
+    tuned.maxHp = 1e9;
+    tuned.hp = 1e9 * share;
+  }
+}
+
+/** What a fight threw, by how each sort of shot is drawn — `plain` for the standard diamond — counted. */
+function barrage(world: World, seconds: number): Map<string, number> {
+  const seen = new Map<string, number>();
+  const fresh = tally(world);
+  for (let t = 0; t < seconds - 1e-9 && world.state === 'playing'; t += DT) {
+    world.update(DT);
+    for (const bullet of fresh()) {
+      const kind = bullet.big ? 'orb' : (bullet.visual ?? 'plain');
+      seen.set(kind, (seen.get(kind) ?? 0) + 1);
+    }
+  }
+  return seen;
+}
+
+/** An empty court and no ball in flight: only what a test lets loose itself is on the field. */
+function court(bot = false): World {
+  const world = stand(1, false, bot);
+  play(world);
+  for (const brick of world.bricks) {
+    brick.baseY = -5000;
+    brick.y = -5000;
+  }
+  for (const ball of world.balls) ball.docked = true;
+  return world;
+}
+
+let nextId = 900_000;
+/** Puts one shot on the field by hand, with a flight where one is named. */
+function inject(
+  world: World,
+  over: Partial<Bullet> = {},
+  flight: Parameters<typeof startFlight>[1] = {},
+): Bullet {
+  const bullet: Bullet = { id: nextId++, x: 360, y: 200, vx: 0, vy: 200, r: 8, dead: false, ...over };
+  // A flight only where one is named: the plain shot is given no age, as the patterns give it none.
+  if (hasFlight(flight)) startFlight(bullet, flight);
+  world.bullets.push(bullet);
+  return bullet;
+}
+
+describe('the ladder', () => {
+  it('counts boss levels from the fifth', () => {
+    expect([1, 5, 9, 10, 15, 20, 34, 35].map(bossRank)).toEqual([0, 0, 0, 1, 2, 3, 5, 6]);
+  });
+
+  it('keeps each pattern for the rung it stands on, and lets an entry name a level of its own', () => {
+    const blank = { from: [] as string[] };
+    for (const [kind, rung] of Object.entries(PATTERN_LEVELS)) {
+      expect(attackLevel({ ...blank, kind }), kind).toBe(rung);
+      expect(hasAtLevel({ ...blank, kind }, rung), `${kind} at ${rung}`).toBe(true);
+      expect(hasAtLevel({ ...blank, kind }, rung - 1), `${kind} at ${rung - 1}`).toBe(false);
+    }
+    expect(attackLevel({ ...blank, kind: 'stream', level: 40 })).toBe(40);
+    // A kind nobody has written yet belongs to the first rung: it is not held back for a level.
+    expect(attackLevel({ ...blank, kind: 'nonsense' })).toBe(1);
+  });
+
+  it('gives a lattice boss its patterns one turn in two and its plain shot between, going round among the ones it has', () => {
+    const table = [
+      { kind: 'sweep', from: [] as string[] },
+      { kind: 'ring', phase: 2, from: [] as string[] },
+      { kind: 'stream', level: 30, from: [] as string[] },
+    ];
+    const round = (level: number, phase: number): string[] => {
+      const seen: string[] = [];
+      for (let turn = 0; turn < 12; turn++)
+        seen.push(latticeAttack({ attackAt: turn, phase }, table, level)?.kind ?? '-');
+      return seen;
+    };
+    // The fifth level: none of it has come to it, and its clock is the plain shot's alone.
+    expect(round(5, 4)).toEqual(Array<string>(12).fill('-'));
+    // The tenth: the sweep, on its own.
+    expect(round(10, 1)).toEqual([
+      '-',
+      'sweep',
+      '-',
+      'sweep',
+      '-',
+      'sweep',
+      '-',
+      'sweep',
+      '-',
+      'sweep',
+      '-',
+      'sweep',
+    ]);
+    // Its second phase: the ring joins the round.
+    expect(round(10, 3)).toEqual([
+      '-',
+      'sweep',
+      '-',
+      'ring',
+      '-',
+      'sweep',
+      '-',
+      'ring',
+      '-',
+      'sweep',
+      '-',
+      'ring',
+    ]);
+    // The thirtieth: the stream too, and still every other turn.
+    expect(round(30, 1)).toEqual([
+      '-',
+      'sweep',
+      '-',
+      'stream',
+      '-',
+      'sweep',
+      '-',
+      'stream',
+      '-',
+      'sweep',
+      '-',
+      'stream',
+    ]);
+  });
+});
+
+describe('the lattice bosses through the world', () => {
+  it('on the fifth level throws nothing but its plain shot: none of its patterns has come to it', () => {
+    const world = stand(5, false);
+    play(world);
+    enduring(world);
+    // It lists four patterns, and has the sweep, the lowest of them, only from the tenth.
+    expect(WARDEN.attacks!.length).toBe(4);
+    expect(PATTERN_LEVELS.sweep).toBe(10);
+    const thrown = barrage(world, 60);
+    expect([...thrown.keys()]).toEqual(['plain']);
+    expect(thrown.get('plain')).toBeGreaterThan(15);
+  });
+
+  it('on the tenth, standing in for a character a build cannot show, has its ring from its second phase and nothing that moves', () => {
+    const world = stand(10, false);
+    play(world);
+    expect(world.boss!.def.id).toBe('solar');
+    enduring(world);
+    expect([...barrage(world, 25).keys()]).toEqual(['plain']);
+    // Two-thirds worn: its second phase, and with it the ring.
+    enduring(world, 0.4);
+    const thrown = barrage(world, 30);
+    expect(thrown.get('mote'), 'the ring').toBeGreaterThanOrEqual(8);
+    // Its arcs and its spiral wait for the fifteenth level.
+    expect(thrown.has('shard')).toBe(false);
+  });
+
+  it('on the fifteenth has what closes as well, and nothing that steers or dashes', () => {
+    const world = stand(15, false);
+    play(world);
+    expect(world.boss!.def.id).toBe('sovereign');
+    enduring(world);
+    const thrown = barrage(world, 60);
+    expect((thrown.get('mote') ?? 0) + (thrown.get('shard') ?? 0)).toBeGreaterThan(20);
+    expect(thrown.has('dart')).toBe(false);
+    expect(thrown.has('seeker')).toBe(false);
+  });
+
+  it('deep in the endless mode has the last rung too: the stream that dashes and the pair that steer', () => {
+    const world = stand(30, false);
+    play(world);
+    expect(world.boss!.def.id).toBe('sovereign');
+    enduring(world);
+    const thrown = barrage(world, 70);
+    expect(thrown.get('dart') ?? 0).toBeGreaterThanOrEqual(4);
+    expect(thrown.get('seeker') ?? 0).toBeGreaterThanOrEqual(2);
+  });
+
+  it('throws a pattern one turn in two, and after one waits at least as long as after its plain shot', () => {
+    const world = stand(20, false);
+    play(world);
+    enduring(world, 0.4);
+    const boss = world.boss!;
+    const fresh = tally(world);
+    const turns: { kind: string; gap: number }[] = [];
+    let atTurn = 0;
+    for (let frame = 0; frame < 60 * 45 && world.state === 'playing'; frame++) {
+      const at = boss.attackAt;
+      const phase = boss.phase;
+      const room = world.bullets.length < 36;
+      world.update(DT);
+      // Only what this very frame put on the field.
+      const shots = fresh();
+      if (boss.attackAt === at) continue;
+      const plain = shots.filter((bullet) => !bullet.visual && !bullet.big).length;
+      const pattern = shots.filter((bullet) => bullet.visual).length;
+      const due = latticeAttack({ attackAt: at, phase }, boss.def.attacks, 20)?.kind ?? '-';
+      // A pattern's turn throws no plain shot, and what it throws then is its own first shot —
+      // and nothing of the pattern before it: that one has run its whole length by then.
+      if (room) {
+        expect(plain, `turn ${turns.length}: ${due}, plain shots`).toBe(due === '-' ? 1 : 0);
+        expect(pattern > 0, `turn ${turns.length}: ${due}, a pattern's shots`).toBe(due !== '-');
+      }
+      turns.push({ kind: due, gap: (frame - atTurn) * DT });
+      atTurn = frame;
+    }
+    // Its second phase from the first turn: the sweep, the ring and the fan, round and round.
+    expect(turns.slice(0, 10).map((turn) => turn.kind)).toEqual([
+      '-',
+      'sweep',
+      '-',
+      'ring',
+      '-',
+      'fan',
+      '-',
+      'sweep',
+      '-',
+      'ring',
+    ]);
+    // Its clock runs a fifth fast in its second phase, so the plain shot comes round in 2.2 ÷ 1.2
+    // seconds. A pattern is not cut short by it: after a sweep — twelve columns at this depth,
+    // 0.28 apart — the next turn waits for the whole curtain and half a second more, in real time.
+    expect(boss.speed).toBeCloseTo(1.2, 6);
+    const plain = boss.def.shootInterval / boss.speed;
+    const curtain = 11 * 0.28 + 0.5;
+    for (const [at, turn] of turns.slice(1).entries()) {
+      expect(turn.gap, `turn ${at + 1}, after ${turns[at]!.kind}`).toBeGreaterThanOrEqual(plain - 2 * DT);
+      if (turns[at]!.kind === 'sweep')
+        expect(turn.gap, 'after the sweep').toBeGreaterThanOrEqual(curtain - 2 * DT);
+    }
+  });
+
+  it('keeps throwing its patterns from its middle once every turret of its has been shot away', () => {
+    const world = stand(20, false);
+    play(world);
+    enduring(world, 0.4);
+    for (const brick of world.bricks) if (brick.bossRole === 'turret') brick.dead = true;
+    const thrown = barrage(world, 30);
+    expect((thrown.get('mote') ?? 0) + (thrown.get('dart') ?? 0)).toBeGreaterThan(0);
+  });
+});
+
+describe("a character's barrage through the world", () => {
+  const ringOf = (def: typeof VESPER): number => def.attacks.findIndex((attack) => attack.kind === 'ring');
+
+  it('tells of her ring before it leaves — a gathering where it will come from, in her colour — and rings it out as the gathering closes', () => {
+    const world = stand(10, true);
+    play(world);
+    const her = world.character!;
+    her.state.phase = 3;
+    her.attackAt = ringOf(VESPER);
+    her.attackCd = 0;
+    const told: number[] = [];
+    world.events.on('charge', (event) => told.push(event.seconds));
+    const fresh = tally(world);
+    world.update(DT);
+    expect(told).toEqual([0.45]);
+    const gathering = world.charges();
+    expect(gathering).toHaveLength(1);
+    expect(gathering[0]!.whole).toBe(0.45);
+    expect(gathering[0]!.left).toBeLessThanOrEqual(0.45);
+    expect(gathering[0]!.left).toBeGreaterThan(0.4);
+    expect(gathering[0]!.color).toBe(VESPER.color);
+    // Nothing of it has left her yet.
+    expect(fresh().filter((bullet) => bullet.brittle)).toHaveLength(0);
+    step(world, 0.46);
+    const rung = fresh().filter((bullet) => bullet.brittle);
+    expect(rung.length).toBeGreaterThanOrEqual(8);
+    expect(world.charges()).toHaveLength(0);
+    for (const shot of rung) expect(shot.visual).toBe('star');
+  });
+
+  it('waits out an attack thrown in waves: her next is due no sooner than a breath after its last shot leaves', () => {
+    const world = stand(15, true);
+    play(world);
+    const her = world.character!;
+    her.state.phase = 3;
+    her.attackAt = HIYOU.attacks.findIndex((attack) => attack.kind === 'spiral');
+    her.attackCd = 0;
+    world.update(DT);
+    // Five waves 0.28 apart behind a 0.45 gathering: the last leaves at 1.57, and she waits half a
+    // second more — though her phase would otherwise have her throw again at 1.8.
+    expect(her.attackCd).toBeGreaterThanOrEqual(0.45 + 4 * 0.28 + 0.5 - DT);
+    expect(her.attackCd).toBeLessThan(0.45 + 4 * 0.28 + 0.5 + DT);
+  });
+
+  it('drops the waves she had thrown when she falls: nothing leaves her after', () => {
+    const world = stand(10, true);
+    play(world);
+    const her = world.character!;
+    her.state.phase = 3;
+    her.attackAt = ringOf(VESPER);
+    her.attackCd = 0;
+    world.update(DT);
+    expect(world.charges()).toHaveLength(1);
+    const fresh = tally(world);
+    // Every blow she takes, until nothing of her is standing.
+    const ball = makeBall({ x: 360, y: 400, angle: 0, speed: 300, radius: 8, mult: 1 });
+    for (let i = 0; i < 4000 && !her.state.defeated; i++) {
+      for (const disc of world.characterDiscs())
+        world.onCharacterPartHit(ball, disc.key, 0, 1, disc.x, disc.y);
+    }
+    expect(her.state.defeated).toBe(true);
+    expect(world.charges()).toHaveLength(0);
+    step(world, 2);
+    expect(fresh()).toHaveLength(0);
+  });
+
+  it('falls out the same way twice: the same seed plays the same barrage, shot for shot', () => {
+    const a = stand(15, true, true, 7);
+    const b = stand(15, true, true, 7);
+    play(a);
+    play(b);
+    const digest = (world: World): string =>
+      world.bullets
+        .map((shot) =>
+          [
+            shot.x,
+            shot.y,
+            shot.vx,
+            shot.vy,
+            shot.visual ?? '',
+            shot.age ?? '',
+            shot.turn ?? '',
+            shot.ttl ?? '',
+          ].join(','),
+        )
+        .join(';') +
+      '|' +
+      world.character!.attackAt +
+      '|' +
+      world.paddle.x;
+    let compared = 0;
+    for (let frame = 0; frame < 60 * 45 && a.state === 'playing'; frame++) {
+      a.update(DT);
+      b.update(DT);
+      expect(digest(a), `frame ${frame}`).toBe(digest(b));
+      compared++;
+    }
+    expect(compared).toBe(60 * 45);
+  });
+});
+
+describe('a shot that flies, through the world', () => {
+  it('leaves the plain shot exactly as it was: no age, no field, a straight line', () => {
+    const world = court();
+    const shot = inject(world, { y: 200, vy: 200 });
+    step(world, 0.5);
+    expect(shot.dead).toBe(false);
+    expect('age' in shot).toBe(false);
+    expect(Object.keys(shot).sort()).toEqual(['dead', 'id', 'r', 'vx', 'vy', 'x', 'y']);
+    expect(shot.x).toBe(360);
+    expect(shot.y).toBeCloseTo(300, 6);
+  });
+
+  it('is gone once it has left the top of the field, where nothing comes back down from', () => {
+    const world = court();
+    const shot = inject(world, { y: 300, vy: -300 });
+    step(world, 1.1);
+    expect(shot.dead).toBe(false);
+    step(world, 0.1);
+    expect(shot.dead).toBe(true);
+  });
+
+  it('comes apart where it is when its time is up', () => {
+    const world = court();
+    const pops: boolean[] = [];
+    world.events.on('bulletPop', (event) => pops.push(event.blocked));
+    const shot = inject(world, { y: 300, vy: 100 }, { ttl: 1 });
+    step(world, 0.9);
+    expect(shot.dead).toBe(false);
+    step(world, 0.2);
+    expect(shot.dead).toBe(true);
+    expect(pops).toEqual([false]);
+  });
+
+  it('comes apart on a side wall where it is brittle, and bounces off it where it is not', () => {
+    const world = court();
+    const pops: boolean[] = [];
+    world.events.on('bulletPop', (event) => pops.push(event.blocked));
+    const tough = inject(world, { x: WALL + 8 + 4, y: 300, vx: -400, vy: 60 });
+    const frail = inject(world, { x: WALL + 8 + 4, y: 500, vx: -400, vy: 60, brittle: true });
+    step(world, DT);
+    expect(tough.dead).toBe(false);
+    expect(tough.vx).toBeGreaterThan(0);
+    expect(frail.dead).toBe(true);
+    expect(pops).toEqual([false]);
+  });
+
+  it('never outstays its welcome, however tight the circle it was thrown into', () => {
+    const world = court();
+    const shot = inject(world, { y: 400, vy: 240 }, { turn: 6 });
+    step(world, 9.9);
+    expect(shot.dead).toBe(false);
+    step(world, 0.2);
+    expect(shot.dead).toBe(true);
+  });
+
+  it('weaves on its way down: as far along as a plain shot, and off to the side of it', () => {
+    const world = court();
+    const straight = inject(world, { x: 300, y: 200, vy: 200 });
+    const woven = inject(world, { x: 300, y: 200, vy: 200 }, { sway: 40, swayRate: 4 });
+    step(world, 0.4);
+    expect(woven.y).toBeCloseTo(straight.y, 6);
+    expect(Math.abs(woven.x - straight.x)).toBeCloseTo(40 * Math.sin(1.6), 5);
+  });
+
+  it('is blocked by the bot where it lands — a curl, a dart and a seeker alike — though none lands under where it points', () => {
+    const shots: [string, Partial<Bullet>, Parameters<typeof startFlight>[1]][] = [
+      // Thrown straight down well left of where it comes down: it curls to the right as it falls.
+      ['a curl', { x: 450, y: 150, vy: 240 }, { turn: -0.15, ttl: 9 }],
+      ['a dart', { x: 300, y: 150, vx: 60, vy: 110 }, { accel: 900, top: 560, hold: 0.8, ttl: 9 }],
+      ['a seeker', { x: 150, y: 150, vy: 240 }, { seek: 1.2, turn: 1.6, ttl: 9 }],
+    ];
+    for (const [name, over, flight] of shots) {
+      const world = stand(1, false, true);
+      play(world);
+      for (const brick of world.bricks) {
+        brick.baseY = -5000;
+        brick.y = -5000;
+      }
+      for (const ball of world.balls) ball.docked = true;
+      world.bullets.length = 0;
+      const hp = world.hp;
+      let passed = 0;
+      let blocked = 0;
+      world.events.on('bulletPass', () => passed++);
+      world.events.on('bulletPop', (event) => {
+        if (event.blocked) blocked++;
+      });
+      const shot = inject(world, over, flight);
+      for (let t = 0; t < 8 && !shot.dead; t += DT) world.update(DT);
+      expect(shot.dead, `${name}: it came down`).toBe(true);
+      expect(passed, `${name}: got past the paddle`).toBe(0);
+      expect(blocked, `${name}: met by the paddle`).toBe(1);
+      expect(world.hp, `${name}: shields`).toBe(hp);
+    }
+  });
+
+  it('lands where the bot went to meet it, not under where it was thrown: a paddle left standing there is hit', () => {
+    // The same curl with nobody at the paddle, left under where it was thrown: it comes down
+    // nigh on 180 to the right of there, well outside a paddle's reach.
+    const world = court();
+    world.paddle.x = 450;
+    world.paddle.targetX = 450;
+    const hp = world.hp;
+    let passed = 0;
+    world.events.on('bulletPass', () => passed++);
+    const shot = inject(world, { x: 450, y: 150, vy: 240 }, { turn: -0.15, ttl: 9 });
+    for (let t = 0; t < 8 && !shot.dead; t += DT) world.update(DT);
+    expect(passed).toBe(1);
+    expect(world.hp).toBe(hp - 1);
+  });
+});

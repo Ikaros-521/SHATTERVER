@@ -186,11 +186,14 @@ pnpm test          # 全量测试，含文案词汇守门
 | `src/render/themes/`              | 主题皮肤系统（目录、美术、绘制器、运行时——见第八节）                                   |
 | `src/render/shaders/sprites.ts`   | 主题精灵的独立着色器程序（按需编译，不进 `instances.ts`）                              |
 | `tests/themes.test.ts`            | 主题目录、判定、存档、「不改物理」与文案的守门                                         |
-| `docs/boss/stages.md`             | 图组 Boss（薇斯珀）：一个角色每个阶段换一张图，怎么加下一个                            |
+| `docs/boss/stages.md`             | 图组 Boss（薇斯珀）：一个角色每个阶段换一张图，怎么加下一个；第七节是弹幕系统          |
 | `tools/boss-cut/`                 | 立绘 → 对齐的 WebP 与打击区表（Python，不进包；原图在 `art-src/`，不进仓库）           |
 | `src/game/character.ts`           | 角色类 Boss 的通用定义与圆盘；各角色在 `src/game/hiyou.ts`、`src/game/vesper.ts`       |
 | `src/game/bossShots.ts`           | Boss 招式与弹丸：投放图案注册表 + 弹丸规格，加招式/弹丸看 `docs/boss/stages.md` 第七节 |
-| `tests/boss-balance.test.ts`      | 机器人打整场：守住第 10 关 Boss 的时长与残血连发——改 Boss 耐打值必跑，别拍脑袋定数值   |
+| `src/game/bulletFlight.ts`        | 弹丸飞行模块（弧线 / 追踪 / 变速 / 摆动 / 寿命）与机器人落点预判                       |
+| `src/game/latticeBoss.ts`         | 砖块 Boss 的招式轮盘；图案按关卡解锁的阶梯在 `bossShots.ts` 的 `PATTERN_LEVELS`        |
+| `tests/boss-patterns.test.ts`     | 弹幕守门：新图案逐发验「落点在挡板够得着的范围」——加图案必过                           |
+| `tests/boss-balance.test.ts`      | 机器人打整场：守住第 10、15 关 Boss 的时长与残血连发——改招式或耐打值必跑，别拍脑袋     |
 
 ## 七、改名的连锁点
 

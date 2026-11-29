@@ -1,5 +1,6 @@
 import { TAU, clamp, easeOutCubic } from '../core/math';
 import { AEGIS_Y, ARENA_H, ARENA_W, DANGER_BAND, DANGER_Y, PADDLE_H, WALL } from '../game/config';
+import { chargeOf, flightLanding, isLive } from '../game/bulletFlight';
 import type { Brick, Bullet } from '../game/entities';
 import { BUFF_MAP, type BuffId } from '../game/buffs/defs';
 import type { ChapterDef } from '../game/levels/definitions';
@@ -429,19 +430,40 @@ function drawHazards(pen: Pen, world: World, time: number): void {
     }
   }
 
+  // An attack gathering to be thrown: a ring in her colour closing on the place it will come
+  // from, and a light brightening as it closes — read as "something is coming here" before it
+  // has left, which is the whole of what makes a heavy attack fair.
+  for (const charge of world.charges()) {
+    const far = clamp(1 - charge.left / charge.whole, 0, 1);
+    const color = charge.color;
+    pen.light(charge.x, charge.y, 30 + 30 * far, 30 + 30 * far, color, 0.2 + 0.55 * far, 0.5);
+    pen.ring(charge.x, charge.y, 12 + 50 * (1 - easeOutCubic(far)), 2.2, color, 0.25 + 0.75 * far);
+    pen.ring(charge.x, charge.y, 7 + 2 * pulse, 1.4, 0xffffff, 0.3 + 0.6 * far);
+  }
+
   for (const bullet of world.bullets) {
     if (bullet.dead) continue;
-    // Landing marker on the floor line: tells the player exactly where to be.
+    // Landing marker on the floor line: tells the player exactly where to be. A shot that flies —
+    // curling, weaving, dashing, steering — is marked where it will come down, found by flying it
+    // forward as the world steps it: where it stands now is the one place a curling shot is not
+    // going, and one that never reaches the floor is not marked at all.
+    let landing: { x: number; urgency: number } | null = null;
     if (bullet.vy > 0 && bullet.y > ARENA_H * 0.45) {
-      const urgency = clamp((bullet.y - ARENA_H * 0.45) / (ARENA_H * 0.4), 0, 1);
+      const byHeight = clamp((bullet.y - ARENA_H * 0.45) / (ARENA_H * 0.4), 0, 1);
+      if (isLive(bullet)) {
+        const found = flightLanding(bullet, world.paddle, { left: WALL, right: ARENA_W - WALL });
+        if (found) landing = { x: found.x, urgency: Math.max(byHeight, clamp(1 - found.t / 2.5, 0, 1)) };
+      } else landing = { x: bullet.x, urgency: byHeight };
+    }
+    if (landing) {
       pen.stroke(
-        bullet.x,
+        landing.x,
         ARENA_H - 9,
         16,
         2.5,
         0xff3d5a,
         1.5,
-        0.25 + 0.6 * urgency * (0.6 + 0.4 * pulse),
+        0.25 + 0.6 * landing.urgency * (0.6 + 0.4 * pulse),
         2.5,
       );
     }
@@ -452,6 +474,18 @@ function drawHazards(pen: Pen, world: World, time: number): void {
       SHOT_PAINTERS[bullet.visual ?? (bullet.big ? 'orb' : 'standard')] ?? SHOT_PAINTERS.standard!;
     painter(pen, bullet, time);
   }
+}
+
+/** How far a shot's dark rim stands out from it, in world units. */
+const SHOT_RIM = 2.2;
+
+/**
+ * A dark rim under a shot, a little larger than the shot is: whatever it crosses — her own bright
+ * picture most of all, where every pattern of hers is born — it stays legible on top of it. The
+ * way a curtain of shots has always been drawn: a saturated fill, a white heart, a dark edge.
+ */
+function rimmed(pen: Pen, x: number, y: number, hw: number, hh: number, rot: number, radius: number): void {
+  pen.surface(x, y, hw + SHOT_RIM, hh + SHOT_RIM, 0x180a22, { rot, radius: radius + SHOT_RIM });
 }
 
 /** The shot painters a character boss's attacks may name. Adding a projectile is an entry here. */
@@ -486,18 +520,71 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
   },
   // A star: a small burning core with two crossed rays, the rays creeping round as it falls.
   star(pen, bullet, time) {
+    const color = bullet.tint ?? 0xffd27a;
     pen.light(bullet.x, bullet.y, 22, 22, [2.4, 1.6, 0.6], 0.6, 0.5);
-    pen.surface(bullet.x, bullet.y, 4.5, 4.5, 0xffe089, { rot: time * 1.4, radius: 0.2, halo: 0.55 });
+    pen.surface(bullet.x, bullet.y, 4.5, 4.5, color, { rot: time * 1.4, radius: 0.2, halo: 0.55 });
     const turn = Math.sin(time * 2.1) * 0.5;
-    pen.stroke(bullet.x, bullet.y, 12, 1.8, 0xffd27a, 1.1, 0.75, turn);
-    pen.stroke(bullet.x, bullet.y, 12, 1.8, 0xffd27a, 1.1, 0.6, turn + Math.PI / 2);
+    pen.stroke(bullet.x, bullet.y, 12, 1.8, color, 1.1, 0.75, turn);
+    pen.stroke(bullet.x, bullet.y, 12, 1.8, color, 1.1, 0.6, turn + Math.PI / 2);
   },
-  // A shard: an elongated lozenge laid along its own velocity — fast, and read as an edge.
+  // A shard: an elongated lozenge laid along its own velocity — fast, and read as an edge. A
+  // shape's long side is its local x, which the pen turns by `rot` to lie along the course.
   shard(pen, bullet) {
+    const color = bullet.tint ?? 0xff7ad9;
     const angle = Math.atan2(bullet.vy, bullet.vx);
-    pen.light(bullet.x, bullet.y, 16, 8, [2.6, 0.7, 1.9], 0.5, 0.45, angle);
-    pen.surface(bullet.x, bullet.y, 3.4, 12, 0xff7ad9, { rot: angle, radius: 0.35, halo: 0.5 });
-    pen.stroke(bullet.x, bullet.y, 3.4, 12, 0xffd0f4, 1, 0.5, angle);
+    pen.light(bullet.x, bullet.y, 17, 7, color, 0.5, 0.45, angle);
+    rimmed(pen, bullet.x, bullet.y, 11, 3.2, angle, 3.1);
+    pen.surface(bullet.x, bullet.y, 11, 3.2, color, { rot: angle, radius: 3.1 });
+    pen.light(bullet.x, bullet.y, 9, 1.5, 0xffd0f4, 0.75, 0.85, angle, 0.6);
+  },
+  // A mote: a plain round shot in her own colour — what a pattern throws on a course of its own.
+  // Small, calm and nothing like the aimed magenta, so the eye can tell at a glance what is
+  // coming for the paddle and what is only filling the field.
+  mote(pen, bullet, time) {
+    const color = bullet.tint ?? 0xffd27a;
+    const breathe = 1 + 0.08 * Math.sin(time * 7 + bullet.id);
+    const r = bullet.r * breathe;
+    pen.light(bullet.x, bullet.y, r * 2.6, r * 2.6, color, 0.3, 0.5);
+    rimmed(pen, bullet.x, bullet.y, r, r, 0, r);
+    pen.surface(bullet.x, bullet.y, r, r, color, { rot: time * 1.5, radius: r * 0.95 });
+    pen.surface(bullet.x, bullet.y, r * 0.42, r * 0.42, 0xffffff, { radius: r * 0.42 });
+  },
+  // A dart: a shot that hangs in the air, then dashes. While it waits it is a round ember with a
+  // white ring closing on it — the tell — and as it gathers speed it is laid out into a streak,
+  // as long as it is fast.
+  dart(pen, bullet) {
+    const color = bullet.tint ?? 0xff6a1e;
+    const angle = Math.atan2(bullet.vy, bullet.vx);
+    const charge = chargeOf(bullet);
+    // Nothing while it waits — it was thrown at a fifth of its top speed — and all the way once
+    // it is there: how far along its dash it is.
+    const dash = clamp((Math.hypot(bullet.vx, bullet.vy) / (bullet.top ?? 1) - 0.2) / 0.8, 0, 1);
+    const round = bullet.r * 0.8;
+    const hw = round + 11 * dash;
+    const hh = round - (round - 3.2) * dash;
+    pen.light(bullet.x, bullet.y, 10 + 26 * dash, 6 + 4 * dash, color, 0.3 + 0.4 * dash, 0.5, angle);
+    rimmed(pen, bullet.x, bullet.y, hw, hh, angle, hh);
+    pen.surface(bullet.x, bullet.y, hw, hh, color, { rot: angle, radius: hh });
+    pen.surface(bullet.x, bullet.y, hw * 0.55, hh * 0.45, 0xfff1d6, { rot: angle, radius: hh * 0.45 });
+    if (charge > 0 && charge < 1)
+      pen.ring(bullet.x, bullet.y, bullet.r + 20 - 18 * charge, 1.4, 0xffffff, 0.9 * charge);
+  },
+  // A seeker: a shot that steers towards the paddle for its first moments. While it still seeks
+  // it wears a spinning white ring and drags a tail — the mark of what is coming for the paddle
+  // — and once it has straightened, it is only a heavy round shot like any other.
+  seeker(pen, bullet, time) {
+    const color = bullet.tint ?? 0xff4030;
+    const chasing = bullet.seek !== undefined && (bullet.age ?? 0) < bullet.seek;
+    const angle = Math.atan2(bullet.vy, bullet.vx);
+    const r = bullet.r;
+    pen.light(bullet.x, bullet.y, r * 2.4, r * 2.4, color, chasing ? 0.6 : 0.3, 0.5);
+    rimmed(pen, bullet.x, bullet.y, r, r, 0, r);
+    pen.surface(bullet.x, bullet.y, r, r, color, { radius: r * 0.95 });
+    pen.surface(bullet.x, bullet.y, r * 0.38, r * 0.38, 0xffffff, { radius: r * 0.38 });
+    if (chasing) {
+      pen.ring(bullet.x, bullet.y, r + 7, 1.5, 0xffffff, 0.55 + 0.4 * Math.sin(time * 18));
+      pen.light(bullet.x - bullet.vx * 0.07, bullet.y - bullet.vy * 0.07, 22, 5, color, 0.5, 0.4, angle);
+    }
   },
 };
 

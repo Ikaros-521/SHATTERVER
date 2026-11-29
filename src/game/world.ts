@@ -85,7 +85,9 @@ import {
   stepCharacterBoss,
   type CharacterBoss,
 } from './characterBoss';
-import { fireAttack } from './bossShots';
+import { fireAttack, type ShotContext } from './bossShots';
+import { isLive, isSpent, stepFlight, type FlightDrift } from './bulletFlight';
+import { latticeAttack } from './latticeBoss';
 import type { BossDisc, CharacterDef } from './character';
 import { BUFFS, BUFF_MAP, COVER, OFFENCE, type ActiveBuff, type BuffDef, type BuffId } from './buffs/defs';
 import { withBuffs } from './buffs/live';
@@ -107,7 +109,7 @@ import {
   type Shard,
 } from './entities';
 import { CHAPTERS, COMBO_TIERS, type BossDef, type ReactionId, type SummonKind } from './levels/definitions';
-import { type LevelPlan } from './levels/generator';
+import { type LevelPlan, bossRank } from './levels/generator';
 import type { Run } from './run';
 import type { BuildStats } from './upgrades/stats';
 
@@ -145,9 +147,35 @@ export interface BossState {
   speed: number;
   summonCd: number;
   shootCd: number;
+  /** Its turns on the clock, for the one-in-two rhythm of its plain shot and its patterns (`latticeBoss.ts`). */
+  attackAt: number;
   enraged: boolean;
   dead: boolean;
 }
+
+/**
+ * An attack telegraphed and not yet thrown: where the light is gathering, how much of its wind-up
+ * is left and how long the wind-up was. Plain state, for the renderer to draw and nothing else.
+ */
+export interface Charge {
+  x: number;
+  y: number;
+  left: number;
+  whole: number;
+  /** 0xRRGGBB: the colour of whoever is gathering it. */
+  color: number;
+}
+
+/** A shot an attack has thrown that has not left her yet: counted down in world time. */
+interface Queued {
+  in: number;
+  /** The wind-up it is telegraphed by, where it is the first shot of one: where, how long, in whose colour. */
+  tell: Omit<Charge, 'left'> | null;
+  fire: (ctx: ShotContext, parts: readonly BossDisc[]) => void;
+}
+
+/** Seconds of quiet after an attack's last shot leaves before her next is due: a drawn-out attack is never run into. */
+const SHOT_TAIL = 0.5;
 
 /**
  * Intent emitted by the simulation. Rendering, audio and the HUD all subscribe to this;
@@ -210,6 +238,8 @@ export interface WorldEvents {
   };
   summon: { count: number };
   shoot: { x: number; y: number };
+  /** An attack is gathering to be thrown: a wind-up this many seconds long, from here. */
+  charge: { x: number; y: number; seconds: number };
   bulletPop: { x: number; y: number; blocked: boolean };
   /** A bullet got past the paddle and hit the floor. */
   bulletPass: { x: number; y: number };
@@ -270,6 +300,10 @@ export class World {
   balls: Ball[] = [];
   pickups: Pickup[] = [];
   bullets: Bullet[] = [];
+  /** The later waves of an attack already thrown, each counted down and fired from wherever she stands then (`bossShots.ts`). */
+  private shotQueue: Queued[] = [];
+  /** Scratch for the flight modules: how far a step moved a shot beyond its own velocity. */
+  private readonly drift: FlightDrift = { dx: 0, dy: 0 };
   holes: Hole[] = [];
   pools: FirePool[] = [];
   shards: Shard[] = [];
@@ -383,7 +417,8 @@ export class World {
     // the lattice def (its name and code stay), and the world below spawns her instead of its
     // bricks. `opts.character` is the build's hand raised: only a build that can show her offers her.
     const cast = characterFor(this.level.index);
-    this.character = opts.character && this.level.boss !== null && cast ? startCharacterBoss(cast) : null;
+    this.character =
+      opts.character && this.level.boss !== null && cast ? startCharacterBoss(cast, this.level.index) : null;
     this.buildBricks();
     this.spawnBalls();
     this.dockBalls();
@@ -438,6 +473,7 @@ export class World {
         speed: 1,
         summonCd: boss.summonInterval * 0.6,
         shootCd: 2,
+        attackAt: 0,
         enraged: false,
         dead: false,
       };
@@ -727,6 +763,8 @@ export class World {
 
     this.updateBoss(dt);
     this.updateCharacter(dt);
+    // Last, so that a wave thrown this step is not also a step nearer: what comes due leaves now.
+    this.fireQueued(dt);
 
     for (const brick of this.bricks) {
       if (brick.dead) continue;
@@ -816,10 +854,27 @@ export class World {
 
   private updateBullets(dt: number): void {
     const paddle = this.paddle;
+    const drift = this.drift;
     for (const bullet of this.bullets) {
       if (bullet.dead) continue;
-      bullet.x += bullet.vx * dt;
-      bullet.y += bullet.vy * dt;
+      // A shot with a flight — a curl, a seek, a dash, a weave — is moved by its modules as well
+      // as by its own velocity (`bulletFlight.ts`); a plain one is stepped exactly as it always was.
+      if (isLive(bullet)) {
+        drift.dx = 0;
+        drift.dy = 0;
+        stepFlight(bullet, dt, paddle, drift);
+        bullet.x += bullet.vx * dt + drift.dx;
+        bullet.y += bullet.vy * dt + drift.dy;
+        // Its time up, wherever it has got to: it comes apart where it is, not into thin air.
+        if (isSpent(bullet)) {
+          bullet.dead = true;
+          this.events.emit('bulletPop', { x: bullet.x, y: bullet.y, blocked: false });
+          continue;
+        }
+      } else {
+        bullet.x += bullet.vx * dt;
+        bullet.y += bullet.vy * dt;
+      }
       // Her heavy orb counts down its fuse and bursts into a fan of scatter shots.
       if (bullet.splitT !== undefined) {
         bullet.splitT -= dt;
@@ -828,6 +883,13 @@ export class World {
           this.scatterFrom(bullet, bullet.splitN ?? 8);
           continue;
         }
+      }
+      // A brittle shot — a ring's — comes apart where it meets the wall, instead of coming back
+      // off it and crossing the field again.
+      if (bullet.brittle && (bullet.x < WALL + bullet.r || bullet.x > ARENA_W - WALL - bullet.r)) {
+        bullet.dead = true;
+        this.events.emit('bulletPop', { x: bullet.x, y: bullet.y, blocked: false });
+        continue;
       }
       // Side walls bounce bullets like balls: an aimed shot that misses wide stays in the field
       // instead of vanishing behind a wall and still claiming a hit from off-screen.
@@ -839,6 +901,12 @@ export class World {
         bullet.x = ARENA_W - WALL - bullet.r;
         bullet.vx = -Math.abs(bullet.vx);
         this.events.emit('bounce', { x: bullet.x + bullet.r, y: bullet.y, nx: -1, ny: 0 });
+      }
+      // Gone once it has left the top of the field, where nothing comes back down from: a ring
+      // thrown upwards has no floor to fall to, and must not hover over the arena for ever.
+      if (bullet.y < -bullet.r - 24) {
+        bullet.dead = true;
+        continue;
       }
       // A bullet only hurts when it gets past the paddle: blocking it is the same skill as catching.
       // The block box is a little generous — being clipped by a near-miss never feels fair.
@@ -911,13 +979,55 @@ export class World {
         this.summon(def.summon);
       }
       // The boss fires on one shared clock, from a random turret: a readable rhythm the player
-      // can block between catches. Independent turrets would make catching and blocking mutually exclusive.
+      // can block between catches. Independent turrets would make catching and blocking mutually
+      // exclusive. Where it has patterns of its own (`latticeBoss.ts` — the endless mode's bosses
+      // do) they take every other turn, and the plain shot takes the ones between.
       boss.shootCd -= dt * boss.speed;
       if (boss.shootCd <= 0) {
-        boss.shootCd = def.shootInterval / this.diff.bulletMult;
-        this.bossShoot();
+        const attack = latticeAttack(boss, def.attacks, this.level.index);
+        boss.attackAt++;
+        const span = attack ? fireAttack(this.shotContext(), this.turrets(boss.attackAt), attack) : 0;
+        // Its clock runs at its speed and its patterns run in world time, so how long a pattern
+        // ran is reckoned in the clock's own seconds — the next turn never lands inside the sweep
+        // the last one was still dropping, however quick the phase it is in has made it. The
+        // tier's fire-rate makes the plain shot come round sooner; it does not cut a pattern short.
+        boss.shootCd = Math.max(def.shootInterval / this.diff.bulletMult, (span + SHOT_TAIL) * boss.speed);
+        if (!attack) this.bossShoot();
       }
     }
+  }
+
+  /** Where a lattice boss throws from, as the shot module takes a part. Reused: read it before asking again. */
+  private turretBuffer: BossDisc[] = [];
+
+  /**
+   * Its turrets, led by a different one each turn, so no one gun throws every pattern; and where
+   * it has none left, the middle of itself — where its plain shot goes on from — so a pattern is
+   * never lost to its turrets having been shot away first.
+   */
+  private turrets(turn: number): BossDisc[] {
+    const all = this.bricks.filter((brick) => !brick.dead && brick.bossRole === 'turret');
+    const lead = all.length > 0 ? turn % all.length : 0;
+    this.turretBuffer = [...all.slice(lead), ...all.slice(0, lead)].map((brick) => ({
+      id: 'turret',
+      key: -1,
+      x: brick.x,
+      y: brick.y + 14,
+      radius: 14,
+      state: 'intact',
+      defense: 0,
+    }));
+    if (this.turretBuffer.length === 0)
+      this.turretBuffer.push({
+        id: 'turret',
+        key: -1,
+        x: ARENA_W / 2 + (this.boss?.x ?? 0),
+        y: 134,
+        radius: 14,
+        state: 'intact',
+        defense: 0,
+      });
+    return this.turretBuffer;
   }
 
   /**
@@ -1013,6 +1123,8 @@ export class World {
       boss.state.defeated = true;
       boss.state.face = 'defeated';
       boss.state.line = 'defeated';
+      // Nothing more leaves her: the waves she had thrown are dropped with her.
+      this.shotQueue.length = 0;
       this.events.emit('character', {
         kind: 'line',
         phase: boss.state.phase,
@@ -1056,22 +1168,76 @@ export class World {
     boss.attackCd -= dt;
     if (boss.attackCd > 0) return;
     const attack = characterAttack(boss);
-    fireAttack(
-      {
-        paddle: this.paddle,
-        level: this.level.index,
-        pace: 1 - this.live.slowField,
-        rng: this.rng,
-        capacity: () => this.bullets.length < MAX_BULLETS,
-        spawn: (bullet) => {
-          this.bullets.push({ ...bullet, id: allocId() });
-        },
-        shootStandard: (x, y) => this.shoot(x, y),
-        announce: (x, y) => this.events.emit('shoot', { x, y }),
+    const span = fireAttack(this.shotContext(), characterMuzzlesOf(boss), attack);
+    // A drawn-out attack is never run into: her next is due no sooner than a breath after its
+    // last shot leaves, whatever pace the phase would otherwise set.
+    if (span > 0) boss.attackCd = Math.max(boss.attackCd, span + SHOT_TAIL);
+  }
+
+  /**
+   * The field a boss's attack fires into (`bossShots.ts`): the whole of the world a pattern may
+   * touch, and nothing of her states. Built fresh for every attack and every batch of due waves.
+   */
+  private shotContext(): ShotContext {
+    return {
+      paddle: this.paddle,
+      level: this.level.index,
+      rank: bossRank(this.level.index),
+      pace: 1 - this.live.slowField,
+      rng: this.rng,
+      capacity: () => this.bullets.length < MAX_BULLETS,
+      spawn: (bullet) => {
+        this.bullets.push({ ...bullet, id: allocId() });
       },
-      characterMuzzlesOf(boss),
-      attack,
-    );
+      shootStandard: (x, y) => this.shoot(x, y),
+      announce: (x, y) => this.events.emit('shoot', { x, y }),
+      later: (seconds, fire, windup) => {
+        // A first wave told of before it is thrown: the gathering is the world's to sound and to show.
+        const tell: Queued['tell'] = windup
+          ? {
+              ...windup,
+              whole: seconds,
+              color: this.character?.def.color ?? this.boss?.def.color ?? 0xffe089,
+            }
+          : null;
+        this.shotQueue.push({ in: seconds, fire, tell });
+        if (tell) this.events.emit('charge', { x: tell.x, y: tell.y, seconds });
+      },
+    };
+  }
+
+  /** The waves that have come due leave now, from wherever her parts stand; the rest are a step nearer. */
+  private fireQueued(dt: number): void {
+    const queue = this.shotQueue;
+    if (queue.length === 0) return;
+    let due = false;
+    for (const shot of queue) {
+      shot.in -= dt;
+      if (shot.in <= 0) due = true;
+    }
+    if (!due || this.state !== 'playing') return;
+    const ctx = this.shotContext();
+    const parts = this.character
+      ? characterMuzzlesOf(this.character)
+      : this.boss && !this.boss.dead
+        ? this.turrets(this.boss.attackAt)
+        : [];
+    let keep = 0;
+    for (const shot of queue) {
+      if (shot.in > 0) queue[keep++] = shot;
+      else shot.fire(ctx, parts);
+    }
+    queue.length = keep;
+  }
+
+  /** The attacks gathering to be thrown — where, and how far into their wind-up — for the renderer to draw. */
+  charges(): Charge[] {
+    const out: Charge[] = [];
+    for (const shot of this.shotQueue) {
+      const tell = shot.tell;
+      if (tell) out.push({ ...tell, left: shot.in });
+    }
+    return out;
   }
 
   /**
@@ -1190,6 +1356,7 @@ export class World {
     if (!boss || boss.dead) return;
     boss.dead = true;
     this.bosses++;
+    this.shotQueue.length = 0;
     this.events.emit('boss', { phase: 'die' });
     let i = 0;
     for (const brick of this.bricks) {

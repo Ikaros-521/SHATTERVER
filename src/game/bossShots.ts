@@ -1,23 +1,36 @@
 import type { RNG } from '../core/rng';
-import type { Bullet } from './entities';
+import { hasFlight, startFlight } from './bulletFlight';
+import { ARENA_W } from './config';
+import type { Bullet, FlightSpec } from './entities';
 import type { BossDisc } from './character';
 import type { BossPartId } from '../render/boss/types';
 
 /**
- * A character's attacks as data, and the patterns that throw them.
+ * A boss's attacks as data, and the patterns that throw them.
  *
  * An attack is a table entry: which of her parts it comes from, a *pattern* — how the shots leave
- * her, one key of the registry below — and a *shot*, what the projectile is (how fast, how big,
- * how it is drawn, whether it bursts). Adding a barrage is a table entry; adding a kind of barrage
- * is a pattern here; adding a kind of projectile is a field on the spec and a painter in the
- * renderer. The world only supplies the field to fire into.
+ * her, one key of the registry at the foot of this file — and a *shot*, what the projectile is (how
+ * fast, how big, how it is drawn, how it flies). The three are independent, and that is the whole
+ * design: a pattern says where and when, a shot says what, and any shot may fly with any pattern.
  *
- * Nothing here knows who she is: the same registry serves every character, drawn or cut from
- * pictures.
+ * What a shot does beyond flying straight is a *flight* (`entities.ts` names it,
+ * `bulletFlight.ts` steps it): a curl, a seek, a change of pace, a weave. A pattern never has to
+ * know — it copies the shot's flight onto the projectile and the world moves it.
+ *
+ * The patterns are built around one rule of this game, which is not the rule of a shooting game:
+ * a bullet only hurts when it reaches the floor where the paddle is not, and the paddle is quick
+ * enough to be anywhere in a tenth of a second. So a pattern is a *rhythm of landings* — shots
+ * that arrive together within the paddle's reach, or one after another with time to get under
+ * each — and never a maze to find a way through. A curtain dropped all at once across the field
+ * would cost a shield whatever the player did; the same curtain dropped a column at a time is the
+ * `sweep`, and a sharp paddle blocks every one of them.
+ *
+ * Nothing here knows who is throwing: the same registry serves every character and the lattice
+ * bosses alike. The world only supplies the field to fire into, and steps what comes out.
  */
 
 /** One projectile as an attack throws it. Every field left out falls back to the pattern's own. */
-export interface ShotSpec {
+export interface ShotSpec extends FlightSpec {
   /** World units a second. Left out: the pattern's pace (which grows with the level). */
   speed?: number;
   /** Hit radius. Left out: the pattern's own. */
@@ -35,7 +48,17 @@ export interface ShotSpec {
   fuse?: number;
   /** Shields lost when it reaches the floor. Left out: 1. */
   damage?: number;
+  /** 0xRRGGBB. The colour it is drawn in, where its painter takes one — a boss throws in its own colour. */
+  tint?: number;
+  /** It comes apart on a side wall instead of bouncing off it. A ring's shots do, whatever is said here. */
+  brittle?: boolean;
 }
+
+/**
+ * Where a volley is headed, before its shots are fanned about it: at the paddle (left out, as
+ * every shot always was), straight down, or an angle in radians — down is π/2.
+ */
+export type Aim = 'paddle' | 'down' | number;
 
 /** One of her attacks: where from, how the shots leave her, and what they are. */
 export interface CharacterAttack {
@@ -45,15 +68,31 @@ export interface CharacterAttack {
    */
   phase?: number;
   /**
-   * Hers to throw once a fight: after that it passes her by like one held back, the clock winding
+   * The level this attack is kept for: before it, it passes her by just as one held back for a
+   * phase — so a boss met again deeper in the endless mode has one more thing to throw.
+   */
+  level?: number;
+  /**
+   * Hers to throw once: after that it passes her by like one held back, the clock winding
    * just the same — for the one thing she keeps for the end.
    */
   once?: boolean;
-  /** Where it comes from: a volley fires from every part named; the others from the first standing. */
-  from: readonly BossPartId[];
+  /**
+   * Seconds until her next attack once this one is thrown, where it is longer than her phase's
+   * own pace. Never shorter: an attack that is drawn out in waves is never overlapped by the one
+   * after it, whether or not its entry says so.
+   */
+  cd?: number;
+  /**
+   * Where it comes from: a volley fires from every part named; the others from the first
+   * standing. Left out — as a lattice boss leaves it — the parts she is handed are the ones
+   * that fire. A list ending with `ANY_PART` falls back, once every part it names is torn off,
+   * to whatever she has left.
+   */
+  from?: readonly BossPartId[];
   /** How the shots leave her: a key of the pattern registry (`PATTERNS`). */
   kind: string;
-  /** Shots per named part (a volley), stars (a rain); an orb throws one. Left out: one. */
+  /** Shots per named part (a volley), shots in a fan, columns in a sweep, arms in a spiral. Left out: the pattern's own, which grows with the level. */
   shots?: number;
   /** The projectile thrown. Left out: the pattern's own. */
   shot?: ShotSpec;
@@ -64,17 +103,44 @@ export interface CharacterAttack {
    */
   scatter?: number;
   scatterLate?: number;
+  /** Where the shots are headed before they are fanned. Left out: at the paddle. */
+  aim?: Aim;
+  /**
+   * How wide they are fanned about it, in radians. A fan's default is a paddle's reach where it
+   * lands; two whole turns or more lays them evenly all round — a ring.
+   */
+  spread?: number;
+  /**
+   * Waves the attack throws in a row, and seconds between them: a drawn-out attack, each wave
+   * leaving from wherever her parts stand then. The first wave is always now.
+   */
+  waves?: number;
+  every?: number;
+  /** How far a fan's centre turns between waves, in radians: with waves it is a spiral. */
+  rotate?: number;
+  /**
+   * Seconds the attack is telegraphed before its first shot leaves — a light gathering where it
+   * will come from. Nothing is thrown any sooner for saying nothing.
+   */
+  windup?: number;
+  /** Columns a sweep leaves out, spread evenly along it: beats of rest in the rhythm. */
+  gaps?: number;
 }
 
 /**
- * What a pattern needs of the world, and nothing more: where the paddle is, how fast things may
- * fly, room to fire into, and the field itself. It is the whole of the world a pattern may touch,
- * so a pattern can neither brick the field nor touch her states.
+ * What a pattern needs of the world, and nothing more: where the paddle is, how deep a boss level
+ * this is, how fast things may fly, room to fire into, and the field itself. It is the whole of the
+ * world a pattern may touch, so a pattern can neither brick the field nor touch her states.
  */
 export interface ShotContext {
   paddle: { x: number; y: number };
   /** The level's index, for the paces that grow with it. */
   level: number;
+  /**
+   * How many boss levels deep this is: 0 on the fifth level, 1 on the tenth, 2 on the fifteenth,
+   * and one more every fifth level after. Patterns grow by it — a shot more, a tighter rhythm.
+   */
+  rank: number;
   /** 1 − the slow-field share: the paces that yield to a Slow Field build. */
   pace: number;
   rng: Pick<RNG, 'range'>;
@@ -86,6 +152,17 @@ export interface ShotContext {
   shootStandard(x: number, y: number): void;
   /** Announces a shot: what the audio director and the effects hang their sounds on. */
   announce(x: number, y: number): void;
+  /**
+   * Throws something this many seconds from now, from wherever the parts stand *then* — the later
+   * waves of a drawn-out attack. From a part that has since been torn off, it is not thrown at
+   * all. With `windup` it is telegraphed first: a light gathering at that spot for exactly as
+   * long, which the world is told of so that it can sound it.
+   */
+  later(
+    seconds: number,
+    fire: (ctx: ShotContext, parts: readonly BossDisc[]) => void,
+    windup?: { x: number; y: number },
+  ): void;
 }
 
 /** The standard pace of an aimed shot, as the lattice's turret shots fly. */
@@ -96,30 +173,93 @@ export function standardAngle(ctx: ShotContext, x: number, y: number, jitter = 0
   return Math.atan2(ctx.paddle.y - y, ctx.paddle.x - x) + ctx.rng.range(-jitter, jitter);
 }
 
-/** How a pattern throws: given the field, the parts still standing and the attack table entry. */
-export type Pattern = (
-  ctx: ShotContext,
-  discOf: (id: BossPartId) => BossDisc | undefined,
-  attack: CharacterAttack,
-) => void;
+/** The pace of a shot thrown on a course of its own: in no hurry — it is not chasing anybody — and a little quicker every boss level. */
+const shotPace = (ctx: ShotContext): number => Math.min(300, 190 + ctx.rank * 14) * ctx.pace;
 
-/** The first of the attack's parts still standing — the others are torn off her. */
-function firstStanding(
-  discOf: (id: BossPartId) => BossDisc | undefined,
-  attack: CharacterAttack,
-): BossDisc | undefined {
-  return attack.from.map(discOf).find((disc) => disc !== undefined);
+/** Seconds between two waves of an attack where its entry says nothing. Never closer than a paddle can keep up. */
+const waveGap = (rank: number): number => Math.max(0.2, 0.37 - 0.03 * rank);
+
+/** `shots` as the entry names it; left out, the pattern's own: `base`, one more every `step` boss levels, never more than `most`. */
+const shotsOf = (attack: CharacterAttack, rank: number, base: number, most: number, step = 1): number =>
+  attack.shots ?? Math.min(most, base + Math.floor(Math.max(0, rank - 1) / step));
+
+/** Where a shot leaves a part: just under its middle. */
+const lips = (part: BossDisc): { x: number; y: number } => ({ x: part.x, y: part.y + part.radius * 0.4 });
+
+/** The course a volley is laid about, from the place its shots leave: at the paddle, straight down, or the angle the entry names. */
+function heading(ctx: ShotContext, muzzle: { x: number; y: number }, attack: CharacterAttack): number {
+  if (attack.aim === 'down') return Math.PI / 2;
+  if (typeof attack.aim === 'number') return attack.aim;
+  return Math.atan2(ctx.paddle.y - muzzle.y, ctx.paddle.x - muzzle.x);
+}
+
+/**
+ * The projectile an attack throws: the spec's looks, its damage, and — where it names one — its
+ * flight, started and slowed to the field's pace. No fuse: only the orb bursts, and it sets its own.
+ */
+function projectile(
+  x: number,
+  y: number,
+  angle: number,
+  speed: number,
+  spec: ShotSpec,
+  pace: number,
+): Bullet {
+  const bullet: Bullet = {
+    id: 0,
+    x,
+    y,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    r: spec.radius ?? 7,
+    dead: false,
+    visual: spec.visual,
+    damage: spec.damage,
+    tint: spec.tint,
+    brittle: spec.brittle,
+  };
+  if (hasFlight(spec)) startFlight(bullet, spec, pace);
+  return bullet;
+}
+
+/** How a pattern throws: given the field, the parts it fires from and the table entry. Returns how long it runs — seconds until its last shot leaves. */
+export type Pattern = (ctx: ShotContext, parts: readonly BossDisc[], attack: CharacterAttack) => number;
+
+/** One wave of an attack: `at` counts the waves from nought. */
+type Wave = (ctx: ShotContext, parts: readonly BossDisc[], attack: CharacterAttack, at: number) => void;
+
+/**
+ * Throws an attack in waves: the first now, the rest `every` seconds apart and each from wherever
+ * the parts stand when it leaves; and where it is to be telegraphed, a light gathering at the
+ * first part for `windup` seconds first. Says how long the attack runs, for the world to wait out.
+ */
+function inWaves(ctx: ShotContext, parts: readonly BossDisc[], attack: CharacterAttack, wave: Wave): number {
+  const waves = Math.max(1, Math.floor(attack.waves ?? 1));
+  const every = attack.every ?? waveGap(ctx.rank);
+  const windup = attack.windup ?? 0;
+  const tell = windup > 0 && parts[0] ? lips(parts[0]) : undefined;
+  for (let at = 0; at < waves; at++) {
+    const delay = windup + at * every;
+    if (delay <= 0) wave(ctx, parts, attack, at);
+    // Only the first wave is what the wind-up announces: the ones behind it follow it in — and
+    // from the parts the entry names, as the first did, of those still standing then.
+    else
+      ctx.later(
+        delay,
+        (later, standing) => wave(later, named(attack, standing), attack, at),
+        at === 0 ? tell : undefined,
+      );
+  }
+  return windup + (waves - 1) * every;
 }
 
 /**
  * A volley: every part named fires `shots` standard aimed shots, or — where the entry names a
  * shot of its own — that projectile, aimed.
  */
-const volley: Pattern = (ctx, discOf, attack) => {
+const volleyWave: Wave = (ctx, parts, attack) => {
   const perPart = attack.shots ?? 1;
-  for (const id of attack.from) {
-    const part = discOf(id);
-    if (!part) continue;
+  for (const part of parts) {
     const x = part.x;
     const y = part.y + part.radius * 0.4;
     if (!attack.shot) {
@@ -129,17 +269,7 @@ const volley: Pattern = (ctx, discOf, attack) => {
     for (let i = 0; i < perPart && ctx.capacity(); i++) {
       const angle = standardAngle(ctx, x, y);
       const speed = attack.shot.speed ?? standardPace(ctx.level, ctx.pace);
-      ctx.spawn({
-        id: 0,
-        x,
-        y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        r: attack.shot.radius ?? 7,
-        dead: false,
-        visual: attack.shot.visual,
-        damage: attack.shot.damage,
-      });
+      ctx.spawn(projectile(x, y, angle, speed, attack.shot, ctx.pace));
     }
   }
 };
@@ -151,24 +281,18 @@ const volley: Pattern = (ctx, discOf, attack) => {
  * orb is only a heavy ball, and flies on until it is blocked, shredded or reaches the floor — an
  * orb that quietly vanished mid-air would read as a bug.
  */
-const orb: Pattern = (ctx, discOf, attack) => {
-  const part = firstStanding(discOf, attack);
+const orbWave: Wave = (ctx, parts, attack) => {
+  const part = parts[0];
   if (!part) return;
   const spec = attack.shot ?? {};
   const angle = standardAngle(ctx, part.x, part.y, 0);
   const speed = spec.speed ?? 190 + ctx.level * 3;
   const bursts = (attack.scatter ?? 0) > 0;
   ctx.spawn({
-    id: 0,
-    x: part.x,
-    y: part.y,
-    vx: Math.cos(angle) * speed,
-    vy: Math.sin(angle) * speed,
+    ...projectile(part.x, part.y, angle, speed, spec, ctx.pace),
     r: spec.radius ?? 16,
-    dead: false,
     big: true,
     visual: spec.visual ?? 'orb',
-    damage: spec.damage,
     ...(bursts ? { splitT: spec.fuse ?? 1.15, splitN: attack.scatter } : {}),
   });
   ctx.announce(part.x, part.y);
@@ -178,8 +302,8 @@ const orb: Pattern = (ctx, discOf, attack) => {
  * A rain: `shots` stars shaken loose across the part's width, falling in a loose line towards the
  * paddle — a wall with gaps in it to find a way through.
  */
-const rain: Pattern = (ctx, discOf, attack) => {
-  const part = firstStanding(discOf, attack);
+const rainWave: Wave = (ctx, parts, attack) => {
+  const part = parts[0];
   if (!part) return;
   const count = attack.shots ?? 1;
   const spec = attack.shot ?? {};
@@ -190,35 +314,241 @@ const rain: Pattern = (ctx, discOf, attack) => {
     const y = part.y + ctx.rng.range(0, 26);
     const angle = standardAngle(ctx, x, y, 0.16);
     ctx.spawn({
-      id: 0,
-      x,
-      y,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed,
+      ...projectile(x, y, angle, speed, spec, ctx.pace),
       r: spec.radius ?? 8,
-      dead: false,
       visual: spec.visual ?? 'star',
-      damage: spec.damage,
     });
   }
-  if (ctx.announce) ctx.announce(part.x, part.y);
+  ctx.announce(part.x, part.y);
 };
 
 /**
- * The registry: every kind of barrage a character can name. A new one is an entry here — it gets
- * the field, the parts standing and the table entry, and the world never hears of it.
+ * A shot laid all round lives this long where its entry says no longer: just over what the one
+ * thrown straight down from the top of the field takes to reach the floor at the first pace that
+ * throws it. The rest are gone before that — up out of the field, or come apart on a wall — so a
+ * ring is never left hanging over the arena.
  */
-export const PATTERNS: Record<string, Pattern> = { volley, orb, rain };
+const RING_TTL = 3.9;
 
-/** Announces a shot: what the audio director and the effects hang their sounds on. */
-export interface Announcer {
-  announce?(x: number, y: number): void;
+/**
+ * A fan: `shots` laid evenly across `spread` about the course — by default aimed, and no wider
+ * than a paddle's reach where it lands, so that they close on the paddle and arrive together
+ * inside it: one clean beat, met by standing under it. `aim: 'down'` holds the course straight
+ * down instead, and a `spread` of two whole turns lays them all round, a ring — of which what
+ * reaches the floor is only the arc under her, the rest leaving the field and costing nothing.
+ */
+const FAN_SPREAD = 0.18;
+
+const fanWave: Wave = (ctx, parts, attack, at) => {
+  const part = parts[0];
+  if (!part) return;
+  const spec = attack.shot ?? {};
+  const spread = attack.spread ?? FAN_SPREAD;
+  const ring = spread >= Math.PI * 2;
+  const count = shotsOf(attack, ctx.rank, ring ? 8 : 3, ring ? 16 : 7);
+  const { x, y } = lips(part);
+  const base = heading(ctx, { x, y }, attack) + at * (attack.rotate ?? 0);
+  const speed = spec.speed ?? shotPace(ctx);
+  for (let i = 0; i < count; i++) {
+    if (!ctx.capacity()) return;
+    const angle = ring
+      ? base + (i / count) * Math.PI * 2
+      : count === 1
+        ? base
+        : base + (i / (count - 1) - 0.5) * spread;
+    ctx.spawn(
+      projectile(x, y, angle, speed, ring ? { ...spec, ttl: RING_TTL, brittle: true } : spec, ctx.pace),
+    );
+  }
+  ctx.announce(x, y);
+};
+
+/**
+ * An arc: a fan thrown wide to either side of its course whose shots curl back over it, so that
+ * what leaves on the left arrives from the right — petals closing on the paddle in a cross, and
+ * landing within its reach as a fan does.
+ *
+ * How fast each one curls is reckoned, not named: twice its throw-off over the time it has to
+ * fall. So it closes at any distance and any pace, and a paddle that stands where it was thrown
+ * at blocks every one of them. A curl thrown by hand instead — a `turn` on the shot — goes where
+ * it goes: with a throw-off of more than about four fifths, it never reaches the floor at all,
+ * which is why the reckoning is the default.
+ */
+const arcWave: Wave = (ctx, parts, attack, at) => {
+  const part = parts[0];
+  if (!part) return;
+  const spec = attack.shot ?? {};
+  const spread = attack.spread ?? 1.2;
+  const count = shotsOf(attack, ctx.rank, 4, 8, 2);
+  const { x, y } = lips(part);
+  const base = heading(ctx, { x, y }, attack) + at * (attack.rotate ?? 0);
+  // Its pace before the field's own takes its share: the curl is scaled to the shot's by the
+  // flight itself, so it is reckoned on the pace the entry names.
+  const cruise = spec.speed ?? shotPace(ctx) / ctx.pace;
+  const speed = cruise * ctx.pace;
+  // The fall it is reckoned over: how long a shot on the course takes to reach the paddle's line.
+  const fall = Math.max(0.5, (ctx.paddle.y - y) / (cruise * Math.max(0.25, Math.sin(base))));
+  for (let i = 0; i < count; i++) {
+    if (!ctx.capacity()) return;
+    const off = count === 1 ? 0 : (i / (count - 1) - 0.5) * spread;
+    // Thrown `off` to one side, curling the other way at twice that over its fall.
+    const turn = spec.turn ?? (off === 0 ? 0 : (-2 * off) / fall);
+    ctx.spawn(projectile(x, y, base + off, speed, { ...spec, turn }, ctx.pace));
+  }
+  ctx.announce(x, y);
+};
+
+/** How far in from either wall a sweep starts, so that its end columns can be stood under. */
+const SWEEP_MARGIN = 54;
+
+/**
+ * A sweep: the curtain a shooting game drops all at once, dropped a column at a time instead —
+ * `shots` shots straight down, one after another across the width of the field, each landing
+ * where it was dropped. It is the one pattern here that is a wall, and it is fair for the same
+ * reason the others are: the paddle reaches the next column long before it lands. `gaps` columns
+ * are left out along the way, evenly: beats of rest.
+ */
+const sweepWave: Wave = (ctx, parts, attack, at) => {
+  const spec = attack.shot ?? {};
+  const columns = shotsOf(attack, ctx.rank, 10, 14);
+  const gaps = Math.min(attack.gaps ?? 1, columns - 2);
+  // The columns left out: one in each stretch between the rest beats, so they never bunch at an end.
+  const rest = new Set<number>();
+  for (let gap = 1; gap <= gaps; gap++) rest.add(Math.round((columns * gap) / (gaps + 1)) - 1);
+  if (rest.has(at) || !ctx.capacity()) return;
+  const span = ARENA_W - SWEEP_MARGIN * 2;
+  // It falls from where she stands, but never from lower than the middle of the field.
+  const y = Math.min(300, parts[0]?.y ?? 150);
+  const x = SWEEP_MARGIN + ((at + 0.5) / columns) * span;
+  ctx.spawn(projectile(x, y, Math.PI / 2, spec.speed ?? shotPace(ctx) * 0.85, spec, ctx.pace));
+  ctx.announce(x, y);
+};
+
+const volley: Pattern = (ctx, parts, attack) => inWaves(ctx, parts, attack, volleyWave);
+const orb: Pattern = (ctx, parts, attack) => inWaves(ctx, parts, attack, orbWave);
+const rain: Pattern = (ctx, parts, attack) => inWaves(ctx, parts, attack, rainWave);
+const fan: Pattern = (ctx, parts, attack) => inWaves(ctx, parts, attack, fanWave);
+const arc: Pattern = (ctx, parts, attack) => inWaves(ctx, parts, attack, arcWave);
+
+/**
+ * A ring: the same fan laid all round her, on a course of its own — straight down is its centre,
+ * so that of it only what is under her comes down. See `fanWave`.
+ */
+const ring: Pattern = (ctx, parts, attack) =>
+  inWaves(ctx, parts, { ...attack, aim: attack.aim ?? 'down', spread: Math.PI * 2 }, fanWave);
+
+/**
+ * A spiral: three narrow arms thrown wave after wave, each wave turned from the one before — the
+ * arms wind, from straight down as their start. What comes down of it lands in a slow rotation
+ * under her; the rest is the curtain, and leaves the field.
+ */
+const spiral: Pattern = (ctx, parts, attack) =>
+  inWaves(
+    ctx,
+    parts,
+    {
+      ...attack,
+      aim: attack.aim ?? 'down',
+      spread: Math.PI * 2,
+      shots: attack.shots ?? 3,
+      rotate: attack.rotate ?? 0.55,
+      windup: attack.windup ?? 0.45,
+      waves: attack.waves ?? 3 + ctx.rank,
+    },
+    fanWave,
+  );
+
+/**
+ * A stream: one shot a wave, every wave aimed afresh at the paddle — a hose that follows whoever
+ * stands still under it, and is met by standing still. The tightest rhythm the gap allows.
+ */
+const stream: Pattern = (ctx, parts, attack) =>
+  inWaves(
+    ctx,
+    parts,
+    {
+      ...attack,
+      aim: 'paddle',
+      shots: 1,
+      waves: attack.waves ?? 5,
+      every: attack.every ?? Math.max(0.22, 0.3 - 0.02 * ctx.rank),
+    },
+    fanWave,
+  );
+
+/**
+ * A sweep is one wave a column: how long it runs is how wide it is. Nothing gathers before it —
+ * the first column falling is its own tell, and it has the whole height of the field to be read.
+ */
+const sweep: Pattern = (ctx, parts, attack) =>
+  inWaves(ctx, parts, { ...attack, waves: shotsOf(attack, ctx.rank, 10, 14) }, sweepWave);
+
+/**
+ * The registry: every kind of barrage a boss can name. A new one is an entry here: it gets the
+ * field, the parts standing and the table entry, and the world never hears of it.
+ *
+ * They are listed in the order the game introduces them, which is the order of `PATTERN_LEVELS`
+ * below: the aimed ones every boss has always thrown, then the fixed fan a character brings to
+ * the tenth level, then what curls and winds on the fifteenth — and from there the lattice
+ * bosses take the same ladder into the endless mode, a rung every fifth level.
+ */
+export const PATTERNS: Record<string, Pattern> = {
+  volley,
+  orb,
+  rain,
+  ring,
+  sweep,
+  fan,
+  arc,
+  spiral,
+  stream,
+};
+
+/**
+ * The rung each pattern stands on: the level from which it is anyone's to throw, where a table
+ * entry names none. An attack thrown before its rung passes by, like one held back for a phase.
+ *
+ * The campaign's first boss, on the fifth level, throws only what is aimed. 薇斯珀 brings the
+ * ring and the sweep to the tenth, 绯樱 what closes, curls, darts and winds to the fifteenth — and
+ * the lattice bosses climb the same ladder through the endless mode, where they are the bosses.
+ */
+export const PATTERN_LEVELS: Readonly<Record<string, number>> = {
+  volley: 1,
+  orb: 1,
+  rain: 1,
+  ring: 10,
+  sweep: 10,
+  fan: 15,
+  arc: 15,
+  spiral: 15,
+  stream: 25,
+};
+
+/**
+ * The one name in a `from` list that is not a part: "or whatever she has left". An attack that
+ * ends its list with it is thrown from the first part it names that still stands, and, once none
+ * of them does, from wherever she has anything left — so an attack kept for a late phase is never
+ * lost to its own part having been torn off early.
+ */
+export const ANY_PART = '*';
+
+/**
+ * The parts an attack fires from, among those handed to it: those its entry names that stand —
+ * or, where it names none, or ends with "any" and has none of its own left, all it was handed.
+ */
+function named(attack: CharacterAttack, handed: readonly BossDisc[]): BossDisc[] {
+  const from = attack.from;
+  if (!from?.length) return handed as BossDisc[];
+  const mine = handed.filter((disc) => from.includes(disc.id));
+  return mine.length > 0 || !from.includes(ANY_PART) ? mine : (handed as BossDisc[]);
 }
 
-/** Throws the attack due now. A kind with no pattern throws nothing, and costs nothing. */
-export function fireAttack(ctx: ShotContext, parts: readonly BossDisc[], attack: CharacterAttack): void {
+/**
+ * Throws the attack due now, from the parts still standing, and says how long it runs. A kind
+ * with no pattern throws nothing, runs no time and costs nothing.
+ */
+export function fireAttack(ctx: ShotContext, muzzles: readonly BossDisc[], attack: CharacterAttack): number {
   const pattern = PATTERNS[attack.kind];
-  if (!pattern) return;
-  const discOf = (id: BossPartId): BossDisc | undefined => parts.find((disc) => disc.id === id);
-  pattern(ctx, discOf, attack);
+  if (!pattern) return 0;
+  return pattern(ctx, named(attack, muzzles), attack);
 }

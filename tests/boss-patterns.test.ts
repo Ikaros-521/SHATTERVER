@@ -1,0 +1,372 @@
+import { describe, expect, it } from 'vitest';
+import { isSpent, stepFlight, type FlightDrift } from '../src/game/bulletFlight';
+import { fireAttack, PATTERNS, PATTERN_LEVELS, type ShotContext } from '../src/game/bossShots';
+import type { BossDisc } from '../src/game/character';
+import { HIYOU } from '../src/game/hiyou';
+import { VESPER } from '../src/game/vesper';
+import { BOSSES } from '../src/game/levels/definitions';
+import type { Bullet } from '../src/game/entities';
+import { SHOT_PAINTERS } from '../src/render/scene';
+
+/**
+ * The patterns the ladder brings beyond the aimed three — the fan, the arc, the ring, the sweep,
+ * the spiral, the stream — thrown against a recording field and then flown out by the world's own
+ * stepping, to land where they land.
+ *
+ * One property runs through all of them: a pattern is fair here iff a paddle standing where the
+ * attack was aimed blocks every shot that comes down. That is what "within its reach" asserts,
+ * shot by shot, for everything that is meant to be met — and for the ring, whose business is
+ * elsewhere, that what does come down is only the arc under her.
+ */
+
+const DT = 1 / 60;
+const PADDLE_Y = 890;
+/** How far a shot's centre may be from the paddle's and still be blocked: half the paddle, the shot, and the block box's own grace. */
+const REACH = 62 + 8 + 8;
+
+/** One wave an attack has queued: when it is due, and what it was told of before it. */
+interface Due {
+  in: number;
+  fire: (ctx: ShotContext, parts: readonly BossDisc[]) => void;
+  windup?: { x: number; y: number };
+}
+
+interface Record {
+  ctx: ShotContext;
+  spawned: Bullet[];
+  standard: { n: number };
+  queued: Due[];
+}
+
+/** A field that records what is spawned, where the standard shots would go, and what is thrown later. */
+function field(paddleX = 360, rank = 1, pace = 1): Record {
+  const spawned: Bullet[] = [];
+  const standard = { n: 0 };
+  const queued: Due[] = [];
+  const ctx: ShotContext = {
+    paddle: { x: paddleX, y: PADDLE_Y },
+    level: 5 * (rank + 1),
+    rank,
+    pace,
+    rng: { range: (min, max) => (min + max) / 2 },
+    capacity: () => true,
+    spawn: (bullet) => spawned.push(bullet),
+    shootStandard: () => {
+      standard.n++;
+    },
+    announce: () => {},
+    later: (seconds, fire, windup) => {
+      queued.push({ in: seconds, fire, windup });
+    },
+  };
+  return { ctx, spawned, standard, queued };
+}
+
+const part = (id: string, x: number, y: number, radius = 30): BossDisc => ({
+  id,
+  key: -1,
+  x,
+  y,
+  radius,
+  state: 'intact',
+  defense: 0.2,
+});
+
+/** The cauldron on her left, the lamp on her right, and her hat. */
+const parts = (): BossDisc[] => [
+  part('side.L', 240, 250),
+  part('side.R', 480, 250),
+  part('head', 360, 130, 24),
+];
+
+/** Runs what an attack queued, in the order it comes due, with the parts it is given — as the world does each step. */
+function runQueue(record: Record, standing: readonly BossDisc[] = parts()): void {
+  while (record.queued.length > 0) record.queued.shift()!.fire(record.ctx, standing);
+}
+
+/** Throws an attack whole — now and in its waves — and hands back every shot it put on the field. */
+function thrown(attack: Parameters<typeof fireAttack>[2], record = field(), standing = parts()): Bullet[] {
+  fireAttack(record.ctx, standing, attack);
+  runQueue(record, standing);
+  return record.spawned;
+}
+
+/**
+ * Where a thrown shot crosses the paddle's line, by flying it exactly as the world steps it —
+ * walls included — or null where it never gets there. The paddle is held where it was.
+ */
+function landsAt(thrown: Bullet): number | null {
+  const shot = { ...thrown };
+  const drift: FlightDrift = { dx: 0, dy: 0 };
+  for (let i = 0; i < 1500; i++) {
+    drift.dx = 0;
+    drift.dy = 0;
+    stepFlight(shot, DT, { x: 360, y: PADDLE_Y }, drift);
+    shot.x += shot.vx * DT + drift.dx;
+    shot.y += shot.vy * DT + drift.dy;
+    if (shot.brittle && (shot.x < 6 + shot.r || shot.x > 714 - shot.r)) return null;
+    if (shot.x < 6 + shot.r) {
+      shot.x = 6 + shot.r;
+      shot.vx = Math.abs(shot.vx);
+    } else if (shot.x > 714 - shot.r) {
+      shot.x = 714 - shot.r;
+      shot.vx = -Math.abs(shot.vx);
+    }
+    if (isSpent(shot) || shot.y < -shot.r - 24) return null;
+    if (shot.vy > 0 && shot.y >= PADDLE_Y) return shot.x;
+  }
+  return null;
+}
+
+/** How far a shot stands off the straight line from where it was thrown to where it lands: how much it bows. */
+function bowsBy(thrown: Bullet): number {
+  const shot = { ...thrown };
+  const drift: FlightDrift = { dx: 0, dy: 0 };
+  const slope = ((landsAt(thrown) ?? 360) - shot.x) / (PADDLE_Y - shot.y);
+  let widest = 0;
+  for (let i = 0; i < 900 && shot.y < PADDLE_Y; i++) {
+    stepFlight(shot, DT, { x: 360, y: PADDLE_Y }, drift);
+    shot.x += shot.vx * DT + drift.dx;
+    shot.y += shot.vy * DT + drift.dy;
+    widest = Math.max(widest, Math.abs(shot.x - (thrown.x + (shot.y - thrown.y) * slope)));
+  }
+  return widest;
+}
+
+const heading = (shot: Bullet): number => Math.atan2(shot.vy, shot.vx);
+
+describe('what the ladder brings', () => {
+  it('has a pattern behind every kind the bosses name, a rung for every pattern, and a painter for every shot', () => {
+    const tables = [HIYOU.attacks, VESPER.attacks, ...BOSSES.map((boss) => boss.attacks ?? [])];
+    expect(tables.flat().length).toBeGreaterThan(10);
+    for (const attack of tables.flat()) {
+      expect(PATTERNS[attack.kind], attack.kind).toBeTypeOf('function');
+      expect(PATTERN_LEVELS[attack.kind], `${attack.kind}'s rung`).toBeTypeOf('number');
+      if (attack.shot?.visual)
+        expect(SHOT_PAINTERS[attack.shot.visual], attack.shot.visual).toBeTypeOf('function');
+    }
+    for (const kind of Object.keys(PATTERNS)) expect(PATTERN_LEVELS[kind], kind).toBeTypeOf('number');
+  });
+
+  it('a fan closes on the paddle: however many its shots and however deep the level, every one lands within its reach', () => {
+    for (const rank of [1, 2, 4, 9]) {
+      for (const shots of [3, 5, 7]) {
+        const out = thrown({ kind: 'fan', from: ['head'], shots }, field(150, rank));
+        expect(out).toHaveLength(shots);
+        // Laid symmetrically about the line to the paddle, off to one side of the field...
+        const off = out.map((shot) => landsAt(shot)! - 150).sort((a, b) => a - b);
+        expect(off[0]).toBeLessThan(0);
+        expect(off[off.length - 1]).toBeGreaterThan(0);
+        // ...and every one of them inside the paddle's reach where it lands.
+        for (const x of off) expect(Math.abs(x), `rank ${rank}, ${shots} shots`).toBeLessThanOrEqual(REACH);
+      }
+    }
+    // Aimed at where the paddle was, as every aimed shot is.
+    const [only] = thrown({ kind: 'fan', from: ['head'], shots: 1 });
+    expect(landsAt(only!)).toBeCloseTo(360, 0);
+  });
+
+  it('an arc throws wide and closes back into a cross: each petal lands within reach, on the far side of the course', () => {
+    for (const rank of [1, 3, 6]) {
+      const out = thrown({ kind: 'arc', from: ['head'], shots: 4 }, field(500, rank));
+      expect(out).toHaveLength(4);
+      // Two thrown to either side, mirrored — and each curling back towards the course it was
+      // thrown off: towards the side it was not thrown to.
+      expect(out.filter((shot) => shot.vx < 0)).toHaveLength(2);
+      expect(out.filter((shot) => shot.vx > 0)).toHaveLength(2);
+      for (const shot of out) expect(Math.sign(shot.turn!)).toBe(Math.sign(shot.vx));
+      // Every one of them comes down inside the paddle's reach, and across the course: what left
+      // on the left arrives on the right.
+      for (const shot of out) {
+        const landing = landsAt(shot);
+        expect(landing, `rank ${rank}`).not.toBeNull();
+        expect(Math.abs(landing! - 500)).toBeLessThanOrEqual(REACH);
+        expect(Math.sign(landing! - 500)).toBe(-Math.sign(shot.vx));
+      }
+    }
+    // It opens before it closes: the petals stand well off the straight way down.
+    const [outer] = thrown({ kind: 'arc', from: ['head'], shots: 2 });
+    expect(bowsBy(outer!)).toBeGreaterThan(70);
+    // And it closes just the same under a Slow Field: the same path, only slower — to within the
+    // polygon a step draws, which is twice as fine at half the pace.
+    const quick = thrown({ kind: 'arc', from: ['head'], shots: 2 }, field(500, 2));
+    const slow = thrown({ kind: 'arc', from: ['head'], shots: 2 }, field(500, 2, 0.5));
+    expect(landsAt(slow[0]!)).toBeCloseTo(landsAt(quick[0]!)!, -1);
+    expect(Math.hypot(slow[0]!.vx, slow[0]!.vy)).toBeCloseTo(Math.hypot(quick[0]!.vx, quick[0]!.vy) * 0.5, 6);
+  });
+
+  it('a ring: its shots laid evenly all round, each on a clock and brittle against a wall', () => {
+    const out = thrown({ kind: 'ring', from: ['head'], shots: 8, shot: { radius: 8, visual: 'star' } });
+    expect(out).toHaveLength(8);
+    const angles = out.map(heading).sort((a, b) => a - b);
+    for (let i = 1; i < angles.length; i++) expect(angles[i]! - angles[i - 1]!).toBeCloseTo(Math.PI / 4, 6);
+    expect(angles[0]! + Math.PI * 2 - angles[angles.length - 1]!).toBeCloseTo(Math.PI / 4, 6);
+    for (const shot of out) {
+      expect(shot.visual).toBe('star');
+      expect(shot.brittle).toBe(true);
+      expect(shot.ttl).toBeCloseTo(3.9, 6);
+      expect(shot.age).toBe(0);
+    }
+    // Of it, only what is under her comes down — of eight, the one thrown straight down, straight
+    // under her, wherever the paddle is. The rest is gone before the floor — up out of the field,
+    // or come apart on a wall — and costs nothing. Which is why the gathering of light that tells
+    // of a ring is the time to be anywhere but under her, or braced to block.
+    const down = out.filter((shot) => landsAt(shot) !== null).length;
+    expect(down).toBe(1);
+    const steepest = out.find((shot) => Math.abs(heading(shot) - Math.PI / 2) < 1e-9)!;
+    expect(landsAt(steepest)).toBeCloseTo(360, 0);
+    // Not aimed: thrown the same with the paddle off under the other wall.
+    const offside = thrown({ kind: 'ring', from: ['head'], shots: 8 }, field(600));
+    expect(offside.map(heading)).toEqual(out.map(heading));
+    expect(landsAt(offside[0]!)).toBeCloseTo(360, 0);
+    // A deeper boss level rings more of them: one more every boss level, to sixteen at most.
+    expect(thrown({ kind: 'ring', from: ['head'] }, field(360, 4))).toHaveLength(11);
+  });
+
+  it('a sweep: one column a wave, straight down across the width of the field, a rest column left out', () => {
+    const record = field();
+    const span = fireAttack(record.ctx, parts(), { kind: 'sweep', from: ['body'] });
+    // The curtain is dropped, not thrown: its first column now, the rest one at a time.
+    expect(record.spawned).toHaveLength(1);
+    expect(record.queued).toHaveLength(9);
+    // Its length is its width — nine gaps between ten columns — and nothing gathers before it:
+    // the first column falling is its own tell.
+    expect(span).toBeCloseTo(9 * 0.34, 6);
+    expect(record.queued.every((due) => due.windup === undefined)).toBe(true);
+    runQueue(record);
+    expect(record.spawned).toHaveLength(9);
+    const xs = record.spawned.map((shot) => shot.x);
+    for (let i = 1; i < xs.length; i++) expect(xs[i]!).toBeGreaterThan(xs[i - 1]!);
+    expect(xs[0]).toBeGreaterThan(54);
+    expect(xs[xs.length - 1]).toBeLessThan(720 - 54);
+    for (const shot of record.spawned) {
+      expect(shot.vx).toBeCloseTo(0, 6);
+      expect(shot.vy).toBeGreaterThan(0);
+      expect(shot.age).toBeUndefined();
+    }
+    // Every column lands where it was dropped, and in the order it was dropped.
+    expect(record.spawned.map(landsAt)).toEqual(xs);
+    // Two rests leave two more columns out.
+    const rested = field();
+    thrown({ kind: 'sweep', from: ['body'], gaps: 2 }, rested);
+    expect(rested.spawned).toHaveLength(8);
+  });
+
+  it('a spiral: three arms wound a wave at a time, each wave turned from the one before, told of first', () => {
+    const record = field();
+    const span = fireAttack(record.ctx, parts(), { kind: 'spiral', from: ['head'] });
+    expect(record.spawned).toHaveLength(0);
+    // Four waves where it is first had, 0.34 apart, the first told of by a gathering 0.45 long.
+    expect(record.queued.map((due) => due.in)).toEqual([0.45, 0.79, 1.13, 1.47]);
+    expect(record.queued[0]!.windup).toEqual({ x: 360, y: 130 + 24 * 0.4 });
+    expect(record.queued.slice(1).every((due) => due.windup === undefined)).toBe(true);
+    expect(span).toBeCloseTo(0.45 + 3 * 0.34, 6);
+    runQueue(record);
+    expect(record.spawned).toHaveLength(12);
+    for (let wave = 0; wave < 4; wave++) {
+      const arms = record.spawned
+        .slice(wave * 3, wave * 3 + 3)
+        .map(heading)
+        .sort((a, b) => a - b);
+      // Three arms a third of a turn apart...
+      for (let i = 1; i < 3; i++) expect(arms[i]! - arms[i - 1]!).toBeCloseTo((Math.PI * 2) / 3, 6);
+      // ...and wound 0.55 from the wave before.
+      if (wave > 0) {
+        const by =
+          ((heading(record.spawned[wave * 3]!) - heading(record.spawned[(wave - 1) * 3]!) + Math.PI * 7) %
+            (Math.PI * 2)) -
+          Math.PI;
+        expect(Math.abs(by)).toBeCloseTo(0.55, 6);
+      }
+    }
+    for (const shot of record.spawned) {
+      expect(shot.brittle).toBe(true);
+      expect(shot.ttl).toBeCloseTo(3.9, 6);
+    }
+  });
+
+  it('a stream: one shot a wave, each wave aimed afresh at wherever the paddle has got to', () => {
+    const record = field(200);
+    const span = fireAttack(record.ctx, parts(), { kind: 'stream', from: ['head'] });
+    expect(record.spawned).toHaveLength(1);
+    expect(record.queued).toHaveLength(4);
+    expect(span).toBeCloseTo(4 * 0.28, 6);
+    // The paddle moves between waves, as it does.
+    record.ctx.paddle.x = 520;
+    runQueue(record);
+    expect(record.spawned).toHaveLength(5);
+    for (const shot of record.spawned.slice(0, 1)) expect(landsAt(shot)).toBeCloseTo(200, 0);
+    for (const shot of record.spawned.slice(1)) expect(landsAt(shot)).toBeCloseTo(520, 0);
+  });
+
+  it('lets any attack be thrown in waves, with a wind-up told of before the first of them', () => {
+    const record = field();
+    const span = fireAttack(record.ctx, parts(), {
+      kind: 'volley',
+      from: ['side.R'],
+      shots: 2,
+      waves: 3,
+      every: 0.4,
+      windup: 0.5,
+    });
+    expect(record.standard.n).toBe(0);
+    expect(record.queued.map((due) => due.in)).toEqual([0.5, 0.9, 1.3]);
+    expect(record.queued[0]!.windup).toEqual({ x: 480, y: 250 + 30 * 0.4 });
+    expect(span).toBeCloseTo(1.3, 6);
+    // The later waves leave from the parts the entry names, wherever they stand then: the next
+    // one handed the cauldron alone fires nothing, and the two behind it the lamp again.
+    record.queued.shift()!.fire(record.ctx, parts().slice(0, 1));
+    expect(record.standard.n).toBe(0);
+    runQueue(record, parts().slice(1));
+    expect(record.standard.n).toBe(4);
+  });
+
+  it('grows with the level: more shots, more waves, a tighter rhythm — and never tighter than a paddle can keep up', () => {
+    expect(thrown({ kind: 'fan', from: ['head'] }, field(360, 1))).toHaveLength(3);
+    expect(thrown({ kind: 'fan', from: ['head'] }, field(360, 6))).toHaveLength(7);
+    expect(thrown({ kind: 'arc', from: ['head'] }, field(360, 1))).toHaveLength(4);
+    expect(thrown({ kind: 'arc', from: ['head'] }, field(360, 6))).toHaveLength(6);
+    const early = field(360, 1);
+    const late = field(360, 6);
+    fireAttack(early.ctx, parts(), { kind: 'sweep', from: ['body'] });
+    fireAttack(late.ctx, parts(), { kind: 'sweep', from: ['body'] });
+    // One column has left each of them already.
+    expect(early.queued).toHaveLength(9);
+    expect(late.queued).toHaveLength(13);
+    const last = (record: Record): number => Math.max(...record.queued.map((due) => due.in));
+    // The same ten columns at the deeper rung, in the tighter rhythm.
+    const ten = field(360, 6);
+    fireAttack(ten.ctx, parts(), { kind: 'sweep', from: ['body'], shots: 10 });
+    expect(last(ten)).toBeLessThan(last(early));
+    const deep = field(360, 99);
+    fireAttack(deep.ctx, parts(), { kind: 'stream', from: ['head'] });
+    const gaps = deep.queued.map((due) => due.in);
+    for (let i = 1; i < gaps.length; i++) expect(gaps[i]! - gaps[i - 1]!).toBeGreaterThanOrEqual(0.2 - 1e-9);
+  });
+
+  it('fires from the parts it is handed where the entry names none — as a lattice boss leaves it', () => {
+    const record = field();
+    // From the first of them.
+    const [shot] = thrown({ kind: 'fan', shots: 1 }, record);
+    expect(shot!.x).toBe(240);
+    // A volley: from every one of them.
+    thrown({ kind: 'volley', shots: 1 }, record);
+    expect(record.standard.n).toBe(3);
+    // And from nowhere, with nothing handed over.
+    const bare = field();
+    thrown({ kind: 'fan', shots: 3 }, bare, []);
+    expect(bare.spawned).toHaveLength(0);
+  });
+
+  it('stops at the field’s capacity, shot by shot and wave by wave, and never runs past it', () => {
+    let room = 5;
+    const record = field();
+    record.ctx.capacity = () => room-- > 0;
+    thrown({ kind: 'spiral', from: ['head'] }, record);
+    expect(record.spawned).toHaveLength(5);
+    const full = field();
+    full.ctx.capacity = () => false;
+    expect(thrown({ kind: 'ring', from: ['head'], shots: 8 }, full)).toHaveLength(0);
+    expect(thrown({ kind: 'arc', from: ['head'], shots: 4 }, full)).toHaveLength(0);
+  });
+});

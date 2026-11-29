@@ -1,4 +1,5 @@
 import { ARENA_W } from './config';
+import { ANY_PART } from './bossShots';
 import { VESPER_DISCS } from '../render/boss/vesper/layout';
 import type { CharacterDef, CharacterPart, DiscAt } from './character';
 
@@ -93,6 +94,18 @@ export const VESPER: CharacterDef = {
     // itself in one wide burst. It needs the lamp: smash that before she is nearly out and there
     // is nothing left to empty.
     { kind: 'volley', from: ['side.R'], shots: 8, phase: 4, once: true },
+    // She is the first boss with more than aimed shots to throw (`bossShots.ts`), and brings them
+    // out as she is worn down. Her second phase: her star-curtain — dropped a column at a time
+    // across the field, to be ridden with the paddle rather than found a way through. Her third:
+    // a ring of stars rung out all round her, told of by a gathering of light; of it only the arc
+    // under her skirt comes down.
+    {
+      kind: 'sweep',
+      from: ['skirt', ANY_PART],
+      phase: 2,
+      shot: { radius: 8, visual: 'mote', tint: 0xffc45e },
+    },
+    { kind: 'ring', from: ['body', ANY_PART], phase: 3, windup: 0.45, shot: { radius: 8, visual: 'star' } },
   ],
   color: 0xffb347,
   reforge: { every: 11, late: 7, row: 18, count: 4 },

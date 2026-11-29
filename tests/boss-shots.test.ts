@@ -10,14 +10,31 @@ import type { Bullet } from '../src/game/entities';
 
 const PADDLE = { x: 360, y: 890 };
 
-/** A field that records what is spawned, and where the standard shots would go. */
-function field(capacity = true): { ctx: ShotContext; spawned: Bullet[]; standard: { n: number } } {
+/** A field that records what is spawned, where the standard shots would go, and what is thrown later. */
+/** One wave an attack has queued: when it is due, and what it was told of before it. */
+interface Due {
+  in: number;
+  fire: (ctx: ShotContext, parts: readonly BossDisc[]) => void;
+  windup?: { x: number; y: number };
+}
+
+interface Record {
+  ctx: ShotContext;
+  spawned: Bullet[];
+  standard: { n: number };
+  queued: Due[];
+}
+
+/** A field that records what is spawned, where the standard shots would go, and what is thrown later. */
+function field(capacity = true, paddleX = PADDLE.x, rank = 1): Record {
   const spawned: Bullet[] = [];
   // A box, not a number: the closure adds to what the caller reads.
   const standard = { n: 0 };
+  const queued: Due[] = [];
   const ctx: ShotContext = {
-    paddle: PADDLE,
-    level: 10,
+    paddle: { x: paddleX, y: PADDLE.y },
+    level: 5 * (rank + 1),
+    rank,
     pace: 1,
     rng: { range: (min, max) => (min + max) / 2 },
     capacity: () => capacity,
@@ -26,8 +43,11 @@ function field(capacity = true): { ctx: ShotContext; spawned: Bullet[]; standard
       standard.n++;
     },
     announce: () => {},
+    later: (seconds, fire, windup) => {
+      queued.push({ in: seconds, fire, windup });
+    },
   };
-  return { ctx, spawned, standard };
+  return { ctx, spawned, standard, queued };
 }
 
 const part = (id: string, x: number, y: number, radius = 30): BossDisc => ({

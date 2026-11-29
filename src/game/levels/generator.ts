@@ -10,6 +10,13 @@ import type { Cell } from './patterns';
 export const BOSS_EVERY = 5;
 export const CAMPAIGN_LENGTH = BOSS_EVERY * CHAPTERS.length;
 
+/**
+ * How many boss levels deep a level is — what a boss's patterns grow by (`bossShots.ts`): 0 on
+ * the fifth level, the first with a boss, and one more every fifth level after, campaign or
+ * endless alike.
+ */
+export const bossRank = (level: number): number => Math.max(0, Math.floor(level / BOSS_EVERY) - 1);
+
 export interface LevelCell {
   col: number;
   row: number;

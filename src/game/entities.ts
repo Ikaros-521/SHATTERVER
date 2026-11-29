@@ -252,7 +252,43 @@ export interface Pickup {
   dead: boolean;
 }
 
-export interface Bullet {
+/**
+ * How a shot may fly beyond a straight line, as an attack's table entry names it and as the
+ * projectile then carries it. Every field is optional and every field is its own module: a shot
+ * that names several flies them all at once (`game/bulletFlight.ts`, which steps them). A shot
+ * that names none flies straight, as every shot did before.
+ */
+export interface FlightSpec {
+  /**
+   * Radians a second its heading turns by: it curls. Positive is clockwise on the screen — a shot
+   * thrown straight down bends to the left, then back up. Its circle has the radius speed ÷ turn.
+   * On a shot that also seeks it is only how fast the seeking may turn, and the shot curls not at
+   * all: it flies straight once its seek is over.
+   */
+  turn?: number;
+  /**
+   * Units a second squared it gains along its heading, towards `top`: positive gathers speed
+   * (a shot that drifts, then dashes), negative slackens (a shot thrown fast that settles).
+   */
+  accel?: number;
+  /** The speed, in world units a second, that `accel` brings it to and holds it at. */
+  top?: number;
+  /** Seconds `accel` waits before it starts: the shot drifts, then dashes. */
+  hold?: number;
+  /** How far it swings to either side of its course, in world units: it weaves. */
+  sway?: number;
+  /** How fast it weaves: radians a second of its swing. */
+  swayRate?: number;
+  /**
+   * Seconds it keeps steering towards the paddle, turning no faster than `turn` — then flies
+   * straight. It ends well above the paddle, so there is time to step out of its way.
+   */
+  seek?: number;
+  /** Gone at this age in seconds, wherever it has got to: a shot thrown upwards has no floor to fall to. */
+  ttl?: number;
+}
+
+export interface Bullet extends FlightSpec {
   id: number;
   x: number;
   y: number;
@@ -268,12 +304,21 @@ export interface Bullet {
   splitT?: number;
   splitN?: number;
   /**
+   * Seconds it has flown. Set only where the shot has a flight — a curl, a weave, a time to live
+   * — since only those count from it: the plain bullet keeps none, and is never touched.
+   */
+  age?: number;
+  /**
    * How it is drawn: a key of the renderer's shot painters (`render/scene.ts`). Absent on the
    * standard pink diamond — and on an orb, which the `big` flag names.
    */
   visual?: string;
   /** Shields lost when it reaches the floor. Absent: 1. */
   damage?: number;
+  /** 0xRRGGBB: the colour its painter draws it in, where the painter takes one. Absent: the painter's own. */
+  tint?: number;
+  /** Comes apart on a side wall instead of bouncing off it: a ring's, which has no business coming back across the field. */
+  brittle?: boolean;
 }
 
 /** A temporary gravity well that chews bricks and bends ball trajectories. */

@@ -195,10 +195,14 @@ describe('薇斯珀 as a fight', () => {
     boss.attackAt = 1;
     boss.attackCd = 0;
     expect(characterAttack(boss)).toMatchObject({ kind: 'orb', scatter: 0 });
-    // The burst is in her list, but the fourth phase has not come: the next attack is due instead,
-    // and the round carries on from there — attackAt always names the one after what was thrown.
+    // The burst is in her list, but the fourth phase has not come: it passes her by, and what is
+    // due instead is the next thing she has in this phase — her star-curtain, kept for the second
+    // — and the round carries on from there: attackAt always names the one after what was thrown.
     boss.attackAt = 4;
     boss.attackCd = 0;
+    expect(characterAttack(boss)).toMatchObject({ kind: 'sweep' });
+    expect(boss.attackAt).toBe(6);
+    // The ring behind it is kept for the third, and passes by too: the lamp's plain volley is due.
     expect(characterAttack(boss)).toMatchObject({ kind: 'volley', from: ['side.R'], shots: 2 });
     expect(boss.attackAt).toBe(1);
     // From the fourth phase on it is due like any other — once.
@@ -208,8 +212,12 @@ describe('薇斯珀 as a fight', () => {
     expect(characterAttack(boss)).toMatchObject({ kind: 'volley', shots: 8 });
     // And the clock wound the same throughout: she attacked no sooner for holding back.
     expect(boss.attackCd).toBe(1.8);
-    // Her one burst is spent: its turn comes round again and the lamp's plain volley is due.
+    // Her one burst is spent: its turn comes round again and passes her by like a held one — the
+    // next thing she has is due instead, her star-curtain, and the ring behind it.
     boss.attackAt = 4;
+    expect(characterAttack(boss)).toMatchObject({ kind: 'sweep' });
+    expect(characterAttack(boss)).toMatchObject({ kind: 'ring' });
+    expect(boss.attackAt).toBe(0);
     expect(characterAttack(boss)).toMatchObject({ kind: 'volley', from: ['side.R'], shots: 2 });
     expect(boss.attackAt).toBe(1);
   });

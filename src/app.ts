@@ -1741,6 +1741,21 @@ export class App implements UiActions {
           Math.round(ball.y),
           Number(!(ball.clone || ball.child || ball.ghost || ball.emp > 0)),
         ]),
+      /**
+       * Every shot on the field, as [x, y, how it is drawn] in world units — `orb` for a heavy
+       * one, `standard` for the plain diamond — and the attacks gathering to be thrown, as
+       * [x, y, seconds left]: for watching a boss's barrage without playing it.
+       */
+      shots: world.bullets
+        .filter((bullet) => !bullet.dead)
+        .map((bullet) => [
+          Math.round(bullet.x),
+          Math.round(bullet.y),
+          bullet.big ? 'orb' : (bullet.visual ?? 'standard'),
+        ]),
+      charges: world
+        .charges()
+        .map((charge) => [Math.round(charge.x), Math.round(charge.y), +charge.left.toFixed(2)]),
       energy: +world.energy.toFixed(1),
       overdrive: world.odActive,
       timeStop: +world.timeStop.toFixed(2),

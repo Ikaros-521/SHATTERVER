@@ -233,7 +233,7 @@ describe('绯樱 as a fight', () => {
 });
 
 describe('her attacks', () => {
-  it('alternates a volley from her wings and a core orb, resets the clock, and scatters wider late', () => {
+  it('alternates a volley from her wings and a core orb while whole, resets the clock, and scatters wider late', () => {
     const boss = startCharacterBoss();
     expect(boss.attackCd).toBeGreaterThan(0);
     const seen: string[] = [];
@@ -243,13 +243,63 @@ describe('her attacks', () => {
       seen.push(`${attack.kind}:${attack.scatter}`);
       expect(boss.attackCd, `attack ${i}`).toBeGreaterThan(0);
     }
+    // Her first phase is the fight she always made: the two of them round and round, and everything
+    // she kept for a later phase passing her by, the clock winding just the same.
     expect(seen).toEqual(['volley:0', 'orb:8', 'volley:0', 'orb:8', 'volley:0', 'orb:8']);
-    // Late phases scatter wider.
+    // Late phases scatter wider. Her round is longer there — what she kept has joined it — so each
+    // is asked for by its place.
     boss.state.phase = 3;
+    boss.attackAt = 0;
     boss.attackCd = 0;
     expect(characterAttack(boss)).toMatchObject({ kind: 'volley', scatter: 0 });
+    boss.attackAt = 1;
     boss.attackCd = 0;
     expect(characterAttack(boss)).toMatchObject({ kind: 'orb', scatter: 10 });
+  });
+
+  it('brings out what she kept as her phases come: nothing of it whole, the closing cross and the darts from her second, the rest from her third', () => {
+    const round = (phase: number): string[] => {
+      const boss = startCharacterBoss();
+      boss.state.phase = phase;
+      const seen: string[] = [];
+      // Every attack of hers asked for by its place, each from where the round before it left off.
+      for (let i = 0; i < HIYOU.attacks.length; i++) {
+        boss.attackCd = 0;
+        const attack = characterAttack(boss);
+        // Two of her patterns are both a fan; what they throw tells them apart.
+        seen.push(
+          attack.kind === '' ? '-' : attack.kind === 'fan' ? `fan(${attack.shot?.visual})` : attack.kind,
+        );
+      }
+      return seen;
+    };
+    // Whole: the two of them round and round, everything kept for a later phase passing her by.
+    expect(round(1)).toEqual(['volley', 'orb', 'volley', 'orb', 'volley', 'orb', 'volley', 'orb', 'volley']);
+    // Her second: the cross and the darts join the round; her third phase's passes by, and the
+    // round carries on from where it left off — with the volley, not back at the top of the list.
+    expect(round(2)).toEqual([
+      'volley',
+      'orb',
+      'arc',
+      'fan(dart)',
+      'volley',
+      'orb',
+      'arc',
+      'fan(dart)',
+      'volley',
+    ]);
+    // Her third: all of it but the last stand, which passes by and lets the round come round again.
+    expect(round(3)).toEqual([
+      'volley',
+      'orb',
+      'arc',
+      'fan(dart)',
+      'ring',
+      'rain',
+      'spiral',
+      'fan(seeker)',
+      'volley',
+    ]);
   });
 });
 
@@ -257,7 +307,7 @@ describe('her attacks', () => {
 const GAUGED: CharacterDef = {
   ...HIYOU,
   phases: [0.5, 0.32, 0.22],
-  attacks: [...HIYOU.attacks, { kind: 'volley', from: ['Core'], shots: 8, phase: 4, once: true }],
+  attacks: [...HIYOU.attacks.slice(0, 2), { kind: 'volley', from: ['Core'], shots: 8, phase: 4, once: true }],
 };
 const BURST = GAUGED.attacks.length - 1;
 
@@ -331,7 +381,7 @@ describe('an attack kept for a phase', () => {
     boss.attackAt = BURST;
     expect(characterAttack(boss)).toMatchObject({ kind: 'volley', shots: 8 });
     expect(boss.spent[BURST]).toBe(true);
-    expect(boss.attackCd).toBe(1.5);
+    expect(boss.attackCd).toBe(1.4);
     // Its turn come round again: the next attack is due instead, and the round carries on from there.
     boss.attackAt = BURST;
     expect(characterAttack(boss)).toMatchObject({

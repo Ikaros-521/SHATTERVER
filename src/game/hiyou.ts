@@ -2,6 +2,7 @@ import { CORE_LIGHT } from '../render/boss/hiyou/draw/body';
 import { HIYOU_SCALE } from '../render/boss/hiyou/draw/pieces';
 import type { BossPartId } from '../render/boss/types';
 import { ARENA_W } from './config';
+import { ANY_PART } from './bossShots';
 import type { CharacterDef, CharacterPart } from './character';
 
 /**
@@ -98,9 +99,15 @@ export const HIYOU: CharacterDef = {
   bobY: 5,
   bobRate: 1.7,
   tilt: 0.025,
-  // She gets quicker on her feet as she loses parts.
-  attackCd: [2.7, 2.3, 1.9, 1.5],
-  // Her wings volley, and her core's heavy orb bursts into scatter shots — wider late.
+  // She gets quicker on her feet as she loses parts — and quicker still for how long her round
+  // grows: from her second phase on she has four times what she had whole to get through.
+  attackCd: [2.7, 2.2, 1.8, 1.4],
+  // Her wings volley, and her core's heavy orb bursts into scatter shots — wider late. She is the
+  // last boss of the campaign, and from her second phase on she is the first to throw what moves
+  // (`bossShots.ts`, the flight modules): petals that curl back into a cross, darts that drift and
+  // then dash, a weave of petals, a spiral wound from her core, and two that steer towards the
+  // paddle. Each arrives where it can be blocked — read the curl, be under the dart when it lands,
+  // step out of the seekers' way once they have straightened.
   attacks: [
     { kind: 'volley', from: ['LeftWing', 'RightWing'], shots: 2 },
     {
@@ -109,6 +116,68 @@ export const HIYOU: CharacterDef = {
       scatter: 8,
       scatterLate: 10,
       shot: { radius: 16, visual: 'orb', fuse: 1.15 },
+    },
+    // Second phase: petals thrown wide that close back over their course into a cross, and three
+    // darts from under her hat that hang in the air, then come down fast — a tight cluster, so
+    // that where they were aimed at is one place to be, not three: a cluster a third wider let
+    // the outermost through unless the paddle stood centred on the middle one to within twenty.
+    { kind: 'arc', from: ['Body', ANY_PART], phase: 2, shots: 4, shot: { radius: 8, visual: 'shard' } },
+    {
+      kind: 'fan',
+      from: ['Head', ANY_PART],
+      phase: 2,
+      shots: 3,
+      spread: 0.06,
+      shot: { radius: 8, visual: 'dart', speed: 110, accel: 900, top: 560, hold: 0.8 },
+    },
+    // Third: petals bursting out all round her body — of which only the arc under her comes down,
+    // so the gathering of light that tells of it is the time to get under her; petals rained loose
+    // that weave as they fall; a spiral of three arms wound from her core; and two seekers that
+    // chase for a moment and then fly straight.
+    {
+      kind: 'ring',
+      from: ['Body', ANY_PART],
+      phase: 3,
+      windup: 0.45,
+      shot: { radius: 8, visual: 'mote', tint: 0xff8ae0 },
+    },
+    {
+      kind: 'rain',
+      from: ['Body', ANY_PART],
+      phase: 3,
+      shots: 5,
+      shot: { radius: 8, visual: 'mote', tint: 0xff8ae0, sway: 46, swayRate: 4 },
+    },
+    {
+      kind: 'spiral',
+      from: ['Core', ANY_PART],
+      phase: 3,
+      every: 0.28,
+      shot: { radius: 8, visual: 'mote', tint: 0xff8ae0 },
+    },
+    {
+      kind: 'fan',
+      from: ['Head', ANY_PART],
+      phase: 3,
+      shots: 2,
+      spread: 1,
+      shot: { radius: 8, visual: 'seeker', seek: 1.2, turn: 1.6, speed: 240 },
+    },
+    // Her last stand, the moment her last phase opens and never again: the storm — three arms of
+    // petals wound eight times round from her core, told of by a longer gathering of light. Every
+    // attack she keeps for a late phase ends its parts with "whatever she has left": her head is
+    // the first to go, and what she keeps for her third phase must not go with it.
+    {
+      kind: 'spiral',
+      from: ['Core', ANY_PART],
+      phase: 4,
+      once: true,
+      shots: 3,
+      waves: 8,
+      every: 0.22,
+      rotate: 0.5,
+      windup: 0.6,
+      shot: { radius: 8, visual: 'mote', tint: 0xff8ae0 },
     },
   ],
   color: 0xff5fd8,

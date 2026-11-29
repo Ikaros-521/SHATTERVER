@@ -37,6 +37,7 @@ export type Sfx =
   | 'dead'
   | 'launch'
   | 'shoot'
+  | 'charge'
   | 'pop'
   | 'breach'
   | 'capsule'
@@ -327,6 +328,11 @@ export function playSfx(engine: AudioEngine, name: Sfx, params: SfxParams = {}):
       break;
     case 'shoot':
       engine.tone({ type: 'sawtooth', freq: jitter(880, 0.08), freqEnd: 300, dur: 0.1, gain: 0.045 });
+      break;
+    // An attack gathering to be thrown: a thin tone climbing until the shot leaves. The tell, so
+    // that a heavy barrage is heard coming and not only seen.
+    case 'charge':
+      engine.tone({ type: 'triangle', freq: 190, freqEnd: 620, dur: 0.42, gain: 0.06, reverb: 0.35 });
       break;
     case 'pop':
       engine.noise({ filter: 'highpass', freq: 2200, dur: 0.04, gain: 0.11 });

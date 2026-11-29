@@ -205,6 +205,8 @@ export class AudioDirector {
         else if (e.moment) this.play('charLine', undefined, 0.9);
       }),
       on('shoot', () => this.play('shoot', undefined, 0.2)),
+      // A heavy attack told of before it is thrown: never dropped for the crowd — it is the warning.
+      on('charge', () => this.play('charge', undefined, 1.1)),
       on('bulletPop', (e) => this.play('pop', e.blocked ? 1500 : 900, 0.5)),
       on('breach', () => this.play('breach', undefined, 1.2)),
       on('launch', () => this.play('launch', undefined, 0.8)),

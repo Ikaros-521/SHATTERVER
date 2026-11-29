@@ -1,5 +1,6 @@
 import { clamp } from '../core/math';
 import { ARENA_W, PADDLE_BOUNCE_SPREAD, PADDLE_H, WALL } from './config';
+import { flightLanding, isLive } from './bulletFlight';
 import type { Ball, Bullet, Pickup } from './entities';
 import type { World } from './world';
 
@@ -63,11 +64,23 @@ export function botTarget(world: World): number {
 
   let bullet: Bullet | null = null;
   let bulletT = Infinity;
+  let bulletX = 0;
   for (const candidate of world.bullets) {
     if (candidate.dead || candidate.vy <= 0) continue;
+    // A shot that flies — curling, weaving, dashing, seeking — is landed by flying a copy of it
+    // forward just as the world would step it; a plain one, as ever, straight along its velocity.
+    if (isLive(candidate)) {
+      const landing = flightLanding(candidate, paddle, { left: WALL, right: ARENA_W - WALL });
+      if (!landing || landing.t >= bulletT) continue;
+      bulletT = landing.t;
+      bulletX = landing.x;
+      bullet = candidate;
+      continue;
+    }
     const t = (paddle.y - candidate.y) / candidate.vy;
     if (t < bulletT) {
       bulletT = t;
+      bulletX = candidate.x + candidate.vx * t;
       bullet = candidate;
     }
   }
@@ -88,7 +101,7 @@ export function botTarget(world: World): number {
   const capsuleFirst = capsule !== null && capsuleT <= ballT;
   const catchT = capsuleFirst ? capsuleT : ballT;
   const landing = !capsuleFirst && ball ? landingOf(ball, world).x : null;
-  const blockX = bullet ? clamp(bullet.x + bullet.vx * bulletT, minX, maxX) : null;
+  const blockX = bullet ? clamp(bulletX, minX, maxX) : null;
   // A capsule only asks for the paddle to be under it; a ball is caught off-centre on purpose,
   // to aim its return.
   const catchX =

@@ -1,5 +1,7 @@
 /** Static content definitions: chapters, level mutators, bosses, elemental reactions, combo tiers. */
 
+import type { CharacterAttack } from '../bossShots';
+
 export interface ChapterDef {
   name: string;
   en: string;
@@ -110,6 +112,13 @@ export interface BossDef {
   bob: number;
   /** Seconds between shots. The boss fires on one shared clock from a random turret. */
   shootInterval: number;
+  /**
+   * What else it throws, in the turns between its plain shots — the same table a character's
+   * attacks are (`bossShots.ts`), thrown from its turrets. It may list everything it ever will:
+   * what it has on a level follows from the level and the phase (`latticeBoss.ts`), so on the
+   * fifth level, where it is first met, none of it has come to it yet. Left out: the plain shot only.
+   */
+  attacks?: readonly CharacterAttack[];
   summonInterval: number;
   summon: SummonKind;
   /** Seconds before the boss loses patience and starts descending. */
@@ -141,6 +150,16 @@ export const BOSSES: BossDef[] = [
     summonInterval: 9,
     summon: 'wings',
     enrage: 70,
+    // Its patterns climb the ladder one rung at a time: the curtain and the ring from the tenth
+    // level, the closing fan from the fifteenth, the stream from the twenty-fifth. So the boss of
+    // the fifth level throws none of them, and the one the endless mode meets on the twentieth —
+    // and every fifteenth level after — has more each time, and throws it wider.
+    attacks: [
+      { kind: 'sweep', shot: { radius: 8, visual: 'mote', tint: 0x7de9ff } },
+      { kind: 'ring', phase: 2, shot: { radius: 8, visual: 'mote', tint: 0x7de9ff } },
+      { kind: 'fan', shot: { radius: 8, visual: 'mote', tint: 0x7de9ff } },
+      { kind: 'stream', level: 25, shot: { radius: 8, visual: 'mote', tint: 0x7de9ff } },
+    ],
   },
   {
     id: 'solar',
@@ -166,6 +185,14 @@ export const BOSSES: BossDef[] = [
     summonInterval: 7,
     summon: 'row',
     enrage: 80,
+    // The furnace's: a ring of sparks from its second phase — tenth-level stuff, so it is the one
+    // thing here it has standing in for 薇斯珀 — then, from the fifteenth level, arcs that curl
+    // back into a cross and a winding spiral of three arms.
+    attacks: [
+      { kind: 'ring', phase: 2, shot: { radius: 8, visual: 'mote', tint: 0xffb057 } },
+      { kind: 'arc', shots: 5, shot: { radius: 8, visual: 'shard', tint: 0xffb057 } },
+      { kind: 'spiral', phase: 2, shot: { radius: 8, visual: 'mote', tint: 0xffb057 } },
+    ],
   },
   {
     id: 'sovereign',
@@ -191,6 +218,27 @@ export const BOSSES: BossDef[] = [
     summonInterval: 6,
     summon: 'cross',
     enrage: 90,
+    // The throne at the bottom of the abyss has the ladder's last rung, the stream, and — from
+    // the thirtieth level, where the endless mode first brings it round to it — what moves: a
+    // stream that drifts and then dashes, and a pair of shots that steer towards the paddle.
+    attacks: [
+      { kind: 'fan', shots: 5, shot: { radius: 8, visual: 'mote', tint: 0xc9a6ff } },
+      { kind: 'sweep', gaps: 2, shot: { radius: 8, visual: 'mote', tint: 0xc9a6ff } },
+      { kind: 'spiral', phase: 2, shot: { radius: 8, visual: 'mote', tint: 0xc9a6ff } },
+      {
+        kind: 'stream',
+        level: 30,
+        waves: 4,
+        shot: { radius: 8, visual: 'dart', tint: 0xc9a6ff, speed: 120, accel: 900, top: 540, hold: 0.7 },
+      },
+      {
+        kind: 'fan',
+        level: 30,
+        shots: 2,
+        spread: 1,
+        shot: { radius: 8, visual: 'seeker', tint: 0xc9a6ff, seek: 1.2, turn: 1.6, speed: 240 },
+      },
+    ],
   },
 ];
 

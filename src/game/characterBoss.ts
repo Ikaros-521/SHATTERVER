@@ -1,4 +1,5 @@
 import { BOSS_EVERY, CAMPAIGN_LENGTH, isBossLevel } from './levels/generator';
+import { hasAtLevel } from './latticeBoss';
 import {
   discsOf,
   hitOrder,
@@ -57,6 +58,11 @@ const HELD_DELAY = 1.0;
 export interface CharacterBoss {
   /** Who she is: her parts, where she stands, what she throws. */
   def: CharacterDef;
+  /**
+   * The level she is fighting on: what she has to throw is kept for it (`bossShots.ts`) as it is
+   * for a phase — a boss met deeper in the endless mode has one more thing to throw.
+   */
+  level: number;
   state: CharacterBossState;
   /** Hits taken per part, against its `hp`, since its last state change. */
   wear: Record<BossPartId, number>;
@@ -80,8 +86,18 @@ export interface CharacterBoss {
   stageMix: number;
 }
 
-/** Starts her, whole, at the top of the arena. 绯樱 if nobody is named. */
-export function startCharacterBoss(def: CharacterDef = HIYOU): CharacterBoss {
+/** The boss sector of the campaign a character stands on: the tenth for the one in its second slot, the fifteenth for the last. Nowhere, for a character the cast does not know. */
+const levelOf = (def: CharacterDef): number => {
+  const slot = CAST.indexOf(def);
+  return slot >= 0 ? BOSS_EVERY * (slot + 1) : Infinity;
+};
+
+/**
+ * Starts her, whole, at the top of the arena. 绯樱 if nobody is named; and at the level of the
+ * sector she stands on if none is given — so that she has just what she has there. A character
+ * the cast does not know has every attack there is.
+ */
+export function startCharacterBoss(def: CharacterDef = HIYOU, level = levelOf(def)): CharacterBoss {
   const look = {} as Record<BossPartId, PartLookState>;
   const wear = {} as Record<BossPartId, number>;
   for (const part of def.parts) {
@@ -90,6 +106,7 @@ export function startCharacterBoss(def: CharacterDef = HIYOU): CharacterBoss {
   }
   return {
     def,
+    level,
     state: {
       x: def.x,
       y: def.y,
@@ -211,20 +228,30 @@ export function hitCharacterPart(
  */
 export function characterAttack(boss: CharacterBoss): CharacterAttack {
   const list = boss.def.attacks;
-  // An attack held back for a later phase, or one she has already spent, passes her by — the
-  // clock winds just the same, so she hesitates — and the one after it is due instead. From where
-  // the list left off, not from its start: what comes next follows the round she is in.
+  // What passes her by: an attack held back for a later phase, one this level has not come to,
+  // or one she has already spent — the clock winds just the same, so she hesitates — and the one
+  // after it is due instead. From where the list left off, not from its start: what comes next
+  // follows the round she is in.
   let at = boss.attackAt % Math.max(1, list.length);
   let next = list[at] ?? list[0]!;
-  for (let i = 0; i < list.length && ((next.phase ?? 1) > boss.state.phase || boss.spent[at]); i++) {
+  for (
+    let i = 0;
+    i < list.length &&
+    ((next.phase ?? 1) > boss.state.phase || boss.spent[at] || !hasAtLevel(next, boss.level));
+    i++
+  ) {
     at = (at + 1) % Math.max(1, list.length);
     next = list[at] ?? list[0]!;
   }
   boss.attackAt = (at + 1) % Math.max(1, list.length);
-  // She gets quicker as she loses parts.
-  boss.attackCd = boss.def.attackCd[boss.state.phase - 1] ?? boss.def.attackCd[0] ?? 2.5;
-  // Nothing of hers is due — every one held back or spent: she throws nothing, at no cost.
-  if ((next.phase ?? 1) > boss.state.phase || boss.spent[at]) return { ...next, kind: '' };
+  // She gets quicker as she loses parts — and waits longer only where the attack itself asks it.
+  boss.attackCd = Math.max(
+    boss.def.attackCd[boss.state.phase - 1] ?? boss.def.attackCd[0] ?? 2.5,
+    next.cd ?? 0,
+  );
+  // Nothing of hers is due — every one held back, not yet hers or spent: she throws nothing, at no cost.
+  if ((next.phase ?? 1) > boss.state.phase || boss.spent[at] || !hasAtLevel(next, boss.level))
+    return { ...next, kind: '' };
   if (next.once) boss.spent[at] = true;
   // An orb scatters wider from the third phase on; an attack that names no burst bursts not at all.
   return { ...next, scatter: boss.state.phase >= 3 ? (next.scatterLate ?? 0) : (next.scatter ?? 0) };
@@ -284,7 +311,9 @@ export function characterPhase(boss: CharacterBoss): {
     if (phase === 4) boss.pendingLine = 'phase4';
     // What she kept for this phase is due now, not when its turn comes round: thrown within
     // HELD_DELAY of the phase opening — sooner only where her clock was about to fire anyway.
-    const held = boss.def.attacks.findIndex((attack, at) => attack.phase === phase && !boss.spent[at]);
+    const held = boss.def.attacks.findIndex(
+      (attack, at) => attack.phase === phase && !boss.spent[at] && hasAtLevel(attack, boss.level),
+    );
     if (held >= 0) {
       boss.attackAt = held;
       boss.attackCd = Math.min(boss.attackCd, HELD_DELAY);

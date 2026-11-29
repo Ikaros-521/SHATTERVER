@@ -2076,6 +2076,17 @@ button.sigil-tile:hover {
   height: 56px;
   filter: drop-shadow(0 0 8px color-mix(in srgb, var(--c) 70%, transparent));
 }
+.codex-row.codex-boss {
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+}
+
+.codex-row .codex-portrait {
+  width: 96px;
+  height: 128px;
+  object-fit: contain;
+  object-position: center;
+}
 
 .codex-row header {
   display: flex;

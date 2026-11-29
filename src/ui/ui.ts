@@ -31,6 +31,7 @@ import {
   bossCodexName,
   bossCodexTitle,
 } from '../game/bossCodex';
+import { bossPortraitSrc } from './bossPortrait';
 import { BUFFS } from '../game/buffs/defs';
 import { buffColor } from '../game/buffs/present';
 import { difficultyOf, DIFFICULTIES, type DifficultyId } from '../game/difficulty';
@@ -2355,8 +2356,13 @@ export class UI implements HudHost {
         body.append(
           el(
             'article',
-            { class: 'codex-row', style: `--rarity:${hexCss(entry.color)};--c:${hexCss(entry.color)}` },
-            el('img', { src: sigil(`boss:${entry.id}`, entry.color), alt: '', draggable: 'false' }),
+            { class: 'codex-row codex-boss', style: `--rarity:${hexCss(entry.color)};--c:${hexCss(entry.color)}` },
+            el('img', {
+              class: 'codex-portrait',
+              src: bossPortraitSrc(entry.id),
+              alt: '',
+              draggable: 'false',
+            }),
             el(
               'div',
               {},

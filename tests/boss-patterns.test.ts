@@ -4,6 +4,7 @@ import { fireAttack, PATTERNS, PATTERN_LEVELS, type ShotContext } from '../src/g
 import type { BossDisc } from '../src/game/character';
 import { HIYOU } from '../src/game/hiyou';
 import { VESPER } from '../src/game/vesper';
+import { FOX } from '../src/game/fox';
 import { BOSSES } from '../src/game/levels/definitions';
 import type { Bullet } from '../src/game/entities';
 import { SHOT_PAINTERS } from '../src/render/scene';
@@ -137,7 +138,7 @@ const heading = (shot: Bullet): number => Math.atan2(shot.vy, shot.vx);
 
 describe('what the ladder brings', () => {
   it('has a pattern behind every kind the bosses name, a rung for every pattern, and a painter for every shot', () => {
-    const tables = [HIYOU.attacks, VESPER.attacks, ...BOSSES.map((boss) => boss.attacks ?? [])];
+    const tables = [HIYOU.attacks, VESPER.attacks, FOX.attacks, ...BOSSES.map((boss) => boss.attacks ?? [])];
     expect(tables.flat().length).toBeGreaterThan(10);
     for (const attack of tables.flat()) {
       expect(PATTERNS[attack.kind], attack.kind).toBeTypeOf('function');
@@ -221,6 +222,31 @@ describe('what the ladder brings', () => {
     expect(landsAt(offside[0]!)).toBeCloseTo(360, 0);
     // A deeper boss level rings more of them: one more every boss level, to sixteen at most.
     expect(thrown({ kind: 'ring', from: ['head'] }, field(360, 4))).toHaveLength(11);
+  });
+
+  it('a lanterns: thrown slow to hang, dashing one beat after another, and landing inside the paddle’s reach', () => {
+    const shot = { radius: 8, visual: 'foxfire', speed: 110, accel: 800, top: 540, hold: 0.6 };
+    for (const rank of [1, 3, 6]) {
+      for (const shots of [3, 5, 7]) {
+        const out = thrown({ kind: 'lanterns', from: ['head'], shots, shot }, field(150, rank));
+        expect(out).toHaveLength(shots);
+        for (const lamp of out) {
+          // Thrown at a drift, whatever the rank says: it is the dash, not the throw, that
+          // carries it down.
+          expect(Math.hypot(lamp.vx, lamp.vy)).toBeLessThanOrEqual(126);
+          expect(lamp.hold, `rank ${rank}: hung before it dashes`).toBeGreaterThan(0);
+          // Aimed, so it lands where the paddle stood.
+          expect(Math.abs(landsAt(lamp)! - 150), `rank ${rank}, ${shots} lamps`).toBeLessThanOrEqual(REACH);
+        }
+        // The dashes come one beat after another: each lamp's hold a step above the one before,
+        // so the paddle meets them in order, never all at once.
+        const holds = out.map((lamp) => lamp.hold!).sort((a, b) => a - b);
+        for (let i = 1; i < holds.length; i++)
+          expect(holds[i]! - holds[i - 1]!).toBeCloseTo(0.16, 6);
+      }
+    }
+    // Grown by the ladder like a fan: one more shot a boss level, seven at most.
+    expect(thrown({ kind: 'lanterns', from: ['head'], shot }, field(360, 4))).toHaveLength(6);
   });
 
   it('a sweep: one column a wave, straight down across the width of the field, a rest column left out', () => {

@@ -4,10 +4,11 @@ import { Session } from '../src/game/session';
 import { sensible, summarize } from './sim';
 
 /**
- * The tenth level's boss through whole campaigns, bot-played with the builds a player really has
- * there. She was given 912 blows once — three times the last boss's, for a boss five levels
- * earlier — and took the bot three and a half minutes a fight. This keeps her where she was set
- * instead: about a minute, and her last stand thrown exactly once.
+ * The three character bosses through whole campaigns, bot-played with the builds a player really
+ * has there. 灼华 stands where 薇斯珀 stood — the tenth, tuned to about a minute of bot play and
+ * her last stand thrown exactly once — and 薇斯珀 stands one sector deeper at the fifteenth with
+ * the same durability but the tenth level's denser paces; 绯樱 closes the campaign on the
+ * twentieth, where the bot breaks even at the worst.
  *
  * The bot catches and blocks almost perfectly but cannot aim at her, so its figures bound a sharp
  * player from below; what they must not do is drift. The numbers are the sensible drafter's, seed
@@ -16,9 +17,10 @@ import { sensible, summarize } from './sim';
 
 const DT = 1 / 60;
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-const LEVEL = 10;
+const FOX_LEVEL = 10;
+const VESPER_LEVEL = 15;
 /** The campaign's last boss: guarded more loosely below, since the bot cannot aim at her. */
-const LAST = 15;
+const LAST = 20;
 
 interface Fight {
   /** Seconds the level took, where she was beaten. */
@@ -26,8 +28,10 @@ interface Fight {
   cleared: boolean;
   /** Balls in play as the level opened: the base four, or more where the build split them. */
   balls: number;
-  /** Her eight-shot volleys: the one burst, thrown the moment her last phase opens. */
-  bursts: number;
+  /** Frames that put six or more plain shots on the field at once: 薇斯珀's last stand. */
+  plainRush: number;
+  /** Frames that put six or more of her shots on the field at once, of any look: 灼华's last stand. */
+  volleyAll: number;
   /** How each sort of shot she throws was drawn, once each: what a fight actually saw of her. */
   visuals: Set<string | undefined>;
   /** Seconds the fight spent in each of her phases, 1 to 4: how much of her it lived to see. */
@@ -47,7 +51,8 @@ function fightAt(seed: number, level: number): Fight {
     time: 0,
     cleared: false,
     balls: 0,
-    bursts: 0,
+    plainRush: 0,
+    volleyAll: 0,
     visuals: new Set(),
     phases: [0, 0, 0, 0],
   };
@@ -55,7 +60,7 @@ function fightAt(seed: number, level: number): Fight {
   // last frame's top are new since (the world drops spent ones from the middle).
   let top = 0;
   let opened = false;
-  for (let frames = 0; session.phase === 'playing' && frames * DT < 2400; frames++) {
+  for (let frames = 0; session.phase === 'playing' && frames * DT < 3000; frames++) {
     session.update(DT);
     const world = session.world;
     if (world.level.index === level && world.state === 'playing') {
@@ -71,8 +76,11 @@ function fightAt(seed: number, level: number): Fight {
         top = Math.max(top, bullet.id);
         out.visuals.add(bullet.big ? 'orb' : bullet.visual);
       }
-      // The shots of one frame that are neither her stars nor her orb: a volley's.
-      if (fresh.filter((bullet) => !bullet.visual && !bullet.big).length >= 6) out.bursts++;
+      // A last stand puts a whole volley on the field in one frame — more of her shots at once
+      // than any of her round's attacks do. 薇斯珀's is eight plain diamonds; 灼华's is nine
+      // lanterns; the rains are six but carry their own look.
+      if (fresh.length >= 6) out.volleyAll++;
+      if (fresh.filter((bullet) => !bullet.visual && !bullet.big).length >= 6) out.plainRush++;
     }
     // Cleared: the run has written the level into its history and opened the next.
     if (session.run.history.some((entry) => entry.level === level)) break;
@@ -85,7 +93,7 @@ function fightAt(seed: number, level: number): Fight {
   return out;
 }
 
-const fightAtTen = (seed: number): Fight => fightAt(seed, LEVEL);
+const fightAtTen = (seed: number): Fight => fightAt(seed, FOX_LEVEL);
 
 let fought: Fight[] | null = null;
 /** The twelve fights, played once however many times they are asked for. */
@@ -118,21 +126,61 @@ describe("the tenth level's boss, through campaigns", () => {
   }, 60_000);
 
   it('throws her one burst a fight — the last stand happens, and happens once', () => {
-    for (const [seed, fight] of each()) expect(fight.bursts, `seed ${seed}: bursts`).toBe(1);
+    for (const [seed, fight] of each()) expect(fight.volleyAll, `seed ${seed}: bursts`).toBe(1);
   }, 60_000);
 
-  it('has by her third phase thrown her star-curtain and rung out her ring — the tenth level is where the fixed patterns begin', () => {
+  it('throws nothing but foxfire — everything of hers drifts, and nothing is plain', () => {
     for (const [seed, fight] of each()) {
-      // The sweep and the ring both throw round amber shots; her orb is the only other thing she
-      // draws that is not a standard diamond or a star.
-      expect(fight.visuals.has('mote'), `seed ${seed}: the curtain or the ring`).toBe(true);
-      expect(fight.visuals.has('star'), `seed ${seed}: her rain`).toBe(true);
-      expect(fight.visuals.has('orb'), `seed ${seed}: her orb`).toBe(true);
+      expect(fight.visuals.has('foxfire'), `seed ${seed}: her foxfire`).toBe(true);
+      expect(fight.visuals.size, `seed ${seed}: one look`).toBe(1);
     }
   }, 60_000);
 });
 
 describe("the fifteenth level's boss, through campaigns", () => {
+  let fought: Fight[] | null = null;
+  /** The twelve fights, played once however many times they are asked for. */
+  const fights = (): Fight[] => (fought ??= SEEDS.map((seed) => fightAt(seed, VESPER_LEVEL)));
+
+  const hers = (): [number, Fight][] => SEEDS.map((seed, at) => [seed, fights()[at]!]);
+
+  it('is beaten by all but the unluckiest builds, and never past two minutes', () => {
+    // One sector deeper than she stood, her paces are the fifteenth level's; a build the drafter
+    // shortchanges can lose her. Ten of twelve is where she was set — a middle boss who
+    // threatens, and no deeper.
+    const won = hers().filter(([, fight]) => fight.cleared);
+    expect(won.length).toBeGreaterThanOrEqual(10);
+    for (const [seed, fight] of won) {
+      expect(fight.time, `seed ${seed}: seconds`).toBeLessThan(120);
+    }
+  }, 60_000);
+
+  it('throws her last stand at most once — and most fights see it', () => {
+    // Her last stand empties the lamp the moment her fourth phase opens, once. A fight that
+    // shot the lamp off her before then never sees it; her hp say the lamp is gone, and there is
+    // nothing left to empty. What must hold is the once: never twice — and that most fights,
+    // living long enough, see the one.
+    for (const [seed, fight] of hers())
+      expect(fight.plainRush, `seed ${seed}: bursts`).toBeLessThanOrEqual(1);
+    const seen = hers().filter(([, fight]) => fight.plainRush === 1);
+    expect(seen.length, 'fights that saw her last stand').toBeGreaterThanOrEqual(6);
+  }, 60_000);
+
+  it('has by her third phase thrown her star-curtain and rung out her ring — the fixed patterns live here now', () => {
+    // Her curtain waits for her second phase, her ring for her third; a fast fight that clears
+    // her before they open never sees them, and is not asked. The orb is thrown from the first.
+    const seen = hers().filter(([, fight]) => fight.phases[1]! >= 5);
+    expect(seen.length, 'fights that reached her second phase').toBeGreaterThanOrEqual(5);
+    for (const [seed, fight] of seen) {
+      // The sweep and the ring both throw round amber shots.
+      expect(fight.visuals.has('mote'), `seed ${seed}: the curtain or the ring`).toBe(true);
+      expect(fight.visuals.has('star'), `seed ${seed}: her rain`).toBe(true);
+    }
+    for (const [seed, fight] of hers()) expect(fight.visuals.has('orb'), `seed ${seed}: her orb`).toBe(true);
+  }, 60_000);
+});
+
+describe("the twentieth level's boss, through campaigns", () => {
   let fought: Fight[] | null = null;
   /** The twelve fights, played once however many times they are asked for. */
   const fights = (): Fight[] => (fought ??= SEEDS.map((seed) => fightAt(seed, LAST)));
@@ -143,28 +191,27 @@ describe("the fifteenth level's boss, through campaigns", () => {
     // the third, the seekers close it. Most fights live that long; the rest are not asked.
     const second = fights().filter((fight) => fight.phases[1]! >= 6);
     const third = fights().filter((fight) => fight.phases[2]! >= 8);
-    expect(second.length).toBeGreaterThanOrEqual(8);
+    expect(second.length).toBeGreaterThanOrEqual(6);
     expect(third.length).toBeGreaterThanOrEqual(5);
-    for (const fight of fights()) {
-      expect(fight.visuals.has('shard'), 'the closing cross').toBe(true);
-    }
+    // The cross opens her second phase; a fight that died in her first never saw it.
+    for (const fight of second) expect(fight.visuals.has('shard'), 'the closing cross').toBe(true);
     for (const fight of second) expect(fight.visuals.has('dart'), 'the darts').toBe(true);
     for (const fight of third) {
       expect(fight.visuals.has('mote'), 'the ring, the weave or the spiral').toBe(true);
       expect(fight.visuals.has('seeker'), 'the seekers').toBe(true);
     }
-  }, 120_000);
+  }, 180_000);
 
   it('is a fight the bot breaks even on at the worst — and never a quick one: she is the last boss', () => {
     const won = fights().filter((fight) => fight.cleared);
     // The bot cannot aim at her core. It won three in ten of these before her round grew — her
     // orb's scatter, which was its end, came round once in two attacks — and wins about one in
     // two now (eight of these twelve; 15 of 32 seeds measured): the scatter comes round once in
-    // eight, and what took its place lands where the paddle can meet it. What must hold is that
-    // the bot is not shut out — half its builds or more see her beaten, where a third did before —
-    // and that no win is a walk-over: she is 292 blows deep, and a fight with her runs minutes
-    // whatever she throws.
+    // eight, and what took its place lands where the paddle can meet it. One sector deeper than
+    // that, the paces are denser still; what must hold is that the bot is not shut out — half its
+    // builds or more see her beaten — and that no win is a walk-over: a fight with her runs
+    // minutes whatever she throws.
     expect(won.length).toBeGreaterThanOrEqual(6);
     for (const fight of won) expect(fight.time).toBeGreaterThan(60);
-  }, 120_000);
+  }, 180_000);
 });

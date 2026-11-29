@@ -35,12 +35,16 @@ import { drawScene, type BallSkinOverride, type PaddleSkinOverride, type SceneIn
 import { BossLayer, frameOf } from './render/boss/layer';
 import type { PartState } from './render/boss/types';
 import { HIYOU_SHEET, HIYOU_SCALE } from './render/boss/hiyou/draw/pieces';
+import { loadFOX } from './render/boss/fox/art';
+import { FOX_STAGES } from './render/boss/fox/layout';
+import { foxMotion } from './render/boss/fox/motion';
 import { loadVESPER } from './render/boss/vesper/art';
 import { VESPER_STAGES } from './render/boss/vesper/layout';
 import { vesperMotion } from './render/boss/vesper/motion';
 import { stageSource } from './render/boss/stage/source';
 import { HIYOU } from './game/hiyou';
 import { VESPER } from './game/vesper';
+import { FOX } from './game/fox';
 import { THEMES } from './render/themes';
 import {
   canBuyTheme,
@@ -433,10 +437,13 @@ export class App implements UiActions {
     this.governor = new QualityGovernor(wanted, start);
     this.renderer = new Renderer(canvas, { surfaces: 16384, lights: 46000, glyphs: 4096 });
     this.boss = new BossLayer();
-    // Who can be drawn, and how: 绯樱 is drawn with Canvas 2D the moment she is wanted; 薇斯珀 is
-    // cut from her cleaned pictures, which are fetched now so that they are in hand long before
-    // her sector.
+    // Who can be drawn, and how: 绯樱 is drawn with Canvas 2D the moment she is wanted; 灼华 and
+    // 薇斯珀 are cut from their cleaned pictures, which are fetched now so that they are in hand
+    // long before their sectors.
     this.boss.register(HIYOU.id, () => ({ sheet: HIYOU_SHEET, scale: HIYOU_SCALE }));
+    const fox = stageSource(loadFOX, FOX_STAGES, foxMotion, FOX.figure);
+    this.boss.register(FOX.id, fox);
+    void fox.preload();
     const vesper = stageSource(loadVESPER, VESPER_STAGES, vesperMotion, VESPER.figure);
     this.boss.register(VESPER.id, vesper);
     void vesper.preload();

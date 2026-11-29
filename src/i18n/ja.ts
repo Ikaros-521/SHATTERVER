@@ -14,6 +14,21 @@ import type { UiDict } from './zh';
  * the platform package share this one set of lines.
  */
 const characterBossCopy = {
+  fox: {
+    name: '狐火の巫女・灼華',
+    title: '月夜の古径を守る焔の巫女',
+    code: 'KITSUNE',
+    armor: '焔装の状態',
+    shieldUp: '狐火は健在',
+    lines: {
+      intro: '月が出たわ。少しの間、そばで——狐火が道を照らしてあげる。',
+      phase2: 'なかなかやるじゃない。じゃ、もっと明るく。',
+      phase3: '面を付けたわ。この先は、私が灯りを持つ番。',
+      phase4: '九本の尾、全部に火が点いた。落ちる場所をよく見て。',
+      partDown: '袖が破けた……大丈夫、火はまだ消えてない。',
+      defeated: '火が尽きた……この先の道は、あなたのもの。',
+    },
+  },
   hiyou: {
     name: '桜の誓約・緋桜',
     title: '崩れゆく世界に咆く誓いの桜',
@@ -107,7 +122,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
   starter: {
     title: '初期プロトコルを選択',
     sub: 'プロトコルはビルドの起点。その後の3択はすべて、あなたが決めます。',
-    campaignEyebrow: 'CAMPAIGN · 15 SECTORS · 3 BOSSES',
+    campaignEyebrow: 'CAMPAIGN · 20 SECTORS · 4 BOSSES',
     endlessEyebrow: 'ENDLESS · 終わりのない階層',
     crystals: '+{n} クリスタル',
     diffRowLabel: '難易度',
@@ -157,7 +172,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
   over: {
     titleWon: '深淵は砕かれた',
     titleLost: 'シールド撃破',
-    subWon: '3体のBOSS、15のセクター、突飛の極みのビルド。',
+    subWon: '4体のBOSS、20のセクター、突飛の極みのビルド。',
     diffSuffix: '{name} · ',
     campaignMode: 'キャンペーン',
     endlessMode: 'エンドレス',
@@ -351,7 +366,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
         title: '碎界へようこそ',
         html: `
       <p>『碎界』は<b>プレイするほど突飛になるローグライト ブロック壊し</b>。各ステージのブロックを砕き、パドルとボールをあなた流の突飛ビルドへ育て上げます。</p>
-      <p>キャンペーンは15セクター・3体のBOSS。エンドレスに終わりはなく、深く進むほど過酷になります。</p>
+      <p>キャンペーンは20セクター・4体のBOSS。エンドレスに終わりはなく、深く進むほど過酷になります。</p>
       <p>この先のページは1分で読めます。急ぎならいつでも<b>スキップ</b>を——メインメニューの「遊び方」からいつでも戻ってこれます。</p>`,
       },
       {
@@ -417,6 +432,17 @@ export const ja: UiDict & { content: ContentOverrides } = {
     menuLabel: '更新履歴',
     menuAria: '更新履歴を見る',
     versions: [
+      {
+        version: '0.6.0',
+        date: '2026-11-29',
+        title: '第四章「月夜の古径」と狐火の巫女',
+        notes: [
+          '<b>新章</b>：キャンペーンは 20 セクターに——第四章「月夜の古径」登場。月夜の空を背景に、締めのブロックBoss「望月の灯殻」。',
+          '<b>新Boss</b>：狐火の巫女・灼華が第 10 レベルに登場——戦いの途中で絵が三度変わる全面立ち絵、放つ弾はすべて揺らめく狐火。',
+          '<b>配置変更</b>：星炉の占星師・ヴェスパーは第 15 レベルへ、緋桜は第 20 レベルの最終盤へ。深く進むほど弾幕は密に。',
+          '<b>新弾幕</b>：狐火の提灯——空中に浮かび、一つずつ間を置いて落ちてきます。揺れる斉射と扇状の狐火も。',
+        ],
+      },
       {
         version: '0.5.0',
         date: '2026-11-26',
@@ -489,7 +515,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
         date: '2026-11-25',
         title: '初公開',
         notes: [
-          'プレイするほど突飛になるローグライト ブロック壊し：15セクターのキャンペーンとエンドレスモード、39種のアップグレード、元素反応、パーツで構成された3体のBOSS、ローカルの戦績ランキング。',
+          'プレイするほど突飛になるローグライト ブロック壊し：20セクターのキャンペーンとエンドレスモード、39種のアップグレード、元素反応、パーツで構成された4体のBOSS、ローカルの戦績ランキング。',
         ],
       },
     ],
@@ -1100,6 +1126,17 @@ export const ja: UiDict & { content: ContentOverrides } = {
           '夢の残骸',
         ],
       },
+      {
+        places: [
+          '提灯の坂道',
+          '月下の石段',
+          '紅葉の山道',
+          '風鈴の渡し',
+          '苔むす小径',
+          '古径の奥',
+          '夜楓の坂',
+        ],
+      },
     ],
     mutators: {
       gravity: {
@@ -1139,6 +1176,10 @@ export const ja: UiDict & { content: ContentOverrides } = {
       sovereign: {
         name: 'ヴォイドソブリン',
         title: '深淵の果ての玉座',
+      },
+      moon: {
+        name: '望月の灯殻',
+        title: '月夜の古径を守る灯',
       },
     },
     reactions: {

@@ -222,7 +222,7 @@ describe('the lattice bosses through the world', () => {
   });
 
   it('deep in the endless mode has the last rung too: the stream that dashes and the pair that steer', () => {
-    const world = stand(30, false);
+    const world = stand(35, false);
     play(world);
     expect(world.boss!.def.id).toBe('sovereign');
     enduring(world);
@@ -259,18 +259,18 @@ describe('the lattice bosses through the world', () => {
       turns.push({ kind: due, gap: (frame - atTurn) * DT });
       atTurn = frame;
     }
-    // Its second phase from the first turn: the sweep, the ring and the fan, round and round.
+    // Its second phase from the first turn: the lanterns, the sweep and the fan, round and round.
     expect(turns.slice(0, 10).map((turn) => turn.kind)).toEqual([
       '-',
-      'sweep',
+      'lanterns',
       '-',
-      'ring',
+      'sweep',
       '-',
       'fan',
       '-',
-      'sweep',
+      'lanterns',
       '-',
-      'ring',
+      'sweep',
     ]);
     // Its clock runs a fifth fast in its second phase, so the plain shot comes round in 2.2 ÷ 1.2
     // seconds. A pattern is not cut short by it: after a sweep — twelve columns at this depth,
@@ -299,7 +299,7 @@ describe("a character's barrage through the world", () => {
   const ringOf = (def: typeof VESPER): number => def.attacks.findIndex((attack) => attack.kind === 'ring');
 
   it('tells of her ring before it leaves — a gathering where it will come from, in her colour — and rings it out as the gathering closes', () => {
-    const world = stand(10, true);
+    const world = stand(15, true);
     play(world);
     const her = world.character!;
     her.state.phase = 3;
@@ -326,21 +326,21 @@ describe("a character's barrage through the world", () => {
   });
 
   it('waits out an attack thrown in waves: her next is due no sooner than a breath after its last shot leaves', () => {
-    const world = stand(15, true);
+    const world = stand(20, true);
     play(world);
     const her = world.character!;
     her.state.phase = 3;
     her.attackAt = HIYOU.attacks.findIndex((attack) => attack.kind === 'spiral');
     her.attackCd = 0;
     world.update(DT);
-    // Five waves 0.28 apart behind a 0.45 gathering: the last leaves at 1.57, and she waits half a
+    // Six waves 0.28 apart behind a 0.45 gathering: the last leaves at 1.85, and she waits half a
     // second more — though her phase would otherwise have her throw again at 1.8.
-    expect(her.attackCd).toBeGreaterThanOrEqual(0.45 + 4 * 0.28 + 0.5 - DT);
-    expect(her.attackCd).toBeLessThan(0.45 + 4 * 0.28 + 0.5 + DT);
+    expect(her.attackCd).toBeGreaterThanOrEqual(0.45 + 5 * 0.28 + 0.5 - DT);
+    expect(her.attackCd).toBeLessThan(0.45 + 5 * 0.28 + 0.5 + DT);
   });
 
   it('drops the waves she had thrown when she falls: nothing leaves her after', () => {
-    const world = stand(10, true);
+    const world = stand(15, true);
     play(world);
     const her = world.character!;
     her.state.phase = 3;
@@ -362,8 +362,9 @@ describe("a character's barrage through the world", () => {
   });
 
   it('falls out the same way twice: the same seed plays the same barrage, shot for shot', () => {
-    const a = stand(15, true, true, 7);
-    const b = stand(15, true, true, 7);
+    // 灼华's: the gentlest barrage on the ladder, so a starter-less bot lives out the whole window.
+    const a = stand(10, true, true, 7);
+    const b = stand(10, true, true, 7);
     play(a);
     play(b);
     const digest = (world: World): string =>
@@ -386,13 +387,15 @@ describe("a character's barrage through the world", () => {
       '|' +
       world.paddle.x;
     let compared = 0;
-    for (let frame = 0; frame < 60 * 45 && a.state === 'playing'; frame++) {
+    // Eighteen seconds: a no-build bot does not survive her much longer than that, and it is
+    // long enough to have covered her opener and a full round of her round.
+    for (let frame = 0; frame < 60 * 18 && a.state === 'playing'; frame++) {
       a.update(DT);
       b.update(DT);
       expect(digest(a), `frame ${frame}`).toBe(digest(b));
       compared++;
     }
-    expect(compared).toBe(60 * 45);
+    expect(compared).toBe(60 * 18);
   });
 });
 

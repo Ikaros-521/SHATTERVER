@@ -14,6 +14,21 @@ import type { UiDict } from './zh';
  * the platform package share this one set of lines.
  */
 const characterBossCopy = {
+  fox: {
+    name: 'Foxfire Maiden · Shakka',
+    title: 'The lanternkeeper of the moonlit trail',
+    code: 'KITSUNE',
+    armor: 'Regalia integrity',
+    shieldUp: 'Foxfire burning',
+    lines: {
+      intro: 'The moon is up. Stay a while — the foxfire will light your way.',
+      phase2: 'Interesting. Then brighter still.',
+      phase3: 'The mask is on. From here, I carry the lanterns myself.',
+      phase4: 'All nine tails are lit. Watch where each one falls.',
+      partDown: 'A sleeve is torn… no matter. The flames still burn.',
+      defeated: 'The fires are out. The rest of the path is yours.',
+    },
+  },
   hiyou: {
     name: 'Vow of Sakura · Hiyou',
     title: 'The vow that blooms through the fall',
@@ -107,7 +122,7 @@ export const en: UiDict & { content: ContentOverrides } = {
   starter: {
     title: 'Pick a starting protocol',
     sub: 'The protocol is where your build begins. Every three-way draft after that is yours to call.',
-    campaignEyebrow: 'CAMPAIGN · 15 SECTORS · 3 BOSSES',
+    campaignEyebrow: 'CAMPAIGN · 20 SECTORS · 4 BOSSES',
     endlessEyebrow: 'ENDLESS · NO FINAL SECTOR',
     crystals: '+{n} crystals',
     diffRowLabel: 'Difficulty',
@@ -157,7 +172,7 @@ export const en: UiDict & { content: ContentOverrides } = {
   over: {
     titleWon: 'The rift has been shattered',
     titleLost: 'Shield breached',
-    subWon: 'Three bosses, fifteen sectors, one completely absurd build.',
+    subWon: 'Four bosses, twenty sectors, one completely absurd build.',
     diffSuffix: '{name} · ',
     campaignMode: 'Campaign',
     endlessMode: 'Endless',
@@ -353,7 +368,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         title: 'Welcome to the rift',
         html: `
       <p>SHATTERVERSE is a <b>roguelite brick-breaker that gets more absurd the longer you play</b>: shatter every level's bricks and grow the paddle and the balls into your own ridiculous school of thought.</p>
-      <p>The campaign runs 15 sectors and 3 bosses; Endless has no final sector — the deeper you go, the harder it gets.</p>
+      <p>The campaign runs 20 sectors and 4 bosses; Endless has no final sector — the deeper you go, the harder it gets.</p>
       <p>The next few pages take a minute. In a hurry? <b>Skip</b> at any time — you can always come back via "How to play" in the main menu.</p>`,
       },
       {
@@ -419,6 +434,17 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuLabel: 'Release notes',
     menuAria: 'Release notes',
     versions: [
+      {
+        version: '0.6.0',
+        date: '2026-11-29',
+        title: 'Chapter Four, the Moonlit Trail, and the foxfire maiden',
+        notes: [
+          '<b>New chapter</b>: the campaign grows to 20 sectors — Chapter Four, the Moonlit Trail, under a night sky, closing on the lattice boss Moon Lantern.',
+          '<b>New boss</b>: Foxfire Maiden · Shakka takes the tenth level — one whole drawing that changes three times through the fight, and every shot of hers a wandering foxfire.',
+          '<b>The veterans move</b>: Vesper the Stargazer now stands on the fifteenth, and Hiyou closes the campaign on the twentieth — the deeper the sector, the denser the barrage.',
+          '<b>New barrage</b>: the lanterns — hung overhead, dashing down one after another; alongside them, swaying volleys and a swaying sheaf of foxfire.',
+        ],
+      },
       {
         version: '0.5.0',
         date: '2026-11-26',
@@ -491,7 +517,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         date: '2026-11-25',
         title: 'Launch',
         notes: [
-          'The roguelite breakout that gets more absurd the longer you play: a 15-sector campaign and an endless mode, 39 upgrades, elemental reactions, 3 multi-part bosses and a local leaderboard.',
+          'The roguelite breakout that gets more absurd the longer you play: a 20-sector campaign and an endless mode, 39 upgrades, elemental reactions, 4 multi-part bosses and a local leaderboard.',
         ],
       },
     ],
@@ -1106,6 +1132,17 @@ export const en: UiDict & { content: ContentOverrides } = {
           'Dream Wreckage',
         ],
       },
+      {
+        places: [
+          'Lantern Slope',
+          'Moonlit Steps',
+          'Maple Mountain Path',
+          'Windchime Ferry',
+          'Mossy Stone Path',
+          'Deep Old Trail',
+          'Night Maple Hill',
+        ],
+      },
     ],
     mutators: {
       gravity: {
@@ -1145,6 +1182,10 @@ export const en: UiDict & { content: ContentOverrides } = {
       sovereign: {
         name: 'Void Sovereign',
         title: 'The throne at the bottom of the rift',
+      },
+      moon: {
+        name: 'Moon Lantern',
+        title: 'The night-light of the moonlit trail',
       },
     },
     reactions: {

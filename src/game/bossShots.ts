@@ -483,13 +483,47 @@ const stream: Pattern = (ctx, parts, attack) =>
 const sweep: Pattern = (ctx, parts, attack) =>
   inWaves(ctx, parts, { ...attack, waves: shotsOf(attack, ctx.rank, 10, 14) }, sweepWave);
 
+/** Seconds one lantern's dash starts after the one before it: the beat the pattern is built on. */
+const LANTERN_STEP = 0.16;
+
+/**
+ * A lanterns: a fan thrown slow, whose shots hang where they were aimed — drifting, burning —
+ * and then dash, one after another, down the course they were thrown on. Where they land is
+ * where a fan lands: inside the paddle's reach of the place they were thrown at, so standing
+ * under the aim meets them all. What makes it its own rhythm is the stagger — each dash begins
+ * a beat after the one before, so the paddle meets them in order, never all at once. The hang
+ * is its own tell: a lit thing waiting overhead says where it will fall from.
+ */
+const lanternWave: Wave = (ctx, parts, attack, at) => {
+  const part = parts[0];
+  if (!part) return;
+  const spec = attack.shot ?? {};
+  const count = shotsOf(attack, ctx.rank, 3, 7);
+  const { x, y } = lips(part);
+  const base = heading(ctx, { x, y }, attack) + at * (attack.rotate ?? 0);
+  const spread = attack.spread ?? FAN_SPREAD;
+  // Thrown slow — the dash comes later, from the shot's own `accel` — and never faster than a
+  // drifting ember: this pattern's shots are in no hurry until their hold is spent.
+  const cruise = Math.min(spec.speed ?? shotPace(ctx) * 0.45, shotPace(ctx) * 0.55) * ctx.pace;
+  for (let i = 0; i < count; i++) {
+    if (!ctx.capacity()) return;
+    const angle = count === 1 ? base : base + (i / (count - 1) - 0.5) * spread;
+    ctx.spawn(
+      projectile(x, y, angle, cruise, { ...spec, hold: (spec.hold ?? 0.55) + i * LANTERN_STEP }, ctx.pace),
+    );
+  }
+  ctx.announce(x, y);
+};
+
+const lanterns: Pattern = (ctx, parts, attack) => inWaves(ctx, parts, attack, lanternWave);
+
 /**
  * The registry: every kind of barrage a boss can name. A new one is an entry here: it gets the
  * field, the parts standing and the table entry, and the world never hears of it.
  *
  * They are listed in the order the game introduces them, which is the order of `PATTERN_LEVELS`
- * below: the aimed ones every boss has always thrown, then the fixed fan a character brings to
- * the tenth level, then what curls and winds on the fifteenth — and from there the lattice
+ * below: the aimed ones every boss has always thrown, then what hangs, curtains and rings about
+ * on the tenth level, then what curls and winds on the fifteenth — and from there the lattice
  * bosses take the same ladder into the endless mode, a rung every fifth level.
  */
 export const PATTERNS: Record<string, Pattern> = {
@@ -498,6 +532,7 @@ export const PATTERNS: Record<string, Pattern> = {
   rain,
   ring,
   sweep,
+  lanterns,
   fan,
   arc,
   spiral,
@@ -508,9 +543,10 @@ export const PATTERNS: Record<string, Pattern> = {
  * The rung each pattern stands on: the level from which it is anyone's to throw, where a table
  * entry names none. An attack thrown before its rung passes by, like one held back for a phase.
  *
- * The campaign's first boss, on the fifth level, throws only what is aimed. 薇斯珀 brings the
- * ring and the sweep to the tenth, 绯樱 what closes, curls, darts and winds to the fifteenth — and
- * the lattice bosses climb the same ladder through the endless mode, where they are the bosses.
+ * The campaign's first boss, on the fifth level, throws only what is aimed. 灼华 brings the ring,
+ * the sweep and the lanterns to the tenth, 薇斯珀 what closes, curls, darts and winds to the
+ * fifteenth — and the lattice bosses climb the same ladder through the endless mode, where they
+ * are the bosses.
  */
 export const PATTERN_LEVELS: Readonly<Record<string, number>> = {
   volley: 1,
@@ -518,6 +554,7 @@ export const PATTERN_LEVELS: Readonly<Record<string, number>> = {
   rain: 1,
   ring: 10,
   sweep: 10,
+  lanterns: 10,
   fan: 15,
   arc: 15,
   spiral: 15,

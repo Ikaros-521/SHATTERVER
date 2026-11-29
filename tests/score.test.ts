@@ -78,16 +78,19 @@ describe('score: per-brick cap', () => {
     }
   });
 
-  it('leaves every campaign brick on every difficulty under the line', () => {
+  it('leaves every brick the campaign plays on every difficulty under the line', () => {
     // Summoned bricks take the level's own `hpUnit`, so what a level starts with covers
     // everything that can appear in it. Under the line the score is the damage dealt, which is
-    // what keeps every campaign score exactly what it was before the cap existed.
+    // what keeps every campaign score exactly what it was before the cap existed. The character
+    // bosses' own sectors play without the lattice body, so those are built the way the campaign
+    // plays them — the lattice bricks never take the field there.
     let toughest = 0;
     for (const tier of DIFFICULTIES) {
       for (let level = 1; level <= CAMPAIGN_LENGTH; level++) {
         const rng = new RNG(level);
         const world = new World(createRun('campaign', level), buildLevel(level, rng, tier), rng.fork(), {
           bot: true,
+          character: true,
         });
         for (const brick of world.bricks) toughest = Math.max(toughest, hpPerWeight(brick));
       }
@@ -95,12 +98,14 @@ describe('score: per-brick cap', () => {
     expect(toughest).toBeLessThanOrEqual(SCORE_BRICK_CAP);
   });
 
-  it('binds once endless outgrows the campaign, and not before', () => {
+  it('binds once the endless mode opens, and not before', () => {
     const overTheLine = (level: number): boolean =>
       worldAtLevel(level).bricks.some((brick) => hpPerWeight(brick) > SCORE_BRICK_CAP);
-    // Standard endless: the first two levels past the campaign still score as they are; by
-    // level 30 even a plain brick is far over the line.
-    expect(overTheLine(17)).toBe(false);
+    // The campaign ends on the last bricks still scoring as they are. The endless mode's first
+    // ordinary level is already over the line — its stacked walls are the deepest ordinary ones
+    // there are — and by level 30 even a plain brick is far over it.
+    expect(overTheLine(19)).toBe(false);
+    expect(overTheLine(21)).toBe(true);
     expect(overTheLine(30)).toBe(true);
   });
 });

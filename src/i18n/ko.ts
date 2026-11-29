@@ -14,6 +14,21 @@ import type { UiDict } from './zh';
  * the platform package share this one set of lines.
  */
 const characterBossCopy = {
+  fox: {
+    name: '여우불 무녀·작화',
+    title: '달빛 옛길의 화염 수호자',
+    code: 'KITSUNE',
+    armor: '염장 상태',
+    shieldUp: '여우불 유지',
+    lines: {
+      intro: '달이 떴네요. 잠깐만 기다려요 — 여우불이 길을 비춰줄 거예요.',
+      phase2: '제법하네요. 그럼 더 밝게 타올라 볼게요.',
+      phase3: '가면을 썼어요. 이 앞은 제가 직접 등불을 들게요.',
+      phase4: '아홉 갈래 꼬리에 모두 불이 붙었어요. 떨어지는 자리를 잘 보세요.',
+      partDown: '소매가 찢어졌지만…… 괜찮아요, 불은 아직 살아 있어요.',
+      defeated: '불이 다 꺼졌어요…… 남은 길은 당신의 몫이에요.',
+    },
+  },
   hiyou: {
     name: '벚꽃 서약·희벚꽃',
     title: '무너지는 세계에 피어나는 서약의 벚꽃',
@@ -107,7 +122,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
   starter: {
     title: '초기 프로토콜 선택',
     sub: '프로토콜은 빌드의 출발점입니다. 이후의 모든 3택은 당신이 결정합니다.',
-    campaignEyebrow: 'CAMPAIGN · 15 SECTORS · 3 BOSSES',
+    campaignEyebrow: 'CAMPAIGN · 20 SECTORS · 4 BOSSES',
     endlessEyebrow: 'ENDLESS · 끝이 없는 층',
     crystals: '+{n} 크리스털',
     diffRowLabel: '난이도',
@@ -157,7 +172,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
   over: {
     titleWon: '심연은 부서졌다',
     titleLost: '실드 파괴',
-    subWon: '세 보스, 열다섯 섹터, 터무니없기 짝이 없는 빌드.',
+    subWon: '네 보스, 스무 섹터, 터무니없기 짝이 없는 빌드.',
     diffSuffix: '{name} · ',
     campaignMode: '캠페인',
     endlessMode: '엔드리스',
@@ -351,7 +366,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
         title: '碎界에 온 것을 환영합니다',
         html: `
       <p>『碎界』는 <b>오래할수록 터무니없어지는 로그라이트 벽돌깨기</b>입니다. 각 스테이지의 블록을 깨고 패들과 공을 당신만의 터무니없는 빌드로 키워 나가세요.</p>
-      <p>캠페인은 15개 섹터와 3명의 보스. 엔드리스에는 끝이 없으며 깊이 들어갈수록 힘들어집니다.</p>
+      <p>캠페인은 20개 섹터와 4명의 보스. 엔드리스에는 끝이 없으며 깊이 들어갈수록 힘들어집니다.</p>
       <p>다음 몇 장은 1분이면 읽습니다. 급하면 언제든 <b>건너뛰기</b>——메인 메뉴의 「게임 방법」에서 언제든 다시 볼 수 있습니다.</p>`,
       },
       {
@@ -417,6 +432,17 @@ export const ko: UiDict & { content: ContentOverrides } = {
     menuLabel: '업데이트 내역',
     menuAria: '업데이트 내역 보기',
     versions: [
+      {
+        version: '0.6.0',
+        date: '2026-11-29',
+        title: '제4장 「달빛 옛길」과 여우불 무녀',
+        notes: [
+          '<b>새 챕터</b>：캠페인이 20개 섹터로 — 제4장 「달빛 옛길」 등장. 달빛 아래, 마지막 벽돌 보스 「망월 등롱」.',
+          '<b>새 보스</b>：여우불 무녀·작화가 10레벨에 등장 — 전투 중 그림이 세 번 바뀌는 전신 일러스트, 쏘는 탄은 모두 흔들리는 여우불.',
+          '<b>배치 변경</b>：별화로 점성술사·베스퍼는 15레벨로, 희벚꽃은 20레벨 최종반으로. 깊이 들어갈수록 탄막은 촘촘해집니다.',
+          '<b>새 탄막</b>：여우불 등롱 — 공중에 떠 있다가 하나씩 내려찍습니다. 흔들리는 일제 사격과 부채꼴 여우불도 함께.',
+        ],
+      },
       {
         version: '0.5.0',
         date: '2026-11-26',
@@ -489,7 +515,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
         date: '2026-11-25',
         title: '첫 공개',
         notes: [
-          '오래할수록 터무니없어지는 로그라이트 벽돌깨기: 15개 섹터의 캠페인과 엔드리스 모드, 39종의 업그레이드, 원소 반응, 여러 부분으로 이루어진 보스 3체, 로컬 전적 랭킹.',
+          '오래할수록 터무니없어지는 로그라이트 벽돌깨기: 20개 섹터의 캠페인과 엔드리스 모드, 39종의 업그레이드, 원소 반응, 여러 부분으로 이루어진 보스 4체, 로컬 전적 랭킹.',
         ],
       },
     ],
@@ -1076,6 +1102,17 @@ export const ko: UiDict & { content: ContentOverrides } = {
           '꿈의 잔해',
         ],
       },
+      {
+        places: [
+          '등불 오르막',
+          '달빛 돌계단',
+          '단풍 산길',
+          '풍령 나루',
+          '이끼 낀 샛길',
+          '옛길 깊은 곳',
+          '밤단풍 고개',
+        ],
+      },
     ],
     mutators: {
       gravity: {
@@ -1115,6 +1152,10 @@ export const ko: UiDict & { content: ContentOverrides } = {
       sovereign: {
         name: '보이드 소버린',
         title: '심연 끝의 왕좌',
+      },
+      moon: {
+        name: '망월 등롱',
+        title: '달빛 옛길의 야간 등불',
       },
     },
     reactions: {

@@ -38,6 +38,14 @@ export const CHAPTERS: ChapterDef[] = [
     accent: 0xb06bff,
     places: ['虚空回廊', '奇点边缘', '静默之海', '裂隙深处', '湮灭之地', '零度空间', '梦境残骸'],
   },
+  {
+    name: '月夜古径',
+    en: 'MOONLIT TRAIL',
+    bg: [0x101c48, 0x341636, 0x060712],
+    bricks: [0x9adfff, 0xffe08a, 0xff7a55, 0x5a8cff],
+    accent: 0x9adfff,
+    places: ['灯笼坡道', '月下石阶', '红叶山径', '风铃渡口', '苔石小径', '古径深处', '夜枫坂'],
+  },
 ];
 
 export type ModifierId = 'gravity' | 'rush' | 'regen' | 'stealth' | 'flak' | 'gold';
@@ -238,6 +246,42 @@ export const BOSSES: BossDef[] = [
         spread: 1,
         shot: { radius: 8, visual: 'seeker', tint: 0xc9a6ff, seek: 1.2, turn: 1.6, speed: 240 },
       },
+    ],
+  },
+  {
+    id: 'moon',
+    name: '望月灯壳',
+    en: 'MOON LANTERN',
+    title: '月夜古径的守夜灯',
+    rows: [
+      '...######...',
+      '..########..',
+      '.##@@##@@##.',
+      '.#t#@@@@#t#.',
+      '.##@@##@@##.',
+      '..########..',
+      '...######...',
+    ],
+    color: 0x9adfff,
+    coreColor: 0xffe08a,
+    ampX: 170,
+    sway: 1.0,
+    ampY: 30,
+    bob: 2.2,
+    shootInterval: 1.7,
+    summonInterval: 7,
+    summon: 'wings',
+    enrage: 85,
+    // The moon over the last chapter hangs where the fourth character stands in the campaign, so
+    // what it throws matters in the endless mode, from the fortieth level on. Its own: the
+    // lanterns — hung foxfire that waits, then dashes — and the tenth-level curtain and fan.
+    attacks: [
+      {
+        kind: 'lanterns',
+        shot: { radius: 8, visual: 'foxfire', tint: 0x9adfff, speed: 110, accel: 800, top: 540, hold: 0.6 },
+      },
+      { kind: 'sweep', gaps: 2, shot: { radius: 8, visual: 'mote', tint: 0x9adfff } },
+      { kind: 'fan', shots: 5, shot: { radius: 8, visual: 'mote', tint: 0x9adfff } },
     ],
   },
 ];

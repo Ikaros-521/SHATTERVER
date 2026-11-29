@@ -15,6 +15,7 @@ import {
 } from './character';
 import { HIYOU } from './hiyou';
 import { VESPER } from './vesper';
+import { FOX } from './fox';
 import type { BossPartId } from '../render/boss/types';
 
 /**
@@ -33,13 +34,14 @@ export type LineMoment = 'intro' | 'phase2' | 'phase3' | 'phase4' | 'partDown' |
 
 /**
  * Who stands on the boss sectors of the campaign, by the sector's boss slot: the first keeps its
- * lattice, the second is 薇斯珀's and the last 绯樱's. Past the campaign the lattice takes over.
+ * lattice, the second is 灼华's, the third 薇斯珀's and the last 绯樱's. Past the campaign the
+ * lattice takes over.
  *
  * Her pictures are the cleaned art (the bloody originals the review flagged are gone, and
  * `stages.py` re-bleeds nothing), and her lines are the compliant rewrite (AGENTS.md §2.7) — so
  * she ships in every build again.
  */
-const CAST: readonly (CharacterDef | null)[] = [null, VESPER, HIYOU];
+const CAST: readonly (CharacterDef | null)[] = [null, FOX, VESPER, HIYOU];
 
 /** The character standing on a level, if any: `opts.character` in the world is the build's say on whether she may. */
 export function characterFor(level: number): CharacterDef | null {

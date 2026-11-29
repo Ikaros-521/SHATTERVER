@@ -56,7 +56,7 @@ export interface LevelPlan {
 
 type Recipe = (rng: RNG) => Cell[];
 
-/** Hand-picked shapes for the campaign. Boss levels (5/10/15) are not listed. */
+/** Hand-picked shapes for the campaign. Boss levels (5/10/15/20) are not listed. */
 const CAMPAIGN: Record<number, Recipe> = {
   1: () => P.checker(5),
   2: () => P.checker(5),
@@ -70,6 +70,10 @@ const CAMPAIGN: Record<number, Recipe> = {
   12: () => [...P.sprite('heart'), ...P.offsetCells(P.solid(2), 0, 8)],
   13: () => [...P.funnel(7), ...P.offsetCells(P.frame(3), 0, 9)],
   14: () => [...P.sprite('ship'), ...P.offsetCells(P.stripes(3), 0, 9)],
+  16: () => [...P.sprite('bot'), ...P.offsetCells(P.checker(3), 0, 8)],
+  17: () => [...P.wave(6), ...P.offsetCells(P.solid(2), 0, 8)],
+  18: () => [...P.sprite('skull'), ...P.offsetCells(P.frame(4), 0, 8)],
+  19: () => [...P.diagonals(8), ...P.offsetCells(P.checker(2), 0, 10)],
 };
 
 /** Building blocks for the endless mode, where layouts are stacked at random. */

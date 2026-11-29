@@ -586,6 +586,25 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
       pen.light(bullet.x - bullet.vx * 0.07, bullet.y - bullet.vy * 0.07, 22, 5, color, 0.5, 0.4, angle);
     }
   },
+  // A foxfire: a flame that drifts where it was aimed, then dashes. While it waits it is a
+  // round ember, flickering the way a flame does; on the dash it stretches into a teardrop
+  // with its bright heart at the head. Cold azure where the other bosses throw warm light —
+  // the eye should sort hers from theirs at a glance.
+  foxfire(pen, bullet, time) {
+    const color = bullet.tint ?? 0x9adcff;
+    const angle = Math.atan2(bullet.vy, bullet.vx);
+    const dash = clamp((Math.hypot(bullet.vx, bullet.vy) / (bullet.top ?? 1) - 0.2) / 0.8, 0, 1);
+    // The flicker: two out-of-step wobbles, so no two flames shake together.
+    const flicker = 1 + 0.14 * Math.sin(time * 13 + bullet.id * 1.7) + 0.06 * Math.sin(time * 29 + bullet.id);
+    const round = bullet.r * 0.8;
+    const hw = (round + 10 * dash) * flicker;
+    const hh = (round - (round - 3.2) * dash) / flicker;
+    pen.light(bullet.x, bullet.y, 14 + 22 * dash, 10 + 4 * dash, color, 0.35 + 0.3 * dash, 0.5, angle);
+    rimmed(pen, bullet.x, bullet.y, hw, hh, angle, hh);
+    pen.surface(bullet.x, bullet.y, hw, hh, color, { rot: angle, radius: hh });
+    pen.surface(bullet.x, bullet.y, hw * 0.5, hh * 0.42, 0xeaffff, { rot: angle, radius: hh * 0.42 });
+    if (dash < 0.35) pen.ring(bullet.x, bullet.y, bullet.r + 7, 1.2, 0xffffff, 0.5 - 0.3 * dash);
+  },
 };
 
 /** The Aegis: a live wire under the paddle that bullets die on, for as long as the buff stands. */

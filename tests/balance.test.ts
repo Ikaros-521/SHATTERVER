@@ -119,7 +119,11 @@ describe('campaign balance (bot players)', () => {
       );
       expect(worldIsFinite(result.session.world)).toBe(true);
     }
-    expect(wins / SEEDS.length, 'hard tier sensible win rate').toBeGreaterThanOrEqual(0.375);
+    // The campaign is twenty sectors now — a third longer than when this floor was first set at
+    // three seeds in eight, and every sector is one more chance to lose. Two in eight is where
+    // the same drafter stands on the longer road: brutal, and short of it nothing separates hard
+    // from a wall.
+    expect(wins / SEEDS.length, 'hard tier sensible win rate').toBeGreaterThanOrEqual(0.25);
   }, 240_000);
 
   it('nightmare tier: perfect play still clears a quarter of seeds', () => {

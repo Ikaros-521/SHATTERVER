@@ -17,6 +17,7 @@ import {
   stepCharacterBoss,
 } from '../src/game/characterBoss';
 import { HIYOU } from '../src/game/hiyou';
+import { FOX } from '../src/game/fox';
 import { makeBall } from '../src/game/entities';
 import { buildLevel } from '../src/game/levels/generator';
 import { createRun } from '../src/game/run';
@@ -39,7 +40,7 @@ function wearOut(boss: Fight, id: string, blows = 2000): void {
     hitCharacterPart(boss, id, 100, 0, 1);
 }
 
-function makeStand(level = 10): World {
+function makeStand(level = 15): World {
   const rng = new RNG(11);
   const run = createRun('campaign', 11);
   return new World(run, buildLevel(level, rng), rng.fork(), { bot: true, character: true });
@@ -51,12 +52,13 @@ function play(world: World): void {
 }
 
 describe('薇斯珀 as a fight', () => {
-  it('stands on the second boss sector of the campaign, as 绯樱 does on the last', () => {
+  it('stands on the third boss sector of the campaign, as 灼华 does on the second and 绯樱 on the last', () => {
     expect(characterFor(5)).toBeNull();
-    expect(characterFor(10)).toBe(VESPER);
-    expect(characterFor(15)).toBe(HIYOU);
+    expect(characterFor(10)).toBe(FOX);
+    expect(characterFor(15)).toBe(VESPER);
+    expect(characterFor(20)).toBe(HIYOU);
     expect(characterFor(7)).toBeNull();
-    expect(characterFor(20)).toBeNull();
+    expect(characterFor(25)).toBeNull();
   });
 
   it('is five regions of one drawing that are all of her, each laid over with hitboxes', () => {
@@ -274,7 +276,7 @@ describe('薇斯珀 as a fight', () => {
 });
 
 describe('薇斯珀 through the world', () => {
-  it("takes the lattice boss's place on the tenth level, whole", () => {
+  it("takes the lattice boss's place on the fifteenth level, whole", () => {
     const world = makeStand();
     expect(world.character?.def.id).toBe('vesper');
     expect(world.boss).toBeNull();
@@ -283,7 +285,7 @@ describe('薇斯珀 through the world', () => {
     expect(world.level.boss).not.toBeNull();
     // A build that cannot show her gets the lattice instead.
     const rng = new RNG(11);
-    const plain = new World(createRun('campaign', 11), buildLevel(10, rng), rng.fork(), { bot: true });
+    const plain = new World(createRun('campaign', 11), buildLevel(15, rng), rng.fork(), { bot: true });
     expect(plain.character).toBeNull();
     expect(plain.boss).not.toBeNull();
   });

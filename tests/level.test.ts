@@ -59,21 +59,23 @@ describe('level generation', () => {
         expect(plan.descent).toBe(0);
       }
     }
-    expect(CAMPAIGN_LENGTH).toBe(15);
+    expect(CAMPAIGN_LENGTH).toBe(20);
   });
 
-  it('walks through the three chapters in order and wraps in endless', () => {
-    expect([1, 2, 3, 4, 5, 6, 7, 10, 11, 15, 16, 30, 31].map(chapterOf)).toEqual([
-      0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 0, 2, 0,
+  it('walks through the four chapters in order and wraps in endless', () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 10, 11, 15, 16, 20, 21, 30, 31].map(chapterOf)).toEqual([
+      0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 0, 1, 2,
     ]);
-    expect([1, 15, 16, 30, 31].map(cycleOf)).toEqual([0, 0, 1, 1, 2]);
+    expect([1, 15, 20, 21, 40, 41].map(cycleOf)).toEqual([0, 0, 0, 1, 1, 2]);
     expect(buildLevel(16, new RNG(1)).code).toBe('4-1');
+    expect(buildLevel(20, new RNG(1)).code).toBe('4-5');
+    expect(buildLevel(21, new RNG(1)).code).toBe('5-1');
     expect(buildLevel(15, new RNG(1)).code).toBe('3-5');
   });
 
   it('cycles bosses and scales them up on each endless lap', () => {
     const first = buildLevel(5, new RNG(1));
-    const again = buildLevel(20, new RNG(1));
+    const again = buildLevel(25, new RNG(1));
     expect(first.boss?.id).toBe(BOSSES[0]?.id);
     expect(again.boss?.id).toBe(BOSSES[0]?.id);
     expect(again.hpUnit).toBeGreaterThan(first.hpUnit);
@@ -120,7 +122,7 @@ describe('level generation', () => {
   });
 
   it('uses every chapter and place name', () => {
-    expect(CHAPTERS).toHaveLength(3);
+    expect(CHAPTERS).toHaveLength(4);
     for (const chapter of CHAPTERS) expect(chapter.places.length).toBeGreaterThanOrEqual(5);
   });
 });

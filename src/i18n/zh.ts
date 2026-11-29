@@ -40,6 +40,21 @@ export interface ChangelogEntry {
  * the platform package share this one set of lines.
  */
 const characterBossCopy = {
+  fox: {
+    name: '焰狐巫女·灼华',
+    title: '月夜古径的守焰人',
+    code: 'KITSUNE',
+    armor: '焰装完整度',
+    shieldUp: '狐火未熄',
+    lines: {
+      intro: '月亮升起来了。请留步——让狐火为你引一段路。',
+      phase2: '有点意思。那狐火，便再亮几分。',
+      phase3: '面具落下来了。这一段路，由我亲自提灯。',
+      phase4: '九条尾巴都点着了。仔细看好落点。',
+      partDown: '衣袖破了一角……不碍事，火还没有熄。',
+      defeated: '火尽了。今夜的路，就送到这里。',
+    },
+  },
   hiyou: {
     name: '樱之誓约·绯樱',
     title: '崩界绽放的誓约之樱',
@@ -132,7 +147,7 @@ export const zh = {
   starter: {
     title: '选择初始协议',
     sub: '协议决定这局构筑的起点。之后的每一次三选一，都由你决定。',
-    campaignEyebrow: 'CAMPAIGN · 15 SECTORS · 3 BOSSES',
+    campaignEyebrow: 'CAMPAIGN · 20 SECTORS · 4 BOSSES',
     endlessEyebrow: 'ENDLESS · 没有终点',
     crystals: '+{n} 碎晶',
     diffRowLabel: '难度',
@@ -182,7 +197,7 @@ export const zh = {
   over: {
     titleWon: '深渊已被碾碎',
     titleLost: '护盾击穿',
-    subWon: '三个 BOSS，十五个扇区，一套离谱到没边的构筑。',
+    subWon: '四个 BOSS，二十个扇区，一套离谱到没边的构筑。',
     diffSuffix: '{name}难度 · ',
     campaignMode: '闯关模式',
     endlessMode: '无尽模式',
@@ -369,7 +384,7 @@ export const zh = {
           title: '欢迎来到碎界',
           html: `
       <p>《碎界》是一款<b>越打越离谱的肉鸽打砖块</b>：击碎每一关的砖块，一路把挡板和球养成你的离谱流派。</p>
-      <p>闯关模式共 15 个扇区、3 个 BOSS；无尽模式没有终点，越往深走越难。</p>
+      <p>闯关模式共 20 个扇区、4 个 BOSS；无尽模式没有终点，越往深走越难。</p>
       <p>下面几页一分钟就能翻完。赶时间也可以随时点<b>跳过</b>——之后随时能在主菜单的「新手说明」里回来看。</p>`,
         },
         {
@@ -439,6 +454,17 @@ export const zh = {
     // play, in the words the game itself uses for things, and within the platform review vocabulary
     // (no combat-flavoured terms, no inflated numbers, nothing that points off-platform).
     versions: [
+      {
+        version: '0.6.0',
+        date: '2026-11-29',
+        title: '第四章节「月夜古径」与狐火巫女',
+        notes: [
+          '<b>新章节</b>：战役扩充到 20 个扇区——第四章「月夜古径」登场，月下星空作底，收尾砖阵 Boss「望月灯壳」。',
+          '<b>新 Boss</b>：焰狐巫女·灼华坐镇第 10 关——整幅立绘随战局三段换图，她掷出的每一发弹都是摇曳的狐火。',
+          '<b>宿将移防</b>：星炉占星师·薇斯珀移驻第 15 关，绯樱坐镇第 20 关终盘；越往深处，弹幕越密。',
+          '<b>新弹幕</b>：狐火悬灯——悬在半空、逐颗窜落；另有摇摆齐射与扇形狐火。',
+        ],
+      },
       {
         version: '0.5.0',
         date: '2026-11-26',
@@ -511,7 +537,7 @@ export const zh = {
         date: '2026-11-25',
         title: '初版上线',
         notes: [
-          '越打越离谱的肉鸽打砖块：15 个扇区的闯关模式与无尽模式，39 种强化、元素反应、3 个多部件 BOSS，以及本地战绩排行。',
+          '越打越离谱的肉鸽打砖块：20 个扇区的闯关模式与无尽模式，39 种强化、元素反应、4 个多部件 BOSS，以及本地战绩排行。',
         ],
       },
     ] as ChangelogEntry[],

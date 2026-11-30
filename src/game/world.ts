@@ -401,10 +401,14 @@ export class World {
   // ── 弱点标线 (Weak Line) ──
   /** The lattice row currently marked vulnerable, −1 when none. Public: the scene draws its band. */
   markedRow = -1;
+  /** 「精准标靶」: the column marked alongside the row, −1 when none or without the upgrade. */
+  markedCol = -1;
   /** Seconds the mark has left. */
   markT = 0;
   /** Countdown to the next mark. */
   private markCd = 0;
+  /** The column of the brick shattered most recently: where the next Pinpoint pin goes. */
+  private lastBreakCol = -1;
 
   constructor(
     readonly run: Run,
@@ -1818,6 +1822,11 @@ export class World {
     return 1 + MARK_BONUS * this.stats.weakLine;
   }
 
+  /** 「精准标靶」's column takes half the row's share: the pin follows the wall's freshest wound, so a full share would mark half the wall. */
+  get pinMult(): number {
+    return 1 + MARK_BONUS * this.stats.weakLine * 0.5;
+  }
+
   /** A charge refills only off a spent one: the whole clock runs between parries, never less. */
   private tickParry(dt: number): void {
     const cap = this.stats.riposte;
@@ -1860,10 +1869,12 @@ export class World {
       if (this.markT <= 0) {
         this.markT = 0;
         this.markedRow = -1;
+        this.markedCol = -1;
       } else if (!this.bricks.some((brick) => !brick.dead && !brick.boss && brick.row === this.markedRow)) {
         // The marked row is gone: the line moves at once instead of burning out over empty space.
         this.markT = 0;
         this.markedRow = -1;
+        this.markedCol = -1;
         this.markCd = 0;
       }
     }
@@ -1889,6 +1900,7 @@ export class World {
       }
     }
     this.markedRow = best;
+    this.markedCol = this.stats.pinpoint && best >= 0 ? this.lastBreakCol : -1;
     this.markT = best >= 0 ? MARK_DURATION : 0;
   }
 
@@ -2298,6 +2310,8 @@ export class World {
   killBrick(brick: Brick, ctx: DamageCtx): void {
     if (brick.dead) return;
     brick.dead = true;
+    // 「精准标靶」keeps the pin over the wall's freshest wound.
+    this.lastBreakCol = brick.col;
     this.deathQueue.push({ brick, ctx });
     if (!this.flushing) this.flushDeaths();
   }

@@ -1,4 +1,12 @@
-import { MARK_BONUS, PARRY_DAMAGE, PARRY_REFILL, PARRY_REBOUND_DAMAGE, PARRY_REBOUND_ENERGY } from '../game/config';
+import {
+  MARK_BONUS,
+  MARK_CROSS_MULT,
+  MARK_INTERVAL,
+  PARRY_DAMAGE,
+  PARRY_REFILL,
+  PARRY_REBOUND_DAMAGE,
+  PARRY_REBOUND_ENERGY,
+} from '../game/config';
 import { b, pct } from '../game/upgrades/format';
 import type { ContentOverrides } from './content-types';
 import type { UiDict } from './zh';
@@ -911,7 +919,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
         name: '약점 표선',
         flavor: '선을 읽고, 그다음 내리찍는다.',
         describe: (lv) =>
-          `4초마다 블록이 가장 빽빽한 줄을 3초간 ${b('표적')}으로 표시: 그 줄의 블록이 받는 피해 ${b('+' + pct(MARK_BONUS * lv))}.`,
+          `${MARK_INTERVAL}초마다 블록이 가장 빽빽한 줄을 3초간 ${b('표적')}으로 표시: 그 줄의 블록이 받는 피해 ${b('+' + pct(MARK_BONUS * lv))}.`,
       },
       afterglow: {
         name: '여광',
@@ -946,6 +954,12 @@ export const ko: UiDict & { content: ContentOverrides } = {
         flavor: '빌린 힘으로 충전까지.',
         describe: () =>
           `받아친 탄의 피해가 ${b(pct(PARRY_REBOUND_DAMAGE))} 공격력으로 오르고, 받아치기마다 ${b(pct(PARRY_REBOUND_ENERGY))}의 오버드라이브 에너지를 회수합니다.`,
+      },
+      pinpoint: {
+        name: '핀포인트',
+        flavor: '무너진 곳에서, 또 무너뜨린다.',
+        describe: () =>
+          `표선이 갱신될 때 가장 최근에 깨진 블록의 ${b('열')}도 ${b('표적')}으로 지정(행과 같은 보너스): 교차하는 블록은 추가로 ${b('×' + MARK_CROSS_MULT)}.`,
       },
       twinresonance: {
         name: '쌍공명',
@@ -1053,12 +1067,12 @@ export const ko: UiDict & { content: ContentOverrides } = {
       nightmare: {
         name: '악몽',
         detail: [
-          '블록 내구도 +35%',
-          '침하 속도 +50%',
+          '블록 내구도 +32%',
+          '침하 속도 +45%',
           '추가 3줄',
           '패들 −10%',
           '공 속도 −4%',
-          '탄막 +20%',
+          '탄막 +10%',
           '소멸 블록 7%',
         ],
       },

@@ -92,24 +92,24 @@ export const DIFFICULTIES: readonly Difficulty[] = [
     en: 'NIGHTMARE',
     color: 0xff5c8a,
     scoreMult: 3,
-    descentMult: 1.5,
-    // One step softer than its first tuning: with 59 cards in the pool every deep draft is a
+    descentMult: 1.45,
+    // One step softer than its first tuning: with 60 cards in the pool every deep draft is a
     // few per cent thinner, and this tier's gate (two seeds in eight reaching depth twenty)
     // is where that is paid back (`tests/balance.test.ts`).
-    hpMult: 1.35,
+    hpMult: 1.32,
     extraRows: 3,
     paddleMult: 0.9,
     ballSpeedMult: 0.96,
-    bulletMult: 1.2,
+    bulletMult: 1.1,
     eraserChance: 0.07,
     purgePeriod: 0,
     detail: [
-      '砖块耐久 +35%',
-      '下沉速度 +50%',
+      '砖块耐久 +32%',
+      '下沉速度 +45%',
       '额外 3 行砖',
       '挡板 −10%',
       '球速 −4%',
-      '弹幕 +20%',
+      '弹幕 +10%',
       '7% 湮灭砖',
     ],
   },

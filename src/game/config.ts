@@ -126,6 +126,9 @@ export const PARRY_REBOUND_ENERGY = 0.2;
 export const MARK_INTERVAL = 3.2;
 export const MARK_DURATION = 3;
 export const MARK_BONUS = 0.36;
+/** 「精准标靶」: the crossing of the marked row and the broken brick's column takes this again. */
+export const MARK_CROSS_MULT = 1.25;
+
 
 /**
  * Capsules read the field. The wall's pressure is 0 until its lowest brick enters this band above

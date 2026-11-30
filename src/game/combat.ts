@@ -3,6 +3,7 @@ import {
   ARENA_H,
   ARENA_W,
   BASE_DMG,
+  MARK_CROSS_MULT,
   MAX_BALLS,
   MAX_HOLES,
   PADDLE_H,
@@ -117,7 +118,16 @@ export function applyDamage(world: World, brick: Brick, amount: number, ctx: Dam
   }
   if (brick.frostT > 0) dmg *= FROST_BONUS;
   // 「弱点标线」: the marked row takes more of everything — every source reads this funnel.
-  if (!brick.boss && world.markedRow === brick.row) dmg *= world.markMult;
+  // 「精准标靶」pins the freshest break's column under the same bonus, and the crossing ×1.5 more.
+  if (!brick.boss) {
+    const marked = world.markedRow === brick.row;
+    const pinned = world.markedCol === brick.col;
+    // The crossing reads the row at full share and the ×1.5 as the pin's own value there;
+    // the pin's half-share is for the column's spread outside the row.
+    if (marked && pinned) dmg *= world.markMult * MARK_CROSS_MULT;
+    else if (marked) dmg *= world.markMult;
+    else if (pinned) dmg *= world.pinMult;
+  }
 
   const dealt = Math.min(brick.hp, dmg);
   brick.hp -= dmg;

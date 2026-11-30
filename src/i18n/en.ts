@@ -1,4 +1,12 @@
-import { MARK_BONUS, PARRY_DAMAGE, PARRY_REFILL, PARRY_REBOUND_DAMAGE, PARRY_REBOUND_ENERGY } from '../game/config';
+import {
+  MARK_BONUS,
+  MARK_CROSS_MULT,
+  MARK_INTERVAL,
+  PARRY_DAMAGE,
+  PARRY_REFILL,
+  PARRY_REBOUND_DAMAGE,
+  PARRY_REBOUND_ENERGY,
+} from '../game/config';
 import { b, pct } from '../game/upgrades/format';
 import type { ContentOverrides } from './content-types';
 import type { UiDict } from './zh';
@@ -923,7 +931,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Weak Line',
         flavor: 'Read the line, then strike.',
         describe: (lv) =>
-          `Every 4s the densest brick row is marked ${b('vulnerable')} for 3s: damage to that row ${b('+' + pct(MARK_BONUS * lv))}.`,
+          `Every ${MARK_INTERVAL}s the densest brick row is marked ${b('vulnerable')} for 3s: damage to that row ${b('+' + pct(MARK_BONUS * lv))}.`,
       },
       afterglow: {
         name: 'Afterglow',
@@ -960,6 +968,12 @@ export const en: UiDict & { content: ContentOverrides } = {
         flavor: 'Borrowed force charges the battery.',
         describe: () =>
           `Parried balls strike for ${b(pct(PARRY_REBOUND_DAMAGE))} attack damage, and each parry refunds ${b(pct(PARRY_REBOUND_ENERGY))} overdrive energy.`,
+      },
+      pinpoint: {
+        name: 'Pinpoint',
+        flavor: 'Where the wall broke, it breaks again.',
+        describe: () =>
+          `Mark refreshes also pin the ${b('column of the most recently shattered brick')} (same bonus as the row); bricks at the crossing take ${b('×' + MARK_CROSS_MULT)}.`,
       },
       twinresonance: {
         name: 'Twin Resonance',
@@ -1074,12 +1088,12 @@ export const en: UiDict & { content: ContentOverrides } = {
       nightmare: {
         name: 'Nightmare',
         detail: [
-          'Brick durability +35%',
-          'Descent speed +50%',
+          'Brick durability +32%',
+          'Descent speed +45%',
           '+3 rows of bricks',
           'Paddle −10%',
           'Ball speed −4%',
-          'Barrages +20%',
+          'Barrages +10%',
           '7% eraser bricks',
         ],
       },

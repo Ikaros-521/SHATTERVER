@@ -1,11 +1,11 @@
-import { MARK_BONUS, PARRY_DAMAGE, PARRY_REFILL, PARRY_REBOUND_DAMAGE, PARRY_REBOUND_ENERGY } from '../config';
+import { MARK_BONUS, MARK_INTERVAL, PARRY_DAMAGE, PARRY_REFILL, PARRY_REBOUND_DAMAGE, PARRY_REBOUND_ENERGY } from '../config';
 import { b, pct } from './format';
 import type { UpgradeDef } from './types';
 
 const def = (u: UpgradeDef): UpgradeDef => u;
 
 /**
- * The upgrade pool. 59 upgrades across five rarities.
+ * The upgrade pool. 60 upgrades across five rarities.
  *
  * Common upgrades are raw stats; rarer ones change how the ball behaves; legendaries and mythics
  * are the "离谱" payoffs that builds converge on. Mythics always require a commitment
@@ -462,7 +462,7 @@ export const UPGRADES: UpgradeDef[] = [
       s.weakLine = lv;
     },
     describe: (lv) =>
-      `每 4 秒把砖块最密的一行标为${b('易伤')}（持续 3 秒）：该行砖受到的伤害 ${b('+' + pct(MARK_BONUS * lv))}。`,
+      `每 ${MARK_INTERVAL} 秒把砖块最密的一行标为${b('易伤')}（持续 3 秒）：该行砖受到的伤害 ${b('+' + pct(MARK_BONUS * lv))}。`,
   }),
 
   // ───────────────────────────── EPIC ─────────────────────────────
@@ -676,6 +676,21 @@ export const UPGRADES: UpgradeDef[] = [
     },
     describe: () =>
       `弹反伤害提升至 ${b(pct(PARRY_REBOUND_DAMAGE))} 攻击力；每次弹反返还 ${b(pct(PARRY_REBOUND_ENERGY))} 超载能量。`,
+  }),
+  def({
+    id: 'pinpoint',
+    name: '精准标靶',
+    code: 'PINPOINT',
+    flavor: '墙从哪里破，就从哪里再破。',
+    rarity: 'epic',
+    maxLevel: 1,
+    tags: ['damage'],
+    requires: { weakline: 1 },
+    apply: (s) => {
+      s.pinpoint = true;
+    },
+    describe: () =>
+      `标线刷新时，同时标记${b('最近被击碎砖块所在的一列')}（易伤幅度与行相同）；行与列交汇的砖块伤害再 ${b('×1.5')}。`,
   }),
 
   // ───────────────────────────── LEGENDARY ─────────────────────────────

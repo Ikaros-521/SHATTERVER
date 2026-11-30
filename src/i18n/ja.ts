@@ -1,4 +1,12 @@
-import { MARK_BONUS, PARRY_DAMAGE, PARRY_REFILL, PARRY_REBOUND_DAMAGE, PARRY_REBOUND_ENERGY } from '../game/config';
+import {
+  MARK_BONUS,
+  MARK_CROSS_MULT,
+  MARK_INTERVAL,
+  PARRY_DAMAGE,
+  PARRY_REFILL,
+  PARRY_REBOUND_DAMAGE,
+  PARRY_REBOUND_ENERGY,
+} from '../game/config';
 import { b, pct } from '../game/upgrades/format';
 import type { ContentOverrides } from './content-types';
 import type { UiDict } from './zh';
@@ -919,7 +927,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
         name: '弱点標線',
         flavor: '線を見極めてから、仕掛ける。',
         describe: (lv) =>
-          `4秒ごとに最もブロックの密な列を${b('標的')}として表示（3秒間）：その列のブロックが受けるダメージ ${b('+' + pct(MARK_BONUS * lv))}。`,
+          `${MARK_INTERVAL}秒ごとに最もブロックの密な列を${b('標的')}として表示（3秒間）：その列のブロックが受けるダメージ ${b('+' + pct(MARK_BONUS * lv))}。`,
       },
       afterglow: {
         name: '残光',
@@ -954,6 +962,12 @@ export const ja: UiDict & { content: ContentOverrides } = {
         flavor: '借りた力で、充電も一緒に。',
         describe: () =>
           `受け返した弾のダメージが ${b(pct(PARRY_REBOUND_DAMAGE))} の攻撃力に向上し、受け返しごとに ${b(pct(PARRY_REBOUND_ENERGY))} のオーバードライブエネルギーを回収。`,
+      },
+      pinpoint: {
+        name: 'ピンポイント',
+        flavor: '崩れた場所から、また崩す。',
+        describe: () =>
+          `標線の更新時に、直近で砕かれたブロックの${b('列')}も${b('標的')}に（効果は行と同じ）：交差するブロックはさらに ${b('×' + MARK_CROSS_MULT)}。`,
       },
       twinresonance: {
         name: '双共鳴',
@@ -1069,12 +1083,12 @@ export const ja: UiDict & { content: ContentOverrides } = {
       nightmare: {
         name: 'ナイトメア',
         detail: [
-          'ブロック耐久 +35%',
-          '沈降速度 +50%',
+          'ブロック耐久 +32%',
+          '沈降速度 +45%',
           '追加3列',
           'パドル −10%',
           'ボール速度 −4%',
-          '弾幕 +20%',
+          '弾幕 +10%',
           '消滅ブロック7%',
         ],
       },

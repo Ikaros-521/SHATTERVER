@@ -85,6 +85,8 @@ export interface BuildStats {
   riposteEnergy: number;
   /** Levels of the Weak Line protocol: the densest brick row is periodically marked vulnerable. */
   weakLine: number;
+  /** Weak Line refreshes also pin the column of the last shattered brick; the crossing takes more. */
+  pinpoint: boolean;
   // --- time ---
   timeStopInterval: number;
   timeStopDuration: number;
@@ -209,6 +211,7 @@ export function defaultStats(): BuildStats {
     riposteDamage: PARRY_DAMAGE,
     riposteEnergy: 0,
     weakLine: 0,
+    pinpoint: false,
 
     timeStopInterval: 0,
     timeStopDuration: 0,

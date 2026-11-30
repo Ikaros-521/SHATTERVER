@@ -54,8 +54,15 @@ function literals(src) {
   return out;
 }
 
-const keep = (s) =>
-  s.trim().length >= 2 && (latin || /[^\u0000-\u007f]/.test(s));
+/** True when the string carries at least one non-ASCII character (no control chars in the class). */
+const hasNonAscii = (s) => {
+  for (let i = 0; i < s.length; i++) {
+    if (s.charCodeAt(i) > 0x7f) return true;
+  }
+  return false;
+};
+
+const keep = (s) => s.trim().length >= 2 && (latin || hasNonAscii(s));
 
 const a = new Set(literals(read(aPath)).filter(keep));
 const b = new Set(literals(read(bPath)).filter(keep));

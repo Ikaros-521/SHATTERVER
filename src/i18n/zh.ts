@@ -37,13 +37,9 @@ export interface ChangelogEntry {
  * The character bosses' copy, written within the platform-review vocabulary (AGENTS.md §2.7):
  * the fights talk in garden and stargazing imagery, and no line reads as innuendo out of
  * context — a few of the originals did, and the Toy review flagged them (Nov 2026). The web and
- * the platform package share this one set of lines.
- *
- * The platform package carries only Hiyou and Vesper: theirs are the lines its last passed
- * build (0.5.0) already held, while every build carrying the fox and the knight — added
- * 2026-11-29, with the Bosses page and the 0.6.0 / 0.7.0 notes — has been rejected, rewrites
- * included (AGENTS.md §2.9). No character boss stands in the platform's loop at all, so the
- * two plates are never read there; the cast is typed whole so the web and the tests see four.
+ * the platform package share this one set of lines; the review events of 2026-11-30 ended with
+ * the whole cast's copy back in the platform build (AGENTS.md §2.9), so these plates are read
+ * there too.
  */
 type CharacterBossPlate = {
   name: string;
@@ -61,8 +57,11 @@ type CharacterBossPlate = {
   };
 };
 
-/** The four plates, by boss id — the shape of `characterBoss` in every locale, platform or web. */
-export type CharacterBossCopy = Record<'fox' | 'hiyou' | 'vesper' | 'knight', CharacterBossPlate>;
+/** The plates, by boss id — the shape of `characterBoss` in every locale, platform or web. */
+export type CharacterBossCopy = Record<
+  'fox' | 'hiyou' | 'vesper' | 'knight' | 'flore',
+  CharacterBossPlate
+>;
 
 const characterBossCopy: CharacterBossCopy = {
   fox: {
@@ -123,6 +122,21 @@ const characterBossCopy: CharacterBossCopy = {
       partDown: '碎了一角。无妨，不过是换一种方式发光。',
       phase4: '也罢。让你看看，一整片星空有多重。',
       defeated: '这一卦……是我输了。夜还长，后会有期。',
+    },
+  },
+  flore: {
+    name: '繁花·苏棠',
+    title: '花影庭园的守园人',
+    code: 'FLORA',
+    armor: '花装完整度',
+    shieldUp: '花期未尽',
+    lines: {
+      intro: '花园开着呢。远来的客人，要来一朵花吗？',
+      phase2: '有点意思。那就让花开得更盛一些。',
+      phase3: '花芯亮起来了——接下来，每一朵都朝你转。',
+      phase4: '满园的花，都到花期了。',
+      partDown: '落了几片花瓣……不碍事，园子还在。',
+      defeated: '花谢了。这一园春色，就托付给你了。',
     },
   },
 };
@@ -192,7 +206,7 @@ export const zh = {
   starter: {
     title: '选择初始协议',
     sub: '协议决定这局构筑的起点。之后的每一次三选一，都由你决定。',
-    campaignEyebrow: 'CAMPAIGN · 25 SECTORS · 5 BOSSES',
+    campaignEyebrow: 'CAMPAIGN · 30 SECTORS · 6 BOSSES',
     endlessEyebrow: 'ENDLESS · 没有终点',
     crystals: '+{n} 碎晶',
     diffRowLabel: '难度',
@@ -370,7 +384,10 @@ export const zh = {
         '护面压下的白银骑士：九张画按战局递进——她越弱，画越沉。招牌是连射光束，一连发逐波重新瞄准，站定原地反而接得住；重物悬停后骤落，光弧会拐回来十字合围，终幕九连光束逐波追随。裙摆最厚、护面最脆——瞄准有回报。',
       bastion:
         '灰岭石城的守望者：横幕一列列压下留出空档，炮台持续施压，深处还有连发——每一发都重新瞄准。跟着落点提示走，站在空档下就能全接；石墙层层叠甲，靠持续输出慢慢拆。',
-      },    ruleCrystals: '碎晶',
+      flore:
+        '整幅立绘随战局五段换图：睁眼、闭目、惊呼、蜷身、眩晕。招牌是定点绽放——低处亮起光标，随后绽成五瓣小淋浴，离开光标就接不到；花苞悬停后炸开成扇，花瓣扇会摆着弧线收拢。第三阶段起三臂螺旋与预告光柱同上，最后一程一连发逐波重新瞄准。裙摆最耐打、头最脆——瞄准有回报。',
+    },
+    ruleCrystals: '碎晶',
     ruleCrystalsBody: '击碎砖块掉落碎晶，可用于<b>刷新</b>三选一，或<b>跳过</b>换取更多碎晶。',
   },
   settings: {
@@ -452,7 +469,7 @@ export const zh = {
           title: '欢迎来到碎界',
           html: `
       <p>《碎界》是一款<b>越打越离谱的肉鸽打砖块</b>：击碎每一关的砖块，一路把挡板和球养成你的离谱流派。</p>
-      <p>闯关模式共 25 个扇区、5 个 BOSS；无尽模式没有终点，越往深走越难。</p>
+      <p>闯关模式共 30 个扇区、6 个 BOSS；无尽模式没有终点，越往深走越难。</p>
       <p>下面几页一分钟就能翻完。赶时间也可以随时点<b>跳过</b>——之后随时能在主菜单的「新手说明」里回来看。</p>`,
         },
         {
@@ -522,6 +539,18 @@ export const zh = {
     // play, in the words the game itself uses for things, and within the platform review vocabulary
     // (no combat-flavoured terms, no inflated numbers, nothing that points off-platform).
     versions: [
+      {
+        version: '0.8.0',
+        date: '2026-11-30',
+        title: '第六章「花影庭园」与新的关卡对手',
+        notes: [
+          '<b>新章节</b>：战役扩充到 30 个扇区，新增第六章「花影庭园」。',
+          '<b>新对手</b>：第 30 关迎来新的关卡对手，整幅立绘随战局换图。',
+          '<b>新外观</b>：新增花瓣样式的光点，她的弹幕都以花瓣外观呈现。',
+          '<b>无尽</b>：无尽关卡对手的轮换加入新成员，每五关一位。',
+          '<b>图鉴</b>：图鉴新增她的弹幕应对。',
+        ],
+      },
       {
         version: '0.7.0',
         date: '2026-11-29',
@@ -619,7 +648,7 @@ export const zh = {
         date: '2026-11-25',
         title: '初版上线',
         notes: [
-          '越打越离谱的肉鸽打砖块：25 个扇区的闯关模式与无尽模式，39 种强化、元素反应、5 个多部件 BOSS，以及本地战绩排行。',
+          '越打越离谱的肉鸽打砖块：30 个扇区的闯关模式与无尽模式，62 种强化、元素反应、6 个多部件 BOSS，以及本地战绩排行。',
         ],
       },
     ] as ChangelogEntry[],

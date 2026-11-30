@@ -24,6 +24,7 @@ import { HIYOU } from '../game/hiyou';
 import { FOX } from '../game/fox';
 import { VESPER } from '../game/vesper';
 import { KNIGHT } from '../game/knight';
+import { FLORE } from '../game/flore';
 import type { Starter } from '../game/starters';
 import type { RunMode } from '../game/run';
 import type { World } from '../game/world';
@@ -39,6 +40,9 @@ import { vesperMotion } from '../render/boss/vesper/motion';
 import { loadKNIGHT } from '../render/boss/knight/art';
 import { KNIGHT_STAGES } from '../render/boss/knight/layout';
 import { knightMotion } from '../render/boss/knight/motion';
+import { loadFLORE } from '../render/boss/flore/art';
+import { FLORE_STAGES } from '../render/boss/flore/layout';
+import { floreMotion } from '../render/boss/flore/motion';
 import { Fx, particleCapacity } from '../render/fx';
 import { computeLayout, type Layout } from '../render/layout';
 import { Renderer, type ThemeFrame } from '../render/renderer';
@@ -118,7 +122,7 @@ export class WorldBinding {
     this.layout = computeLayout(width, height, 'high', dpr, 1);
     this.renderer = new Renderer(canvas, { surfaces: 16384, lights: 46000, glyphs: 4096 });
     // Who can be drawn, and how — the same registration the DOM App makes: 绯樱 is drawn with
-    // Canvas 2D the moment she is wanted; 灼华、薇斯珀 and 诺瓦 are cut from their cleaned
+    // Canvas 2D the moment she is wanted; 灼华、薇斯珀、诺瓦 and 苏棠 are cut from their cleaned
     // pictures, fetched now so that they are in hand long before their sectors.
     this.boss = new BossLayer();
     this.boss.register(HIYOU.id, () => ({ sheet: HIYOU_SHEET, scale: HIYOU_SCALE }));
@@ -131,6 +135,9 @@ export class WorldBinding {
     const knight = stageSource(loadKNIGHT, KNIGHT_STAGES, knightMotion, KNIGHT.figure);
     this.boss.register(KNIGHT.id, knight);
     void knight.preload();
+    const flore = stageSource(loadFLORE, FLORE_STAGES, floreMotion, FLORE.figure);
+    this.boss.register(FLORE.id, flore);
+    void flore.preload();
     // The package runs at the high quality step throughout; the layer's own capacity follows it.
     this.theme = new ThemeLayer('high');
 

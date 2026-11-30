@@ -46,11 +46,15 @@ import { vesperMotion } from './render/boss/vesper/motion';
 import { loadKNIGHT } from './render/boss/knight/art';
 import { KNIGHT_STAGES } from './render/boss/knight/layout';
 import { knightMotion } from './render/boss/knight/motion';
+import { loadFLORE } from './render/boss/flore/art';
+import { FLORE_STAGES } from './render/boss/flore/layout';
+import { floreMotion } from './render/boss/flore/motion';
 import { stageSource } from './render/boss/stage/source';
 import { HIYOU } from './game/hiyou';
 import { VESPER } from './game/vesper';
 import { FOX } from './game/fox';
 import { KNIGHT } from './game/knight';
+import { FLORE } from './game/flore';
 import { THEMES } from './render/themes';
 import {
   canBuyTheme,
@@ -455,23 +459,24 @@ export class App implements UiActions {
     this.governor = new QualityGovernor(wanted, start);
     this.renderer = new Renderer(canvas, { surfaces: 16384, lights: 46000, glyphs: 4096 });
     this.boss = new BossLayer();
-    // Who can be drawn, and how: 绯樱 is drawn with Canvas 2D the moment she is wanted; 灼华、
-    // 薇斯珀 and 诺瓦 are cut from their cleaned pictures, which are fetched now so that they are
-    // in hand long before their sectors. The Toy probe package registers none of them: its
-    // levels fall back to lattice bosses while the review question is settled (see
-    // characterBoss.ts's BOSS_LOOP).
-    if (!__TOY__) {
-      this.boss.register(HIYOU.id, () => ({ sheet: HIYOU_SHEET, scale: HIYOU_SCALE }));
-      const fox = stageSource(loadFOX, FOX_STAGES, foxMotion, FOX.figure);
-      this.boss.register(FOX.id, fox);
-      void fox.preload();
-      const vesper = stageSource(loadVESPER, VESPER_STAGES, vesperMotion, VESPER.figure);
-      this.boss.register(VESPER.id, vesper);
-      void vesper.preload();
-      const knight = stageSource(loadKNIGHT, KNIGHT_STAGES, knightMotion, KNIGHT.figure);
-      this.boss.register(KNIGHT.id, knight);
-      void knight.preload();
-    }
+    // Who can be drawn, and how: 绯樱 is drawn with Canvas 2D the moment she is wanted; the
+    // photographed casts are cut from their cleaned pictures, which are fetched now so that they
+    // are in hand long before their sectors. The platform package carries them too — the copy
+    // review settled in 2026-11-30's rounds 20–26, and the fights stand behind the same
+    // compliant wording everywhere (AGENTS.md §2.9).
+    this.boss.register(HIYOU.id, () => ({ sheet: HIYOU_SHEET, scale: HIYOU_SCALE }));
+    const fox = stageSource(loadFOX, FOX_STAGES, foxMotion, FOX.figure);
+    this.boss.register(FOX.id, fox);
+    void fox.preload();
+    const vesper = stageSource(loadVESPER, VESPER_STAGES, vesperMotion, VESPER.figure);
+    this.boss.register(VESPER.id, vesper);
+    void vesper.preload();
+    const knight = stageSource(loadKNIGHT, KNIGHT_STAGES, knightMotion, KNIGHT.figure);
+    this.boss.register(KNIGHT.id, knight);
+    void knight.preload();
+    const flore = stageSource(loadFLORE, FLORE_STAGES, floreMotion, FLORE.figure);
+    this.boss.register(FLORE.id, flore);
+    void flore.preload();
     this.fx = new Fx(particleCapacity(this.governor.current.quality), this.fxSettings());
     this.theme = new ThemeLayer(this.governor.current.quality);
     this.audio.setVolumes(this.save.settings.music, this.save.settings.sfx);

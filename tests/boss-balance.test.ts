@@ -248,6 +248,47 @@ const floorOf = (fight: Fight): number => (fight.homing > 0 ? 45 : 60);
  */
 const KNIGHT_FLOOR = 43;
 
+/**
+ * 苏棠, one wall deeper still: the loop's new end, on the thirtieth level. Her gate runs the
+ * seeds 13..48 large sample — the first twelve reach her too rarely for their dice to mean
+ * anything (two of twelve there; sixteen of thirty-six in the sample). The sample stands behind
+ * these numbers: sixteen of thirty-six drafts live to see her and ten beat her, each win a
+ * minute and a half or more (median 149), none quick. What must hold: most builds do not reach
+ * her, the sturdiest of those that do beat her, no win is a walk-over, and everything of hers
+ * drifts as petals.
+ */
+const FLORE_FLOOR = 60;
+const FLORE_SEEDS = Array.from({ length: 36 }, (_, at) => at + 13);
+
+describe("the thirtieth level's boss, through campaigns", () => {
+  let fought: Fight[] | null = null;
+  /** The thirty-six fights, played once however many times they are asked for. */
+  const fights = (): Fight[] => (fought ??= FLORE_SEEDS.map((seed) => fightAt(seed, 30)));
+  const hers = (): [number, Fight][] => FLORE_SEEDS.map((seed, at) => [seed, fights()[at]!]);
+
+  it('is reached by the hardiest of the drafts, and beaten by some of those', () => {
+    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+    const won = reached.filter(([, fight]) => fight.cleared);
+    expect(reached.length, 'fights that reached her').toBeGreaterThanOrEqual(12);
+    expect(won.length, 'fights that beat her').toBeGreaterThanOrEqual(7);
+    for (const [, fight] of won) {
+      expect(fight.time, 'seconds').toBeGreaterThan(FLORE_FLOOR);
+    }
+  }, 420_000);
+
+  it('throws nothing but petals: her buds scatter into petals, and nothing is plain', () => {
+    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+    for (const [seed, fight] of reached) {
+      expect(fight.visuals.has('petal'), `seed ${seed}: her petals`).toBe(true);
+      expect(fight.visuals.size, `seed ${seed}: her looks`).toBeLessThanOrEqual(2);
+    }
+    for (const [, fight] of hers()) expect(fight.plainRush, `nothing plain`).toBe(0);
+    // Her last stand lights the whole garden once: fights that live in her final phase see it.
+    const deep = hers().filter(([, fight]) => fight.phases[2]! >= 6);
+    expect(deep.length, 'fights that reached her third phase').toBeGreaterThanOrEqual(12);
+  }, 420_000);
+});
+
 describe("the twenty-fifth level's boss, through campaigns", () => {
   let fought: Fight[] | null = null;
   /** The twelve fights, played once however many times they are asked for. */

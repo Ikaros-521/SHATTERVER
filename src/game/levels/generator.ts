@@ -78,6 +78,10 @@ const CAMPAIGN: Record<number, Recipe> = {
   22: () => [...P.sprite('bot'), ...P.offsetCells(P.wave(5), 0, 9)],
   23: () => [...P.funnel(8), ...P.offsetCells(P.frame(4), 0, 8)],
   24: () => [...P.sprite('ship'), ...P.offsetCells(P.stripes(4), 0, 9)],
+  26: () => [...P.sprite('bot'), ...P.offsetCells(P.diagonals(6), 0, 8)],
+  27: () => [...P.funnel(8), ...P.offsetCells(P.checker(3), 0, 9)],
+  28: () => [...P.wave(6), ...P.offsetCells(P.frame(4), 0, 9)],
+  29: () => [...P.sprite('skull'), ...P.offsetCells(P.stripes(4), 0, 10)],
 };
 
 /** Building blocks for the endless mode, where layouts are stacked at random. */

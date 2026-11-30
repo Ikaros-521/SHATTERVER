@@ -1461,6 +1461,10 @@ export class World {
         vy: Math.sin(angle) * speed,
         r: 7,
         dead: false,
+        // The burst wears its parent's look: a bud scatters into petals, a steel orb into
+        // steel — the field reads the school from the fragments, not a plain diamond.
+        visual: bullet.visual,
+        tint: bullet.tint,
       });
     }
     this.events.emit('shoot', { x: bullet.x, y: bullet.y });

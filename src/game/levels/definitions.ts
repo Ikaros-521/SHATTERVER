@@ -54,6 +54,14 @@ export const CHAPTERS: ChapterDef[] = [
     accent: 0x9fc0ff,
     places: ['石阶长道', '白垩塔楼', '风蚀高台', '石桥古道', '静默回廊', '石城深处', '观景平台'],
   },
+  {
+    name: '花影庭园',
+    en: 'BLOOM GARDEN',
+    bg: [0x1e4d3a, 0x6e1450, 0x07120a],
+    bricks: [0xff9ec7, 0xffc8dc, 0x9fe88a, 0xffe08a],
+    accent: 0xff9ec7,
+    places: ['繁花小径', '藤蔓回廊', '蜜露泉台', '风铃花架', '落瓣长阶', '温室花房', '花芯深处'],
+  },
 ];
 
 export type ModifierId = 'gravity' | 'rush' | 'regen' | 'stealth' | 'flak' | 'gold';

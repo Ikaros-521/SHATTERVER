@@ -87,6 +87,21 @@ const characterBossCopy: CharacterBossCopy = {
       defeated: 'This reading… is yours. The night is long; we shall meet again.',
     },
   },
+  flore: {
+    name: 'Blossom Keeper · Su Tang',
+    title: 'The gardenkeeper of the bloom court',
+    code: 'FLORA',
+    armor: 'Bloom-gear integrity',
+    shieldUp: 'Still in bloom',
+    lines: {
+      intro: 'The garden is open. A guest from afar — would you care for a flower?',
+      phase2: 'Interesting. Then let the garden bloom brighter still.',
+      phase3: 'The heart of the garden is lit — from here, every flower turns toward you.',
+      phase4: 'The whole garden has come into bloom.',
+      partDown: 'A few petals have come away… no matter. The garden stands.',
+      defeated: 'The petals fall. The garden goes with you now.',
+    },
+  },
 };
 
 export const en: UiDict & { content: ContentOverrides } = {
@@ -155,7 +170,7 @@ export const en: UiDict & { content: ContentOverrides } = {
   starter: {
     title: 'Pick a starting protocol',
     sub: 'The protocol is where your build begins. Every three-way draft after that is yours to call.',
-    campaignEyebrow: 'CAMPAIGN · 25 SECTORS · 5 BOSSES',
+    campaignEyebrow: 'CAMPAIGN · 30 SECTORS · 6 BOSSES',
     endlessEyebrow: 'ENDLESS · NO FINAL SECTOR',
     crystals: '+{n} crystals',
     diffRowLabel: 'Difficulty',
@@ -339,7 +354,10 @@ export const en: UiDict & { content: ContentOverrides } = {
         'The Silver Knight behind her lowered visor: nine pictures worn through in order — the weaker she stands, the deeper the tone. Her signature is the light stream, a chain that re-aims with every wave: standing still is how you catch it. The weight hangs, then drops; a cross of beams curls back in; her last stand is nine aimed beams, one chasing chain. Her skirt takes the most blows and her visor the fewest — aiming pays.',
       bastion:
         'The watcher of the grey ridge: curtains drop a column at a time with gaps to stand in, the turrets keep up their plinking, and deeper in a stream that re-aims with every shot. Follow the landing marks and stand under a gap; the walls are layered — grind it down.',
-      },    ruleCrystals: 'Crystals',
+      flore:
+        'One whole drawing that steps through five expressions — awake, serene, crying out, wincing, dizzy. Her signature is the bloom: marks of light low over the field, each bursting into a small shower of petals — step off a mark and it cannot touch you. The hung bud bursts into its scatter mid-air, and her petal fans sway home as they close; from her third phase a three-armed spiral and the foretold lanes of light, and her last stand re-aims a chain of nine. Her skirt takes the most blows and her head the fewest — aiming pays.',
+    },
+    ruleCrystals: 'Crystals',
     ruleCrystalsBody:
       'Shattered bricks drop crystals ◆ — spend them to <b>reroll</b> a draft, or <b>skip</b> the draft to bank more.',
   },
@@ -424,7 +442,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         title: 'Welcome to the rift',
         html: `
       <p>SHATTERVERSE is a <b>roguelite brick-breaker that gets more absurd the longer you play</b>: shatter every level's bricks and grow the paddle and the balls into your own ridiculous school of thought.</p>
-      <p>The campaign runs 25 sectors and 5 bosses; Endless has no final sector — the deeper you go, the harder it gets.</p>
+      <p>The campaign runs 30 sectors and 6 bosses; Endless has no final sector — the deeper you go, the harder it gets.</p>
       <p>The next few pages take a minute. In a hurry? <b>Skip</b> at any time — you can always come back via "How to play" in the main menu.</p>`,
     },
       {
@@ -490,6 +508,18 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuLabel: 'Release notes',
     menuAria: 'Release notes',
     versions: [
+      {
+        version: '0.8.0',
+        date: '2026-11-30',
+        title: 'Chapter Six, the Bloom Garden, and a new boss',
+        notes: [
+          '<b>New chapter</b>: the campaign grows to 30 sectors, with Chapter Six, the Bloom Garden.',
+          '<b>New boss</b>: the thirtieth brings a new boss, whose whole picture changes as the fight goes.',
+          '<b>New look</b>: a petal style joins the shots — her whole barrage drifts as petals.',
+          '<b>Endless</b>: the endless boss rotation gains the new boss, one of hers every five levels.',
+          '<b>Codex</b>: her barrage page joins the codex.',
+        ],
+      },
       {
         version: '0.7.0',
         date: '2026-11-29',
@@ -587,7 +617,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         date: '2026-11-25',
         title: 'Launch',
         notes: [
-          'The roguelite breakout that gets more absurd the longer you play: a 20-sector campaign and an endless mode, 39 upgrades, elemental reactions, 4 multi-part bosses and a local leaderboard.',
+          'The roguelite breakout that gets more absurd the longer you play: a 30-sector campaign and an endless mode, 62 upgrades, elemental reactions, 6 multi-part bosses and a local leaderboard.',
         ],
       },
     ],
@@ -1258,6 +1288,17 @@ export const en: UiDict & { content: ContentOverrides } = {
           'The Quiet Gallery',
           'Deep in the Stone City',
           'Overlook Platform',
+        ],
+      },
+      {
+        places: [
+          'Blossom Path',
+          'Vine Gallery',
+          'Honeydew Terrace',
+          'Windchime Trellis',
+          'Petal Stair',
+          'The Glasshouse',
+          'Heart of the Bloom',
         ],
       },
     ],

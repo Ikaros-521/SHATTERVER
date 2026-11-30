@@ -2,7 +2,7 @@ import { dict } from '../core/i18n';
 import { bossName, bossTitle } from '../i18n/content';
 import { BOSS_LOOP } from './characterBoss';
 import { BOSSES } from './levels/definitions';
-import { BOSS_EVERY } from './levels/generator';
+import { BOSS_EVERY, CAMPAIGN_LENGTH } from './levels/generator';
 
 /**
  * The Boss 图鉴's roster, in the order a run meets them.
@@ -40,15 +40,17 @@ export function bossCodexEntries(): BossCodexEntry[] {
   const entries: BossCodexEntry[] = [];
   const hidden = new Map<string, number>(); // lattice id → its place in BOSSES
 
-  for (let slot = 1; slot <= BOSSES.length; slot++) {
+  // Every campaign sector, whether or not the lattice has a boss of its own for it: a sector
+  // past the lattice's own cycle is a character's home, and still belongs in the roster.
+  const slots = Math.max(BOSSES.length, Math.round(CAMPAIGN_LENGTH / BOSS_EVERY));
+  for (let slot = 1; slot <= slots; slot++) {
     const level = BOSS_EVERY * slot;
     const def = BOSSES[slot - 1];
-    if (!def) continue;
     const character = CHARACTER_SLOTS.find((who) => who.level === level);
     if (character) {
       entries.push({ id: character.id, kind: 'character', level, endlessFrom: null, color: character.color });
-      hidden.set(def.id, slot - 1);
-    } else {
+      if (def) hidden.set(def.id, slot - 1);
+    } else if (def) {
       entries.push({ id: def.id, kind: 'lattice', level, endlessFrom: null, color: def.color });
     }
   }

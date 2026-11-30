@@ -663,6 +663,18 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
     pen.light(bullet.x, bullet.y, 13, 1, 0xf4f9ff, 0.85, 0.9, angle, 0.5);
     pen.light(bullet.x - bullet.vx * 0.04, bullet.y - bullet.vy * 0.04, 14, 3, color, 0.35, 0.35, angle);
   },
+  // A petal: the garden's own shot. A soft rose leaf that flutters as it goes — the wobble is
+  // the tell that it drifts rather than darts — with a pale vein down its middle. Rounder and
+  // gentler than the aimed diamond, so the eye sorts her drift from anyone's aim at a glance.
+  petal(pen, bullet, time) {
+    const color = bullet.tint ?? 0xffb7d5;
+    const angle = Math.atan2(bullet.vy, bullet.vx);
+    const flutter = 0.18 * Math.sin(time * 6 + bullet.id * 1.3);
+    pen.light(bullet.x, bullet.y, 16, 10, color, 0.35, 0.5, angle);
+    rimmed(pen, bullet.x, bullet.y, 8.5, 5, angle + flutter, 5);
+    pen.surface(bullet.x, bullet.y, 8.5, 5, color, { rot: angle + flutter, radius: 5, halo: 0.35 });
+    pen.surface(bullet.x, bullet.y, 4, 2, 0xfff0f6, { rot: angle + flutter, radius: 2 });
+  },
 };
 
 /** The Aegis: a live wire under the paddle that bullets die on, for as long as the buff stands. */

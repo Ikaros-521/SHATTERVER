@@ -102,6 +102,21 @@ const characterBossCopy: CharacterBossCopy = {
       defeated: 'The petals fall. The garden goes with you now.',
     },
   },
+  ikaros: {
+    name: 'Ikaros, Queen of the Sky',
+    title: 'The one who fell into the Starfall Field',
+    code: 'ALPHA',
+    armor: 'Wing integrity',
+    shieldUp: 'Wings holding',
+    lines: {
+      intro: 'Descent complete. Type Alpha, Ikaros, landing here. …You, then — are you my opponent?',
+      phase2: 'Analysis complete. Raising output.',
+      phase3: 'Wings deployed. Here, this is the sky.',
+      phase4: 'Sky Queen System, online.',
+      partDown: 'Wing gear scuffed… logged. Flight is unaffected.',
+      defeated: 'Battle over… my watermelon dropped. Next time — we share it.',
+    },
+  },
 };
 
 export const en: UiDict & { content: ContentOverrides } = {
@@ -199,7 +214,7 @@ export const en: UiDict & { content: ContentOverrides } = {
 
     partyTitle: 'Companions',
     sub: 'The protocol is where your build begins. Every three-way draft after that is yours to call.',
-    campaignEyebrow: 'CAMPAIGN · 30 SECTORS · 6 BOSSES',
+    campaignEyebrow: 'CAMPAIGN · 35 SECTORS · 7 BOSSES',
     endlessEyebrow: 'ENDLESS · NO FINAL SECTOR',
     crystals: '+{n} crystals',
     diffRowLabel: 'Difficulty',
@@ -249,7 +264,7 @@ export const en: UiDict & { content: ContentOverrides } = {
   over: {
     titleWon: 'The rift has been shattered',
     titleLost: 'Shield breached',
-    subWon: 'Five bosses, twenty-five sectors, one completely absurd build.',
+    subWon: 'Seven bosses, thirty-five sectors, one completely absurd build.',
     diffSuffix: '{name} · ',
     campaignMode: 'Campaign',
     endlessMode: 'Endless',
@@ -385,6 +400,8 @@ export const en: UiDict & { content: ContentOverrides } = {
         'The watcher of the grey ridge: curtains drop a column at a time with gaps to stand in, the turrets keep up their plinking, and deeper in a stream that re-aims with every shot. Follow the landing marks and stand under a gap; the walls are layered — grind it down.',
       flore:
         'One whole drawing that steps through five expressions — awake, serene, crying out, wincing, dizzy. Her signature is the bloom: marks of light low over the field, each bursting into a small shower of petals — step off a mark and it cannot touch you. The hung bud bursts into its scatter mid-air, and her petal fans sway home as they close; from her third phase a three-armed spiral and the foretold lanes of light, and her last stand re-aims a chain of nine. Her skirt takes the most blows and her head the fewest — aiming pays.',
+      ikaros:
+        'One whole drawing that steps through five states — still, braced, at full span, one wing broken, wings furled. Her signature is Artemis, the pursuit volley: light-feathers that turn after the paddle for a breath, so standing still catches every one. Apollon is the foretold lanes of light — step out of a lane and it cannot touch you. From her third phase a ring and a three-armed spiral join in; her last stand looses three rings at once, then a chain that re-aims with every feather. Her skirt takes the most blows and her head the fewest — aiming pays.',
     },
     ruleCrystals: 'Crystals',
     ruleCrystalsBody:
@@ -471,7 +488,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         title: 'Welcome to the rift',
         html: `
       <p>SHATTERVERSE is a <b>roguelite brick-breaker that gets more absurd the longer you play</b>: shatter every level's bricks and grow the paddle and the balls into your own ridiculous school of thought.</p>
-      <p>The campaign runs 30 sectors and 6 bosses; Endless has no final sector — the deeper you go, the harder it gets.</p>
+      <p>The campaign runs 35 sectors and 7 bosses; Endless has no final sector — the deeper you go, the harder it gets.</p>
       <p>The next few pages take a minute. In a hurry? <b>Skip</b> at any time — you can always come back via "How to play" in the main menu.</p>`,
     },
       {
@@ -546,6 +563,14 @@ export const en: UiDict & { content: ContentOverrides } = {
           '<b>Carrying</b>: up to three before a run; seats open with the companions met and with a campaign clear.',
           '<b>Casting</b>: the party shares one cooldown of about 30 seconds. Set a companion to throw on her own, or press the key or tap her badge to cast by hand.',
           '<b>Momentum</b>: cast within 2 seconds of a perfect catch or a parry for +25% effect.',
+        date: '2026-11-30',
+        title: 'Chapter Seven, the Starfall Field, and a new boss',
+        notes: [
+          '<b>New chapter</b>: the campaign grows to 35 sectors, with Chapter Seven, the Starfall Field.',
+          '<b>New boss</b>: the thirty-fifth brings a new boss, whose whole picture changes as the fight goes.',
+          '<b>New look</b>: a feather style joins the shots — her whole barrage flies as feathers.',
+          '<b>Endless</b>: the endless boss rotation gains the new boss, one of hers every five levels.',
+          '<b>Codex</b>: her barrage page joins the codex.',
         ],
       },
       {
@@ -659,7 +684,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         date: '2026-11-25',
         title: 'Launch',
         notes: [
-          'The roguelite breakout that gets more absurd the longer you play: a 30-sector campaign and an endless mode, 62 upgrades, elemental reactions, 6 multi-part bosses and a local leaderboard.',
+          'The roguelite breakout that gets more absurd the longer you play: a 35-sector campaign and an endless mode, 62 upgrades, elemental reactions, 7 multi-part bosses and a local leaderboard.',
         ],
       },
     ],
@@ -1341,6 +1366,17 @@ export const en: UiDict & { content: ContentOverrides } = {
           'Petal Stair',
           'The Glasshouse',
           'Heart of the Bloom',
+        ],
+      },
+      {
+        places: [
+          'Star-scar Hollow',
+          'Wheat Margin',
+          'Windmill Slope',
+          'Fallen-star Path',
+          'Nightfield Waystation',
+          'Firefall Ramp',
+          'Where She Fell',
         ],
       },
     ],

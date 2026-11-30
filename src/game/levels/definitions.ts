@@ -62,6 +62,14 @@ export const CHAPTERS: ChapterDef[] = [
     accent: 0xff9ec7,
     places: ['繁花小径', '藤蔓回廊', '蜜露泉台', '风铃花架', '落瓣长阶', '温室花房', '花芯深处'],
   },
+  {
+    name: '落星之野',
+    en: 'STARFALL FIELD',
+    bg: [0x0d2140, 0x4a1a4e, 0x060910],
+    bricks: [0x9adfff, 0xff9ad5, 0xfff0a8, 0x7dffe0],
+    accent: 0xff9ad5,
+    places: ['星痕洼地', '麦浪边缘', '风车草坡', '陨星小径', '夜原驿站', '流火坡道', '坠星之地'],
+  },
 ];
 
 export type ModifierId = 'gravity' | 'rush' | 'regen' | 'stealth' | 'flak' | 'gold';

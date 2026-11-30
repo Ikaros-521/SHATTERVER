@@ -1,6 +1,6 @@
 import { dict } from '../core/i18n';
 import { bossName, bossTitle } from '../i18n/content';
-import { BOSS_LOOP } from './characterBoss';
+import { BOSS_LOOP, characterFor } from './characterBoss';
 import { BOSSES } from './levels/definitions';
 import { BOSS_EVERY, CAMPAIGN_LENGTH } from './levels/generator';
 
@@ -56,12 +56,14 @@ export function bossCodexEntries(): BossCodexEntry[] {
   }
 
   // What the campaign hid behind a character still stands in the endless mode: the first boss
-  // level past the campaign whose slot cycles round to it.
+  // level past the campaign that is the lattice's own — the endless boss levels alternate, hers
+  // and the lattice's (`characterFor`) — and whose plan names it.
   for (const [id, index] of hidden) {
     const def = BOSSES[index];
     if (!def) continue;
-    let level = BOSS_EVERY * (BOSSES.length + 1);
-    while (mod(level / BOSS_EVERY - 1, BOSSES.length) !== index) level += BOSS_EVERY;
+    let level = BOSS_EVERY * (Math.floor(CAMPAIGN_LENGTH / BOSS_EVERY) + 1);
+    while (characterFor(level) !== null || mod(level / BOSS_EVERY - 1, BOSSES.length) !== index)
+      level += BOSS_EVERY;
     entries.push({ id, kind: 'lattice', level: null, endlessFrom: level, color: def.color });
   }
   return entries;

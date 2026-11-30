@@ -58,12 +58,16 @@ import { knightMotion } from './render/boss/knight/motion';
 import { loadFLORE } from './render/boss/flore/art';
 import { FLORE_STAGES } from './render/boss/flore/layout';
 import { floreMotion } from './render/boss/flore/motion';
+import { loadIKAROS } from './render/boss/ikaros/art';
+import { IKAROS_STAGES } from './render/boss/ikaros/layout';
+import { ikarosMotion } from './render/boss/ikaros/motion';
 import { stageSource } from './render/boss/stage/source';
 import { HIYOU } from './game/hiyou';
 import { VESPER } from './game/vesper';
 import { FOX } from './game/fox';
 import { KNIGHT } from './game/knight';
 import { FLORE } from './game/flore';
+import { IKAROS } from './game/ikaros';
 import { THEMES } from './render/themes';
 import {
   canBuyTheme,
@@ -496,6 +500,9 @@ export class App implements UiActions {
     const flore = stageSource(loadFLORE, FLORE_STAGES, floreMotion, FLORE.figure);
     this.boss.register(FLORE.id, flore);
     void flore.preload();
+    const ikaros = stageSource(loadIKAROS, IKAROS_STAGES, ikarosMotion, IKAROS.figure);
+    this.boss.register(IKAROS.id, ikaros);
+    void ikaros.preload();
     this.fx = new Fx(particleCapacity(this.governor.current.quality), this.fxSettings());
     this.theme = new ThemeLayer(this.governor.current.quality);
     this.audio.setVolumes(this.save.settings.music, this.save.settings.sfx);

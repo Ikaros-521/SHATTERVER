@@ -702,6 +702,26 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
     pen.surface(bullet.x, bullet.y, 8.5, 5, color, { rot: angle + flutter, radius: 5, halo: 0.35 });
     pen.surface(bullet.x, bullet.y, 4, 2, 0xfff0f6, { rot: angle + flutter, radius: 2 });
   },
+  // A feather: wing-light, the cast that fell from the sky. A slim pink plume laid along its
+  // course with a pale quill down its middle, rocking a little as it goes — longer and sharper
+  // than the garden's petal, so the eye sorts her storm from anyone's drift at a glance. While
+  // it still turns after the paddle it wears the seeker's spinning ring, and a core that hangs
+  // and dashes stretches with its speed as a dart does.
+  feather(pen, bullet, time) {
+    const color = bullet.tint ?? 0xff9ad5;
+    const angle = Math.atan2(bullet.vy, bullet.vx);
+    const dash =
+      bullet.top === undefined ? 0 : clamp((Math.hypot(bullet.vx, bullet.vy) / bullet.top - 0.2) / 0.8, 0, 1);
+    const rock = 0.12 * Math.sin(time * 7 + bullet.id * 1.1);
+    const hw = 9 + 6 * dash;
+    const hh = 3.4 - 0.8 * dash;
+    pen.light(bullet.x, bullet.y, 18 + 14 * dash, 8, color, 0.35 + 0.3 * dash, 0.5, angle);
+    rimmed(pen, bullet.x, bullet.y, hw, hh, angle + rock, hh);
+    pen.surface(bullet.x, bullet.y, hw, hh, color, { rot: angle + rock, radius: hh, halo: 0.35 });
+    pen.surface(bullet.x, bullet.y, hw * 0.7, 0.9, 0xfff0f8, { rot: angle, radius: 0.9 });
+    const chasing = bullet.seek !== undefined && (bullet.age ?? 0) < bullet.seek;
+    if (chasing) pen.ring(bullet.x, bullet.y, bullet.r + 6, 1.4, 0xffffff, 0.5 + 0.4 * Math.sin(time * 18));
+  },
 };
 
 /** The Aegis: a live wire under the paddle that bullets die on, for as long as the buff stands. */

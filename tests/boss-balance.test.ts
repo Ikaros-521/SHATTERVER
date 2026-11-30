@@ -21,7 +21,7 @@ const FOX_LEVEL = 10;
 const VESPER_LEVEL = 15;
 /** The campaign's last boss: guarded more loosely below, since the bot cannot aim at her. */
 const LAST = 20;
-/** 诺瓦, one sector deeper still — the loop's present end. */
+/** 诺瓦, one sector deeper still — the end the loop had before the garden. */
 const KNIGHT_LEVEL = 25;
 
 interface Fight {
@@ -259,13 +259,13 @@ const floorOf = (fight: Fight): number => (fight.homing > 0 ? 45 : 60);
 const KNIGHT_FLOOR = 44;
 
 /**
- * 苏棠, one wall deeper still: the loop's new end, on the thirtieth level. Her gate runs the
- * seeds 13..48 large sample — the first twelve reach her too rarely for their dice to mean
- * anything (two of twelve there; sixteen of thirty-six in the sample). The sample stands behind
- * these numbers: sixteen of thirty-six drafts live to see her and ten beat her, each win a
- * minute and a half or more (median 149), none quick. What must hold: most builds do not reach
- * her, the sturdiest of those that do beat her, no win is a walk-over, and everything of hers
- * drifts as petals.
+ * 苏棠, one wall deeper still, on the thirtieth level — the end the loop had before the sky
+ * cracked. Her gate runs the seeds 13..48 large sample — the first twelve reach her too rarely
+ * for their dice to mean anything (two of twelve there; sixteen of thirty-six in the sample). The
+ * sample stands behind these numbers: sixteen of thirty-six drafts live to see her and ten beat
+ * her, each win a minute and a half or more (median 149), none quick. What must hold: most builds
+ * do not reach her, the sturdiest of those that do beat her, no win is a walk-over, and
+ * everything of hers drifts as petals.
  *
  * 2026-11-30, the knockback cap (`characterBoss.ts`): her parts no longer walk off the field
  * under fire, so the whole fight lands where it is aimed — the sensible drafter beat her fifteen
@@ -304,6 +304,58 @@ describe("the thirtieth level's boss, through campaigns", () => {
     // Her last stand lights the whole garden once: fights that live in her final phase see it.
     const deep = hers().filter(([, fight]) => fight.phases[2]! >= 6);
     expect(deep.length, 'fights that reached her third phase').toBeGreaterThanOrEqual(12);
+  }, 420_000);
+});
+
+/**
+ * 伊卡洛斯, the one who fell out of the sky onto the loop's end, on the thirty-fifth level.
+ * Same sample, for the same reason — and a thinner one: every draft that falls to the garden
+ * never sees her, so ten of the thirty-six live to reach her sector. The sample stands behind
+ * these numbers: seven of those ten beat her, in about two minutes and a half (median 162),
+ * none quick, the slowest of them four and a half. What must hold: the hardiest reach her, most
+ * of those beat her, no win is a walk-over, and everything of hers flies as feathers.
+ */
+const IKAROS_FLOOR = 50;
+const IKAROS_SEEDS = FLORE_SEEDS;
+
+describe("the thirty-fifth level's boss, through campaigns", () => {
+  let fought: Fight[] | null = null;
+  /** The thirty-six fights, played once however many times they are asked for. */
+  const fights = (): Fight[] => (fought ??= IKAROS_SEEDS.map((seed) => fightAt(seed, 35)));
+  const hers = (): [number, Fight][] => IKAROS_SEEDS.map((seed, at) => [seed, fights()[at]!]);
+
+  it('is reached by the hardiest of the drafts, and beaten by most of those', () => {
+    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+    const won = reached.filter(([, fight]) => fight.cleared);
+    expect(reached.length, 'fights that reached her').toBeGreaterThanOrEqual(8);
+    expect(won.length, 'fights that beat her').toBeGreaterThanOrEqual(5);
+    for (const [, fight] of won) {
+      expect(fight.time, 'seconds').toBeGreaterThan(IKAROS_FLOOR);
+    }
+  }, 420_000);
+
+  it('is nobody\u2019s four-minute slog: the median win sits under three minutes', () => {
+    // Her first cut carried the garden\u2019s mark-up and a ring in every round of her third, and
+    // the bots\u2019 median win ran four (249 seconds, the slowest near six). What must hold is
+    // that she is a long fight and not a war of attrition.
+    const won = hers()
+      .filter(([, fight]) => fight.cleared)
+      .map(([, fight]) => fight.time)
+      .sort((a, b) => a - b);
+    expect(won.length).toBeGreaterThan(0);
+    expect(won[Math.floor(won.length / 2)], 'median seconds').toBeLessThan(180);
+  }, 420_000);
+
+  it('throws nothing but feathers: her cores burst into feathers, and nothing is plain', () => {
+    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+    for (const [seed, fight] of reached) {
+      expect(fight.visuals.has('feather'), `seed ${seed}: her feathers`).toBe(true);
+      expect(fight.visuals.size, `seed ${seed}: her looks`).toBeLessThanOrEqual(2);
+    }
+    for (const [, fight] of hers()) expect(fight.plainRush, `nothing plain`).toBe(0);
+    // Her last stand rings three times over: fights that live in her final phase see it.
+    const deep = hers().filter(([, fight]) => fight.phases[3]! >= 6);
+    expect(deep.length, 'fights that reached her last phase').toBeGreaterThanOrEqual(8);
   }, 420_000);
 });
 

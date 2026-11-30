@@ -59,7 +59,7 @@ type CharacterBossPlate = {
 
 /** The plates, by boss id — the shape of `characterBoss` in every locale, platform or web. */
 export type CharacterBossCopy = Record<
-  'fox' | 'hiyou' | 'vesper' | 'knight' | 'flore',
+  'fox' | 'hiyou' | 'vesper' | 'knight' | 'flore' | 'ikaros',
   CharacterBossPlate
 >;
 
@@ -137,6 +137,21 @@ const characterBossCopy: CharacterBossCopy = {
       phase4: '满园的花，都到花期了。',
       partDown: '落了几片花瓣……不碍事，园子还在。',
       defeated: '花谢了。这一园春色，就托付给你了。',
+    },
+  },
+  ikaros: {
+    name: '空之女王·伊卡洛斯',
+    title: '落星之野的天降来客',
+    code: 'ALPHA',
+    armor: '翼装完整度',
+    shieldUp: '羽翼未折',
+    lines: {
+      intro: '坠落完成。α型号·伊卡洛斯，在此降落。……你，就是对手吗。',
+      phase2: '解析完毕。输出，提升。',
+      phase3: '双翼已展开。这里，就是天空。',
+      phase4: '乌拉诺斯系统，启动。',
+      partDown: '翼装受损……已记录。不影响飞行。',
+      defeated: '战斗结束……西瓜，掉在地上了。下次——一起吃。',
     },
   },
 };
@@ -229,7 +244,7 @@ export const zh = {
 
     partyTitle: '伙伴',
     sub: '协议决定这局构筑的起点。之后的每一次三选一，都由你决定。',
-    campaignEyebrow: 'CAMPAIGN · 30 SECTORS · 6 BOSSES',
+    campaignEyebrow: 'CAMPAIGN · 35 SECTORS · 7 BOSSES',
     endlessEyebrow: 'ENDLESS · 没有终点',
     crystals: '+{n} 碎晶',
     diffRowLabel: '难度',
@@ -279,7 +294,7 @@ export const zh = {
   over: {
     titleWon: '深渊已被碾碎',
     titleLost: '护盾击穿',
-    subWon: '五个 BOSS，二十五个扇区，一套离谱到没边的构筑。',
+    subWon: '七个 BOSS，三十五个扇区，一套离谱到没边的构筑。',
     diffSuffix: '{name}难度 · ',
     campaignMode: '闯关模式',
     endlessMode: '无尽模式',
@@ -409,6 +424,8 @@ export const zh = {
         '灰岭石城的守望者：横幕一列列压下留出空档，炮台持续施压，深处还有连发——每一发都重新瞄准。跟着落点提示走，站在空档下就能全接；石墙层层叠甲，靠持续输出慢慢拆。',
       flore:
         '整幅立绘随战局五段换图：睁眼、闭目、惊呼、蜷身、眩晕。招牌是定点绽放——低处亮起光标，随后绽成五瓣小淋浴，离开光标就接不到；花苞悬停后炸开成扇，花瓣扇会摆着弧线收拢。第三阶段起三臂螺旋与预告光柱同上，最后一程一连发逐波重新瞄准。裙摆最耐打、头最脆——瞄准有回报。',
+      ikaros:
+        '整幅立绘随战局五段换图：静立、备战、全展、翼损、收翼。招牌是追踪连发「阿尔忒弥斯」——光羽发出后会拐弯追向挡板，站定等它来反而接得住；「阿波罗」是预告光柱，亮起后击发，站在道内会受损，离开就好。第三阶段起环射与三臂螺旋同上，最后一程「乌拉诺斯系统」三重环射一次倾泻，随后是逐发重新瞄准的追踪连射。裙摆最耐打、头最脆——瞄准有回报。',
     },
     ruleCrystals: '碎晶',
     ruleCrystalsBody: '击碎砖块掉落碎晶，可用于<b>刷新</b>三选一，或<b>跳过</b>换取更多碎晶。',
@@ -492,7 +509,7 @@ export const zh = {
           title: '欢迎来到碎界',
           html: `
       <p>《碎界》是一款<b>越打越离谱的肉鸽打砖块</b>：击碎每一关的砖块，一路把挡板和球养成你的离谱流派。</p>
-      <p>闯关模式共 30 个扇区、6 个 BOSS；无尽模式没有终点，越往深走越难。</p>
+      <p>闯关模式共 35 个扇区、7 个 BOSS；无尽模式没有终点，越往深走越难。</p>
       <p>下面几页一分钟就能翻完。赶时间也可以随时点<b>跳过</b>——之后随时能在主菜单的「新手说明」里回来看。</p>`,
         },
         {
@@ -571,6 +588,14 @@ export const zh = {
           '<b>携带</b>：战前最多携带 3 位，席位随结识数量与通关进度开启。',
           '<b>出手</b>：全队共用一条冷却，约 30 秒一次；可设为自动出手，或按键、点击徽记手动出手。',
           '<b>趁势</b>：完美接球或弹反后 2 秒内出手，效果 +25%。',
+        date: '2026-11-30',
+        title: '第七章「落星之野」与新的关卡对手',
+        notes: [
+          '<b>新章节</b>：战役扩充到 35 个扇区，新增第七章「落星之野」。',
+          '<b>新对手</b>：第 35 关迎来新的关卡对手，整幅立绘随战局换图。',
+          '<b>新外观</b>：新增羽毛样式的光点，她的弹幕都以羽毛外观呈现。',
+          '<b>无尽</b>：无尽关卡对手的轮换加入新成员，每五关一位。',
+          '<b>图鉴</b>：图鉴新增她的弹幕应对。',
         ],
       },
       {
@@ -684,7 +709,7 @@ export const zh = {
         date: '2026-11-25',
         title: '初版上线',
         notes: [
-          '越打越离谱的肉鸽打砖块：30 个扇区的闯关模式与无尽模式，62 种强化、元素反应、6 个多部件 BOSS，以及本地战绩排行。',
+          '越打越离谱的肉鸽打砖块：35 个扇区的闯关模式与无尽模式，62 种强化、元素反应、7 个多部件 BOSS，以及本地战绩排行。',
         ],
       },
     ] as ChangelogEntry[],

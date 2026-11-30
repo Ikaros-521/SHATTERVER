@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import indexHtml from '../index.html?raw';
 import { dict } from '../src/core/i18n';
+import { RNG } from '../src/core/rng';
 import { bossCodexCode, bossCodexDesc, bossCodexEntries, bossCodexName } from '../src/game/bossCodex';
 import { characterFor } from '../src/game/characterBoss';
 import { FLORE } from '../src/game/flore';
 import { FOX } from '../src/game/fox';
 import { HIYOU } from '../src/game/hiyou';
+import { IKAROS } from '../src/game/ikaros';
 import { KNIGHT } from '../src/game/knight';
 import { BOSSES } from '../src/game/levels/definitions';
-import { BOSS_EVERY, CAMPAIGN_LENGTH } from '../src/game/levels/generator';
+import { BOSS_EVERY, CAMPAIGN_LENGTH, buildLevel } from '../src/game/levels/generator';
 import { en } from '../src/i18n/en';
 import { ja } from '../src/i18n/ja';
 import { ko } from '../src/i18n/ko';
@@ -26,7 +28,7 @@ import { VESPER } from '../src/game/vesper';
 describe('the boss codex walks with the bosses', () => {
   it('names everyone the registries know, once each', () => {
     const entries = bossCodexEntries();
-    const cast = [FOX, VESPER, HIYOU, KNIGHT, FLORE].map((def) => def.id);
+    const cast = [FOX, VESPER, HIYOU, KNIGHT, FLORE, IKAROS].map((def) => def.id);
     const rosters = [...cast, ...BOSSES.map((boss) => boss.id)];
     expect(entries.map((entry) => entry.id).sort(), 'every boss, and only bosses').toEqual(
       [...new Set(rosters)].sort(),
@@ -52,9 +54,11 @@ describe('the boss codex walks with the bosses', () => {
     expect(colours.get('hiyou')).toBe(HIYOU.color);
     expect(colours.get('knight')).toBe(KNIGHT.color);
     expect(colours.get('flore')).toBe(FLORE.color);
+    expect(colours.get('ikaros')).toBe(IKAROS.color);
 
     // Every lattice boss stands somewhere: its campaign slot, or the first endless boss level
-    // whose slot cycles round to it.
+    // that is the lattice's own — the endless boss levels alternate, hers and the lattice's —
+    // and whose plan names it.
     for (const boss of BOSSES) {
       const entry = bossCodexEntries().find((one) => one.id === boss.id);
       expect(entry, `${boss.id} is in the roster`).toBeTruthy();
@@ -63,9 +67,16 @@ describe('the boss codex walks with the bosses', () => {
         expect(entry.level % BOSS_EVERY).toBe(0);
         continue;
       }
-      expect(entry.endlessFrom, `${boss.id} endless level`).toBeGreaterThan(CAMPAIGN_LENGTH);
-      const index = BOSSES.findIndex((one) => one.id === boss.id);
-      expect(Math.round(entry.endlessFrom! / BOSS_EVERY - 1) % BOSSES.length).toBe(index);
+      const from = entry.endlessFrom!;
+      expect(from, `${boss.id} endless level`).toBeGreaterThan(CAMPAIGN_LENGTH);
+      expect(from % BOSS_EVERY).toBe(0);
+      expect(characterFor(from), `${boss.id} endless level is the lattice's own`).toBeNull();
+      expect(buildLevel(from, new RNG(1)).boss?.id, `${boss.id} stands on ${from}`).toBe(boss.id);
+      // And on no endless boss level before it.
+      for (let level = CAMPAIGN_LENGTH + BOSS_EVERY; level < from; level += BOSS_EVERY) {
+        if (characterFor(level) !== null) continue;
+        expect(buildLevel(level, new RNG(1)).boss?.id, `${boss.id} before ${from}`).not.toBe(boss.id);
+      }
     }
   });
 

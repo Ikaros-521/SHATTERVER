@@ -1,0 +1,268 @@
+import { describe, expect, it } from 'vitest';
+import { en } from '../src/i18n/en';
+import { ja } from '../src/i18n/ja';
+import { ko } from '../src/i18n/ko';
+import { zh } from '../src/i18n/zh';
+import { RNG } from '../src/core/rng';
+import { bossDurabilityAt, stageOf } from '../src/game/character';
+import {
+  characterDiscsOf,
+  characterFor,
+  characterPhase,
+  startCharacterBoss,
+} from '../src/game/characterBoss';
+import { buildLevel } from '../src/game/levels/generator';
+import { createRun } from '../src/game/run';
+import { IKAROS, PROTOCOL_BLOWS } from '../src/game/ikaros';
+import { World } from '../src/game/world';
+
+/**
+ * 伊卡洛斯 as a fight and through the world. She is shown in pictures — one whole drawing a
+ * stage of the fight — like 薇斯珀 and 苏棠, so what is checked here above all is that her cut
+ * stands up to the same tests: every region drawable, every picture leaving something to
+ * strike, and whatever is left of her always finishable. Her own: every shot of hers is a
+ * feather, her rings stay the eight every ring is, her last stand is thrown once, and her copy
+ * keeps the platform's vocabulary (AGENTS.md §2.7) — hers are the stillest lines in the cast,
+ * a machine learning to say what it sees, and nothing in them reads as anything but that.
+ */
+
+const DT = 1 / 60;
+
+function makeStand(level = 35): World {
+  const rng = new RNG(11);
+  const run = createRun('campaign', 11);
+  return new World(run, buildLevel(level, rng), rng.fork(), { bot: true, character: true });
+}
+
+function play(world: World): void {
+  for (let t = 0; world.state !== 'playing' && t < 3; t += DT) world.update(DT);
+  expect(world.state).toBe('playing');
+}
+
+/** Every line the four locales hold for her. */
+const LINES = (): string[] => {
+  const tables = [zh, en, ja, ko].map((table) => table.characterBoss.ikaros);
+  return tables.flatMap((plate) => [
+    plate.name,
+    plate.title,
+    plate.armor,
+    plate.shieldUp,
+    ...Object.values(plate.lines),
+  ]);
+};
+
+describe('伊卡洛斯 as a fight', () => {
+  it('is three regions of one drawing that are all of her, each laid over with hitboxes', () => {
+    expect(IKAROS.parts.map((part) => part.id)).toEqual(['head', 'body', 'skirt']);
+    expect(IKAROS.parts.reduce((sum, part) => sum + part.weight, 0)).toBeCloseTo(1, 5);
+    for (const part of IKAROS.parts) {
+      expect(part.discs.length, part.id).toBeGreaterThan(0);
+      expect(part.defense, part.id).toBeGreaterThanOrEqual(0);
+      expect(part.defense, part.id).toBeLessThan(1);
+      for (const disc of part.discs) expect(disc.radius, part.id).toBeGreaterThan(0);
+    }
+    // The cut's side zones are her wings where a picture spreads them, worn down as part of the
+    // skirt: both map to it.
+    const skirt = IKAROS.parts.find((part) => part.id === 'skirt')!;
+    expect(skirt.discs.some((disc) => disc.fx < 0)).toBe(true);
+    expect(skirt.discs.some((disc) => disc.fx > 0)).toBe(true);
+    // Whole, in her first picture, every hitbox that picture draws is swept, each under its own
+    // negative key.
+    const discs = characterDiscsOf(startCharacterBoss(IKAROS));
+    expect(discs).toHaveLength(
+      IKAROS.parts.reduce((sum, part) => sum + part.discs.filter((disc) => disc.live!.includes(0)).length, 0),
+    );
+    expect(discs.length).toBeGreaterThan(20);
+    expect(new Set(discs.map((disc) => disc.key)).size).toBe(discs.length);
+    expect(discs.every((disc) => disc.key < 0)).toBe(true);
+    // No shield and no core: she is worn all over.
+    expect(IKAROS.shield).toBeNull();
+    expect(IKAROS.core).toBeNull();
+    expect(startCharacterBoss(IKAROS).state.shielded).toBe(false);
+  });
+
+  it('stands on the loop\u2019s durability curve, one step past the garden', () => {
+    const total = IKAROS.parts.reduce((sum, part) => sum + part.hp, 0);
+    // One curve for the whole cast (`bossDurabilityAt`), cut into shares that add back up to
+    // it, and asked of the protocols as every cast since the fox is — once, not the garden's
+    // mark-up: her barrage is the denser, and at that mark-up her fights ran twice as long.
+    const curve = bossDurabilityAt(35);
+    expect(curve).toBe(740);
+    const marked = Math.round(curve * PROTOCOL_BLOWS);
+    expect(total).toBeGreaterThanOrEqual(marked - 3);
+    expect(total).toBeLessThanOrEqual(marked);
+    expect(PROTOCOL_BLOWS).toBeLessThan(1.7);
+  });
+
+  it('is shown in five pictures, each giving way at a share of how much of her is standing', () => {
+    const until = IKAROS.stages!.until;
+    expect(until).toHaveLength(4);
+    expect(stageOf(IKAROS, 1)).toBe(0);
+    for (const [at, share] of until.entries()) {
+      expect(stageOf(IKAROS, share + 1e-3), `stage past ${share}`).toBe(at);
+      expect(stageOf(IKAROS, share - 1e-3), `stage at ${share}`).toBe(at + 1);
+    }
+    expect(stageOf(IKAROS, 0)).toBe(4);
+    // Her phases fall on picture changes, her last a shade before the darkest picture: the last
+    // stand opens while she is still on her feet.
+    expect(IKAROS.phases![2]).toBeGreaterThan(until[3]!);
+    expect(characterPhase(startCharacterBoss(IKAROS)).phase).toBe(1);
+  });
+
+  it('keeps every standing region strikeable on every picture: the fight is always finishable', () => {
+    // Walk every subset of her regions — what stands when the rest has been torn off — and the
+    // picture her remaining integrity calls for: every standing region must own a hitbox that
+    // picture draws, or a ball could never finish what is left of her.
+    const regions = IKAROS.parts.map((part) => part.id);
+    for (let mask = 1; mask < 1 << regions.length; mask++) {
+      const standing = regions.filter((_, at) => (mask >> at) & 1);
+      const integrity = IKAROS.parts
+        .filter((part) => standing.includes(part.id))
+        .reduce((sum, part) => sum + part.weight, 0);
+      const stage = stageOf(IKAROS, integrity)!;
+      for (const id of standing) {
+        const part = IKAROS.parts.find((one) => one.id === id)!;
+        const live = part.discs.filter((disc) => disc.live!.includes(stage));
+        expect(live.length > 0, `${id} strikeable on picture ${stage} with ${standing.join(',')}`).toBe(true);
+      }
+    }
+  });
+
+  it('stands where the loop put her, on the campaign\u2019s last sector', () => {
+    expect(characterFor(35)).toBe(IKAROS);
+    expect(characterFor(34)).toBeNull();
+    const world = makeStand(35);
+    play(world);
+    expect(world.character?.def.id).toBe('ikaros');
+    expect(world.boss).toBeNull();
+    // The plan still names the lattice boss the Toy fallback would have met.
+    expect(world.level.boss!.id).toBe('solar');
+  });
+
+  it('throws nothing but feathers: every bullet of hers is one, and nothing is plain', () => {
+    // The laser names no shot — it is the world's lane, not a projectile. Everything else
+    // carries her feather look, whichever pattern throws it.
+    for (const attack of IKAROS.attacks) {
+      if (attack.kind === 'laser') continue;
+      expect(attack.shot?.visual, `${attack.kind} of hers`).toBe('feather');
+    }
+    // Her heavy core bursts: a core loosed from the great bow, not a plain heavy ball.
+    const heavy = IKAROS.attacks.find((attack) => attack.kind === 'orb')!;
+    expect(heavy.scatter ?? 0).toBeGreaterThan(0);
+  });
+
+  it('keeps Artemis a pursuit cut down to what a still paddle meets, and her rings at eight', () => {
+    // Artemis turns after the paddle for a breath, and no longer: a shot that never gave up
+    // could not be met by standing anywhere.
+    for (const attack of IKAROS.attacks) {
+      const seek = attack.shot?.seek;
+      if (seek === undefined) continue;
+      expect(seek, `${attack.kind} of hers seeks`).toBeGreaterThan(0);
+      expect(seek, `${attack.kind} of hers gives up`).toBeLessThanOrEqual(2);
+    }
+    // A ring is eight shots at every rung (`RING_SHOTS`): hers name no count of their own.
+    for (const attack of IKAROS.attacks) {
+      if (attack.kind !== 'ring') continue;
+      expect(attack.shots, `her ring`).toBeUndefined();
+      expect(attack.spread, `her ring`).toBeUndefined();
+    }
+  });
+
+  it('throws a ring twice a fight and never in the rounds: the Aegis pulse at her third, the Uranus rings at her last', () => {
+    // A ring in every round was a fight the paddle never got a blow in edgewise. Hers open
+    // phases with one and are spent: a single pulse as her third comes, three in a row — never
+    // again — as her fourth does; the hose after them comes round every round of her last.
+    const once = IKAROS.attacks.filter((attack) => attack.once);
+    expect(once.map((attack) => [attack.kind, attack.phase])).toEqual([
+      ['ring', 3],
+      ['ring', 4],
+    ]);
+    expect(once[0]!.waves).toBeUndefined();
+    expect(once[1]!.waves).toBeGreaterThan(1);
+    for (const attack of IKAROS.attacks) {
+      if (attack.kind !== 'ring') expect(attack.once, `${attack.kind} of hers is not spent`).toBeUndefined();
+    }
+    // Everything else she keeps for a phase comes round again, phase by phase.
+    const held = IKAROS.attacks.filter((attack) => (attack.phase ?? 1) > 1 && !attack.once);
+    expect([...new Set(held.map((attack) => attack.phase))].sort()).toEqual([2, 3, 4]);
+  });
+});
+
+describe('伊卡洛斯 in words', () => {
+  it('has her plate in every language, every line filled', () => {
+    for (const table of [zh, en, ja, ko]) {
+      const plate = table.characterBoss.ikaros;
+      expect(plate.name.trim().length, `${table.meta.htmlLang}: name`).toBeGreaterThan(0);
+      expect(plate.title.trim().length).toBeGreaterThan(0);
+      expect(plate.code.trim().length).toBeGreaterThan(0);
+      expect(plate.armor.trim().length).toBeGreaterThan(0);
+      expect(plate.shieldUp.trim().length).toBeGreaterThan(0);
+      for (const [moment, line] of Object.entries(plate.lines)) {
+        expect(line.trim().length, `${table.meta.htmlLang}: ${moment}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('keeps the platform review vocabulary (AGENTS.md §2.7): a descent and a duel, and nothing else', () => {
+    // Read every line of hers out of context, the way a reviewer would: none of the flagged
+    // families may appear — harm and its kin, fantasy entities, the banned doubles, and the
+    // military/fortress words the fourteenth round caught hiding in other languages.
+    const banned = [
+      // harm and its kin
+      '死',
+      '杀',
+      '殺',
+      '血',
+      '毒',
+      '尸体',
+      '武器',
+      '弹药',
+      '爆头',
+      '击杀',
+      // fantasy entities and sealing
+      '妖',
+      '魔',
+      '精灵',
+      '精霊',
+      '魔法',
+      '海神',
+      '神殿',
+      '封禁',
+      '封印',
+      '巫女',
+      '狐火',
+      '九尾',
+      '要塞',
+      '戍守',
+      '戍卫',
+      '甲胄',
+      '追尾',
+      // the doubles the fox's rewrites taught us
+      '再深',
+      '更浅',
+      '全貌',
+      '独处',
+      '今晚',
+      // english
+      'kill',
+      'death',
+      'blood',
+      'weapon',
+      'enchanted',
+      'elven',
+      'neptune',
+      'master',
+      'slave',
+    ];
+    for (const line of LINES()) {
+      const lower = line.toLowerCase();
+      for (const word of banned) {
+        expect(lower.includes(word.toLowerCase()), `"${word}" in "${line}"`).toBe(false);
+      }
+    }
+    // And the fight's own name stays out of the flagged families too.
+    for (const table of [zh, en, ja, ko]) {
+      expect(table.characterBoss.ikaros.name.includes('妖')).toBe(false);
+    }
+  });
+});

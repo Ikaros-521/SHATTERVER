@@ -6,6 +6,7 @@ import foxStage0 from '../render/boss/fox/art/stage-0.webp';
 import vesperStage0 from '../render/boss/vesper/art/stage-0.webp';
 import knightStage0 from '../render/boss/knight/art/stage-0.webp';
 import floreStage0 from '../render/boss/flore/art/stage-0.webp';
+import ikarosStage0 from '../render/boss/ikaros/art/stage-0.webp';
 
 /**
  * The Boss 图鉴's portraits: a picture per boss, as a URL an `<img>` can wear.
@@ -37,6 +38,7 @@ function renderPortrait(id: string): string {
   if (id === 'vesper') return vesperStage0;
   if (id === 'knight') return knightStage0;
   if (id === 'flore') return floreStage0;
+  if (id === 'ikaros') return ikarosStage0;
   if (id === 'hiyou') return renderHiyou();
   const def = BOSSES.find((one) => one.id === id);
   return def ? renderLattice(def.rows, def.color, def.coreColor) : '';

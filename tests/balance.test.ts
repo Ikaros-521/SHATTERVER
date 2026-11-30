@@ -22,15 +22,15 @@ import {
  */
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
-// The campaign is thirty sectors: every floor below was re-read against the longer road. Five
-// more sectors — the last closing on a nine-hundred-blow boss — are five more chances to lose,
-// and the drafter's finish rate reads on the whole road, not on the campaign that was. These
-// are the observed rates on this road (3/8, 3/8, 2/8 on the 2026-11-30 reading) with one
-// seed's jitter shaved off each.
+// The campaign is thirty-five sectors: every floor below was re-read against the longer road.
+// Five more sectors — the last closing on the one who fell out of the sky — are five more
+// chances to lose, and the drafter's finish rate reads on the whole road, not on the campaign
+// that was. These are the observed rates on this road (3/8, 2/8, 1/8 on the 2026-11-30
+// reading) with one seed's jitter shaved off each.
 const POLICIES: [string, Policy, number][] = [
   ['sensible', sensible, 0.25],
-  ['rarest', rarest, 0.25],
-  ['synergy', synergy, 0.125],
+  ['rarest', rarest, 0.125],
+  ['synergy', synergy, 0],
   ['random', randomPick, 0],
 ];
 
@@ -109,9 +109,11 @@ describe('campaign balance (bot players)', () => {
       // Into the last chapter's approach at least — the endless mode must not hard-wall a
       // sensible run long before the campaign's own end. At the sixty-two-card pool the sharp
       // drafter's depth sits a few sectors short of the chapter line (this reading: 22 and 17
-      // of thirty); the depth the risk school is tuned through lives on the sloppy lens
-      // (`tests/bot-sloppy.test.ts`).
-      expect(run.levelsCleared).toBeGreaterThanOrEqual(CAMPAIGN_LENGTH - 13);
+      // of thirty-five); the depth the risk school is tuned through lives on the sloppy lens
+      // (`tests/bot-sloppy.test.ts`). The endless road below the campaign's end did not move
+      // when the campaign grew — only what lies past it — so the floor keeps the depth it had:
+      // the chapter line of thirty, less the thirteen it always was.
+      expect(run.levelsCleared).toBeGreaterThanOrEqual(17);
       expect(result.msPerFrame).toBeLessThan(10);
     }
   }, 600_000);

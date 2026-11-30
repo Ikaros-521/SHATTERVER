@@ -19,6 +19,7 @@ import { VESPER } from './vesper';
 import { FOX } from './fox';
 import { KNIGHT } from './knight';
 import { FLORE } from './flore';
+import { IKAROS } from './ikaros';
 import type { BossPartId } from '../render/boss/types';
 
 /**
@@ -39,8 +40,8 @@ export type LineMoment = 'intro' | 'phase2' | 'phase3' | 'phase4' | 'partDown' |
  * The campaign's boss loop, in the order a run meets them: one entry per character boss and the
  * level she stands on, one every `BOSS_EVERY` from the tenth. The first sector keeps its lattice.
  * Past the campaign the two share the boss levels — she takes every other one, the lattice keeps
- * the levels between (`buildLevel` still cycles `BOSSES` there) — and the four of them cycle
- * through hers in the order above, one every fifth level.
+ * the levels between (`buildLevel` still cycles `BOSSES` there) — and the cast cycles through
+ * hers in the order above, one every fifth level.
  *
  * Adding a boss is one entry here plus the three things every boss brings anyway — her pictures
  * (`render/boss/<id>`, registered in `app.ts`), her copy (`i18n`'s `characterBoss.<id>` and
@@ -59,6 +60,7 @@ export const BOSS_LOOP: readonly BossLoopEntry[] = [
   { level: 20, def: HIYOU },
   { level: 25, def: KNIGHT },
   { level: 30, def: FLORE },
+  { level: 35, def: IKAROS },
 ];
 
 /**

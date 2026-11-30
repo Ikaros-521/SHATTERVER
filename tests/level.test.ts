@@ -38,7 +38,7 @@ describe('level generation', () => {
     expect(build(10)).not.toEqual(build(11));
   });
 
-  it('lays out all 30 campaign levels inside the lattice', () => {
+  it('lays out all 35 campaign levels inside the lattice', () => {
     for (let level = 1; level <= CAMPAIGN_LENGTH; level++) {
       assertWellFormed(buildLevel(level, new RNG(1000 + level)));
     }
@@ -59,20 +59,22 @@ describe('level generation', () => {
         expect(plan.descent).toBe(0);
       }
     }
-    expect(CAMPAIGN_LENGTH).toBe(30);
+    expect(CAMPAIGN_LENGTH).toBe(35);
   });
 
-  it('walks through the six chapters in order and wraps in endless', () => {
-    expect([1, 5, 6, 10, 11, 15, 16, 20, 21, 25, 26, 30, 31].map(chapterOf)).toEqual([
-      0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 0,
+  it('walks through the seven chapters in order and wraps in endless', () => {
+    expect([1, 5, 6, 10, 11, 15, 16, 20, 21, 25, 26, 30, 31, 35, 36].map(chapterOf)).toEqual([
+      0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 0,
     ]);
-    expect([1, 15, 20, 25, 40, 41].map(cycleOf)).toEqual([0, 0, 0, 0, 1, 1]);
+    expect([1, 15, 35, 36].map(cycleOf)).toEqual([0, 0, 0, 1]);
     expect(buildLevel(16, new RNG(1)).code).toBe('4-1');
     expect(buildLevel(20, new RNG(1)).code).toBe('4-5');
     expect(buildLevel(21, new RNG(1)).code).toBe('5-1');
     expect(buildLevel(25, new RNG(1)).code).toBe('5-5');
     expect(buildLevel(26, new RNG(1)).code).toBe('6-1');
     expect(buildLevel(30, new RNG(1)).code).toBe('6-5');
+    expect(buildLevel(31, new RNG(1)).code).toBe('7-1');
+    expect(buildLevel(35, new RNG(1)).code).toBe('7-5');
     expect(buildLevel(15, new RNG(1)).code).toBe('3-5');
   });
 
@@ -125,7 +127,7 @@ describe('level generation', () => {
   });
 
   it('uses every chapter and place name', () => {
-    expect(CHAPTERS).toHaveLength(6);
+    expect(CHAPTERS).toHaveLength(7);
     for (const chapter of CHAPTERS) expect(chapter.places.length).toBeGreaterThanOrEqual(5);
   });
 });

@@ -35,9 +35,12 @@ const BUD = { ...PETAL, radius: 9, speed: 110, accel: 720, top: 520, hold: 0.55 
  * The protocols strike her too — the laser's lane, the lance, the thunderhead, the blasts and
  * the shards her garden leaves behind (`combat.ts`) — so she asks for more blows than the
  * ball-only curve she stands on. One number for her, set against the gates in
- * `boss-balance.test.ts`.
+ * `boss-balance.test.ts`. 2026-11-30, nearly doubled for the knockback cap
+ * (`characterBoss.ts`): her broad skirts were walked off the field under fire and half the
+ * fight missed; with every part staying where it hangs the bot was through her twice too
+ * soon, and this is the pacing the fight was tuned at, by measurement.
  */
-export const PROTOCOL_BLOWS = 1.7;
+export const PROTOCOL_BLOWS = 3.3;
 
 const TOTAL = Math.round(bossDurabilityAt(30) * PROTOCOL_BLOWS);
 

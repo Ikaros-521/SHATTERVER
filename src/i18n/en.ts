@@ -519,6 +519,7 @@ export const en: UiDict & { content: ContentOverrides } = {
           '<b>Endless</b>: the endless boss rotation gains the new boss, one of hers every five levels.',
           '<b>Codex</b>: her barrage page joins the codex.',
           '<b>Guidance fix</b>: a guided ball gone without a touch for a while now spends a charge on each wall rebound as well; fixed guided balls holding to the top wall and never coming down against a character boss.',
+          '<b>Difficulty tuning</b>: the bosses of the fifteenth, twenty-fifth and thirtieth stand harder, back at the pacing the fights were tuned at.',
         ],
       },
       {

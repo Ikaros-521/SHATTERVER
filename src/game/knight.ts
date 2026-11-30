@@ -33,8 +33,11 @@ const HAMMER = { ...BLADE, radius: 10, speed: 110, accel: 720, top: 520, hold: 0
  * The protocols strike her too — the laser's lane, the lance, the thunderhead, the blasts and the
  * shards her keep leaves behind (`combat.ts`) — so she asks for more blows than the ball-only
  * curve she stands on. One number for her, set against the gates in `boss-balance.test.ts`.
+ * 2026-11-30, raised by two fifths for the knockback cap (`characterBoss.ts`): her parts no
+ * longer drift off the field under fire, so the whole fight lands where it is aimed and the bot
+ * was through her two fifths too soon; this is the pacing the fight was tuned at, by measurement.
  */
-export const PROTOCOL_BLOWS = 1.62;
+export const PROTOCOL_BLOWS = 2.27;
 
 const TOTAL = Math.round(bossDurabilityAt(25) * PROTOCOL_BLOWS);
 

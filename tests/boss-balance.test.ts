@@ -251,11 +251,12 @@ const floorOf = (fight: Fight): number => (fight.homing > 0 ? 45 : 60);
  * now lands her in about forty-four seconds, and fewer fights grind to her last phase before
  * she falls; the floor and the depth count follow, not the blow total.
  *
- * Rebased again the same day, the knockback cap (`characterBoss.ts`): her parts no longer walk
- * off the field under fire, so balls stay on her all fight and the quickest of these twelve
- * lands her in about thirty-six seconds. The floor follows the quickest, as it always has.
+ * Rebased again the same day, twice over: the knockback cap (`characterBoss.ts`) first put her
+ * at thirty-six seconds, and her blows were raised for it (`knight.ts`, 1.62 → 2.27) until the
+ * three drafters' medians averaged the fight she was tuned at (75.3 / 69.1 / 92.1 — 78.9 against
+ * the old 78.6). The quickest of these twelve is back near fifty, and the floor follows it again.
  */
-const KNIGHT_FLOOR = 33;
+const KNIGHT_FLOOR = 44;
 
 /**
  * 苏棠, one wall deeper still: the loop's new end, on the thirtieth level. Her gate runs the
@@ -267,10 +268,14 @@ const KNIGHT_FLOOR = 33;
  * drifts as petals.
  *
  * 2026-11-30, the knockback cap (`characterBoss.ts`): her parts no longer walk off the field
- * under fire, so the whole fight lands where it is aimed. Fifteen of thirty-six beat her now,
- * the quickest in about forty-six seconds; the floor follows, as her wall's did above.
+ * under fire, so the whole fight lands where it is aimed — the sensible drafter beat her fifteen
+ * of thirty-six inside a median of seventy-six seconds, against the ten and the hundred and
+ * forty-nine she was tuned at. Her blows were raised for it (`flore.ts`, 1.7 → 3.3) until the
+ * drafters' medians sat back at the tuned pacing (136.6 / 129.4 across sensible and synergy);
+ * the quickest win is near ninety-five seconds now, and the floor keeps the margin it kept
+ * above the quickest then.
  */
-const FLORE_FLOOR = 44;
+const FLORE_FLOOR = 70;
 const FLORE_SEEDS = Array.from({ length: 36 }, (_, at) => at + 13);
 
 describe("the thirtieth level's boss, through campaigns", () => {

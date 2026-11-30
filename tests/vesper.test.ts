@@ -261,14 +261,14 @@ describe('薇斯珀 as a fight', () => {
     strike(hitsPerState(skirt));
     expect(boss.state.integrity).toBeCloseTo(0.485 * (2 / 3), 5);
     expect(characterPhase(boss).phase).toBe(2);
-    // Fifteen blows more: 0.283 standing — her third phase, though no part has changed state for it.
+    // Fifteen blows more: 0.290 standing — her third phase, though no part has changed state for it.
     strike(15);
     expect(boss.state.integrity).toBeCloseTo(standing(15), 5);
     expect(characterPhase(boss)).toMatchObject({ phase: 3, changed: true });
     expect(boss.pendingLine).toBe('phase3');
     // Her last opens at 0.22, with the fifth picture still showing: her figure all but gone.
-    strike(30);
-    expect(boss.state.integrity).toBeCloseTo(standing(45), 5);
+    strike(47);
+    expect(boss.state.integrity).toBeCloseTo(standing(62), 5);
     expect(characterPhase(boss)).toMatchObject({ phase: 4, changed: true });
     expect(boss.state.stage).toBe(4);
     expect(boss.pendingLine).toBe('phase4');

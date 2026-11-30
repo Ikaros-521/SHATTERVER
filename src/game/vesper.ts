@@ -42,9 +42,11 @@ const REGION: Record<string, { defense: number; hp: number; weight: number; orde
  * The protocols strike her too — the laser's lane, the lance, the thunderhead, the blasts and the
  * shards her star-lamps leave behind (`combat.ts`) — so she asks for more blows than the ball-only
  * fight her regions were cut from. One number for her, set against the gates in
- * `boss-balance.test.ts`.
+ * `boss-balance.test.ts`. 2026-11-30, raised a fifth for the knockback cap (`characterBoss.ts`):
+ * her parts no longer drift off the field under fire, so every ball arc lands and the bot was
+ * through her a fifth too soon; this is the pacing the fight was tuned at, by measurement.
  */
-const PROTOCOL_BLOWS = 1.5;
+const PROTOCOL_BLOWS = 1.8;
 
 /** Every hitbox the cut laid over her, gathered by the region it belongs to. */
 function partsOf(): CharacterPart[] {

@@ -58,6 +58,8 @@ describe('settleFinishedRun', () => {
     expect(save.records.bestScore).toBe(1_254_530);
     expect(save.records.history).toHaveLength(1);
     expect(result.rank).toEqual({ rank: 1, total: 1 });
+    // A plain random run goes to the cloud boards.
+    expect(result.cloudEligible).toBe(true);
     // 星尘: first-run gift pays on the first scored run.
     expect(result.payout?.gift).toBeGreaterThan(0);
     expect(save.economy.stardust).toBe(result.payout?.total ?? 0);
@@ -69,18 +71,22 @@ describe('settleFinishedRun', () => {
     const s = session();
     const result = settleFinishedRun(save, s, false, false, null);
     expect(result.record).toBeNull();
+    expect(result.cloudEligible).toBe(false);
     expect(result.payout).toBeNull();
     expect(save.records.runs).toBe(0);
     expect(save.records.history).toHaveLength(0);
     expect(save.economy.firstGift).toBe(false);
   });
 
-  it('pays no 星尘 on a fixed-seed save while records still count', () => {
+  it('pays no 星尘 on a fixed-seed save while records still count, and exempts the cloud boards', () => {
     const save = defaultSave();
     save.settings.seed = '12345';
     const s = session();
     const result = settleFinishedRun(save, s, true, true, null);
     expect(result.payout).toBeNull();
+    // The record stays local — a replayed seed must not crown the boards.
+    expect(result.record).not.toBeNull();
+    expect(result.cloudEligible).toBe(false);
     expect(save.records.wins).toBe(1);
     expect(result.record?.won).toBe(true);
     expect(result.record?.level).toBe(10); // a win at level 10 reaches 10
@@ -146,7 +152,11 @@ describe('resultsTree', () => {
     // Find the tile rows: each holds three stretch panels with a tracked caption.
     const rows: RowWidget[] = [];
     const walk = (w: Widget): void => {
-      if (w.kind === 'row' && w.children.length === 3 && w.children.every((c) => c.kind === 'panel' && c.bg)) {
+      if (
+        w.kind === 'row' &&
+        w.children.length === 3 &&
+        w.children.every((c) => c.kind === 'panel' && c.bg)
+      ) {
         rows.push(w);
       }
       if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);

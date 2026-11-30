@@ -27,6 +27,12 @@ export interface FinishedRun {
   payout: EconomyPayout | null;
   /** The run's place in this save's same-mode history, or null when it does not rank. */
   rank: { rank: number; total: number } | null;
+  /**
+   * False when the run must not reach the cloud boards. A fixed-seed save replays the same good
+   * outcome forever, so its record stays local — the boards would otherwise crown a replayed
+   * seed. The twin exemption for 星尘 lives in {@link settleEconomy}.
+   */
+  cloudEligible: boolean;
 }
 
 /** Settles a finished run into the save and stores it. Call once, when the run ends. */
@@ -38,8 +44,9 @@ export function settleFinishedRun(
   starterId: string | null,
 ): FinishedRun {
   const run = session.run;
-  if (!scoring) return { record: null, fresh: [], payout: null, rank: null };
+  if (!scoring) return { record: null, fresh: [], payout: null, rank: null, cloudEligible: false };
 
+  const cloudEligible = save.settings.seed.trim() === '';
   const records = save.records;
   const fresh: string[] = [];
   // A loss on level N "reached" N; a win cleared the last level.
@@ -87,6 +94,7 @@ export function settleFinishedRun(
     fresh,
     payout,
     rank: { rank: runRank(sameMode, score), total: sameMode.length },
+    cloudEligible,
   };
 }
 

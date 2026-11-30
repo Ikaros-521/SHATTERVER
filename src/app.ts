@@ -1242,7 +1242,7 @@ export class App implements UiActions {
     this.lastFresh = result.fresh;
     this.audio.setMusicDuck(0.5, 0.8);
     this.ui.showResults(this.session, won, result.fresh, result.rank, result.payout);
-    if (result.record) {
+    if (result.record && result.cloudEligible) {
       this.lastCloudRecord = result.record;
       void this.submitRun(result.record);
     }

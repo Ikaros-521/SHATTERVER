@@ -565,7 +565,7 @@ function boot(): void {
         current = { kind: 'results' };
         ui.markDirty();
         rebuild();
-        if (result.record) {
+        if (result.record && result.cloudEligible) {
           // The mirror goes out while the results screen is up; its one line updates on settle.
           void cloud.finishRun(result.record).then((outcome) => {
             if (resultsModel && current.kind === 'results') {

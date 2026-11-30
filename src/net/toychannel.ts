@@ -196,9 +196,6 @@ export class ToyChannel implements Leaderboard {
     }
     this.invalidate();
 
-    if (!fanout.ok) {
-      return { ok: false, message: submitFailure(fanout), boards: landed };
-    }
     const rank = await client.myRank(TOY_BOARDS.overall, 'all');
     const data = rank.ok ? rank.data : null;
     // The SDK's payload is host data passed through raw; only a well-shaped placed answer counts.

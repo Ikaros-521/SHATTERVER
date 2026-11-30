@@ -25,8 +25,12 @@ function main(): void {
   // Keep a record of uncaught problems so automated checks can assert on a clean console.
   window.addEventListener('error', (event) => app.debug.errors.push(event.error ?? event.message));
   window.addEventListener('unhandledrejection', (event) => app.debug.errors.push(event.reason));
-  // Debug and automation handle. Harmless in production; documented in the README.
-  Object.defineProperty(window, '__shatterverse', { value: app.debug, writable: false });
+  // Debug and automation handle. Dev-only: its grant/start/advance calls could hand a console
+  // user a top-of-board score, and the cloud channels have no server-side check to refuse it.
+  // Tests and the browser harness run the dev server, where the handle stays.
+  if (import.meta.env.DEV) {
+    Object.defineProperty(window, '__shatterverse', { value: app.debug, writable: false });
+  }
   app.start();
 }
 

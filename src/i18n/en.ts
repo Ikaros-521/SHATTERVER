@@ -26,57 +26,7 @@ import type { CharacterBossCopy, ChangelogEntry, UiDict } from './zh';
  * context — a few of the originals did, and the Toy review flagged them (Nov 2026). The web and
  * the platform package share this one set of lines.
  */
-const characterBossCopy: CharacterBossCopy = __TOY__
-  // The platform package: everyone but the fox — its lines no passed build has carried yet.
-  ? ({
-  hiyou: {
-    name: 'Vow of Sakura · Hiyou',
-    title: 'The vow that blooms through the fall',
-    code: 'HIYOU',
-    armor: 'Armour integrity',
-    shieldUp: 'Shield up',
-    lines: {
-      intro: 'Another visitor to my garden of sakura. Come — let the petals light your way.',
-      phase2: 'Interesting. Do keep going.',
-      phase3: 'The shield is down. Look closely: this is my full strength.',
-      phase4: 'When the next strike falls, the sky will bloom.',
-      partDown: 'A plate… cracked. No matter.',
-      defeated: 'The petals fall. This round is yours.',
-    },
-  },
-  vesper: {
-    name: 'Vesper the Stargazer',
-    title: 'Keeper of the molten core',
-    code: 'VESPER',
-    armor: 'Star-gear integrity',
-    shieldUp: 'Cauldron intact',
-    lines: {
-      intro: 'The star-furnace is boiling. Please sit — let me read the sky for you.',
-      phase2: 'Interesting. But the star-tracks never bend for anyone.',
-      phase3: 'The lid is off — mind you, the stardust is hot.',
-      partDown: 'A piece has come away. No matter: it only shines another way.',
-      phase4: 'Very well. Let me show you how heavy a whole sky is.',
-      defeated: 'This reading… is yours. The night is long; we shall meet again.',
-    },
-  },
-  knight: {
-    name: 'Nova the Silver Knight',
-    title: 'Keeper of the grey ridge',
-    code: 'NOA',
-    armor: 'Armour integrity',
-    shieldUp: 'The oath stands',
-    lines: {
-      intro: 'Stop there. What lies behind this gate is mine to keep.',
-      phase2: 'You have weight to you. Then I shall meet you properly.',
-      phase3: 'Armour may break. An oath does not.',
-      phase4: 'The wall still stands. One last push, then.',
-      partDown: 'Still standing — so still not beaten.',
-      defeated: 'My oath… is in your hands now.',
-    },
-  },
-
-  } as CharacterBossCopy)
-  : {
+const characterBossCopy: CharacterBossCopy = {
   fox: {
     name: 'Emberfox · Shakka',
     title: 'The lanternkeeper of the moonlit trail',
@@ -137,7 +87,7 @@ const characterBossCopy: CharacterBossCopy = __TOY__
       defeated: 'This reading… is yours. The night is long; we shall meet again.',
     },
   },
-  };
+};
 
 /** The release notes about the two bosses the platform package has never carried. */
 const platformDroppedNotes = [

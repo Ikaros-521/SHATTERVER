@@ -26,57 +26,7 @@ import type { CharacterBossCopy, ChangelogEntry, UiDict } from './zh';
  * context — a few of the originals did, and the Toy review flagged them (Nov 2026). The web and
  * the platform package share this one set of lines.
  */
-const characterBossCopy: CharacterBossCopy = __TOY__
-  // The platform package: everyone but the fox — its lines no passed build has carried yet.
-  ? ({
-  hiyou: {
-    name: '桜の誓約・緋桜',
-    title: '崩れゆく世界に咆く誓いの桜',
-    code: 'HIYOU',
-    armor: '装甲ゲージ',
-    shieldUp: '盾は健在',
-    lines: {
-      intro: 'また花見の客が来たのね。いいわ——花びらが道しるべになるから。',
-      phase2: 'なかなかやるじゃない。さあ、続けて。',
-      phase3: '盾は下ろした。よく見て、これが桜園の主。',
-      phase4: '次の一撃の後、空いっぱいに桜が咲くわ。',
-      partDown: '装甲がひび割れた……。少し痛いわ。',
-      defeated: '花は散った……この勝ち、あなたのものよ。',
-    },
-  },
-  vesper: {
-    name: '星炉の占星師・ヴェスパー',
-    title: '熔火の炉を守る者',
-    code: 'VESPER',
-    armor: '星装の状態',
-    shieldUp: '星炉は無傷',
-    lines: {
-      intro: '星の炉は煮えています。さあ、あなたの星を占いましょう。',
-      phase2: 'おもしろい。けれど、星の軌道は誰のために曲がりません。',
-      phase3: 'ふたが開きました——お気をつけて。星屑は熱いですよ。',
-      partDown: 'ひと欠けました。かまいません。光り方が変わっただけですから。',
-      phase4: 'しかたありません。空ひとつの重さ、見せてあげましょう。',
-      defeated: 'この占いは……あなたの勝ちです。夜は長い。また会いましょう。',
-    },
-  },
-  knight: {
-    name: '白銀の騎士・ノヴァ',
-    title: '灰嶺石城の誓い守り',
-    code: 'NOA',
-    armor: '銀装の完全度',
-    shieldUp: '誓いは絶えていない',
-    lines: {
-      intro: '止まりなさい。この門の先は、私が守るもの。',
-      phase2: 'いい重さだ。では、本気で応えよう。',
-      phase3: '銀装は砕けても、誓いは砕けない。',
-      phase4: '壁はまだ落ちていない。最後のひと押し。',
-      partDown: 'まだ立てるなら、まだ負けていない。',
-      defeated: '誓いは……あなたに託す。',
-    },
-  },
-
-  } as CharacterBossCopy)
-  : {
+const characterBossCopy: CharacterBossCopy = {
   fox: {
     name: '焔狐・灼華',
     title: '月夜の古径を守る焔の番人',
@@ -137,7 +87,7 @@ const characterBossCopy: CharacterBossCopy = __TOY__
       defeated: 'この占いは……あなたの勝ちです。夜は長い。また会いましょう。',
     },
   },
-  };
+};
 
 /** The release notes about the two bosses the platform package has never carried. */
 const platformDroppedNotes = [

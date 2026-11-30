@@ -64,57 +64,7 @@ type CharacterBossPlate = {
 /** The four plates, by boss id — the shape of `characterBoss` in every locale, platform or web. */
 export type CharacterBossCopy = Record<'fox' | 'hiyou' | 'vesper' | 'knight', CharacterBossPlate>;
 
-const characterBossCopy: CharacterBossCopy = __TOY__
-  // The platform package: everyone but the fox — its lines no passed build has carried yet.
-  ? ({
-  hiyou: {
-    name: '樱之誓约·绯樱',
-    title: '崩界绽放的誓约之樱',
-    code: 'HIYOU',
-    armor: '装甲完整度',
-    shieldUp: '护盾未破',
-    lines: {
-      intro: '又有人闯进我的樱园了。请便——就让花瓣为你引路。',
-      phase2: '有点意思。那就，继续吧。',
-      phase3: '护盾放下了。看清楚，这才是樱园的主人。',
-      phase4: '下一击之后，天空会开满樱花。',
-      partDown: '装甲……碎了一片，不碍事。',
-      defeated: '花落了。这一局，是你赢了。',
-    },
-  },
-  vesper: {
-    name: '星炉占星师·薇斯珀',
-    title: '熔火核心的守炉人',
-    code: 'VESPER',
-    armor: '星装完整度',
-    shieldUp: '星炉未破',
-    lines: {
-      intro: '星炉已沸。请坐，让我为你占上一卦。',
-      phase2: '有点意思。可星轨从不为谁拐弯。',
-      phase3: '炉盖开了——当心，别被星屑烫到。',
-      partDown: '碎了一角。无妨，不过是换一种方式发光。',
-      phase4: '也罢。让你看看，一整片星空有多重。',
-      defeated: '这一卦……是我输了。夜还长，后会有期。',
-    },
-  },
-  knight: {
-    name: '白银骑士·诺瓦',
-    title: '灰岭石城的守誓者',
-    code: 'NOA',
-    armor: '银装完整度',
-    shieldUp: '誓约未熄',
-    lines: {
-      intro: '止步。这道门后，是我守护的东西。',
-      phase2: '有份量。那便认真相待。',
-      phase3: '银装会碎，誓约不断。',
-      phase4: '石城未倒，誓约还在。',
-      partDown: '还站着，就还没输。',
-      defeated: '誓约……托付给你了。',
-    },
-  },
-
-  } as CharacterBossCopy)
-  : {
+const characterBossCopy: CharacterBossCopy = {
   fox: {
     name: '焰狐·灼华',
     title: '月夜古径的守焰人',
@@ -175,7 +125,7 @@ const characterBossCopy: CharacterBossCopy = __TOY__
       defeated: '这一卦……是我输了。夜还长，后会有期。',
     },
   },
-  };
+};
 
 /** The release notes about the two bosses the platform package has never carried. */
 const platformDroppedNotes = [

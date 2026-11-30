@@ -22,11 +22,11 @@ import {
  */
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
-// The campaign is thirty-five sectors: every floor below was re-read against the longer road.
-// Five more sectors — the last closing on the one who fell out of the sky — are five more
+// The campaign is forty sectors: every floor below was re-read against the longer road. The
+// five sectors of the cloud course — closing on the second of the fallen cast — were five more
 // chances to lose, and the drafter's finish rate reads on the whole road, not on the campaign
-// that was. These are the observed rates on this road (3/8, 2/8, 1/8 on the 2026-11-30
-// reading) with one seed's jitter shaved off each.
+// that was. These are the observed rates on this road (3/8, 2/8, 1/8 on the 2026-12-01 reading,
+// as on the thirty-five-sector road the day before) with one seed's jitter shaved off each.
 const POLICIES: [string, Policy, number][] = [
   ['sensible', sensible, 0.25],
   ['rarest', rarest, 0.125],

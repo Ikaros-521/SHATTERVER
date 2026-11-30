@@ -107,7 +107,7 @@ describe('苏棠 as a fight', () => {
     }
   });
 
-  it('stands where the loop put her, on the campaign\u2019s last sector', () => {
+  it('stands where the loop put her, on the garden\u2019s last sector', () => {
     expect(characterFor(30)).toBe(FLORE);
     expect(characterFor(29)).toBeNull();
     const world = makeStand(30);

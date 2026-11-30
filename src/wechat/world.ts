@@ -26,6 +26,7 @@ import { VESPER } from '../game/vesper';
 import { KNIGHT } from '../game/knight';
 import { FLORE } from '../game/flore';
 import { IKAROS } from '../game/ikaros';
+import { NYMPH } from '../game/nymph';
 import type { Starter } from '../game/starters';
 import type { RunMode } from '../game/run';
 import type { World } from '../game/world';
@@ -47,6 +48,9 @@ import { floreMotion } from '../render/boss/flore/motion';
 import { loadIKAROS } from '../render/boss/ikaros/art';
 import { IKAROS_STAGES } from '../render/boss/ikaros/layout';
 import { ikarosMotion } from '../render/boss/ikaros/motion';
+import { loadNYMPH } from '../render/boss/nymph/art';
+import { NYMPH_STAGES } from '../render/boss/nymph/layout';
+import { nymphMotion } from '../render/boss/nymph/motion';
 import { Fx, particleCapacity } from '../render/fx';
 import { computeLayout, type Layout } from '../render/layout';
 import { Renderer, type ThemeFrame } from '../render/renderer';
@@ -130,8 +134,8 @@ export class WorldBinding {
     this.layout = computeLayout(width, height, 'high', dpr, 1);
     this.renderer = new Renderer(canvas, { surfaces: 16384, lights: 46000, glyphs: 4096 });
     // Who can be drawn, and how — the same registration the DOM App makes: 绯樱 is drawn with
-    // Canvas 2D the moment she is wanted; 灼华、薇斯珀、诺瓦、苏棠 and 伊卡洛斯 are cut from
-    // their cleaned pictures, fetched now so that they are in hand long before their sectors.
+    // Canvas 2D the moment she is wanted; 灼华、薇斯珀、诺瓦、苏棠、伊卡洛斯 and 妮姆芙 are cut
+    // from their cleaned pictures, fetched now so that they are in hand long before their sectors.
     this.boss = new BossLayer();
     this.boss.register(HIYOU.id, () => ({ sheet: HIYOU_SHEET, scale: HIYOU_SCALE }));
     const fox = stageSource(loadFOX, FOX_STAGES, foxMotion, FOX.figure);
@@ -149,6 +153,9 @@ export class WorldBinding {
     const ikaros = stageSource(loadIKAROS, IKAROS_STAGES, ikarosMotion, IKAROS.figure);
     this.boss.register(IKAROS.id, ikaros);
     void ikaros.preload();
+    const nymph = stageSource(loadNYMPH, NYMPH_STAGES, nymphMotion, NYMPH.figure);
+    this.boss.register(NYMPH.id, nymph);
+    void nymph.preload();
     // The package runs at the high quality step throughout; the layer's own capacity follows it.
     this.theme = new ThemeLayer('high');
 

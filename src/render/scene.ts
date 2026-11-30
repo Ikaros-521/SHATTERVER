@@ -722,6 +722,22 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
     const chasing = bullet.seek !== undefined && (bullet.age ?? 0) < bullet.seek;
     if (chasing) pen.ring(bullet.x, bullet.y, bullet.r + 6, 1.4, 0xffffff, 0.5 + 0.4 * Math.sin(time * 18));
   },
+  // A bit: a chip of blue signal, the cast that jams the field. A small squared-off pellet of
+  // light with a paler core, rocking a quarter-turn this way and that as it weaves — square
+  // where every other shot is round or long, so the eye sorts her packets from anyone's light at
+  // a glance. A packet or a drone that hangs and dashes stretches with its speed as a dart does.
+  bit(pen, bullet, time) {
+    const color = bullet.tint ?? 0x7ec8ff;
+    const turn = Math.sin(time * 5 + bullet.id * 0.9) * 0.5;
+    const dash =
+      bullet.top === undefined ? 0 : clamp((Math.hypot(bullet.vx, bullet.vy) / bullet.top - 0.2) / 0.8, 0, 1);
+    const hw = bullet.r * 0.95 + 5 * dash;
+    const hh = bullet.r * 0.95 - 1.2 * dash;
+    pen.light(bullet.x, bullet.y, 18 + 10 * dash, 10, color, 0.35 + 0.25 * dash, 0.5);
+    rimmed(pen, bullet.x, bullet.y, hw, hh, turn, 2.2);
+    pen.surface(bullet.x, bullet.y, hw, hh, color, { rot: turn, radius: 2.2, halo: 0.35 });
+    pen.surface(bullet.x, bullet.y, hw * 0.45, hh * 0.45, 0xeaf7ff, { rot: turn, radius: 1 });
+  },
 };
 
 /** The Aegis: a live wire under the paddle that bullets die on, for as long as the buff stands. */

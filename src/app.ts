@@ -61,6 +61,9 @@ import { floreMotion } from './render/boss/flore/motion';
 import { loadIKAROS } from './render/boss/ikaros/art';
 import { IKAROS_STAGES } from './render/boss/ikaros/layout';
 import { ikarosMotion } from './render/boss/ikaros/motion';
+import { loadNYMPH } from './render/boss/nymph/art';
+import { NYMPH_STAGES } from './render/boss/nymph/layout';
+import { nymphMotion } from './render/boss/nymph/motion';
 import { stageSource } from './render/boss/stage/source';
 import { HIYOU } from './game/hiyou';
 import { VESPER } from './game/vesper';
@@ -68,6 +71,7 @@ import { FOX } from './game/fox';
 import { KNIGHT } from './game/knight';
 import { FLORE } from './game/flore';
 import { IKAROS } from './game/ikaros';
+import { NYMPH } from './game/nymph';
 import { THEMES } from './render/themes';
 import {
   canBuyTheme,
@@ -503,6 +507,9 @@ export class App implements UiActions {
     const ikaros = stageSource(loadIKAROS, IKAROS_STAGES, ikarosMotion, IKAROS.figure);
     this.boss.register(IKAROS.id, ikaros);
     void ikaros.preload();
+    const nymph = stageSource(loadNYMPH, NYMPH_STAGES, nymphMotion, NYMPH.figure);
+    this.boss.register(NYMPH.id, nymph);
+    void nymph.preload();
     this.fx = new Fx(particleCapacity(this.governor.current.quality), this.fxSettings());
     this.theme = new ThemeLayer(this.governor.current.quality);
     this.audio.setVolumes(this.save.settings.music, this.save.settings.sfx);

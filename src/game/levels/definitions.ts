@@ -70,6 +70,14 @@ export const CHAPTERS: ChapterDef[] = [
     accent: 0xff9ad5,
     places: ['星痕洼地', '麦浪边缘', '风车草坡', '陨星小径', '夜原驿站', '流火坡道', '坠星之地'],
   },
+  {
+    name: '云端航路',
+    en: 'CLOUD COURSE',
+    bg: [0x14406e, 0x4f86c9, 0x070d1c],
+    bricks: [0x7ec8ff, 0xd6f0ff, 0xffd98a, 0xb9a8ff],
+    accent: 0x7ec8ff,
+    places: ['雾桥栈道', '信号灯塔', '雷云层带', '浮空码头', '风廊滑翔道', '静电平原', '航路尽头'],
+  },
 ];
 
 export type ModifierId = 'gravity' | 'rush' | 'regen' | 'stealth' | 'flak' | 'gold';

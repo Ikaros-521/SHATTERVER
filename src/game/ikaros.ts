@@ -48,12 +48,14 @@ const APOLLON = { ...FEATHER, radius: 10, speed: 110, accel: 720, top: 520, hold
 /**
  * The protocols strike her too — the laser's lane, the lance, the thunderhead, the blasts and
  * the shards a fight leaves behind (`combat.ts`) — so she asks for more blows than the ball-only
- * curve she stands on. Less of a mark-up than the garden's, though: her barrage is the denser
+ * curve she stands on. The mark-up sits under the garden's, though: her barrage is the denser
  * (the Artemis pursuit, the lanes, the spiral), and a paddle that spends its time under it lands
- * a third fewer blows a second — at the garden's mark-up her fights ran four minutes in the
- * bots' hands. One number for her, set against the gates in `boss-balance.test.ts`.
+ * fewer blows a second. Rebased with the cast when the knockback cap landed
+ * (`characterBoss.ts`, 2026-11-30): her parts no longer walk off the field under fire, and at
+ * her first cut the bots' median win fell to sixty-nine seconds. One number for her, set
+ * against the gates in `boss-balance.test.ts`.
  */
-export const PROTOCOL_BLOWS = 1.35;
+export const PROTOCOL_BLOWS = 3;
 
 const TOTAL = Math.round(bossDurabilityAt(35) * PROTOCOL_BLOWS);
 

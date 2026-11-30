@@ -84,14 +84,16 @@ describe('伊卡洛斯 as a fight', () => {
   it('stands on the loop\u2019s durability curve, one step past the garden', () => {
     const total = IKAROS.parts.reduce((sum, part) => sum + part.hp, 0);
     // One curve for the whole cast (`bossDurabilityAt`), cut into shares that add back up to
-    // it, and asked of the protocols as every cast since the fox is — once, not the garden's
-    // mark-up: her barrage is the denser, and at that mark-up her fights ran twice as long.
+    // it, and asked of the protocols as every cast since the fox is — marked up as the cast is
+    // since the knockback cap, and under the garden's mark-up: her barrage is the denser, and a
+    // paddle under it lands fewer blows a second.
     const curve = bossDurabilityAt(35);
     expect(curve).toBe(740);
     const marked = Math.round(curve * PROTOCOL_BLOWS);
     expect(total).toBeGreaterThanOrEqual(marked - 3);
     expect(total).toBeLessThanOrEqual(marked);
-    expect(PROTOCOL_BLOWS).toBeLessThan(1.7);
+    expect(PROTOCOL_BLOWS).toBeGreaterThanOrEqual(1.7);
+    expect(PROTOCOL_BLOWS).toBeLessThan(3.3);
   });
 
   it('is shown in five pictures, each giving way at a share of how much of her is standing', () => {
@@ -128,7 +130,7 @@ describe('伊卡洛斯 as a fight', () => {
     }
   });
 
-  it('stands where the loop put her, on the campaign\u2019s last sector', () => {
+  it('stands where the loop put her, one sector before the cloud course', () => {
     expect(characterFor(35)).toBe(IKAROS);
     expect(characterFor(34)).toBeNull();
     const world = makeStand(35);

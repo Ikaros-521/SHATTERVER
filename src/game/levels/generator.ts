@@ -84,11 +84,15 @@ const CAMPAIGN: Record<number, Recipe> = {
   29: () => [...P.sprite('skull'), ...P.offsetCells(P.stripes(4), 0, 10)],
   // The starfall field's walls are single shapes, and narrow at the foot where they can be: the
   // road to the seventh boss is the longest in the campaign, and the sixth chapter's stacked
-  // walls were already the wall most builds broke on.
+  // walls were already the wall most builds broke on. The cloud course keeps to the same rule.
   31: () => P.diamond(9),
   32: () => P.wave(6),
   33: () => P.cross(9),
   34: () => P.diamond(7),
+  36: () => P.diamond(7),
+  37: () => P.cross(9),
+  38: () => P.wave(5),
+  39: () => P.pyramid(6),
 };
 
 /** Building blocks for the endless mode, where layouts are stacked at random. */

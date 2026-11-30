@@ -308,14 +308,17 @@ describe("the thirtieth level's boss, through campaigns", () => {
 });
 
 /**
- * 伊卡洛斯, the one who fell out of the sky onto the loop's end, on the thirty-fifth level.
- * Same sample, for the same reason — and a thinner one: every draft that falls to the garden
- * never sees her, so ten of the thirty-six live to reach her sector. The sample stands behind
- * these numbers: seven of those ten beat her, in about two minutes and a half (median 162),
- * none quick, the slowest of them four and a half. What must hold: the hardiest reach her, most
- * of those beat her, no win is a walk-over, and everything of hers flies as feathers.
+ * 伊卡洛斯, the one who fell out of the sky onto the starfall field, on the thirty-fifth level.
+ * Same sample, for the same reason: every draft that falls to the garden never sees her, so
+ * fourteen of the thirty-six live to reach her sector. The sample stands behind these numbers,
+ * rebased on the knockback cap (`characterBoss.ts`, 2026-11-30): all fourteen beat her, in about
+ * two minutes and a half (median 146), none quick (the fastest eighty-two seconds), the slowest
+ * of them five and a quarter. Her first cut asked a ring of every round of her third, and the
+ * bots' median win ran four minutes; her third now opens with one ring, spent. What must hold:
+ * the hardiest reach her, nearly all of those beat her, no win is a walk-over, she is no war of
+ * attrition, and everything of hers flies as feathers.
  */
-const IKAROS_FLOOR = 50;
+const IKAROS_FLOOR = 70;
 const IKAROS_SEEDS = FLORE_SEEDS;
 
 describe("the thirty-fifth level's boss, through campaigns", () => {
@@ -324,11 +327,11 @@ describe("the thirty-fifth level's boss, through campaigns", () => {
   const fights = (): Fight[] => (fought ??= IKAROS_SEEDS.map((seed) => fightAt(seed, 35)));
   const hers = (): [number, Fight][] => IKAROS_SEEDS.map((seed, at) => [seed, fights()[at]!]);
 
-  it('is reached by the hardiest of the drafts, and beaten by most of those', () => {
+  it('is reached by the hardiest of the drafts, and beaten by nearly all of those', () => {
     const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
     const won = reached.filter(([, fight]) => fight.cleared);
-    expect(reached.length, 'fights that reached her').toBeGreaterThanOrEqual(8);
-    expect(won.length, 'fights that beat her').toBeGreaterThanOrEqual(5);
+    expect(reached.length, 'fights that reached her').toBeGreaterThanOrEqual(10);
+    expect(won.length, 'fights that beat her').toBeGreaterThanOrEqual(9);
     for (const [, fight] of won) {
       expect(fight.time, 'seconds').toBeGreaterThan(IKAROS_FLOOR);
     }
@@ -356,6 +359,57 @@ describe("the thirty-fifth level's boss, through campaigns", () => {
     // Her last stand rings three times over: fights that live in her final phase see it.
     const deep = hers().filter(([, fight]) => fight.phases[3]! >= 6);
     expect(deep.length, 'fights that reached her last phase').toBeGreaterThanOrEqual(8);
+  }, 420_000);
+});
+
+/**
+ * 妮姆芙, the one who came looking for her, on the fortieth level. Same sample: thirteen of the
+ * thirty-six drafts live to see her sector. The sample stands behind these numbers: eleven of
+ * those thirteen beat her, in about two minutes and a half (median 157), none quick (the fastest
+ * ninety-eight seconds), the slowest of them four and a quarter. Her first cut kept the garden's
+ * pace after every attack, and her third round — the song, two waves of drones, the spiral —
+ * was the one the bots fell to most (five of thirteen); a breath after the drones and after her
+ * lanes hands most of them back. What must hold: the hardiest reach her, most of those beat
+ * her, no win is a walk-over, she is no war of attrition, and everything of hers flies as bits.
+ */
+const NYMPH_FLOOR = 70;
+const NYMPH_SEEDS = FLORE_SEEDS;
+
+describe("the fortieth level's boss, through campaigns", () => {
+  let fought: Fight[] | null = null;
+  /** The thirty-six fights, played once however many times they are asked for. */
+  const fights = (): Fight[] => (fought ??= NYMPH_SEEDS.map((seed) => fightAt(seed, 40)));
+  const hers = (): [number, Fight][] => NYMPH_SEEDS.map((seed, at) => [seed, fights()[at]!]);
+
+  it('is reached by the hardiest of the drafts, and beaten by most of those', () => {
+    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+    const won = reached.filter(([, fight]) => fight.cleared);
+    expect(reached.length, 'fights that reached her').toBeGreaterThanOrEqual(9);
+    expect(won.length, 'fights that beat her').toBeGreaterThanOrEqual(7);
+    for (const [, fight] of won) {
+      expect(fight.time, 'seconds').toBeGreaterThan(NYMPH_FLOOR);
+    }
+  }, 420_000);
+
+  it('is no war of attrition either: the median win sits under three minutes', () => {
+    const won = hers()
+      .filter(([, fight]) => fight.cleared)
+      .map(([, fight]) => fight.time)
+      .sort((a, b) => a - b);
+    expect(won.length).toBeGreaterThan(0);
+    expect(won[Math.floor(won.length / 2)], 'median seconds').toBeLessThan(180);
+  }, 420_000);
+
+  it('throws nothing but bits: her packets burst into bits, and nothing is plain', () => {
+    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+    for (const [seed, fight] of reached) {
+      expect(fight.visuals.has('bit'), `seed ${seed}: her bits`).toBe(true);
+      expect(fight.visuals.size, `seed ${seed}: her looks`).toBeLessThanOrEqual(2);
+    }
+    for (const [, fight] of hers()) expect(fight.plainRush, `nothing plain`).toBe(0);
+    // Her song and her drones are her third's: fights that live there see them.
+    const deep = hers().filter(([, fight]) => fight.phases[2]! >= 6);
+    expect(deep.length, 'fights that reached her third phase').toBeGreaterThanOrEqual(9);
   }, 420_000);
 });
 

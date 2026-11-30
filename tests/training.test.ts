@@ -30,7 +30,7 @@ const DT = 1 / 60;
 
 describe('training roster', () => {
   it('offers every campaign boss level, fifth sectors through the end', () => {
-    expect(TRAINING_LEVELS).toEqual([5, 10, 15, 20, 25, 30, 35]);
+    expect(TRAINING_LEVELS).toEqual([5, 10, 15, 20, 25, 30, 35, 40]);
   });
 
   it('derives one option per boss, straight from the codex roster', () => {

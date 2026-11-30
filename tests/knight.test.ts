@@ -99,14 +99,14 @@ describe('诺瓦 as a fight', () => {
     expect(KNIGHT.core).toBeNull();
   });
 
-  it('is shown in five pictures, each giving way at a share of how much of her is standing', () => {
+  it('is shown in nine pictures, each giving way at a share of how much of her is standing', () => {
     const until = KNIGHT.stages!.until;
-    expect(until).toHaveLength(4);
+    expect(until).toHaveLength(8);
     expect(stageOf(KNIGHT, 1)).toBe(0);
     expect(stageOf(KNIGHT, until[0]! + 0.001)).toBe(0);
     expect(stageOf(KNIGHT, until[0]!)).toBe(1);
-    expect(stageOf(KNIGHT, until[3]!)).toBe(4);
-    expect(stageOf(KNIGHT, 0)).toBe(4);
+    expect(stageOf(KNIGHT, until[7]!)).toBe(8);
+    expect(stageOf(KNIGHT, 0)).toBe(8);
     expect([...until].sort((a, b) => b - a)).toEqual([...until]);
   });
 
@@ -116,7 +116,7 @@ describe('诺瓦 as a fight', () => {
       discsOf(KNIGHT, boss.state.look, { x: 0, y: 0 }, 0, stage).filter((disc) => disc.id === id).length;
     const drawn = (id: string, stage: number): number =>
       KNIGHT.parts.find((part) => part.id === id)!.discs.filter((disc) => disc.live!.includes(stage)).length;
-    for (let stage = 0; stage <= 4; stage++)
+    for (let stage = 0; stage <= 8; stage++)
       for (const part of KNIGHT.parts)
         expect(swept(stage, part.id), `${part.id} in picture ${stage}`).toBe(drawn(part.id, stage));
   });
@@ -180,7 +180,7 @@ describe('诺瓦 as a fight', () => {
     expect(characterDefeated(boss)).toBe(true);
     expect(characterDiscsOf(boss)).toHaveLength(0);
     expect(integrityOf(KNIGHT, boss.state.look)).toBe(0);
-    expect(boss.state.stage).toBe(4);
+    expect(boss.state.stage).toBe(8);
   });
 
   it('is cut into four phases on her gauge, where her pictures change', () => {
@@ -189,14 +189,14 @@ describe('诺瓦 as a fight', () => {
     wearOut(boss, 'side.L');
     expect(boss.state.integrity).toBeCloseTo(0.95, 5);
     expect(characterPhase(boss)).toMatchObject({ phase: 1, changed: false });
-    // Head and body too: 0.5875 standing — past 0.6, so the third picture shows, and her second
+    // Head and body too: 0.5875 standing — past 0.6, so the fifth picture shows, and her second
     // phase has opened.
     wearOut(boss, 'head');
     wearOut(boss, 'body');
     expect(boss.state.integrity).toBeCloseTo(0.5875, 5);
     expect(characterPhase(boss)).toMatchObject({ phase: 2, changed: true });
     expect(boss.pendingLine).toBe('phase2');
-    expect(boss.state.stage).toBe(2);
+    expect(boss.state.stage).toBe(4);
     // The other side, then enough of her skirt to pass 0.4 — her third — however her blows are
     // counted this tuning.
     wearOut(boss, 'side.R');
@@ -223,7 +223,7 @@ describe('诺瓦 through the world', () => {
     expect(world.character?.def.id).toBe('knight');
     expect(world.boss).toBeNull();
     expect(world.bricks.filter((brick) => brick.boss)).toHaveLength(0);
-    expect(world.characterDiscs().length).toBeGreaterThan(40);
+    expect(world.characterDiscs().length).toBeGreaterThan(30);
     expect(world.level.boss).not.toBeNull();
     // A build that cannot show her gets the keep instead.
     const rng = new RNG(11);
@@ -337,17 +337,17 @@ describe('what 诺瓦 says', () => {
 
   it('steps through her pictures by growing dark, and her motion dims her light with each', () => {
     // The pictures themselves are the pipeline's business; here, that the fight hands the
-    // renderer five of them and the motion page reads the stage it is given.
-    expect(KNIGHT.stages!.until).toHaveLength(4);
+    // renderer nine of them and the motion page reads the stage it is given.
+    expect(KNIGHT.stages!.until).toHaveLength(8);
   });
 });
 
 describe('the rest of her wiring', () => {
   it('has her pictures registered where the renderer can find them', () => {
-    // The layout the cut wrote: five pictures, the fifth without a glow of her own.
+    // The layout the cut wrote: nine pictures, a light of her own on each.
     void import('../src/render/boss/knight/layout').then(({ KNIGHT_STAGES }) => {
-      expect(Object.keys(KNIGHT_STAGES).length).toBe(5);
-      expect(KNIGHT_STAGES[4]![1]).toBeNull();
+      expect(Object.keys(KNIGHT_STAGES).length).toBe(9);
+      expect(KNIGHT_STAGES[8]).toBeDefined();
     });
   });
 

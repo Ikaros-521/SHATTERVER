@@ -8,8 +8,8 @@ import type { CharacterDef, CharacterPart, DiscAt } from './character';
  * 白银骑士·诺瓦 as the fight sees her: the campaign's fifth character boss, on the twenty-fifth
  * level — the deepest a run goes. Where 薇斯珀 throws from lamps and 灼华 from lanterns, she is
  * discipline itself: aimed volleys off her sword, and the ladder's last rung, the stream — a
- * chain of shots that re-aims each wave — is hers to introduce. Her five pictures are one
- * drawing darkening step by step: she weakens, she is never wounded.
+ * chain of shots that re-aims each wave — is hers to introduce. Her nine pictures are her nine
+ * drawings, worn through in the order they were drawn: she weakens through them one to nine.
  *
  * Her durability comes from the loop's own curve (`bossDurabilityAt`): one more step than 绯樱
  * at the twentieth, the same growth every boss after her will stand on.
@@ -70,23 +70,25 @@ export const KNIGHT: CharacterDef = {
   id: 'knight',
   name: '白银骑士·诺瓦',
   parts: partsOf(),
-  // No shield and no core she is guarding: she is one drawing, worn all over.
+  // No shield and no core she is guarding: she is worn all over, one region at a time.
   core: null,
   shield: null,
-  // Five pictures: each gives way at a share of how much of her is standing, the last when
-  // nothing is. They are one drawing, darkened step by step — she weakens as she is worn.
-  stages: { until: [0.8, 0.6, 0.4, 0.2] },
-  // Her phases fall where her pictures change — the second picture is her second phase, the
-  // third her third — and her last opens at 0.24, a shade before the fifth picture, so her last
-  // stand plays while she is still on her feet. Cut on parts torn off whole instead, five broad
-  // regions would keep her in her second phase until the final blow.
+  // Nine pictures, each giving way at a tenth of her: she wears through them one to nine, the
+  // last standing while nothing of her is. Her phases were tuned to the five-picture ladder —
+  // 0.6, 0.4 and 0.24 all sit on its tenth marks too, so her fight keeps its old pacing and
+  // only her face changes beneath it.
+  stages: { until: [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2] },
+  // Her phases fall where her pictures change — 0.6 and 0.4 are picture changes, and her last
+  // opens at 0.24, a shade before the darkest picture, so her last stand plays while she is
+  // still on her feet.
   phases: [0.6, 0.4, 0.24],
-  // Figure units are measured off the pictures with her visor slits 20 apart. Hers is a full
-  // standing drawing and hangs close: about 370 world units tall, her helmet's crest clear of
+  // Figure units are measured off the pictures by her chest sigil, 8.8 picture pixels to the
+  // unit (`stages.py` was given the sigil as her mark and a fixed scale, one `upp` for all
+  // nine). She hangs by that sigil: about 390 world units tall, her helmet's crest clear of
   // the HUD and her boots fading out above the field.
   figure: 1.75,
   x: ARENA_W / 2,
-  y: 205,
+  y: 258,
   swayX: 24,
   swayRate: 0.85,
   bobY: 5,

@@ -310,7 +310,7 @@ radius = float(np.clip(0.075 * fh, 12, 24))
 # The share of a disc's area the drawing must cover before a region without a live disc there
 # gets one anyway. Tests/vesper.test.ts guards the fight is always finishable; if that guard
 # ever fails for a region, lower this or re-cut the picture.
-WIDEN_MIN = 0.25
+WIDEN_MIN = 0.22
 rr = int(np.ceil(radius))
 yy, xx = np.mgrid[-rr:rr + 1, -rr:rr + 1]
 kernel = ((xx ** 2 + yy ** 2) <= radius ** 2).astype(np.float32)

@@ -509,7 +509,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         notes: [
           '<b>New chapter</b>: the campaign grows to 20 sectors — Chapter Four, the Moonlit Trail, under a night sky, closing on the lattice boss Moon Lantern.',
           '<b>New boss</b>: Emberfox · Shakka takes the tenth level — one whole drawing that changes three times through the fight, and every shot of hers a wandering flame.',
-          '<b>The veterans move</b>: Vesper the Stargazer now stands on the fifteenth, and Hiyou closes the campaign on the twentieth — the deeper the sector, the denser the barrage.',
+          '<b>Familiar faces</b>: Vesper the Stargazer now waits on the fifteenth, and Hiyou closes the campaign on the twentieth — the deeper the sector, the denser the barrage.',
           '<b>New barrage</b>: the lanterns — hung overhead, dashing down one after another; alongside them, swaying volleys and a swaying sheaf of flame.',
           '<b>Boss codex</b>: the codex grows a Bosses page — where each of the seven stands, and how their barrages play.',
           '<b>Guidance finds the boss</b>: the Guidance core and the SEEKER capsule now lock onto a character boss — a charged ball bends first to a part of her still standing (never the core while her shield holds it), and every charge of a trip lands on her.',

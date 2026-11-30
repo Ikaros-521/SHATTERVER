@@ -159,6 +159,13 @@ export const WEAR: readonly PartState[] = ['intact', 'damaged_1', 'damaged_2'];
 /** Blows of the standard power it takes to go from one state of a part to the next. */
 export const hitsPerState = (part: CharacterPart): number => Math.max(1, Math.round(part.hp / 3));
 
+/**
+ * The same blows where she fights deeper than her campaign level, stretched by the durability
+ * curve: the share of her tuned blows the level she stands on now asks of the player.
+ */
+export const stretchedHits = (part: CharacterPart, stretch: number): number =>
+  Math.max(1, Math.round(hitsPerState(part) * stretch));
+
 /** The parts, in the order a ball meets them: the ones on top of the others first. */
 export function hitOrder(def: CharacterDef): readonly CharacterPart[] {
   return [...def.parts].sort((a, b) => b.order - a.order);
@@ -229,6 +236,7 @@ export function integrityOf(
   def: CharacterDef,
   look: Record<BossPartId, PartLookState>,
   wear?: Record<BossPartId, number>,
+  stretch = 1,
 ): number {
   let whole = 0;
   for (const part of def.parts) {
@@ -240,7 +248,7 @@ export function integrityOf(
       const step = state === 'intact' ? 0 : state === 'damaged_1' ? 1 : 2;
       share = 1 - step / 3;
       if (wear) {
-        const blows = hitsPerState(part);
+        const blows = stretchedHits(part, stretch);
         share -= Math.min(1 / 3, (wear[part.id] ?? 0) / (blows * 3));
       }
     }

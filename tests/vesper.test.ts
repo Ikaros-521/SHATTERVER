@@ -60,7 +60,7 @@ describe('薇斯珀 as a fight', () => {
     expect(characterFor(20)).toBe(HIYOU);
     expect(characterFor(25)).toBe(KNIGHT);
     expect(characterFor(7)).toBeNull();
-    expect(characterFor(30)).toBeNull();
+    expect(characterFor(35)).toBeNull(); // past the campaign the endless boss levels alternate
   });
 
   it('is five regions of one drawing that are all of her, each laid over with hitboxes', () => {

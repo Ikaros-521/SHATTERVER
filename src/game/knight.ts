@@ -94,7 +94,9 @@ export const KNIGHT: CharacterDef = {
   bobY: 5,
   bobRate: 1.25,
   tilt: 0.012,
-  attackCd: [2.6, 2.2, 1.9, 1.5],
+  // The deepest wall hits with the deepest tempo: a beat sooner in every phase than her peers,
+  // so her rotations come round often enough to feel like a siege, not a skirmish.
+  attackCd: [2.2, 1.9, 1.6, 1.3],
   attacks: [
     // Everything of hers is steel: aimed volleys off her sword, a hammer hung and dropped from
     // her shield arm, blades shaken from her helmet's brim. The volleys come off her sword side
@@ -113,14 +115,16 @@ export const KNIGHT: CharacterDef = {
     // From her second phase the hose lengthens: seven aimed blades in the one chain.
     { kind: 'stream', from: ['body', ANY_PART], waves: 7, phase: 2, shot: BLADE },
     // Her third: the three-armed spiral of blades, told of by a gathering of light; and her
-    // judgment — lanes of cold light told of where they will fall, striking where the paddle
-    // stood. The leaving is the defence, and hers is the one cast that teaches it.
+    // judgment — the two lanes of cold light told of where they will fall, striking where the
+    // paddle stood. The leaving is the defence, and hers is the one cast that teaches it: this
+    // is the move that is hers alone, thrown on a short breath so it reads as a rhythm of her
+    // own and not a rare event.
     { kind: 'spiral', from: ['body', ANY_PART], phase: 3, windup: 0.45, shot: BLADE },
-    // Her judgment: one lane of cold light told of where it will fall, striking where the paddle
-    // stood — the leaving is the defence, and hers is the one cast that teaches it. One lane and
-    // a long breath after it, not three: her fight is already the deepest wall the bot meets, and
-    // the gate in `boss-balance.test.ts` is set against this much of her.
-    { kind: 'laser', from: ['body', ANY_PART], phase: 3, shots: 1, cd: 4.5, windup: 0.7 },
+    { kind: 'laser', from: ['body', ANY_PART], phase: 3, shots: 2, cd: 3.5, windup: 0.7 },
+    // Her last stand opens with the sentence, not the storm: three lanes at once, told of
+    // together, struck one after another — and never again. Then the nine-blade chain follows
+    // on a short breath, and the fight is all storm from there.
+    { kind: 'laser', from: ['body', ANY_PART], phase: 4, once: true, shots: 3, windup: 0.8, cd: 2 },
     // Her last stand, thrown the moment the fourth phase opens and never again: nine aimed
     // blades, one chain, re-aimed with every one of them.
     { kind: 'stream', from: ['body', ANY_PART], waves: 9, phase: 4, once: true, shot: BLADE },

@@ -60,7 +60,7 @@ describe('the loop she closes', () => {
     expect(chapterOf(21)).toBe(4);
     expect(chapterOf(25)).toBe(4);
     for (const entry of BOSS_LOOP) expect(characterFor(entry.level)).toBe(entry.def);
-    expect(characterFor(30)).toBeNull();
+    expect(characterFor(35)).toBeNull(); // past the campaign the endless boss levels alternate
   });
 
   it('hands the twenty-fifth to her and keeps the keep for the endless mode', () => {
@@ -143,23 +143,27 @@ describe('诺瓦 as a fight', () => {
     }
     // Every clock wind lands on her first-phase pace; the chains held for later phases pass by.
     expect(seen).toEqual([
-      'volley:2.6',
-      'stream:2.6',
-      'rain:2.6',
-      'orb:2.6',
-      'volley:2.6',
-      'fan:2.6',
-      'arc:2.6',
-      'volley:2.6',
+      'volley:2.2',
+      'stream:2.2',
+      'rain:2.2',
+      'orb:2.2',
+      'volley:2.2',
+      'fan:2.2',
+      'arc:2.2',
+      'volley:2.2',
     ]);
   });
 
-  it('keeps her one chain for the last phase, due within a second of it opening', () => {
+  it('opens her last stand with the sentence of three lanes, then the one chain, both hers to throw once', () => {
     const boss = startCharacterBoss(KNIGHT);
-    const storm = KNIGHT.attacks.findIndex((attack) => attack.phase === 4);
-    expect(storm).toBeGreaterThanOrEqual(0);
+    // The sentence (three lanes of her judgment) is the first thing she keeps for the last
+    // phase; the storm follows it in the table.
+    const sentence = KNIGHT.attacks.findIndex((attack) => attack.phase === 4);
+    const storm = KNIGHT.attacks.findIndex((attack) => attack.phase === 4 && attack.kind === 'stream');
+    expect(KNIGHT.attacks[sentence]!.kind).toBe('laser');
+    expect(storm).toBeGreaterThan(sentence);
     // Cross into her last phase by wearing, as the fight does: the crossing is what wakes the
-    // held attack, and the storm is her next move, inside the second.
+    // held attack, and the sentence is her next move, inside the second.
     for (const id of ['side.L', 'side.R', 'head', 'body']) wearOut(boss, id);
     while (boss.state.phase < 4 && boss.state.look.skirt.state !== 'destroyed') {
       hitCharacterPart(boss, 'skirt', 100, 0, 1);
@@ -167,11 +171,12 @@ describe('诺瓦 as a fight', () => {
     }
     expect(boss.state.phase).toBe(4);
     expect(boss.pendingLine).toBe('phase4');
-    expect(boss.attackAt).toBe(storm);
+    expect(boss.attackAt).toBe(sentence);
     expect(boss.attackCd).toBeLessThanOrEqual(1);
-    expect(characterAttack(boss)).toMatchObject({ kind: 'stream', waves: 9 });
-    // Spent: its turn comes round again and passes her by, the wheel carrying on from there.
-    expect(boss.spent[storm]).toBe(true);
+    expect(characterAttack(boss)).toMatchObject({ kind: 'laser' });
+    // Both are spent as they are thrown: their turns come round again and pass her by.
+    expect(boss.spent[sentence]).toBe(true);
+    expect(boss.spent[storm]).toBe(false);
   });
 
   it('is beaten only with every region gone, and shows her darkest picture before that', () => {
@@ -205,15 +210,14 @@ describe('诺瓦 as a fight', () => {
     for (let i = 0; i < into; i++) hitCharacterPart(boss, 'skirt', 100, 0, 1);
     expect(boss.state.integrity).toBeCloseTo(0.4, 2);
     expect(characterPhase(boss)).toMatchObject({ phase: 3, changed: true });
-    // Wear her down past 0.24: her last, with the storm due.
+    // Wear her down past 0.24: her last, with the sentence due.
     while (boss.state.phase < 4 && boss.state.look.skirt.state !== 'destroyed') {
       hitCharacterPart(boss, 'skirt', 100, 0, 1);
       characterPhase(boss);
     }
     expect(boss.state.phase).toBe(4);
     expect(boss.pendingLine).toBe('phase4');
-    const storm = KNIGHT.attacks.findIndex((attack) => attack.phase === 4);
-    expect(boss.attackAt).toBe(storm);
+    expect(boss.attackAt).toBe(KNIGHT.attacks.findIndex((attack) => attack.phase === 4));
   });
 });
 
@@ -266,7 +270,7 @@ describe('诺瓦 through the world', () => {
     expect(seen).toBeGreaterThanOrEqual(5);
   });
 
-  it('opens her last stand with the nine-blade chain, and throws it once', () => {
+  it('opens her last stand with the sentence of three lanes, and the nine-blade chain follows once', () => {
     const world = makeStand();
     play(world);
     const boss = world.character!;
@@ -277,10 +281,10 @@ describe('诺瓦 through the world', () => {
       }
     }
     expect(boss.state.phase).toBe(4);
-    const storm = KNIGHT.attacks.findIndex((attack) => attack.phase === 4);
+    const storm = KNIGHT.attacks.findIndex((attack) => attack.phase === 4 && attack.kind === 'stream');
     let top = Math.max(0, ...world.bullets.map((bullet) => bullet.id));
     let blades = 0;
-    for (let t = 0; t < 4; t += DT) {
+    for (let t = 0; t < 6; t += DT) {
       world.update(DT);
       for (const bullet of world.bullets) {
         if (bullet.id > top) {
@@ -290,8 +294,9 @@ describe('诺瓦 through the world', () => {
       }
       if (blades >= 9 && boss.spent[storm]) break;
     }
-    // The chain and the rounds behind it put at least her nine aimed blades on the field — and
-    // the storm is marked spent: the wheel never hands it out again.
+    // The sentence (no blades of it) came and went, and the chain and the rounds behind it put
+    // at least her nine aimed blades on the field — and the storm is marked spent: the wheel
+    // never hands it out again.
     expect(blades).toBeGreaterThanOrEqual(9);
     expect(boss.spent[storm]).toBe(true);
   });

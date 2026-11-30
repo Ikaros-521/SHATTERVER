@@ -477,11 +477,12 @@ export class World {
     if (this.stats.weakLine > 0) this.markCd = 1.5;
     this.paddle.halfW = (PADDLE_W / 2) * this.stats.paddleWidth * this.diff.paddleMult;
     if (this.diff.purgePeriod > 0) this.purgeT = this.diff.purgePeriod * 0.6;
-    // A character boss rules some of the campaign's boss sectors: there she takes the lattice
-    // boss's place — same slot, same slot number, a very different fight. The plan still carries
-    // the lattice def (its name and code stay), and the world below spawns her instead of its
-    // bricks. `opts.character` is the build's hand raised: only a build that can show her offers
-    // her. `opts.characterDef` is the training ground's say on *who* stands there.
+    // A character boss rules some of the boss sectors: there she takes the lattice boss's place —
+    // same slot, same slot number, a very different fight. The campaign casts her own level; past
+    // it the endless boss levels alternate, hers and the lattice's (`characterFor`). The plan
+    // still carries the lattice def (its name and code stay), and the world below spawns her
+    // instead of its bricks. `opts.character` is the build's hand raised: only a build that can
+    // show her offers her. `opts.characterDef` is the training ground's say on *who* stands there.
     const cast = opts.characterDef ?? characterFor(this.level.index);
     this.character =
       opts.character && this.level.boss !== null && cast ? startCharacterBoss(cast, this.level.index) : null;

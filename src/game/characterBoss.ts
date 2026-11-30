@@ -1,11 +1,12 @@
-import { CAMPAIGN_LENGTH, isBossLevel } from './levels/generator';
+import { BOSS_EVERY, CAMPAIGN_LENGTH, isBossLevel } from './levels/generator';
 import { hasAtLevel } from './latticeBoss';
 import {
+  bossDurabilityAt,
   discsOf,
   hitOrder,
   integrityOf,
-  hitsPerState,
   stageOf,
+  stretchedHits,
   WEAR,
   type BossDisc,
   type CharacterAttack,
@@ -36,7 +37,9 @@ export type LineMoment = 'intro' | 'phase2' | 'phase3' | 'phase4' | 'partDown' |
 /**
  * The campaign's boss loop, in the order a run meets them: one entry per character boss and the
  * level she stands on, one every `BOSS_EVERY` from the tenth. The first sector keeps its lattice.
- * Past the campaign the lattice takes over again, and the endless mode cycles `BOSSES`.
+ * Past the campaign the two share the boss levels — she takes every other one, the lattice keeps
+ * the levels between (`buildLevel` still cycles `BOSSES` there) — and the four of them cycle
+ * through hers in the order above, one every fifth level.
  *
  * Adding a boss is one entry here plus the three things every boss brings anyway — her pictures
  * (`render/boss/<id>`, registered in `app.ts`), her copy (`i18n`'s `characterBoss.<id>` and
@@ -58,10 +61,19 @@ export const BOSS_LOOP: readonly BossLoopEntry[] = __TOY__
       { level: 25, def: KNIGHT },
     ];
 
-/** The character standing on a level, if any: `opts.character` in the world is the build's say on whether she may. */
+/**
+ * The character standing on a level, if any: `opts.character` in the world is the build's say on
+ * whether she may. The campaign casts her own level; past it the endless boss levels alternate —
+ * hers, then the lattice's — and she cycles the loop in the order a first run meets them, met
+ * taller by the durability curve's step every fifth level (`startCharacterBoss`).
+ */
 export function characterFor(level: number): CharacterDef | null {
-  if (!isBossLevel(level) || level > CAMPAIGN_LENGTH) return null;
-  return BOSS_LOOP.find((one) => one.level === level)?.def ?? null;
+  if (!isBossLevel(level) || BOSS_LOOP.length === 0) return null;
+  const home = BOSS_LOOP.find((one) => one.level === level);
+  if (home || level <= CAMPAIGN_LENGTH) return home?.def ?? null;
+  const rank = level / BOSS_EVERY - 1 - CAMPAIGN_LENGTH / BOSS_EVERY;
+  if (rank % 2 !== 0) return null;
+  return BOSS_LOOP[Math.floor(rank / 2) % BOSS_LOOP.length]!.def;
 }
 
 /** How long the white of a hit takes to fade. */
@@ -97,6 +109,11 @@ export interface CharacterBoss {
   spent: boolean[];
   /** Seconds until she pours bricks into the field again, if she does. */
   reforgeCd: number;
+  /**
+   * How much tougher she stands here than on her own campaign level: the durability curve's ratio
+   * (`bossDurabilityAt`), 1 where she is home. Blows a state of a part takes stretch by it.
+   */
+  stretch: number;
   /** How long a change of picture takes, where she is shown one a stage: the two are cross-faded over it. */
   stageFade: number;
   /** 0..1, how far the change to the picture showing has come; 1 when it is settled. */
@@ -119,6 +136,11 @@ export function startCharacterBoss(def: CharacterDef = HIYOU, level = levelOf(de
     look[part.id] = { state: 'intact', flash: 0, dx: 0, dy: 0 };
     wear[part.id] = 0;
   }
+  // Whoever the endless mode metes her out to stands taller by the same step the lattice does:
+  // her tuned blows stretched by the curve, never her shares redrawn.
+  const home = levelOf(def);
+  const stretch =
+    Number.isFinite(home) && home > 0 ? bossDurabilityAt(level) / bossDurabilityAt(home) : 1;
   return {
     def,
     level,
@@ -143,6 +165,7 @@ export function startCharacterBoss(def: CharacterDef = HIYOU, level = levelOf(de
     attackAt: 0,
     spent: def.attacks.map(() => false),
     reforgeCd: def.reforge?.every ?? 0,
+    stretch,
     stageFade: 0.45,
     stageMix: 1,
   };
@@ -188,7 +211,7 @@ export function stepCharacterBoss(boss: CharacterBoss, dt: number): void {
 /** Keeps what follows from how her parts are in step with how they are: how much of her stands, and which picture of her shows. */
 function settle(boss: CharacterBoss): void {
   // With the blows each part has taken inside its state: the gauge falls per blow, not per state.
-  boss.state.integrity = integrityOf(boss.def, boss.state.look, boss.wear);
+  boss.state.integrity = integrityOf(boss.def, boss.state.look, boss.wear, boss.stretch);
   const stage = stageOf(boss.def, boss.state.integrity);
   // A new picture begins to come the moment it is due: the one before stays while it settles.
   if (stage !== boss.state.stage) {
@@ -221,13 +244,13 @@ export function hitCharacterPart(
   // A part wears by the blow, not by the point of damage: its hp is how many blows a state takes,
   // and the armour shows up as less hurt per blow. The world scores what her armour let through.
   boss.wear[id]! += 1;
-  while (boss.wear[id]! >= hitsPerState(part) && look.state !== 'destroyed') {
+  while (boss.wear[id]! >= stretchedHits(part, boss.stretch) && look.state !== 'destroyed') {
     const at = WEAR.indexOf(look.state as 'intact' | 'damaged_1' | 'damaged_2');
     if (at < 0 || at >= WEAR.length - 1) {
       look.state = 'destroyed';
       break;
     }
-    boss.wear[id]! -= hitsPerState(part);
+    boss.wear[id]! -= stretchedHits(part, boss.stretch);
     look.state = WEAR[at + 1]!;
   }
   // A shield torn off by blows opens the core as surely as the third phase does.

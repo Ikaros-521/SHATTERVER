@@ -13,7 +13,7 @@ import {
 } from '../game/config';
 import { b, pct } from '../game/upgrades/format';
 import type { ContentOverrides } from './content-types';
-import type { CharacterBossCopy, ChangelogEntry, UiDict } from './zh';
+import type { CharacterBossCopy, UiDict } from './zh';
 
 /**
  * English locale. UI copy mirrors `zh.ts` key for key; the `content` section carries the full
@@ -88,23 +88,6 @@ const characterBossCopy: CharacterBossCopy = {
     },
   },
 };
-
-/** The 0.6.0 release notes, held out of the platform package while the block ladder bisects. */
-const platformDroppedNotes = [      {
-        version: '0.6.0',
-        date: '2026-11-29',
-        title: 'Chapter Four, the Moonlit Trail, and the Emberfox',
-        notes: [
-          '<b>New chapter</b>: the campaign grows to 20 sectors — Chapter Four, the Moonlit Trail, under a night sky, closing on the lattice boss Moon Lantern.',
-          '<b>New boss</b>: Emberfox · Shakka takes the tenth level — one whole drawing that changes three times through the fight, and every shot of hers a wandering flame.',
-          '<b>Familiar faces</b>: Vesper the Stargazer now waits on the fifteenth, and Hiyou closes the campaign on the twentieth — the deeper the sector, the denser the barrage.',
-          '<b>New barrage</b>: the lanterns — hung overhead, dashing down one after another; alongside them, swaying volleys and a swaying sheaf of flame.',
-          '<b>Boss codex</b>: the codex grows a Bosses page — where each of the seven stands, and how their barrages play.',
-          '<b>Guidance finds the boss</b>: the Guidance core and the SEEKER capsule now lock onto a character boss — a charged ball bends first to a part of her still standing (never the core while her shield holds it), and every charge of a trip lands on her.',
-          '<b>Ricochets</b>: boss shots rebound once off any wall — the two sides and the ceiling alike — and break on the second. A ring is eight shots: the one thrown straight up comes back to where it left, and its mirrored pair lands within one paddle’s reach.',
-        ],
-      },
-    ] as ChangelogEntry[];
 
 export const en: UiDict & { content: ContentOverrides } = {
   common: {
@@ -507,19 +490,31 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuLabel: 'Release notes',
     menuAria: 'Release notes',
     versions: [
-{
+      {
         version: '0.7.0',
         date: '2026-11-29',
-        title: 'Chapter Five, the Grey Ridge, and the Silver Knight',
+        title: 'Chapter Five, the Grey Ridge, and 25 sectors',
         notes: [
-          '<b>New chapter</b>: the campaign grows to 25 sectors — Chapter Five, the Grey Ridge, at dusk behind its stone walls, closing on the lattice boss Grey Watch.',
-          '<b>New boss</b>: Nova the Silver Knight holds the twenty-fifth — nine pictures worn through in order; the weaker she stands, the deeper the tone.',
-          '<b>New barrage</b>: the beam — a long cold ribbon of light. The stream is her signature: a chain that re-aims with every wave; her last stand is nine aimed beams, one chasing chain.',
-          '<b>A longer ladder</b>: the twenty-fifth stands one step tougher and denser than the twentieth — and the ladder keeps climbing from here.',
-          '<b>Boss codex</b>: Nova and the Grey Watch join the roster, and the roster now grows out of the boss loop on its own.',
+          '<b>New chapter</b>: the campaign grows to 25 sectors, with Chapter Five, the Grey Ridge.',
+          '<b>New level</b>: the twenty-fifth is tougher than the twentieth, and the ladder keeps climbing every five levels.',
+          '<b>New barrage</b>: light streams join the game; every landing is marked, so stand in a gap and every shot is met.',
+          '<b>Codex</b>: the codex grows a Bosses page with how each barrage plays.',
         ],
       },
-      ...(__TOY__ ? [] : platformDroppedNotes),
+      {
+        version: '0.6.0',
+        date: '2026-11-29',
+        title: 'Chapter Four, the Moonlit Trail',
+        notes: [
+          '<b>New chapter</b>: the campaign grows to 20 sectors, with Chapter Four, the Moonlit Trail.',
+          '<b>New levels</b>: the tenth and fifteenth gain opponents of their own.',
+          '<b>Level moves</b>: later opponents move to deeper sectors.',
+          '<b>New barrage</b>: hung lights that wait, then dash down one by one, with landing marks.',
+          '<b>Codex</b>: the codex grows a Bosses page.',
+          '<b>Guidance</b>: guided balls now prefer the opponent of the level.',
+          '<b>Rebound</b>: shots rebound once off a wall and break on the second.',
+        ],
+      },
       {
         version: '0.5.0',
         date: '2026-11-26',

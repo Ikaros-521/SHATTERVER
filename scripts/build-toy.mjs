@@ -109,27 +109,12 @@ async function main() {
     process.exit(1);
   }
 
-  // The boss copy the platform package must not carry (AGENTS.md §2.9). The block ladder: the
-  // codex's barrage descriptions went back first (round 20, passed), then the knight's plate
-  // (round 21, passed), then the fox's (round 22, submitted — the cast conditional collapsed
-  // back into one object); the 0.6.0 / 0.7.0 notes are the last block still gated. The
-  // dictionaries drop them under `__TOY__` through foldable conditionals — a runtime
-  // `{...dict, x: {}}` would not do, the literals would ride along — and this is the proof the
-  // fold actually happened. One probe per gated block, in each of the four locales, so a gate
-  // that silently stops folding fails here.
-  const castaways = [
-    // The 0.6.0 / 0.7.0 release notes (still gated — the last block on the ladder).
-    '第五章节',
-    'Chapter Five, the Grey Ridge',
-    '第五章「灰嶺石城」',
-  ];
-  const bundlePath = jsFile ? path.join(assetsDir, jsFile) : null;
-  const bundle = bundlePath ? fs.readFileSync(bundlePath, 'utf8') : '';
-  const stowaways = castaways.filter((needle) => bundle.includes(needle));
-  if (bundlePath && stowaways.length > 0) {
-    console.error(`platform package still carries boss copy (AGENTS.md §2.9): ${stowaways.join(' | ')}`);
-    process.exit(1);
-  }
+  // The boss-copy block ladder (AGENTS.md §2.9) is fully restored as of 2026-11-30: the codex's
+  // barrage descriptions, all four character plates and the 0.6.0 / 0.7.0 notes each passed
+  // review one block per submission (rounds 20–23). No boss copy is gated any more, so there is
+  // no fold to prove here. Should a future surface need to stay out of the platform package,
+  // gate it with a foldable conditional (`__TOY__ ? {…} : {…}` — a runtime spread would not
+  // remove the literals) and re-add a probe list here that fails the build when it leaks.
 
   console.log('toy package built — removed:');
   for (const item of removed) console.log(`  ${item}`);

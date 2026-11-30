@@ -429,7 +429,7 @@ export class World {
   // ── 弱点标线 (Weak Line) ──
   /** The lattice row currently marked vulnerable, −1 when none. Public: the scene draws its band. */
   markedRow = -1;
-  /** 「精准标靶」: the column marked alongside the row, −1 when none or without the upgrade. */
+  /** 「精准标记」: the column marked alongside the row, −1 when none or without the upgrade. */
   markedCol = -1;
   /** Seconds the mark has left. */
   markT = 0;
@@ -1947,7 +1947,7 @@ export class World {
     return 1 + MARK_BONUS * this.stats.weakLine;
   }
 
-  /** 「精准标靶」's column takes half the row's share: the pin follows the wall's freshest wound, so a full share would mark half the wall. */
+  /** 「精准标记」's column takes half the row's share: the pin follows the wall's freshest wound, so a full share would mark half the wall. */
   get pinMult(): number {
     return 1 + MARK_BONUS * this.stats.weakLine * 0.5;
   }
@@ -2435,7 +2435,7 @@ export class World {
   killBrick(brick: Brick, ctx: DamageCtx): void {
     if (brick.dead) return;
     brick.dead = true;
-    // 「精准标靶」keeps the pin over the wall's freshest wound.
+    // 「精准标记」keeps the pin over the wall's freshest wound.
     this.lastBreakCol = brick.col;
     this.deathQueue.push({ brick, ctx });
     if (!this.flushing) this.flushDeaths();

@@ -917,17 +917,17 @@ export const ko: UiDict & { content: ContentOverrides } = {
         name: '받아치기',
         flavor: '받은 것은 돌려주는 예의.',
         describe: (lv) =>
-          `패들로 탄막을 막을 때 ${b('받아치기 충전')}을 1 소모해 그 탄을 ${b('추격탄')}으로 되돌립니다(${b(pct(PARRY_DAMAGE))} 공격력 피해). 충전 상한 ${b(lv)}, ${PARRY_REFILL}초마다 1 회복.`,
+          `패들로 탄막을 막을 때 ${b('받아치기 충전')}을 1 소모해 막은 탄을 ${b('되받아친 공')}으로 되돌려 보냅니다(${b(pct(PARRY_DAMAGE))} 공격력 피해). 충전 상한 ${b(lv)}, ${PARRY_REFILL}초마다 1 회복.`,
       },
       weakline: {
         name: '약점 표선',
-        flavor: '선을 읽고, 그다음 내리찍는다.',
+        flavor: '먼저 선을 읽는다.',
         describe: (lv) =>
-          `${MARK_INTERVAL}초마다 블록이 가장 빽빽한 줄을 3초간 ${b('표적')}으로 표시: 그 줄의 블록이 받는 피해 ${b('+' + pct(MARK_BONUS * lv))}.`,
+          `${MARK_INTERVAL}초마다 가장 빽빽한 줄을 3초간 표시: 그 줄의 블록이 받는 피해 ${b('+' + pct(MARK_BONUS * lv))}.`,
       },
       laststand: {
         name: '배수의 진',
-        flavor: '가장자리에 가까울수록 손이 무겁다.',
+        flavor: '실드가 적을수록 무거워진다.',
         describe: (lv) =>
           `잃은 실드 1점당 피해 ${b('+' + pct(LAST_STAND_BONUS * lv))} (최대 ${b(LAST_STAND_CAP)}점까지 계산).`,
       },
@@ -969,7 +969,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
         name: '핀포인트',
         flavor: '무너진 곳에서, 또 무너뜨린다.',
         describe: () =>
-          `표선이 갱신될 때 가장 최근에 깨진 블록의 ${b('열')}도 ${b('표적')}으로 지정(행과 같은 보너스): 교차하는 블록은 추가로 ${b('×' + MARK_CROSS_MULT)}.`,
+          `표선이 갱신될 때 가장 최근에 깨진 블록의 ${b('열')}도 함께 표시(행과 같은 보너스): 교차하는 블록은 추가로 ${b('×' + MARK_CROSS_MULT)}.`,
       },
       twinresonance: {
         name: '쌍공명',

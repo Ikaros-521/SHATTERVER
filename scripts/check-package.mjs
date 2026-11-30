@@ -70,6 +70,11 @@ const CJK_TERMS = [
   '鋼の刃',
   '빛칼날',
   '大槌',
+  // Projectile nouns that read as ammunition rather than as this game's balls and motes. The
+  // riposte card shipped 弹丸/回击弹 (and ja 추격탄) in the 2026-11-30 build — the first new
+  // military-family wording since the codex cleanup. Copy now says 光点/回击球/打ち返し球.
+  '弹丸',
+  '标靶',
   // Real-money / random-draw flavour in copy — the rejection after the shop update. The shop's
   // currency wording stays on 兑换/获得/发放/余额 (see AGENTS.md §2.5); `price` as a data field
   // name is fine, visible copy must not say 抽卡/计费/入账/钱包.

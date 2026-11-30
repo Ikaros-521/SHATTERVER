@@ -929,17 +929,17 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Riposte',
         flavor: 'A gift returned in kind.',
         describe: (lv) =>
-          `Blocking a shot at the paddle spends one ${b('riposte charge')} and bats it back as a ${b('seeking ball')} (${b(pct(PARRY_DAMAGE))} attack damage). Charges cap at ${b(lv)}; one refills every ${PARRY_REFILL}s.`,
+          `Blocking a shot at the paddle spends one ${b('riposte charge')} and bounces it back as a ${b('return ball')} (${b(pct(PARRY_DAMAGE))} attack damage). Charges cap at ${b(lv)}; one refills every ${PARRY_REFILL}s.`,
       },
       weakline: {
         name: 'Weak Line',
-        flavor: 'Read the line, then strike.',
+        flavor: 'Read the line first.',
         describe: (lv) =>
           `Every ${MARK_INTERVAL}s the densest brick row is marked ${b('vulnerable')} for 3s: damage to that row ${b('+' + pct(MARK_BONUS * lv))}.`,
       },
       laststand: {
         name: 'Last Stand',
-        flavor: 'The closer to the edge, the heavier the hand.',
+        flavor: 'Less shield, more force.',
         describe: (lv) =>
           `Damage ${b('+' + pct(LAST_STAND_BONUS * lv))} per point of lost shield, counted for up to ${b(LAST_STAND_CAP)} points.`,
       },

@@ -925,17 +925,17 @@ export const ja: UiDict & { content: ContentOverrides } = {
         name: '受け返し',
         flavor: 'もらったものは、返すのが礼。',
         describe: (lv) =>
-          `パドルで弾幕を防ぐとき ${b('受け返しチャージ')} を1消費し、その弾を${b('追尾弾')}として打ち返します（${b(pct(PARRY_DAMAGE))} の攻撃力ダメージ）。チャージ上限 ${b(lv)}、${PARRY_REFILL}秒ごとに1回復。`,
+          `パドルで弾幕を防ぐとき ${b('受け返しチャージ')} を1消費し、防いだ弾を${b('打ち返し球')}にして打ち返します（${b(pct(PARRY_DAMAGE))} の攻撃力ダメージ）。チャージ上限 ${b(lv)}、${PARRY_REFILL}秒ごとに1回復。`,
       },
       weakline: {
         name: '弱点標線',
-        flavor: '線を見極めてから、仕掛ける。',
+        flavor: '線を見極めてから。',
         describe: (lv) =>
-          `${MARK_INTERVAL}秒ごとに最もブロックの密な列を${b('標的')}として表示（3秒間）：その列のブロックが受けるダメージ ${b('+' + pct(MARK_BONUS * lv))}。`,
+          `${MARK_INTERVAL}秒ごとに最もブロックの密な列を3秒間${b('マーク')}：その列のブロックが受けるダメージ ${b('+' + pct(MARK_BONUS * lv))}。`,
       },
       laststand: {
         name: '背水の陣',
-        flavor: '縁に近いほど、手が重くなる。',
+        flavor: '失うほど、重みが増す。',
         describe: (lv) =>
           `失ったシールド 1 点につきダメージ ${b('+' + pct(LAST_STAND_BONUS * lv))}（最大 ${b(LAST_STAND_CAP)} 点分）。`,
       },
@@ -977,7 +977,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
         name: 'ピンポイント',
         flavor: '崩れた場所から、また崩す。',
         describe: () =>
-          `標線の更新時に、直近で砕かれたブロックの${b('列')}も${b('標的')}に（効果は行と同じ）：交差するブロックはさらに ${b('×' + MARK_CROSS_MULT)}。`,
+          `標線の更新時に、直近で砕かれたブロックの${b('列')}も${b('マーク')}に（効果は行と同じ）：交差するブロックはさらに ${b('×' + MARK_CROSS_MULT)}。`,
       },
       twinresonance: {
         name: '双共鳴',

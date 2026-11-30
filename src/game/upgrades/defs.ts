@@ -451,7 +451,7 @@ export const UPGRADES: UpgradeDef[] = [
     id: 'riposte',
     name: '弹反协议',
     code: 'RIPOSTE',
-    flavor: '打回来的，才算还礼。',
+    flavor: '挡回去的，才算还礼。',
     rarity: 'rare',
     maxLevel: 3,
     tags: ['paddle', 'defense'],
@@ -459,13 +459,13 @@ export const UPGRADES: UpgradeDef[] = [
       s.riposte = lv;
     },
     describe: (lv) =>
-      `挡板拦截弹幕时消耗 1 点${b('弹反充能')}，把弹丸打回成${b('回击弹')}（${b(pct(PARRY_DAMAGE))} 攻击力伤害）。充能上限 ${b(lv)}，每 ${PARRY_REFILL} 秒恢复 1 点。`,
+      `挡板挡下弹幕时消耗 1 点${b('弹反充能')}，把飞来的光点弹回成${b('回击球')}（${b(pct(PARRY_DAMAGE))} 攻击力伤害）。充能上限 ${b(lv)}，每 ${PARRY_REFILL} 秒恢复 1 点。`,
   }),
   def({
     id: 'weakline',
     name: '弱点标线',
     code: 'WEAK LINE',
-    flavor: '看好那条线，再下手。',
+    flavor: '先看清那条线。',
     rarity: 'rare',
     maxLevel: 3,
     tags: ['damage'],
@@ -479,7 +479,7 @@ export const UPGRADES: UpgradeDef[] = [
     id: 'laststand',
     name: '背水协议',
     code: 'LAST STAND',
-    flavor: '离边缘越近，下手越重。',
+    flavor: '护盾越少，力量越足。',
     // Epic, and of the survival school, not the damage school: its punch exists only while
     // hurt, so a full-shield run has no use for it — and both the card's colour and the
     // drafter's eye must say so. Its numbers are balanced on the sloppy bot (tests/bot-sloppy).
@@ -707,7 +707,7 @@ export const UPGRADES: UpgradeDef[] = [
   }),
   def({
     id: 'pinpoint',
-    name: '精准标靶',
+    name: '精准标记',
     code: 'PINPOINT',
     flavor: '墙从哪里破，就从哪里再破。',
     rarity: 'epic',

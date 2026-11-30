@@ -126,7 +126,7 @@ export const PARRY_REBOUND_ENERGY = 0.2;
 export const MARK_INTERVAL = 3.2;
 export const MARK_DURATION = 3;
 export const MARK_BONUS = 0.36;
-/** 「精准标靶」: the crossing of the marked row and the broken brick's column takes this again. */
+/** 「精准标记」: the crossing of the marked row and the broken brick's column takes this again. */
 export const MARK_CROSS_MULT = 1.25;
 
 /**

@@ -30,10 +30,10 @@ describe('upgrade definitions', () => {
     for (const def of UPGRADES) byRarity.set(def.rarity, (byRarity.get(def.rarity) ?? 0) + 1);
     expect(byRarity.get('common')).toBe(12);
     expect(byRarity.get('rare')).toBe(21);
-    expect(byRarity.get('epic')).toBe(16);
-    expect(byRarity.get('legendary')).toBe(7);
+    expect(byRarity.get('epic')).toBe(17);
+    expect(byRarity.get('legendary')).toBe(8);
     expect(byRarity.get('mythic')).toBe(4);
-    expect(UPGRADES).toHaveLength(60);
+    expect(UPGRADES).toHaveLength(62);
   });
 
   it('every upgrade is internally consistent at every level', () => {

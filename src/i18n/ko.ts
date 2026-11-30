@@ -1,4 +1,8 @@
 import {
+  BREAKPOINT_MULT,
+  BREAKPOINT_OD_GAIN,
+  LAST_STAND_BONUS,
+  LAST_STAND_CAP,
   MARK_BONUS,
   MARK_CROSS_MULT,
   MARK_INTERVAL,
@@ -921,6 +925,12 @@ export const ko: UiDict & { content: ContentOverrides } = {
         describe: (lv) =>
           `${MARK_INTERVAL}초마다 블록이 가장 빽빽한 줄을 3초간 ${b('표적')}으로 표시: 그 줄의 블록이 받는 피해 ${b('+' + pct(MARK_BONUS * lv))}.`,
       },
+      laststand: {
+        name: '배수의 진',
+        flavor: '가장자리에 가까울수록 손이 무겁다.',
+        describe: (lv) =>
+          `잃은 실드 1점당 피해 ${b('+' + pct(LAST_STAND_BONUS * lv))} (최대 ${b(LAST_STAND_CAP)}점까지 계산).`,
+      },
       afterglow: {
         name: '여광',
         flavor: '잔불도 뜨겁습니다.',
@@ -971,6 +981,12 @@ export const ko: UiDict & { content: ContentOverrides } = {
         flavor: '멈추지 않는 연쇄 반응.',
         describe: () =>
           `오버드라이브 중 블록 ${b(5)}개를 깨울 때마다 지속시간 ${b('0.5초')} 연장(최대 ${b('6초')}).`,
+      },
+      breakpoint: {
+        name: '브레이크포인트',
+        flavor: '하나만 남으면, 충분하다.',
+        describe: () =>
+          `실드가 정확히 1일 때: 피해 ${b('×' + BREAKPOINT_MULT)}, 오버드라이브 에너지 획득 ${b('×' + BREAKPOINT_OD_GAIN)}.`,
       },
       perpetuum: {
         name: '영구 기관',
@@ -1062,12 +1078,12 @@ export const ko: UiDict & { content: ContentOverrides } = {
       },
       hard: {
         name: '어려움',
-        detail: ['블록 내구도 +25%', '침하 속도 +30%', '추가 2줄', '패들 −5%', '탄막 +10%', '소멸 블록 4%'],
+        detail: ['블록 내구도 +22%', '침하 속도 +25%', '추가 2줄', '패들 −5%', '탄막 +10%', '소멸 블록 4%'],
       },
       nightmare: {
         name: '악몽',
         detail: [
-          '블록 내구도 +32%',
+          '블록 내구도 +30%',
           '침하 속도 +45%',
           '추가 3줄',
           '패들 −10%',

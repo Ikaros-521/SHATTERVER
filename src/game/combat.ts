@@ -3,6 +3,9 @@ import {
   ARENA_H,
   ARENA_W,
   BASE_DMG,
+  BREAKPOINT_MULT,
+  LAST_STAND_BONUS,
+  LAST_STAND_CAP,
   MARK_CROSS_MULT,
   MAX_BALLS,
   MAX_HOLES,
@@ -85,6 +88,12 @@ export function basePower(world: World): number {
   if (s.comboDamagePer10 > 0) power *= 1 + Math.floor(world.combo / 10) * s.comboDamagePer10;
   if (world.odActive) power *= 2 * s.odDamageBonus;
   if (world.timeStop > 0) power *= 2;
+  // 「背水协议」: hurt pays, capped so a nearly-empty shield is a bonus, not a payline.
+  // 「绝境协议」: one shield left is the deepest cut — damage here, the meter in `gainEnergy`.
+  if (s.lastStand > 0) {
+    power *= 1 + Math.min(LAST_STAND_CAP, world.maxHp - world.hp) * LAST_STAND_BONUS * s.lastStand;
+  }
+  if (s.breakpoint && world.hp === 1) power *= BREAKPOINT_MULT;
   return power;
 }
 

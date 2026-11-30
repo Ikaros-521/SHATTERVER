@@ -1,6 +1,6 @@
 import { clamp, damp, lerp } from '../core/math';
 import { Emitter } from '../core/emitter';
-import type { RNG } from '../core/rng';
+import { hashCombine, RNG } from '../core/rng';
 import {
   AEGIS_Y,
   AFTERGLOW_DAMAGE,
@@ -30,6 +30,7 @@ import {
   MAX_BULLETS,
   MAX_CLONES,
   MAX_DEATHS_PER_FLUSH,
+  BREAKPOINT_OD_GAIN,
   MAX_PADDLE_HALF,
   MARK_BONUS,
   MARK_DURATION,
@@ -298,6 +299,17 @@ export class World {
   buffs: ActiveBuff[] = [];
   /** When true the paddle drives itself (attract-mode demo, headless tests, autopilot debugging). */
   bot: boolean;
+  /**
+   * When true the driving paddle is also a mediocre player: it thinks in slow slices and
+   * sometimes stops watching the bullets, so its shield actually drops. The lens the risk-school
+   * upgrades are balanced through — a perfect player never pays their price nor collects their
+   * pay. Opt-in only; every sharp-bot anchor assumes the default.
+   */
+  readonly botSloppy: boolean;
+  /** The sloppy bot's own stream: its slips are seeded, and never disturb the simulation's rolls. */
+  readonly botRng: RNG;
+  /** Attention state of the sloppy bot: when it thinks next, and whether it is watching the bullets. */
+  readonly botMind: { due: number; blind: boolean; wobble: number } = { due: 0, blind: false, wobble: 0 };
 
   state: LevelState = 'intro';
   /** Seconds of active play (excludes the launch countdown). */
@@ -416,6 +428,7 @@ export class World {
     readonly rng: RNG,
     opts: {
       bot?: boolean;
+      botSloppy?: boolean;
       difficulty?: Difficulty;
       startEnergy?: number;
       secondWind?: boolean;
@@ -430,6 +443,10 @@ export class World {
     this.hasGunners = level.boss !== null || level.cells.some((cell) => cell.type === 'turret');
     this.diff = opts.difficulty ?? difficultyOf('standard');
     this.bot = opts.bot ?? false;
+    this.botSloppy = opts.botSloppy ?? false;
+    // Its own stream, hashed off the run — `fork()` would consume the level's, and every slip
+    // of a mediocre paddle must never reshuffle the simulation that watches it.
+    this.botRng = new RNG(hashCombine(run.seed, level.index, 0xb07));
     this.energy = opts.startEnergy ?? 0;
     this.secondWind = opts.secondWind ?? false;
     this.maxHp = run.maxHp;
@@ -766,6 +783,8 @@ export class World {
       const s = this.live;
       amount *= 1 + s.odGain;
       if (s.buffPerpetuum && this.buffs.length > 0) amount *= PERPETUUM_GAIN;
+      // 「绝境协议」: hanging by the last shield charges twice as fast.
+      if (s.breakpoint && this.hp === 1) amount *= BREAKPOINT_OD_GAIN;
     }
     const before = this.energy;
     // The meter is clamped at both ends: gains cap at full, a missed ball after Overdrive must not

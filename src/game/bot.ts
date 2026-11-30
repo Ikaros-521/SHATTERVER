@@ -67,8 +67,30 @@ function aimOffset(world: World, landingX: number): number {
  * land at once on opposite sides it blocks the bullet, since a dropped ball costs only tempo.
  * Bullets that come down together, near enough for one paddle to straddle, it straddles.
  */
+/**
+ * The sloppy bot's attention rhythm (`world.botSloppy`): it re-thinks every so often, and some
+ * of those thoughts are spent anywhere but on the bullets — a mediocre player's shield drops
+ * because they look away, not because they cannot reach. The wobble is how far off the line a
+ * watchful block stands; both slips are seeded off the world's own bot stream, so a sloppy run
+ * replays exactly.
+ */
+const BOT_THINK_MIN = 0.35;
+const BOT_THINK_MAX = 0.9;
+const BOT_BLIND_CHANCE = 0.45;
+const BOT_BLOCK_WOBBLE = 0.7;
+
+function thinkSloppy(world: World): void {
+  const mind = world.botMind;
+  if (world.time < mind.due) return;
+  mind.due = world.time + world.botRng.range(BOT_THINK_MIN, BOT_THINK_MAX);
+  mind.blind = world.botRng.chance(BOT_BLIND_CHANCE);
+  mind.wobble = mind.blind ? 0 : world.botRng.range(-1, 1) * BOT_BLOCK_WOBBLE;
+}
+
 export function botTarget(world: World): number {
   const paddle = world.paddle;
+  const sloppy = world.botSloppy;
+  if (sloppy) thinkSloppy(world);
   const minX = WALL + paddle.halfW;
   const maxX = ARENA_W - WALL - paddle.halfW;
 
@@ -87,10 +109,10 @@ export function botTarget(world: World): number {
   let bulletT = Infinity;
   let bulletX = 0;
   // Every shot on its way down, and where it lands: the soonest is the one to block, and the
-  // others are read against it just below.
+  // others are read against it just below. A distracted slice sees none of them.
   DUE.length = 0;
   for (const candidate of world.bullets) {
-    if (candidate.dead || candidate.vy <= 0) continue;
+    if (candidate.dead || candidate.vy <= 0 || (sloppy && world.botMind.blind)) continue;
     // A shot that flies — curling, weaving, dashing, seeking, ricocheting — is landed by flying a
     // copy of it forward just as the world would step it, walls included; a plain one, as ever,
     // straight along its velocity. Null: it breaks on a wall or spends itself first.
@@ -136,7 +158,9 @@ export function botTarget(world: World): number {
   const capsuleFirst = capsule !== null && capsuleT <= ballT;
   const catchT = capsuleFirst ? capsuleT : ballT;
   const landing = !capsuleFirst && ball ? landingOf(ball, world).x : null;
-  const blockX = bullet ? clamp(bulletX, minX, maxX) : null;
+  const blockX = bullet
+    ? clamp(bulletX + (sloppy ? world.botMind.wobble * paddle.halfW : 0), minX, maxX)
+    : null;
   // A capsule only asks for the paddle to be under it; a ball is caught off-centre on purpose,
   // to aim its return.
   const catchX =

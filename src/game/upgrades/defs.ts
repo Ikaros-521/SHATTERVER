@@ -1,11 +1,22 @@
-import { MARK_BONUS, MARK_INTERVAL, PARRY_DAMAGE, PARRY_REFILL, PARRY_REBOUND_DAMAGE, PARRY_REBOUND_ENERGY } from '../config';
+import {
+  BREAKPOINT_MULT,
+  BREAKPOINT_OD_GAIN,
+  LAST_STAND_BONUS,
+  LAST_STAND_CAP,
+  MARK_BONUS,
+  MARK_INTERVAL,
+  PARRY_DAMAGE,
+  PARRY_REFILL,
+  PARRY_REBOUND_DAMAGE,
+  PARRY_REBOUND_ENERGY,
+} from '../config';
 import { b, pct } from './format';
 import type { UpgradeDef } from './types';
 
 const def = (u: UpgradeDef): UpgradeDef => u;
 
 /**
- * The upgrade pool. 60 upgrades across five rarities.
+ * The upgrade pool. 62 upgrades across five rarities.
  *
  * Common upgrades are raw stats; rarer ones change how the ball behaves; legendaries and mythics
  * are the "离谱" payoffs that builds converge on. Mythics always require a commitment
@@ -464,6 +475,23 @@ export const UPGRADES: UpgradeDef[] = [
     describe: (lv) =>
       `每 ${MARK_INTERVAL} 秒把砖块最密的一行标为${b('易伤')}（持续 3 秒）：该行砖受到的伤害 ${b('+' + pct(MARK_BONUS * lv))}。`,
   }),
+  def({
+    id: 'laststand',
+    name: '背水协议',
+    code: 'LAST STAND',
+    flavor: '离边缘越近，下手越重。',
+    // Epic, and of the survival school, not the damage school: its punch exists only while
+    // hurt, so a full-shield run has no use for it — and both the card's colour and the
+    // drafter's eye must say so. Its numbers are balanced on the sloppy bot (tests/bot-sloppy).
+    rarity: 'epic',
+    maxLevel: 3,
+    tags: ['defense'],
+    apply: (s, lv) => {
+      s.lastStand = lv;
+    },
+    describe: (lv) =>
+      `每有 1 点已损失的护盾，伤害 ${b('+' + pct(LAST_STAND_BONUS * lv))}（最多计入 ${b(LAST_STAND_CAP)} 点）。`,
+  }),
 
   // ───────────────────────────── EPIC ─────────────────────────────
   def({
@@ -794,6 +822,21 @@ export const UPGRADES: UpgradeDef[] = [
       s.criticalMass = true;
     },
     describe: () => `超载期间每击碎 ${b(5)} 块砖，超载延长 ${b('0.5 秒')}（最多延长 ${b('6 秒')}）。`,
+  }),
+  def({
+    id: 'breakpoint',
+    name: '绝境协议',
+    code: 'BREAKPOINT',
+    flavor: '剩一点，就够点了。',
+    rarity: 'legendary',
+    maxLevel: 1,
+    tags: ['defense', 'overdrive'],
+    requires: { laststand: 2 },
+    apply: (s) => {
+      s.breakpoint = true;
+    },
+    describe: () =>
+      `护盾恰好为 1 时：伤害额外 ${b('×' + BREAKPOINT_MULT)}，超载能量获取 ${b('×' + BREAKPOINT_OD_GAIN)}。`,
   }),
 
   // ───────────────────────────── MYTHIC ─────────────────────────────

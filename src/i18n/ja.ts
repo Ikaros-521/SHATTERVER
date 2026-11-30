@@ -1,4 +1,8 @@
 import {
+  BREAKPOINT_MULT,
+  BREAKPOINT_OD_GAIN,
+  LAST_STAND_BONUS,
+  LAST_STAND_CAP,
   MARK_BONUS,
   MARK_CROSS_MULT,
   MARK_INTERVAL,
@@ -929,6 +933,12 @@ export const ja: UiDict & { content: ContentOverrides } = {
         describe: (lv) =>
           `${MARK_INTERVAL}秒ごとに最もブロックの密な列を${b('標的')}として表示（3秒間）：その列のブロックが受けるダメージ ${b('+' + pct(MARK_BONUS * lv))}。`,
       },
+      laststand: {
+        name: '背水の陣',
+        flavor: '縁に近いほど、手が重くなる。',
+        describe: (lv) =>
+          `失ったシールド 1 点につきダメージ ${b('+' + pct(LAST_STAND_BONUS * lv))}（最大 ${b(LAST_STAND_CAP)} 点分）。`,
+      },
       afterglow: {
         name: '残光',
         flavor: '残り火でも火傷をする。',
@@ -980,6 +990,12 @@ export const ja: UiDict & { content: ContentOverrides } = {
         flavor: '止まらない連鎖反応。',
         describe: () =>
           `オーバードライブ中に ${b(5)} ブロック壊すごとに、継続時間が ${b('0.5秒')}延長（最大 ${b('6秒')}）。`,
+      },
+      breakpoint: {
+        name: 'ブレイクポイント',
+        flavor: '残り1つで、足りる。',
+        describe: () =>
+          `シールドがちょうど1のとき：ダメージ ${b('×' + BREAKPOINT_MULT)}、オーバードライブエネルギー獲得 ${b('×' + BREAKPOINT_OD_GAIN)}。`,
       },
       perpetuum: {
         name: '永久機関',
@@ -1072,8 +1088,8 @@ export const ja: UiDict & { content: ContentOverrides } = {
       hard: {
         name: 'ハード',
         detail: [
-          'ブロック耐久 +25%',
-          '沈降速度 +30%',
+          'ブロック耐久 +22%',
+          '沈降速度 +25%',
           '追加2列',
           'パドル −5%',
           '弾幕 +10%',
@@ -1083,7 +1099,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
       nightmare: {
         name: 'ナイトメア',
         detail: [
-          'ブロック耐久 +32%',
+          'ブロック耐久 +30%',
           '沈降速度 +45%',
           '追加3列',
           'パドル −10%',

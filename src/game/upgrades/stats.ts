@@ -87,6 +87,10 @@ export interface BuildStats {
   weakLine: number;
   /** Weak Line refreshes also pin the column of the last shattered brick; the crossing takes more. */
   pinpoint: boolean;
+  /** Damage per point of lost shield (Backwater protocol), counted for up to LAST_STAND_CAP points. */
+  lastStand: number;
+  /** At exactly one shield: damage and overdrive gain multiplied (Breakpoint protocol). */
+  breakpoint: boolean;
   // --- time ---
   timeStopInterval: number;
   timeStopDuration: number;
@@ -212,6 +216,8 @@ export function defaultStats(): BuildStats {
     riposteEnergy: 0,
     weakLine: 0,
     pinpoint: false,
+    lastStand: 0,
+    breakpoint: false,
 
     timeStopInterval: 0,
     timeStopDuration: 0,

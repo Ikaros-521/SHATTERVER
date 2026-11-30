@@ -129,6 +129,19 @@ export const MARK_BONUS = 0.36;
 /** 「精准标靶」: the crossing of the marked row and the broken brick's column takes this again. */
 export const MARK_CROSS_MULT = 1.25;
 
+/**
+ * 「背水协议」: damage per point of lost shield, per level — counted for at most this many
+ * points, so a nearly-empty shield is a bonus, not a payline. Its punch exists only while
+ * hurt, which is why its school is 生存 and why it is balanced on the sloppy bot.
+ */
+export const LAST_STAND_BONUS = 0.08;
+export const LAST_STAND_CAP = 3;
+/** 「绝境协议」: at exactly one shield — the damage multiplier, and the overdrive gain multiplier.
+ *  ×1.25, not ×1.5: stacked on 背水's full share it would read ×2.15 at the very brink, and a
+ *  lucky draw that survives there turns the last boss into a walk-over. */
+export const BREAKPOINT_MULT = 1.25;
+export const BREAKPOINT_OD_GAIN = 2;
+
 
 /**
  * Capsules read the field. The wall's pressure is 0 until its lowest brick enters this band above

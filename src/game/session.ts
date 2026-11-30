@@ -63,6 +63,12 @@ export interface SessionEvents {
 export interface SessionOptions {
   /** The paddle plays itself. Used by the title-screen demo and the headless balance tests. */
   bot?: boolean;
+  /**
+   * The bot plays badly on purpose: it thinks in slow slices and sometimes stops watching the
+   * bullets, so its shield actually drops — the lens the risk-school upgrades are balanced
+   * through, since a perfect player never pays their price and never collects their pay.
+   */
+  botSloppy?: boolean;
   starter?: Starter;
   /** First level to open. Defaults to 1; the attract-mode demo starts deeper in. */
   level?: number;
@@ -98,6 +104,7 @@ export class Session {
   readonly events = new Emitter<SessionEvents>();
   readonly run: Run;
   readonly bot: boolean;
+  readonly botSloppy: boolean;
   /** Whether a character boss stands on this run's boss levels. */
   readonly characterBoss: boolean;
   readonly difficulty: Difficulty;
@@ -121,6 +128,7 @@ export class Session {
 
   constructor(mode: RunMode, seed: number, options: SessionOptions = {}) {
     this.bot = options.bot ?? false;
+    this.botSloppy = options.botSloppy ?? false;
     this.characterBoss = options.characterBoss ?? false;
     this.difficulty = options.difficulty ?? difficultyOf('standard');
     this.rng = new RNG(hashCombine(seed, 0xd1a7));
@@ -300,6 +308,7 @@ export class Session {
     if (plan.wave > 1) plan.name = this.sectorOpening(plan).name;
     return new World(run, plan, rng.fork(), {
       bot: this.bot,
+      botSloppy: this.botSloppy,
       difficulty: this.difficulty,
       startEnergy: this.supplies.has('precharge') ? PRECHARGE_ENERGY : 0,
       secondWind: this.supplies.has('secondwind'),

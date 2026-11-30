@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { RNG } from '../src/core/rng';
-import { MARK_BONUS, MARK_CROSS_MULT } from '../src/game/config';
-import { applyDamage, basePower } from '../src/game/combat';
-import { makeBrick, type Brick } from '../src/game/entities';
+import {
+  BREAKPOINT_OD_GAIN,
+  BREAKPOINT_MULT,
+  LAST_STAND_BONUS,
+  LAST_STAND_CAP,
+  MARK_BONUS,
+  MARK_CROSS_MULT,
+} from '../src/game/config';
+import { applyDamage, ballPower, basePower } from '../src/game/combat';
+import { makeBall, makeBrick, type Brick } from '../src/game/entities';
 import { buildLevel } from '../src/game/levels/generator';
 import { createRun } from '../src/game/run';
 import { computeStats } from '../src/game/upgrades/stats';
@@ -44,6 +51,14 @@ function solidBrick(row: number, col: number): Brick {
   brick.baseX = brick.x;
   brick.baseY = brick.y;
   return brick;
+}
+
+/** The build-free power at the same level, combo and shield: read a multiplier off against it. */
+function plainPower(world: World): number {
+  const reference = makeWorld({}, world.level.index);
+  reference.combo = world.combo;
+  reference.hp = world.hp;
+  return basePower(reference);
 }
 
 const damageCtx = (world: World) => ({
@@ -123,5 +138,61 @@ describe('精准标靶 (Pinpoint)', () => {
     world.markT = 0.3;
     expect(runUntil(world, () => world.markedRow === -1, 1)).toBe(true);
     expect(world.markedCol).toBe(-1);
+  });
+});
+
+describe('背水协议 (Last Stand)', () => {
+  it('pays per lost shield point, capped', () => {
+    const world = makeWorld({ laststand: 3 });
+    const share = (missing: number): number => {
+      world.hp = world.maxHp - missing;
+      return basePower(world) / plainPower(world);
+    };
+    // Two points down, under the cap.
+    expect(share(2)).toBeCloseTo(1 + 2 * LAST_STAND_BONUS * 3);
+    // Five points down, over the cap: counted for three.
+    expect(share(5)).toBeCloseTo(1 + LAST_STAND_CAP * LAST_STAND_BONUS * 3);
+    // A full shield pays nothing.
+    expect(share(0)).toBeCloseTo(1);
+  });
+
+  it('the funnel reaches real ball damage', () => {
+    const world = makeWorld({ laststand: 2 });
+    startPlaying(world);
+    const ball = makeBall({ x: 0, y: 0, angle: 0, speed: 100, radius: 8, mult: 1 });
+    world.hp = world.maxHp - 2;
+    const hurt = ballPower(world, ball);
+    world.hp = world.maxHp;
+    expect(hurt / ballPower(world, ball)).toBeCloseTo(1 + 2 * LAST_STAND_BONUS * 2);
+  });
+});
+
+describe('绝境协议 (Breakpoint)', () => {
+  it('at exactly one shield the damage multiplies; one above it does not', () => {
+    const world = makeWorld({ laststand: 2, breakpoint: 1 });
+    world.hp = world.maxHp - 1;
+    const atTwo = basePower(world);
+    world.hp = 1;
+    const atOne = basePower(world);
+    // Each side carries its own Backwater share (1 missing below, 3 at one shield left);
+    // the ×1.5 sits on top of them.
+    const share = (missing: number): number =>
+      1 + Math.min(LAST_STAND_CAP, missing) * LAST_STAND_BONUS * 2;
+    expect(atOne / atTwo).toBeCloseTo((share(3) / share(1)) * BREAKPOINT_MULT);
+  });
+
+  it('at one shield the overdrive meter charges twice as fast', () => {
+    const seen: number[] = [];
+    for (const hp of [2, 1]) {
+      const world = makeWorld({ laststand: 2, breakpoint: 1 });
+      startPlaying(world);
+      world.energy = 40;
+      world.hp = hp;
+      const brick = solidBrick(2, 0);
+      world.bricks.push(brick);
+      applyDamage(world, brick, 10, damageCtx(world));
+      seen.push(world.energy - 40);
+    }
+    expect(seen[1]).toBeCloseTo(seen[0] * BREAKPOINT_OD_GAIN, 3);
   });
 });

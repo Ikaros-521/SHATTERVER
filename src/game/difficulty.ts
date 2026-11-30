@@ -76,15 +76,15 @@ export const DIFFICULTIES: readonly Difficulty[] = [
     en: 'HARD',
     color: 0xffd24a,
     scoreMult: 2.2,
-    descentMult: 1.3,
-    hpMult: 1.25,
+    descentMult: 1.25,
+    hpMult: 1.22,
     extraRows: 2,
     paddleMult: 0.95,
     ballSpeedMult: 1,
     bulletMult: 1.1,
     eraserChance: 0.04,
     purgePeriod: 0,
-    detail: ['砖块耐久 +25%', '下沉速度 +30%', '额外 2 行砖', '挡板 −5%', '弹幕 +10%', '4% 湮灭砖'],
+    detail: ['砖块耐久 +22%', '下沉速度 +25%', '额外 2 行砖', '挡板 −5%', '弹幕 +10%', '4% 湮灭砖'],
   },
   {
     id: 'nightmare',
@@ -96,7 +96,7 @@ export const DIFFICULTIES: readonly Difficulty[] = [
     // One step softer than its first tuning: with 60 cards in the pool every deep draft is a
     // few per cent thinner, and this tier's gate (two seeds in eight reaching depth twenty)
     // is where that is paid back (`tests/balance.test.ts`).
-    hpMult: 1.32,
+    hpMult: 1.3,
     extraRows: 3,
     paddleMult: 0.9,
     ballSpeedMult: 0.96,
@@ -104,7 +104,7 @@ export const DIFFICULTIES: readonly Difficulty[] = [
     eraserChance: 0.07,
     purgePeriod: 0,
     detail: [
-      '砖块耐久 +32%',
+      '砖块耐久 +30%',
       '下沉速度 +45%',
       '额外 3 行砖',
       '挡板 −10%',

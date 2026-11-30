@@ -52,6 +52,10 @@ export const sensible: Policy = (draft, levels) => {
   const score = (d: UpgradeDef): number => {
     let value = RANK[d.rarity] * 0.9 + d.tags.filter((tag) => owned.has(tag)).length * 0.5;
     if (needsDamage && d.tags.includes('damage')) value += 1.2;
+    // The Backwater school pays only the hurt, and this drafter never plays the hurt game — a
+    // competent player reads that off the card and passes. Its own lens lives in
+    // `tests/bot-sloppy.test.ts`, where a drafter who does play it is validated instead.
+    if (d.id === 'laststand' || d.id === 'breakpoint') value -= 3;
     return value;
   };
   return [...draft].sort((a, b) => score(b) - score(a))[0] ?? null;

@@ -1,4 +1,8 @@
 import {
+  BREAKPOINT_MULT,
+  BREAKPOINT_OD_GAIN,
+  LAST_STAND_BONUS,
+  LAST_STAND_CAP,
   MARK_BONUS,
   MARK_CROSS_MULT,
   MARK_INTERVAL,
@@ -933,6 +937,12 @@ export const en: UiDict & { content: ContentOverrides } = {
         describe: (lv) =>
           `Every ${MARK_INTERVAL}s the densest brick row is marked ${b('vulnerable')} for 3s: damage to that row ${b('+' + pct(MARK_BONUS * lv))}.`,
       },
+      laststand: {
+        name: 'Last Stand',
+        flavor: 'The closer to the edge, the heavier the hand.',
+        describe: (lv) =>
+          `Damage ${b('+' + pct(LAST_STAND_BONUS * lv))} per point of lost shield, counted for up to ${b(LAST_STAND_CAP)} points.`,
+      },
       afterglow: {
         name: 'Afterglow',
         flavor: 'The embers still burn.',
@@ -985,6 +995,12 @@ export const en: UiDict & { content: ContentOverrides } = {
         flavor: 'A chain that will not stop.',
         describe: () =>
           `Overdrive lasts ${b('0.5s')} longer for every ${b(5)} bricks shattered while it runs (at most ${b('6s')} longer).`,
+      },
+      breakpoint: {
+        name: 'Breakpoint',
+        flavor: 'One left is all it takes.',
+        describe: () =>
+          `At exactly one shield: damage ${b('×' + BREAKPOINT_MULT)}, overdrive gain ${b('×' + BREAKPOINT_OD_GAIN)}.`,
       },
       perpetuum: {
         name: 'Perpetuum',
@@ -1077,8 +1093,8 @@ export const en: UiDict & { content: ContentOverrides } = {
       hard: {
         name: 'Hard',
         detail: [
-          'Brick durability +25%',
-          'Descent speed +30%',
+          'Brick durability +22%',
+          'Descent speed +25%',
           '+2 rows of bricks',
           'Paddle −5%',
           'Barrages +10%',
@@ -1088,7 +1104,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       nightmare: {
         name: 'Nightmare',
         detail: [
-          'Brick durability +32%',
+          'Brick durability +30%',
           'Descent speed +45%',
           '+3 rows of bricks',
           'Paddle −10%',

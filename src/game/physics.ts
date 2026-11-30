@@ -1,4 +1,4 @@
-import { ARENA_H, ARENA_W, PADDLE_H, PARRY_HOMING, WALL } from './config';
+import { ARENA_H, ARENA_W, BALL_DRY_NUDGE, PADDLE_H, PARRY_HOMING, WALL } from './config';
 import { onBallHitBrick } from './combat';
 import type { Ball, Brick } from './entities';
 import { guide, turnToward, type BossAim } from './guidance';
@@ -171,6 +171,7 @@ function collideWalls(world: World, ball: Ball): void {
     ball.x = left;
     if (ball.vx < 0) {
       ball.vx = -ball.vx;
+      spendOnWall(ball);
       world.events.emit('bounce', { x: left - ball.radius, y: ball.y, nx: 1, ny: 0 });
       enforceAngle(ball);
     }
@@ -178,6 +179,7 @@ function collideWalls(world: World, ball: Ball): void {
     ball.x = right;
     if (ball.vx > 0) {
       ball.vx = -ball.vx;
+      spendOnWall(ball);
       world.events.emit('bounce', { x: right + ball.radius, y: ball.y, nx: -1, ny: 0 });
       enforceAngle(ball);
     }
@@ -187,10 +189,21 @@ function collideWalls(world: World, ball: Ball): void {
     ball.y = top;
     if (ball.vy < 0) {
       ball.vy = -ball.vy;
+      spendOnWall(ball);
       world.events.emit('bounce', { x: ball.x, y: top - ball.radius, nx: 0, ny: 1 });
       enforceAngle(ball);
     }
   }
+}
+
+/**
+ * A wall rebound pays like a contact — but only from a ball that has gone without a touch for
+ * BALL_DRY_NUDGE seconds. The banks of a steered route fly early in a trip, while the ball is
+ * still fresh, and cost nothing; a ball riding the walls with nothing to touch is the stuck one,
+ * and its charges drain until it falls back to its plain flight.
+ */
+function spendOnWall(ball: Ball): void {
+  if (ball.guided > 0 && ball.dryT > BALL_DRY_NUDGE) ball.guided--;
 }
 
 function collidePaddle(world: World, ball: Ball): void {

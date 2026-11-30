@@ -60,7 +60,7 @@ import {
 import { botTarget } from './bot';
 import { SECOND_WIND_HP } from './economy/catalog';
 import { difficultyOf, type Difficulty } from './difficulty';
-import { isGuided, NO_AIMS, type BossAim } from './guidance';
+import { inField, isGuided, NO_AIMS, type BossAim } from './guidance';
 import { stepBall } from './physics';
 import {
   applyDamage,
@@ -1136,11 +1136,13 @@ export class World {
   }
 
   /**
-   * Where a guided ball may aim on her: the same discs a strike may land on. Read once a step,
-   * before the balls fly: she has already moved by then.
+   * Where a guided ball may aim on her: the same discs a strike may land on, less any the walls
+   * shut out. A disc shoved past a wall is beyond every ball, and the head-on route knows
+   * nothing of walls — a guided ball that aimed at one rode the ceiling for the rest of the
+   * level. Read once a step, before the balls fly: she has already moved by then.
    */
   private guideAims(): readonly BossAim[] {
-    const discs = this.strikableDiscs();
+    const discs = this.strikableDiscs().filter((disc) => inField(disc.x, disc.y, disc.radius));
     if (discs.length === 0) return NO_AIMS;
     return discs.map(({ x, y, key }) => ({ x, y, key }));
   }

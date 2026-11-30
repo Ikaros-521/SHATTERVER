@@ -173,10 +173,15 @@ describe("the fifteenth level's boss, through campaigns", () => {
   }, 60_000);
 
   it('has by her third phase thrown her star-curtain and rung out her ring — the fixed patterns live here now', () => {
-    // Her curtain waits for her second phase, her ring for her third; a fast fight that clears
-    // her before they open never sees them, and is not asked. The orb is thrown from the first.
-    const seen = hers().filter(([, fight]) => fight.phases[1]! >= 5);
-    expect(seen.length, 'fights that reached her second phase').toBeGreaterThanOrEqual(5);
+    // Her curtain waits for her second phase, her ring for her third; a fight that clears her
+    // before they open never sees them, and is not asked. The orb is thrown from the first.
+    // 2026-11-30, the knockback cap and the in-field aims (`characterBoss.ts`, `guidance.ts`):
+    // her parts no longer drift off the field under fire, so every ball arc lands and fights
+    // run through her phases in a few seconds each — passing through is what throws the curtain
+    // and the ring, and eleven of these twelve do; asking five seconds of residence would ask
+    // for a slower fight than she now is.
+    const seen = hers().filter(([, fight]) => fight.phases[1]! > 0);
+    expect(seen.length, 'fights that passed through her second phase').toBeGreaterThanOrEqual(5);
     for (const [seed, fight] of seen) {
       // The sweep and the ring both throw round amber shots.
       expect(fight.visuals.has('mote'), `seed ${seed}: the curtain or the ring`).toBe(true);
@@ -245,8 +250,12 @@ const floorOf = (fight: Fight): number => (fight.homing > 0 ? 45 : 60);
  * builds' damage never speeds her fight — what changed is the draws. A pure-throughput build
  * now lands her in about forty-four seconds, and fewer fights grind to her last phase before
  * she falls; the floor and the depth count follow, not the blow total.
+ *
+ * Rebased again the same day, the knockback cap (`characterBoss.ts`): her parts no longer walk
+ * off the field under fire, so balls stay on her all fight and the quickest of these twelve
+ * lands her in about thirty-six seconds. The floor follows the quickest, as it always has.
  */
-const KNIGHT_FLOOR = 43;
+const KNIGHT_FLOOR = 33;
 
 /**
  * 苏棠, one wall deeper still: the loop's new end, on the thirtieth level. Her gate runs the
@@ -256,8 +265,12 @@ const KNIGHT_FLOOR = 43;
  * minute and a half or more (median 149), none quick. What must hold: most builds do not reach
  * her, the sturdiest of those that do beat her, no win is a walk-over, and everything of hers
  * drifts as petals.
+ *
+ * 2026-11-30, the knockback cap (`characterBoss.ts`): her parts no longer walk off the field
+ * under fire, so the whole fight lands where it is aimed. Fifteen of thirty-six beat her now,
+ * the quickest in about forty-six seconds; the floor follows, as her wall's did above.
  */
-const FLORE_FLOOR = 60;
+const FLORE_FLOOR = 44;
 const FLORE_SEEDS = Array.from({ length: 36 }, (_, at) => at + 13);
 
 describe("the thirtieth level's boss, through campaigns", () => {

@@ -8,7 +8,9 @@ import type { Ball, Brick } from './entities';
  *
  * Guidance works in charges. The paddle loads `guidedCharges` of them at each return, and a ball
  * spends one per aimed hit — one steered arc onto a locked brick, then straight flight and plain
- * bounces until the next charge or the next trip.
+ * bounces until the next charge or the next trip. A wall rebound is part of the steered route, so
+ * it pays too: a charged ball aimed past reach drains against the walls and falls back to its
+ * plain flight.
  *
  * A ball turns at a limited rate, so it can only line up on a brick that lies outside its turning
  * circle. Inside it the ball has to loop around first — which is what made guided balls swerve
@@ -372,6 +374,16 @@ export function isGuided(ball: Ball, homing: number): boolean {
 
 /** No boss to aim at, for a field that holds none — shared, and never written to. */
 export const NO_AIMS: readonly BossAim[] = [];
+
+/**
+ * Whether a ball can touch a disc of `radius` whose middle sits at (`x`, `y`): its edge reaches
+ * inside the walls. A ball's middle never leaves the box the walls allow it, and that box narrows
+ * by the ball's radius exactly as the disc's reach widens by it — so the test comes out the same
+ * for every ball, and a disc shoved out past a wall is beyond all of them.
+ */
+export function inField(x: number, y: number, radius: number): boolean {
+  return y + radius >= WALL && x + radius >= WALL && x - radius <= ARENA_W - WALL;
+}
 
 /**
  * Steers `ball` for one frame, or leaves it alone when it has no reason to turn.

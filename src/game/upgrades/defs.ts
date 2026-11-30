@@ -230,7 +230,7 @@ export const UPGRADES: UpgradeDef[] = [
       s.guidedCharges = 2 + lv;
     },
     describe: (lv) =>
-      `球体装填 ${b(String(2 + lv))} 次制导：触板后锁定一块砖或角色类 Boss 拐弯命中，耗尽后再次触板重新装填。转向力 ${b('+' + lv)} 级。`,
+      `球体装填 ${b(String(2 + lv))} 次制导：触板后锁定一块砖或角色类 Boss 拐弯命中；长时间落空时，借墙反弹也消耗一次。耗尽后再次触板重新装填。转向力 ${b('+' + lv)} 级。`,
   }),
   def({
     id: 'split',

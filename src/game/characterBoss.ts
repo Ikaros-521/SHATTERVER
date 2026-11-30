@@ -81,6 +81,13 @@ const FLASH_TIME = 0.24;
 /** How far a hit knocks the part it struck, in figure units, and how fast it goes home. */
 const KNOCK = 4;
 const KNOCK_HOME = 9;
+/**
+ * The farthest a part is ever knocked from where it hangs, in figure units: three blows' worth.
+ * Blows from one side land faster than the part walks home — a ball trapped under a hem, a
+ * volley of parried shots — and unchecked they walked it clean off the field: drawn above the
+ * HUD, past the reach of any ball, with a guided ball steering at it for ever.
+ */
+const KNOCK_LIMIT = 3 * KNOCK;
 /** Seconds into a phase before she throws what she held back for it. */
 const HELD_DELAY = 1.0;
 
@@ -241,6 +248,12 @@ export function hitCharacterPart(
   look.flash = 1;
   look.dx -= nx * KNOCK;
   look.dy -= ny * KNOCK;
+  // Blows landing faster than the part walks home must not walk it off the field.
+  const knocked = Math.hypot(look.dx, look.dy);
+  if (knocked > KNOCK_LIMIT) {
+    look.dx *= KNOCK_LIMIT / knocked;
+    look.dy *= KNOCK_LIMIT / knocked;
+  }
   // A part wears by the blow, not by the point of damage: its hp is how many blows a state takes,
   // and the armour shows up as less hurt per blow. The world scores what her armour let through.
   boss.wear[id]! += 1;

@@ -93,6 +93,21 @@ describe('a character boss through the world', () => {
     ]);
   });
 
+  it('never knocks a part farther than three blows carry it', () => {
+    // Blows from one side land faster than the part walks home; unchecked they walked it clean
+    // out of the field — drawn above the HUD, past the reach of any ball, with a guided ball
+    // steering at it for ever. The knock is capped at three blows' worth, in figure units.
+    const world = makeFight();
+    const her = world.character!;
+    for (let i = 0; i < 60; i++) {
+      const disc = world.characterDiscs().find((each) => each.id === 'Body');
+      if (!disc) break;
+      strike(world, disc);
+    }
+    const look = her.state.look.Body;
+    expect(Math.hypot(look.dx, look.dy), 'the drift, in figure units').toBeLessThanOrEqual(12.000001);
+  });
+
   it('has nothing where a torn-off part was: a ball flies through the gap', () => {
     const world = makeFight();
     runUntil(world, () => world.state === 'playing', 3);

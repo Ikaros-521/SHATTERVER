@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RNG } from '../src/core/rng';
 import { angleDelta, clamp } from '../src/core/math';
-import { ARENA_W, BALL_ANTI_STALL, BALL_RADIUS, BALL_SPEED, PADDLE_Y, WALL } from '../src/game/config';
+import { ARENA_W, BALL_ANTI_STALL, BALL_DRY_NUDGE, BALL_RADIUS, BALL_SPEED, PADDLE_Y, WALL } from '../src/game/config';
 import { makeBall, makeBrick, type Ball, type Brick } from '../src/game/entities';
 import {
   ANTI_STALL_TURN,
@@ -434,7 +434,7 @@ describe('guidance: in play', () => {
     expect(isGuided(ball, WIDE)).toBe(true);
   });
 
-  it('spends one charge per brick contact and flies straight once they are gone', () => {
+  it('spends one charge per brick contact or dry wall rebound, and flies straight once they are gone', () => {
     const world = makeWorld({ homing: 3 }, { balls: 1 });
     startPlaying(world);
     const ball = world.balls[0]!;
@@ -442,8 +442,19 @@ describe('guidance: in play', () => {
     expect(ball.lock, 'has not picked a brick while docked').toBe(0);
 
     let hits = 0;
+    // A brick hit emits a bounce as well (its contact), and resets the dry clock — so a bank that
+    // spends is a bounce off a wall from a ball that has gone without a touch for a while.
+    let dryBanks = 0;
+    let spend = 0;
+    let guided = ball.guided;
     world.events.on('hit', (event) => {
       if (event.source === 'ball') hits++;
+    });
+    world.events.on('bounce', () => {
+      if (ball.dryT > BALL_DRY_NUDGE) dryBanks++;
+    });
+    world.events.on('paddle', () => {
+      guided = ball.guided;
     });
     runUntil(
       world,
@@ -454,18 +465,25 @@ describe('guidance: in play', () => {
       5,
     );
     expect(hits).toBeGreaterThan(0);
-    expect(5 - ball.guided, 'every contact spends exactly one charge').toBe(hits);
+    spend = guided - ball.guided;
+    expect(spend, 'every contact and dry wall bank spends exactly one charge').toBe(
+      hits + dryBanks,
+    );
     expect(ball.guided).toBeGreaterThan(0);
 
+    guided = ball.guided;
     runUntil(
       world,
       () => {
         dropCapsules(world);
+        if (ball.guided < guided) spend += guided - ball.guided;
+        guided = ball.guided;
         return ball.guided === 0;
       },
       20,
     );
-    expect(hits, 'each charge bought exactly one contact').toBe(5);
+    expect(spend, 'each charge bought exactly one touch').toBe(5);
+    expect(hits + dryBanks).toBe(5);
 
     // With the charges gone it flies and bounces straight: no heading change until a rebound.
     let rebounds = 0;
@@ -480,6 +498,40 @@ describe('guidance: in play', () => {
       if (rebounds > 0) continue; // a rebound may bend the heading; steering may not
       expect(Math.abs(angleDelta(before, headingOf(ball))), `frame ${i}`).toBeLessThan(1e-9);
     }
+  });
+
+  it('spends a charge on a wall rebound only once the ball has gone dry', () => {
+    const world = makeWorld({ homing: 3 }, { balls: 1, bot: false });
+    startPlaying(world);
+    clearCourt(world);
+    const ball = world.balls[0]!;
+    ball.lock = 0;
+    let banks = 0;
+    world.events.on('bounce', (event) => {
+      if (event.x >= ARENA_W - WALL - ball.radius - 1) banks++;
+    });
+    // Fresh off the paddle, a bank is part of the steered route: it costs nothing.
+    ball.guided = 3;
+    ball.dryT = 0;
+    ball.x = ARENA_W - 60;
+    ball.y = 500;
+    ball.vx = ball.speed;
+    ball.vy = 0;
+    runUntil(world, () => banks > 0, 2);
+    expect(banks, 'one wall, one bank').toBe(1);
+    expect(ball.guided, 'a fresh ball pays nothing for its bank').toBe(3);
+
+    // Dry for a while, the same bank pays: a ball riding the walls drains and falls back.
+    ball.guided = 3;
+    ball.dryT = BALL_DRY_NUDGE + 0.5;
+    ball.x = ARENA_W - 60;
+    ball.y = 500;
+    ball.vx = ball.speed;
+    ball.vy = 0;
+    banks = 0;
+    runUntil(world, () => banks > 0, 2);
+    expect(banks, 'one wall, one bank').toBe(1);
+    expect(ball.guided, 'the dry bank spent one charge').toBe(2);
   });
 
   it('reloads the guidance when the paddle returns the ball', () => {
@@ -705,6 +757,30 @@ describe('guidance: against the boss, in play', () => {
     expect(shielded, 'the fight was watched while her shield stood').toBeGreaterThan(60);
   });
 
+  it('never steers at a disc the walls have shut out', () => {
+    const world = makeFight(25, { homing: 3 });
+    const her = world.character!;
+    expect(her.def.id).toBe('knight');
+    startPlaying(world);
+    const ball = world.balls[0]!;
+    // The old unbounded knockback could walk a part clean above the ceiling; hold her head there
+    // by hand and watch every armed frame: no charge may steer at what no ball can touch.
+    her.state.look.head.dy = -400;
+    let armedFrames = 0;
+    let aimedOut = 0;
+    for (let t = 0; t < 8 && world.state === 'playing'; t += DT) {
+      dropCapsules(world);
+      const flying = ball.alive && !ball.docked;
+      world.update(DT);
+      if (!flying || !(ball.guided > 0)) continue;
+      armedFrames++;
+      const disc = world.characterDiscs().find((each) => each.key === ball.lock);
+      if (disc && disc.y + disc.radius < WALL) aimedOut++;
+    }
+    expect(armedFrames).toBeGreaterThan(60);
+    expect(aimedOut, 'armed frames aimed past the ceiling').toBe(0);
+  });
+
   it('is as it ever was on the lattice: its parts are bricks among the rest, and what it summons is still seen to', () => {
     const world = makeWorld({ homing: 3 }, { level: 5, balls: 1 });
     startPlaying(world);
@@ -725,4 +801,50 @@ describe('guidance: against the boss, in play', () => {
     expect(onParts, 'armed frames locked onto a part of it').toBeGreaterThan(120);
     expect(onSummons, 'armed frames locked onto a brick it summoned').toBeGreaterThan(0);
   });
+});
+
+describe('guidance: hostile builds cannot strand a charged ball', () => {
+  /**
+   * The two builds the ceiling bug was found with, on their own seeds: a charged ball locked onto
+   * a disc knocked out of the field, its charges never spent, riding the walls for the level.
+   */
+  const cases: { level: number; seed: number; balls: number; build: Record<string, number> }[] = [
+    {
+      level: 25,
+      seed: 104,
+      balls: 3,
+      build: { homing: 2, orbital: 3, combo: 2, riposte: 1, momentum: 1, laststand: 3, crit: 1 },
+    },
+    { level: 30, seed: 245, balls: 3, build: { homing: 3, momentum: 1, shock: 1, laser: 4 } },
+  ];
+
+  for (const { level, seed, balls, build } of cases) {
+    it(`keeps the charges moving — L${level} ${JSON.stringify(build)}`, () => {
+      const run = createRun('campaign', seed);
+      Object.assign(run.upgrades, build);
+      run.stats = { ...computeStats(run.upgrades, 0), ballCount: balls };
+      const rng = new RNG(seed * 31 + level);
+      const world = new World(run, buildLevel(level, rng), rng.fork(), { bot: true, character: true });
+      expect(world.character).not.toBeNull();
+      startPlaying(world);
+      // A charge that sits still frame after frame is a charge steering at nothing: contacts and
+      // wall banks both spend, the paddle reloads — so an unchanged count for long is a strand.
+      const seen = new Map<number, { guided: number; held: number }>();
+      let worst = 0;
+      for (let f = 0; f < 60 * 120 && world.state === 'playing'; f++) {
+        world.update(DT);
+        for (const ball of world.balls) {
+          if (!ball.alive || ball.docked) {
+            seen.delete(ball.id);
+            continue;
+          }
+          const prev = seen.get(ball.id);
+          const held = prev && ball.guided === prev.guided && ball.guided > 0 ? prev.held + DT : 0;
+          seen.set(ball.id, { guided: ball.guided, held });
+          worst = Math.max(worst, held);
+        }
+      }
+      expect(worst, 'seconds an unchanged charge count was held').toBeLessThan(8);
+    });
+  }
 });

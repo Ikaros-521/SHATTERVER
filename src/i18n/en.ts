@@ -518,6 +518,7 @@ export const en: UiDict & { content: ContentOverrides } = {
           '<b>New look</b>: a petal style joins the shots — her whole barrage drifts as petals.',
           '<b>Endless</b>: the endless boss rotation gains the new boss, one of hers every five levels.',
           '<b>Codex</b>: her barrage page joins the codex.',
+          '<b>Guidance fix</b>: a guided ball gone without a touch for a while now spends a charge on each wall rebound as well; fixed guided balls holding to the top wall and never coming down against a character boss.',
         ],
       },
       {
@@ -738,7 +739,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Guidance',
         flavor: 'They know where they need to go.',
         describe: (lv) =>
-          `Each paddle return loads ${b(String(2 + lv))} guidance charges: a ball locks onto a brick — or onto a character boss, before any brick — and bends to hit it. Steering force ${b('+' + lv)} grade.`,
+          `Each paddle return loads ${b(String(2 + lv))} guidance charges: a ball locks onto a brick — or onto a character boss, before any brick — and bends to hit it; gone without a touch for a while, a wall rebound spends a charge too. Steering force ${b('+' + lv)} grade.`,
       },
       split: {
         name: 'Mitosis',

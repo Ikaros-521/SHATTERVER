@@ -6,6 +6,7 @@ import {
   ARENA_W,
   DANGER_BAND,
   DANGER_Y,
+  GRID,
   PADDLE_H,
   SINGULARITY_CLEAR_RADIUS,
   WALL,
@@ -226,6 +227,23 @@ function drawBricks(pen: Pen, world: World, time: number): void {
       pen.disc(brick.x, brick.y, 3.4 + 0.9 * pulse, 0xd9b0ff, 0.5 + 0.4 * pulse, 0.7);
     }
   }
+}
+
+/**
+ * 「弱点标线」: the marked row, as a band of light behind the bricks with an edge line above and
+ * below. It follows the field down, taken from a brick of the row itself.
+ */
+function drawMark(pen: Pen, world: World, time: number): void {
+  if (world.markedRow < 0 || world.markT <= 0) return;
+  const brick = world.bricks.find((each) => !each.dead && !each.boss && each.row === world.markedRow);
+  if (!brick) return;
+  const fade = Math.min(1, world.markT / 0.5);
+  const pulse = 0.75 + 0.25 * Math.sin(time * 7);
+  const w = ARENA_W - WALL * 2;
+  pen.light(ARENA_W / 2, brick.y, w, GRID.brickH + 10, 0xffe14d, 0.16 * fade * pulse, 0.3);
+  const edge = GRID.brickH / 2 + 5;
+  pen.stroke(ARENA_W / 2, brick.y - edge, w, 1, 0xffe14d, 1.2, 0.5 * fade * pulse, 8);
+  pen.stroke(ARENA_W / 2, brick.y + edge, w, 1, 0xffe14d, 1.2, 0.5 * fade * pulse, 8);
 }
 
 function drawPaddle(
@@ -1026,6 +1044,7 @@ export function drawScene(
 
   // ── light (additive) ──
   drawZones(pen, world, time);
+  drawMark(pen, world, time);
   drawTransients(pen, fx, time);
   if (world.live.aegis && world.state !== 'dead') drawAegis(pen, time);
   drawBalls(pen, world, fx, tint, time, ballSkin, theme);

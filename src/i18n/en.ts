@@ -1,3 +1,4 @@
+import { MARK_BONUS, PARRY_DAMAGE, PARRY_REFILL, PARRY_REBOUND_DAMAGE, PARRY_REBOUND_ENERGY } from '../game/config';
 import { b, pct } from '../game/upgrades/format';
 import type { ContentOverrides } from './content-types';
 import type { UiDict } from './zh';
@@ -323,7 +324,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         'The throne at the bottom is the final exam: curtains with two gaps, a slow three-armed spiral, lights that hang then dash, and a pair that steer towards you, all at once. Every landing is marked — read the marks faster than you react. The throne is armoured in layers; grind it down with steady output.',
       moon: 'Met deep in the endless mode: rows of hung foxfire dash down one after another, and the curtain presses through its gaps. The same school as the tenth level’s maiden at a denser pace — everything that worked there works here, only faster.',
       knight:
-        'The Silver Knight behind her lowered visor: five pictures of one drawing, each darker than the last — the weaker she stands, the deeper the tone. Her signature is the light stream, a chain that re-aims with every wave: standing still is how you catch it. The weight hangs, then drops; a cross of beams curls back in; her last stand is nine aimed beams, one chasing chain. Her skirt takes the most blows and her visor the fewest — aiming pays.',
+        'The Silver Knight behind her lowered visor: nine pictures worn through in order — the weaker she stands, the deeper the tone. Her signature is the light stream, a chain that re-aims with every wave: standing still is how you catch it. The weight hangs, then drops; a cross of beams curls back in; her last stand is nine aimed beams, one chasing chain. Her skirt takes the most blows and her visor the fewest — aiming pays.',
       bastion:
         'The garrison of the grey ridge: curtains drop a column at a time with gaps to stand in, the turrets keep up their plinking, and deeper in a stream that re-aims with every shot. Follow the landing marks and stand under a gap; the keep is armoured in layers — grind it down.',
     },
@@ -484,7 +485,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         title: 'Chapter Five, the Grey Ridge, and the Silver Knight',
         notes: [
           '<b>New chapter</b>: the campaign grows to 25 sectors — Chapter Five, the Grey Ridge, at dusk behind its stone walls, closing on the lattice boss Grey Keep.',
-          '<b>New boss</b>: Nova the Silver Knight holds the twenty-fifth — five pictures of one drawing, each darker than the last; the weaker she stands, the deeper the tone.',
+          '<b>New boss</b>: Nova the Silver Knight holds the twenty-fifth — nine pictures worn through in order; the weaker she stands, the deeper the tone.',
           '<b>New barrage</b>: the blade — a long cold edge of steel. The stream is her signature: a chain that re-aims with every wave; her last stand is nine aimed blades, one chasing chain.',
           '<b>A longer ladder</b>: the twenty-fifth stands one step tougher and denser than the twentieth — and the ladder keeps climbing from here.',
           '<b>Boss codex</b>: Nova and the Grey Keep join the roster, and the roster now grows out of the boss loop on its own.',
@@ -912,6 +913,18 @@ export const en: UiDict & { content: ContentOverrides } = {
         flavor: 'Let the world run half a beat late.',
         describe: (lv) => `The wall's descent and the bullets' speed ${b('−' + pct(0.15 * lv))}.`,
       },
+      riposte: {
+        name: 'Riposte',
+        flavor: 'A gift returned in kind.',
+        describe: (lv) =>
+          `Blocking a shot at the paddle spends one ${b('riposte charge')} and bats it back as a ${b('seeking ball')} (${b(pct(PARRY_DAMAGE))} attack damage). Charges cap at ${b(lv)}; one refills every ${PARRY_REFILL}s.`,
+      },
+      weakline: {
+        name: 'Weak Line',
+        flavor: 'Read the line, then strike.',
+        describe: (lv) =>
+          `Every 4s the densest brick row is marked ${b('vulnerable')} for 3s: damage to that row ${b('+' + pct(MARK_BONUS * lv))}.`,
+      },
       afterglow: {
         name: 'Afterglow',
         flavor: 'The embers still burn.',
@@ -941,6 +954,12 @@ export const en: UiDict & { content: ContentOverrides } = {
         flavor: 'One beam in, three out.',
         describe: () =>
           `A laser hit ${b('refracts')} sideways into the next brick on each side (${b('50%')} attack damage).`,
+      },
+      rebound: {
+        name: 'Rebound',
+        flavor: 'Borrowed force charges the battery.',
+        describe: () =>
+          `Parried balls strike for ${b(pct(PARRY_REBOUND_DAMAGE))} attack damage, and each parry refunds ${b(pct(PARRY_REBOUND_ENERGY))} overdrive energy.`,
       },
       twinresonance: {
         name: 'Twin Resonance',
@@ -1055,7 +1074,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       nightmare: {
         name: 'Nightmare',
         detail: [
-          'Brick durability +40%',
+          'Brick durability +35%',
           'Descent speed +50%',
           '+3 rows of bricks',
           'Paddle −10%',

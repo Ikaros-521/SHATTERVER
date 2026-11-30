@@ -34,15 +34,20 @@ const DUE: { t: number; x: number; reach: number }[] = [];
  * Where along the paddle to catch so the return flight points at the most threatened brick.
  *
  * The paddle converts catch offset into return angle, so "aiming" means arriving early and
- * offset from the landing spot. The bot always goes for the brick closest to the danger line,
- * breaking ties by proximity to the landing spot.
+ * offset from the landing spot. The bot goes for the brick closest to the danger line, breaking
+ * ties by proximity to the landing spot — with one preference on top: a 「弱点标线」 mark is where
+ * a player who owns it aims, so bricks of the marked row rank a little above their position,
+ * enough to win a near tie and never enough to pass a row that sinks visibly deeper.
  */
+const MARK_RANK_BONUS = 22;
+
 function aimOffset(world: World, landingX: number): number {
   let target: { x: number; y: number } | null = null;
   let best = -Infinity;
   for (const brick of world.bricks) {
     if (brick.dead) continue;
-    const rank = brick.y - Math.abs(brick.x - landingX) * 0.05;
+    let rank = brick.y - Math.abs(brick.x - landingX) * 0.05;
+    if (world.markedRow >= 0 && brick.row === world.markedRow) rank += MARK_RANK_BONUS;
     if (rank > best) {
       best = rank;
       target = brick;

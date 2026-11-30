@@ -109,6 +109,25 @@ export const PRISM_RANGE = 240;
 export const PRISM_DAMAGE = 0.5;
 
 /**
+ * 「弹反协议」: a blocked shot is batted back as a seeking ball. Charges refill one at a time on
+ * this clock — the cap binds hardest exactly when the barrage is thickest, which is the point.
+ */
+export const PARRY_REFILL = 1.6;
+/** Turn rate of a parried ball (rad/s): Guidance lv1's, whatever the build owns. */
+export const PARRY_HOMING = 2.4;
+/** Seconds a parried ball lives after its one steered hit, bouncing like any child ball. */
+export const PARRY_TTL = 4;
+/** Parried-ball damage as a fraction of attack power, and 动能回收's raised value and energy kick. */
+export const PARRY_DAMAGE = 1.25;
+export const PARRY_REBOUND_DAMAGE = 1.9;
+export const PARRY_REBOUND_ENERGY = 0.2;
+
+/** 「弱点标线」: how often the densest row is marked, how long the mark lasts, its damage bonus per level. */
+export const MARK_INTERVAL = 3.2;
+export const MARK_DURATION = 3;
+export const MARK_BONUS = 0.36;
+
+/**
  * Capsules read the field. The wall's pressure is 0 until its lowest brick enters this band above
  * the danger line, and 1 at the line — the same reading the line's glow uses.
  */

@@ -1,4 +1,4 @@
-import { ARENA_H, ARENA_W, PADDLE_H, WALL } from './config';
+import { ARENA_H, ARENA_W, PADDLE_H, PARRY_HOMING, WALL } from './config';
 import { onBallHitBrick } from './combat';
 import type { Ball, Brick } from './entities';
 import { guide, turnToward, type BossAim } from './guidance';
@@ -218,8 +218,10 @@ function collidePaddle(world: World, ball: Ball): void {
 export function stepBall(world: World, ball: Ball, dt: number, aims: readonly BossAim[]): void {
   const stats = world.live;
   // One aimed turn while guidance is armed — at the boss first, where there is one; otherwise a
-  // ball that has found nothing to hit for a while drifts towards a brick on its own.
-  guide(ball, world.bricks, stats.homing, dt, aims);
+  // ball that has found nothing to hit for a while drifts towards a brick on its own. A parried
+  // ball carries its own turn rate: its steering is the Riposte protocol's, not the build's.
+  const homing = ball.parry ? Math.max(stats.homing, PARRY_HOMING) : stats.homing;
+  guide(ball, world.bricks, homing, dt, aims);
   if (world.level.modifier?.id === 'gravity') {
     ball.vy += 620 * dt;
     renormalize(ball);

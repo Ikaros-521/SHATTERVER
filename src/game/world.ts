@@ -31,12 +31,17 @@ import {
   MAX_CLONES,
   MAX_DEATHS_PER_FLUSH,
   MAX_PADDLE_HALF,
+  MARK_BONUS,
+  MARK_DURATION,
+  MARK_INTERVAL,
   OVERDRIVE_DURATION,
   OVERDRIVE_FILL_SECONDS,
   PADDLE_BOUNCE_SPREAD,
   PADDLE_H,
   PADDLE_W,
   PADDLE_Y,
+  PARRY_REFILL,
+  PARRY_TTL,
   PERFECT_ENERGY,
   PERFECT_WINDOW,
   PERPETUUM_GAIN,
@@ -267,6 +272,8 @@ export interface WorldEvents {
   strike: { x: number; y: number };
   /** A ball bounced off the floor instead of being lost. */
   floorBounce: { x: number };
+  /** 「弹反协议」: a blocked shot was batted back from here. */
+  parry: { x: number; y: number };
 }
 
 export function comboTierOf(combo: number): number {
@@ -386,6 +393,18 @@ export class World {
   /** Bricks shattered when Overdrive began, and how far Critical Mass has stretched it. */
   private odKills = 0;
   private odBonus = 0;
+  // ── 弹反协议 (Riposte) ──
+  /** Charges left to bat a blocked shot back. Public: the HUD may show it, tests read it. */
+  parryCharges = 0;
+  /** Countdown to the next charge. Held full while at cap, so a spent charge waits the whole clock. */
+  private parryCd = 0;
+  // ── 弱点标线 (Weak Line) ──
+  /** The lattice row currently marked vulnerable, −1 when none. Public: the scene draws its band. */
+  markedRow = -1;
+  /** Seconds the mark has left. */
+  markT = 0;
+  /** Countdown to the next mark. */
+  private markCd = 0;
 
   constructor(
     readonly run: Run,
@@ -413,6 +432,10 @@ export class World {
     this.hp = Math.min(run.hp, run.maxHp);
     if (this.stats.timeStopInterval > 0) this.timeStopCd = Math.max(5, this.stats.timeStopInterval - 8);
     if (this.stats.singularity) this.singularity = { t: 0, tick: 0 };
+    // A protocol that waits on a clock starts wound up: charges full at the gate, the first
+    // mark a breath after the field settles.
+    if (this.stats.riposte > 0) this.parryCharges = this.stats.riposte;
+    if (this.stats.weakLine > 0) this.markCd = 1.5;
     this.paddle.halfW = (PADDLE_W / 2) * this.stats.paddleWidth * this.diff.paddleMult;
     if (this.diff.purgePeriod > 0) this.purgeT = this.diff.purgePeriod * 0.6;
     // A character boss rules some of the campaign's boss sectors: there she takes the lattice
@@ -595,6 +618,8 @@ export class World {
     this.updateHps(dt);
     this.updateTimeStop(dt);
     this.tickPurge(dt);
+    this.tickParry(dt);
+    this.tickMark(dt);
 
     const dying = this.state === 'dying';
     if (!dying) {
@@ -925,6 +950,8 @@ export class World {
         this.gainEnergy(1.5);
         paddle.flash = Math.max(paddle.flash, 0.6);
         this.events.emit('bulletPop', { x: bullet.x, y: bullet.y, blocked: true });
+        // The block itself is unchanged; with a charge in hand the shot is batted back as well.
+        if (this.stats.riposte > 0 && this.parryCharges > 0) this.parry(bullet);
       }
       // Aegis: while it stands, a line just under the paddle takes whatever slips past it.
       if (!bullet.dead && this.live.aegis && bullet.vy > 0 && bullet.y + bullet.r >= AEGIS_Y) {
@@ -1782,6 +1809,87 @@ export class World {
     const flying = this.balls.filter((ball) => ball.alive && !ball.docked && !ball.child && !ball.ghost);
     if (flying.length <= MIN_FREE_BALLS) return;
     this.voidBall(this.rng.pick(flying));
+  }
+
+  // ───────────────────────────── 弹反协议 & 弱点标线 ─────────────────────────────
+
+  /** The Weak Line's damage multiplier on bricks of the marked row. */
+  get markMult(): number {
+    return 1 + MARK_BONUS * this.stats.weakLine;
+  }
+
+  /** A charge refills only off a spent one: the whole clock runs between parries, never less. */
+  private tickParry(dt: number): void {
+    const cap = this.stats.riposte;
+    if (cap <= 0 || this.parryCharges >= cap || this.state !== 'playing') return;
+    this.parryCd -= dt;
+    if (this.parryCd <= 0) {
+      this.parryCharges++;
+      this.parryCd = PARRY_REFILL;
+    }
+  }
+
+  /** 「弹反协议」: spend a charge on a blocked shot and bat it back as a seeking ball. */
+  private parry(bullet: Bullet): void {
+    const s = this.stats;
+    if (this.balls.length >= MAX_BALLS) return;
+    this.parryCharges--;
+    this.parryCd = PARRY_REFILL;
+    const ball = makeBall({
+      x: bullet.x,
+      y: Math.min(bullet.y, this.paddle.y - PADDLE_H / 2 - 12),
+      angle: -Math.PI / 2 + this.rng.range(-0.4, 0.4),
+      speed: this.ballSpeed(),
+      radius: BALL_RADIUS,
+      mult: s.riposteDamage,
+      child: true,
+      parry: true,
+      ttl: PARRY_TTL,
+    });
+    // One steered strike on its own turn rate (`physics.ts`); afterwards it bounces out its ttl.
+    ball.guided = 1;
+    this.balls.push(ball);
+    if (s.riposteEnergy > 0) this.gainEnergy(100 * s.riposteEnergy);
+    this.events.emit('parry', { x: bullet.x, y: bullet.y });
+  }
+
+  private tickMark(dt: number): void {
+    if (this.stats.weakLine <= 0 || this.state !== 'playing') return;
+    if (this.markT > 0) {
+      this.markT -= dt;
+      if (this.markT <= 0) {
+        this.markT = 0;
+        this.markedRow = -1;
+      } else if (!this.bricks.some((brick) => !brick.dead && !brick.boss && brick.row === this.markedRow)) {
+        // The marked row is gone: the line moves at once instead of burning out over empty space.
+        this.markT = 0;
+        this.markedRow = -1;
+        this.markCd = 0;
+      }
+    }
+    this.markCd -= dt;
+    if (this.markCd > 0) return;
+    this.markCd = MARK_INTERVAL;
+    this.refreshMark();
+  }
+
+  /** Marks the densest row of ordinary bricks — boss parts are hers, not the wall's, and stay out. */
+  private refreshMark(): void {
+    const counts = new Map<number, number>();
+    for (const brick of this.bricks) {
+      if (brick.dead || brick.boss) continue;
+      counts.set(brick.row, (counts.get(brick.row) ?? 0) + 1);
+    }
+    let best = -1;
+    let bestCount = 0;
+    for (const [row, count] of counts) {
+      if (count > bestCount || (count === bestCount && best >= 0 && row < best)) {
+        best = row;
+        bestCount = count;
+      }
+    }
+    this.markedRow = best;
+    this.markT = best >= 0 ? MARK_DURATION : 0;
   }
 
   private respawn(ball: Ball): void {

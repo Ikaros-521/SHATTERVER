@@ -234,6 +234,11 @@ export class Fx {
       on('clear', () => this.onClear()),
       on('dead', () => this.onDead()),
       on('split', (e) => this.ring(e.x, e.y, 8, 46, 0x4dd8ff, 0.8)),
+      // 「弹反协议」: the shot leaves as a seeker — the ring reads "sent back", not "eaten".
+      on('parry', (e) => {
+        this.ring(e.x, e.y, 6, 40, 0x7dffe0, 0.9, 0.25);
+        this.sparks(e.x, e.y, 6, 0x7dffe0, 240, 0.4);
+      }),
       on('echo', (e) => this.sparks(e.x, e.y, 3, 0xb06bff, 200, 0.3)),
       // Temporary buffs: a capsule's birth, its arrival, and the quiet moment it runs out.
       on('capsule', (e) => this.onCapsule(e.x, e.y, e.id)),

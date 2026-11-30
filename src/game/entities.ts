@@ -166,6 +166,8 @@ export interface Ball {
   child: boolean;
   /** A temporary twin born from the 「球体分裂」 buff: it goes when the buff does. */
   clone: boolean;
+  /** A shot the paddle batted back (「弹反协议」): it steers once on its own turn rate, then bounces. */
+  parry: boolean;
   /** Floor bounces used since the paddle last returned this ball (Trampoline). */
   floor: number;
   /** brick id → world time until which the ball no longer collides with that brick. */
@@ -198,6 +200,7 @@ export interface BallInit {
   ghost?: boolean;
   child?: boolean;
   clone?: boolean;
+  parry?: boolean;
   ttl?: number;
   dock?: number;
 }
@@ -222,6 +225,7 @@ export function makeBall(init: BallInit): Ball {
     ghost: init.ghost ?? false,
     child: init.child ?? false,
     clone: init.clone ?? false,
+    parry: init.parry ?? false,
     floor: 0,
     ignore: new Map(),
     squash: 0,

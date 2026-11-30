@@ -116,6 +116,8 @@ export function applyDamage(world: World, brick: Brick, amount: number, ctx: Dam
     execute = true;
   }
   if (brick.frostT > 0) dmg *= FROST_BONUS;
+  // 「弱点标线」: the marked row takes more of everything — every source reads this funnel.
+  if (!brick.boss && world.markedRow === brick.row) dmg *= world.markMult;
 
   const dealt = Math.min(brick.hp, dmg);
   brick.hp -= dmg;

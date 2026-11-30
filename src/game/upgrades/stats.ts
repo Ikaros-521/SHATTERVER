@@ -1,3 +1,4 @@
+import { PARRY_DAMAGE } from '../config';
 import { UPGRADES } from './defs';
 
 /**
@@ -76,6 +77,14 @@ export interface BuildStats {
   laserLevel: number;
   orbitalCount: number;
   orbitalDamage: number;
+  /** Levels of the Riposte protocol: blocked shots are batted back while charges last. */
+  riposte: number;
+  /** A parried ball's damage as a fraction of attack power. */
+  riposteDamage: number;
+  /** Overdrive energy each parry refunds, as a fraction of a full meter (Kinetic Return). */
+  riposteEnergy: number;
+  /** Levels of the Weak Line protocol: the densest brick row is periodically marked vulnerable. */
+  weakLine: number;
   // --- time ---
   timeStopInterval: number;
   timeStopDuration: number;
@@ -195,6 +204,11 @@ export function defaultStats(): BuildStats {
     laserLevel: 0,
     orbitalCount: 0,
     orbitalDamage: 3,
+
+    riposte: 0,
+    riposteDamage: PARRY_DAMAGE,
+    riposteEnergy: 0,
+    weakLine: 0,
 
     timeStopInterval: 0,
     timeStopDuration: 0,

@@ -34,7 +34,7 @@ const HAMMER = { ...BLADE, radius: 10, speed: 110, accel: 720, top: 520, hold: 0
  * shards her keep leaves behind (`combat.ts`) — so she asks for more blows than the ball-only
  * curve she stands on. One number for her, set against the gates in `boss-balance.test.ts`.
  */
-export const PROTOCOL_BLOWS = 1.7;
+export const PROTOCOL_BLOWS = 1.675;
 
 const TOTAL = Math.round(bossDurabilityAt(25) * PROTOCOL_BLOWS);
 

@@ -93,7 +93,10 @@ export const DIFFICULTIES: readonly Difficulty[] = [
     color: 0xff5c8a,
     scoreMult: 3,
     descentMult: 1.5,
-    hpMult: 1.4,
+    // One step softer than its first tuning: with 59 cards in the pool every deep draft is a
+    // few per cent thinner, and this tier's gate (two seeds in eight reaching depth twenty)
+    // is where that is paid back (`tests/balance.test.ts`).
+    hpMult: 1.35,
     extraRows: 3,
     paddleMult: 0.9,
     ballSpeedMult: 0.96,
@@ -101,7 +104,7 @@ export const DIFFICULTIES: readonly Difficulty[] = [
     eraserChance: 0.07,
     purgePeriod: 0,
     detail: [
-      '砖块耐久 +40%',
+      '砖块耐久 +35%',
       '下沉速度 +50%',
       '额外 3 行砖',
       '挡板 −10%',

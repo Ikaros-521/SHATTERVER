@@ -1,10 +1,11 @@
+import { MARK_BONUS, PARRY_DAMAGE, PARRY_REFILL, PARRY_REBOUND_DAMAGE, PARRY_REBOUND_ENERGY } from '../config';
 import { b, pct } from './format';
 import type { UpgradeDef } from './types';
 
 const def = (u: UpgradeDef): UpgradeDef => u;
 
 /**
- * The upgrade pool. 56 upgrades across five rarities.
+ * The upgrade pool. 59 upgrades across five rarities.
  *
  * Common upgrades are raw stats; rarer ones change how the ball behaves; legendaries and mythics
  * are the "离谱" payoffs that builds converge on. Mythics always require a commitment
@@ -435,6 +436,34 @@ export const UPGRADES: UpgradeDef[] = [
     },
     describe: (lv) => `砖墙下沉速度与弹幕飞行速度 ${b('−' + pct(0.15 * lv))}。`,
   }),
+  def({
+    id: 'riposte',
+    name: '弹反协议',
+    code: 'RIPOSTE',
+    flavor: '打回来的，才算还礼。',
+    rarity: 'rare',
+    maxLevel: 3,
+    tags: ['paddle', 'defense'],
+    apply: (s, lv) => {
+      s.riposte = lv;
+    },
+    describe: (lv) =>
+      `挡板拦截弹幕时消耗 1 点${b('弹反充能')}，把弹丸打回成${b('回击弹')}（${b(pct(PARRY_DAMAGE))} 攻击力伤害）。充能上限 ${b(lv)}，每 ${PARRY_REFILL} 秒恢复 1 点。`,
+  }),
+  def({
+    id: 'weakline',
+    name: '弱点标线',
+    code: 'WEAK LINE',
+    flavor: '看好那条线，再下手。',
+    rarity: 'rare',
+    maxLevel: 3,
+    tags: ['damage'],
+    apply: (s, lv) => {
+      s.weakLine = lv;
+    },
+    describe: (lv) =>
+      `每 4 秒把砖块最密的一行标为${b('易伤')}（持续 3 秒）：该行砖受到的伤害 ${b('+' + pct(MARK_BONUS * lv))}。`,
+  }),
 
   // ───────────────────────────── EPIC ─────────────────────────────
   def({
@@ -631,6 +660,22 @@ export const UPGRADES: UpgradeDef[] = [
       s.prism = true;
     },
     describe: () => `激光命中时向左右${b('折射')}，各自再命中 1 块相邻砖块（${b('50%')} 攻击力伤害）。`,
+  }),
+  def({
+    id: 'rebound',
+    name: '动能回收',
+    code: 'REBOUND',
+    flavor: '借来的力，顺路充个电。',
+    rarity: 'epic',
+    maxLevel: 1,
+    tags: ['paddle', 'overdrive'],
+    requires: { riposte: 1 },
+    apply: (s) => {
+      s.riposteDamage = PARRY_REBOUND_DAMAGE;
+      s.riposteEnergy = PARRY_REBOUND_ENERGY;
+    },
+    describe: () =>
+      `弹反伤害提升至 ${b(pct(PARRY_REBOUND_DAMAGE))} 攻击力；每次弹反返还 ${b(pct(PARRY_REBOUND_ENERGY))} 超载能量。`,
   }),
 
   // ───────────────────────────── LEGENDARY ─────────────────────────────

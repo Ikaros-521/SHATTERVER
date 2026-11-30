@@ -1,0 +1,341 @@
+/**
+ * The training ground's screen: pick a boss, a difficulty, an opening protocol and any number of
+ * upgrades, then send a run at it — recorded nowhere.
+ *
+ * The whole panel is built in code rather than static markup so the platform packages (`__TOY__`
+ * / `__WECHAT__`) never see it: the App constructs it only where those constants are false, and
+ * dead-code elimination drops this module, its logic and its copy table from those bundles.
+ * Copy lives in `trainingText.ts`; the rule side lives in `game/training.ts`.
+ */
+
+import { t } from '../core/i18n';
+import { el, hexCss } from './dom';
+import { tr } from './trainingText';
+import {
+  TRAINING_LEVELS,
+  nativeBossIdAt,
+  normalizeTrainingConfig,
+  trainingBossOptions,
+  trainingStarters,
+  type TrainingBossOption,
+  type TrainingConfig,
+  type TrainingSummary,
+} from '../game/training';
+import { DIFFICULTIES } from '../game/difficulty';
+import { UPGRADES } from '../game/upgrades/defs';
+import { RARITY_ORDER, RARITY_INFO } from '../game/upgrades/present';
+import type { UpgradeDef } from '../game/upgrades/types';
+import { bossCodexName } from '../game/bossCodex';
+import { difficultyDetail, difficultyName, rarityName, starterDesc, starterName, upgradeName } from '../i18n/content';
+
+/** What the panel needs from the App: the one door out of this screen. */
+export interface TrainingHost {
+  /** Opens the training run a config describes. The App keeps it unrecorded. */
+  startTraining(config: TrainingConfig): void;
+}
+
+/** Clicking an already-picked upgrade raises it; at max one more click drops it. */
+function nextLevel(now: number, maxLevel: number): number {
+  if (now <= 0) return 1;
+  return now >= maxLevel ? 0 : now + 1;
+}
+
+/** A boss's name as the locale writes it, through the codex's own plates. */
+function bossLabel(id: string): string {
+  const option = trainingBossOptions().find((one) => one.id === id);
+  if (!option) return id;
+  return bossCodexName({
+    id: option.id,
+    kind: option.kind,
+    level: option.nativeLevel,
+    endlessFrom: null,
+    color: option.color,
+  });
+}
+
+/** Character or lattice, as the codex groups them. */
+function kindTag(option: TrainingBossOption): string {
+  return option.kind === 'character' ? 'CHARACTER' : 'LATTICE';
+}
+
+export class TrainingPanel {
+  /** The config as the panel leaves it; a language switch or a reopen keeps every choice. */
+  private config: TrainingConfig = normalizeTrainingConfig(null);
+  /** True once a boss was clicked by hand; until then the level's own cast follows the level. */
+  private bossExplicit = false;
+  private summary: TrainingSummary | null = null;
+  private readonly levelRow: HTMLElement = el('div', { class: 'diff-row', role: 'group' });
+  private readonly bossRow: HTMLElement = el('div', { class: 'diff-row training-boss-row', role: 'group' });
+  private readonly bossHint: HTMLElement = el('p', { class: 'diff-detail' });
+  private readonly diffRow: HTMLElement = el('div', { class: 'diff-row', role: 'group' });
+  private readonly diffDetail: HTMLElement = el('p', { class: 'diff-detail' });
+  private readonly starterRow: HTMLElement = el('div', { class: 'sort-row training-starter-row', role: 'group' });
+  private readonly buildList: HTMLElement = el('div', { class: 'training-list' });
+  private readonly buildHint: HTMLElement = el('p', { class: 'diff-detail' });
+  private readonly buildCount: HTMLElement = el('span', { class: 'training-count' });
+  private readonly summaryHost: HTMLElement = el('div', { class: 'training-summary', hidden: true });
+  readonly section: HTMLElement = el('section', { id: 'screen-training', class: 'screen', hidden: true });
+
+  constructor(private readonly host: TrainingHost) {
+    this.section.append(this.buildSkeleton());
+    // Same container the other screens live in; `ui.show('training')` finds it by id.
+    document.getElementById('ui')?.append(this.section);
+    this.mountMenuButton();
+    this.render();
+  }
+
+  /** The panel's static frame; every changing part hangs in a holder `render` refills. */
+  private buildSkeleton(): HTMLElement {
+    return el(
+      'div',
+      { class: 'dialog dialog-wide dialog-tall training' },
+      el(
+        'header',
+        { class: 'dialog-head' },
+        el('div', { class: 'eyebrow', text: 'TRAINING' }),
+        el('h2', { text: tr('title') }),
+        el('p', { class: 'dialog-sub', text: tr('sub') }),
+      ),
+      this.summaryHost,
+      el(
+        'div',
+        { class: 'training-body' },
+        this.labeled(tr('level'), this.levelRow),
+        this.labeled(tr('boss'), this.bossRow, this.bossHint),
+        this.labeled(tr('difficulty'), this.diffRow, this.diffDetail),
+        this.labeled(tr('starter'), this.starterRow),
+        this.labeled(
+          tr('build'),
+          this.buildHint,
+          this.buildList,
+          el(
+            'div',
+            { class: 'training-build-foot' },
+            this.buildCount,
+            el('button', { class: 'sort-chip', type: 'button', text: tr('buildClear'), onClick: () => this.clearBuild() }),
+          ),
+        ),
+      ),
+      el(
+        'footer',
+        { class: 'dialog-foot training-foot' },
+        el(
+          'button',
+          {
+            class: 'btn',
+            type: 'button',
+            onClick: () => this.host.startTraining(normalizeTrainingConfig(this.config)),
+          },
+          el('span', { text: tr('start') }),
+          el('em', { text: 'TRAIN' }),
+        ),
+        el('button', { class: 'btn btn-ghost', type: 'button', 'data-action': 'back', text: t('common.back') }),
+      ),
+    );
+  }
+
+  private labeled(label: string, ...rest: (Node | string)[]): HTMLElement {
+    return el('section', { class: 'training-section' }, el('h3', { class: 'training-label', text: label }), ...rest);
+  }
+
+  /** The menu's way in: a row of its own, appended once, where only the web build can see it. */
+  private mountMenuButton(): void {
+    const list = document.querySelector('.menu-list');
+    if (!list) return;
+    const count = list.querySelectorAll('.menu-item').length;
+    list.append(
+      el(
+        'button',
+        { class: 'menu-item', type: 'button', 'data-action': 'training' },
+        el('span', { class: 'menu-index', text: String(count + 1).padStart(2, '0') }),
+        el('span', { class: 'menu-label' }, el('span', { text: tr('title') }), el('em', { text: 'TRAINING' })),
+      ),
+    );
+  }
+
+  /** Opens the screen: a fresh summary if the App brought one, everything else kept as it was. */
+  open(summary: TrainingSummary | null): void {
+    if (summary) this.summary = summary;
+    this.render();
+  }
+
+  /** Rebuilds every changing part; also the language switch's way in. */
+  render(): void {
+    this.renderSummary();
+    this.renderLevels();
+    this.renderBosses();
+    this.renderDifficulty();
+    this.renderStarters();
+    this.renderBuild();
+  }
+
+  private renderSummary(): void {
+    const done = this.summary;
+    this.summaryHost.hidden = done === null;
+    if (!done) return;
+    const state = done.won ? tr('cleared') : tr('failed');
+    const stats = [
+      `${tr('statTime')} ${done.time.toFixed(1)}s`,
+      done.bossLeft !== null ? `${tr('statBoss')} ${Math.round(done.bossLeft * 100)}%` : null,
+      `${tr('statShield')} ${done.hp}/${done.maxHp}`,
+      tr('levelN', { n: done.level }),
+    ].filter((line): line is string => line !== null);
+    this.summaryHost.replaceChildren(
+      el(
+        'div',
+        { class: `training-summary-line${done.won ? ' won' : ''}` },
+        el('b', { text: `${tr('summaryTitle')} · ${state}` }),
+        el('span', { text: `${done.bossName} · ${stats.join(' · ')}` }),
+      ),
+    );
+  }
+
+  private renderLevels(): void {
+    this.levelRow.replaceChildren(
+      ...TRAINING_LEVELS.map((level) => {
+        const selected = level === this.config.level;
+        const button = el(
+          'button',
+          { class: `diff-btn${selected ? ' on' : ''}`, type: 'button', 'aria-pressed': String(selected) },
+          el('b', { text: tr('levelN', { n: level }) }),
+          el('span', { text: bossLabel(nativeBossIdAt(level)) }),
+        );
+        button.addEventListener('click', () => {
+          if (this.config.level === level) return;
+          // Until a boss was chosen by hand, the cast follows the level it stands on.
+          this.config = this.bossExplicit
+            ? { ...this.config, level }
+            : { ...this.config, level, boss: nativeBossIdAt(level) };
+          this.render();
+        });
+        return button;
+      }),
+    );
+  }
+
+  private renderBosses(): void {
+    this.bossRow.replaceChildren(
+      ...trainingBossOptions().map((option) => {
+        const selected = option.id === this.config.boss;
+        const button = el(
+          'button',
+          {
+            class: `diff-btn training-boss${selected ? ' on' : ''}`,
+            type: 'button',
+            style: `--c:${hexCss(option.color)}`,
+            'aria-pressed': String(selected),
+          },
+          el('b', { text: bossLabel(option.id) }),
+          el('span', { text: `${tr('levelN', { n: option.nativeLevel })} · ${kindTag(option)}` }),
+        );
+        button.addEventListener('click', () => {
+          if (this.config.boss === option.id) return;
+          this.bossExplicit = true;
+          this.config = { ...this.config, boss: option.id };
+          this.render();
+        });
+        return button;
+      }),
+    );
+    this.bossHint.textContent = tr('bossHint');
+  }
+
+  private renderDifficulty(): void {
+    this.diffRow.replaceChildren(
+      ...DIFFICULTIES.map((tier) => {
+        const selected = tier.id === this.config.difficulty;
+        const button = el(
+          'button',
+          {
+            class: `diff-btn${selected ? ' on' : ''}`,
+            type: 'button',
+            style: `--c:${hexCss(tier.color)}`,
+            'aria-pressed': String(selected),
+          },
+          el('b', { text: difficultyName(tier) }),
+          el('span', { text: `${tier.en} · ×${tier.scoreMult}` }),
+        );
+        button.addEventListener('click', () => {
+          if (this.config.difficulty === tier.id) return;
+          this.config = { ...this.config, difficulty: tier.id };
+          this.render();
+        });
+        return button;
+      }),
+    );
+    this.diffDetail.textContent = difficultyDetail(this.config.difficulty).join(' · ');
+  }
+
+  private renderStarters(): void {
+    this.starterRow.replaceChildren(
+      ...trainingStarters().map((starter) => {
+        const selected = starter.id === this.config.starter;
+        const chip = el('button', {
+          class: `sort-chip${selected ? ' on' : ''}`,
+          type: 'button',
+          title: starterDesc(starter),
+          'aria-pressed': String(selected),
+          text: starterName(starter),
+        });
+        chip.addEventListener('click', () => {
+          if (this.config.starter === starter.id) return;
+          this.config = { ...this.config, starter: starter.id };
+          this.render();
+        });
+        return chip;
+      }),
+    );
+  }
+
+  private renderBuild(): void {
+    this.buildCount.textContent = tr('buildCount', { n: Object.keys(this.config.upgrades).length });
+    this.buildHint.textContent = tr('buildHint');
+    const groups = RARITY_ORDER.map((rarity) => ({
+      rarity,
+      cards: UPGRADES.filter((def) => def.rarity === rarity),
+    })).filter((group) => group.cards.length > 0);
+    this.buildList.replaceChildren(
+      ...groups.flatMap(({ rarity, cards }) => [
+        el('h4', { class: 'training-rarity', style: `--c:${hexCss(RARITY_INFO[rarity].color)}` }, rarityName(rarity)),
+        ...cards.map((def) => this.buildRow(def)),
+      ]),
+    );
+  }
+
+  private buildRow(def: UpgradeDef): HTMLElement {
+    const level = this.config.upgrades[def.id] ?? 0;
+    const levelBadge = el('span', { class: 'training-card-level' });
+    if (level > 0) levelBadge.textContent = `Lv${level}`;
+    const row = el(
+      'button',
+      {
+        class: `training-card${level > 0 ? ' on' : ''}`,
+        type: 'button',
+        style: `--c:${hexCss(RARITY_INFO[def.rarity].color)}`,
+        title: `${def.code} · Lv${def.maxLevel}`,
+        'aria-pressed': String(level > 0),
+      },
+      el('span', { class: 'training-card-name', text: upgradeName(def) }),
+      levelBadge,
+    );
+    row.addEventListener('click', () => {
+      const next = nextLevel(this.config.upgrades[def.id] ?? 0, def.maxLevel);
+      const upgrades = { ...this.config.upgrades };
+      if (next <= 0) delete upgrades[def.id];
+      else upgrades[def.id] = next;
+      this.config = { ...this.config, upgrades };
+      this.renderBuild();
+    });
+    return row;
+  }
+
+  /** Clears every picked upgrade, nothing else. */
+  private clearBuild(): void {
+    this.config = { ...this.config, upgrades: {} };
+    this.renderBuild();
+  }
+
+  applyLanguage(): void {
+    this.render();
+  }
+}

@@ -35,9 +35,11 @@ import { bossPortraitSrc } from './bossPortrait';
 import { BUFFS } from '../game/buffs/defs';
 import { buffColor } from '../game/buffs/present';
 import { difficultyOf, DIFFICULTIES, type DifficultyId } from '../game/difficulty';
+import type { TrainingSummary } from '../game/training';
 import { CAMPAIGN_LENGTH } from '../game/levels/generator';
 import { CHAPTERS, REACTIONS } from '../game/levels/definitions';
 import type { RunMode } from '../game/run';
+import type { TrainingPanel } from './training';
 import type { SectorReward, Session, SessionEvents } from '../game/session';
 import { STARTERS, STARTER_SORT_IDS, sortStarters, type Starter, type StarterSortId } from '../game/starters';
 import {
@@ -163,7 +165,17 @@ export interface PerfInfo {
 }
 
 export type ScreenId =
-  'menu' | 'starter' | 'draft' | 'pause' | 'over' | 'codex' | 'settings' | 'history' | 'cloud' | 'shop';
+  | 'menu'
+  | 'starter'
+  | 'draft'
+  | 'pause'
+  | 'over'
+  | 'codex'
+  | 'settings'
+  | 'history'
+  | 'cloud'
+  | 'shop'
+  | 'training';
 
 const SCREENS: ScreenId[] = [
   'menu',
@@ -176,6 +188,9 @@ const SCREENS: ScreenId[] = [
   'history',
   'cloud',
   'shop',
+  // The training ground mounts its own section at runtime; the platform packages never build
+  // it, so `show` treats a missing element as already hidden instead of throwing.
+  'training',
 ];
 
 /** One run's 星尘 payout, quoted on the results screen. Lives in `core/storage` next to the save
@@ -254,6 +269,8 @@ export class UI implements HudHost {
     private readonly actions: UiActions,
     private readonly audio: AudioDirector,
     private readonly save: SaveData,
+    /** The training ground's panel, where this build has one; null on the platform packages. */
+    private readonly trainingPanel: TrainingPanel | null,
   ) {
     this.difficulty = save.settings.difficulty;
     this.starterSort = save.settings.starterSort;
@@ -299,6 +316,7 @@ export class UI implements HudHost {
     on('campaign', () => this.showStarter('campaign'));
     on('endless', () => this.showStarter('endless'));
     on('shop', () => this.showShop());
+    on('training', () => this.showTraining());
     on('codex', () => this.showCodex());
     on('history', () => this.showHistory());
     on('cloud', () => this.showCloud());
@@ -408,7 +426,12 @@ export class UI implements HudHost {
 
   private show(id: ScreenId | null): void {
     this.current = id;
-    for (const name of SCREENS) byId(`screen-${name}`).hidden = name !== id;
+    // A screen this build never mounted (the training ground on the platform packages) counts as
+    // already hidden rather than a missing element.
+    for (const name of SCREENS) {
+      const screen = document.getElementById(`screen-${name}`);
+      if (screen) screen.hidden = name !== id;
+    }
     document.body.dataset.screen = id ?? 'play';
     // The HUD stays up behind the pause menu so the build is still readable.
     this.hud.setVisible(id === null || id === 'pause');
@@ -443,7 +466,8 @@ export class UI implements HudHost {
       this.current === 'settings' ||
       this.current === 'history' ||
       this.current === 'cloud' ||
-      this.current === 'shop'
+      this.current === 'shop' ||
+      this.current === 'training'
     ) {
       if (this.returnTo === 'pause' || this.returnTo === 'over') this.show(this.returnTo);
       else this.showMenu();
@@ -560,6 +584,17 @@ export class UI implements HudHost {
 
   showPlay(): void {
     this.show(null);
+  }
+
+  /** Opens the training ground: the panel refills, the screen shows. Nowhere without a panel. */
+  showTraining(summary: TrainingSummary | null = null): void {
+    if (!this.trainingPanel) {
+      this.showMenu();
+      return;
+    }
+    this.trainingPanel.open(summary);
+    this.setAccent(DEFAULT_ACCENT);
+    this.show('training');
   }
 
   showStarter(mode: RunMode): void {
@@ -2506,6 +2541,9 @@ export class UI implements HudHost {
         break;
       case 'shop':
         this.renderShop();
+        break;
+      case 'training':
+        this.trainingPanel?.applyLanguage();
         break;
       case 'settings':
         this.syncSettingsControls();

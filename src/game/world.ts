@@ -450,6 +450,8 @@ export class World {
       secondWind?: boolean;
       /** A character boss stands on this level. The level plan will name her in time. */
       character?: boolean;
+      /** Forces this cast instead of the loop's own. Training ground only. */
+      characterDef?: CharacterDef;
     } = {},
   ) {
     this.stats = run.stats;
@@ -478,8 +480,9 @@ export class World {
     // A character boss rules some of the campaign's boss sectors: there she takes the lattice
     // boss's place — same slot, same slot number, a very different fight. The plan still carries
     // the lattice def (its name and code stay), and the world below spawns her instead of its
-    // bricks. `opts.character` is the build's hand raised: only a build that can show her offers her.
-    const cast = characterFor(this.level.index);
+    // bricks. `opts.character` is the build's hand raised: only a build that can show her offers
+    // her. `opts.characterDef` is the training ground's say on *who* stands there.
+    const cast = opts.characterDef ?? characterFor(this.level.index);
     this.character =
       opts.character && this.level.boss !== null && cast ? startCharacterBoss(cast, this.level.index) : null;
     this.buildBricks();

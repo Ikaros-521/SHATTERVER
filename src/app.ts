@@ -12,7 +12,9 @@ import { buffColor } from './game/buffs/present';
 import { UPGRADE_MAP } from './game/upgrades/defs';
 import { CHAPTERS, COMBO_TIERS, REACTIONS } from './game/levels/definitions';
 import type { RunMode } from './game/run';
-import { Session } from './game/session';
+import { Session, type SessionPhase } from './game/session';
+import { summarizeTraining, trainingSessionOptions, type TrainingConfig } from './game/training';
+import { TrainingPanel } from './ui/training';
 import { STARTERS, type Starter } from './game/starters';
 import { PROTOCOL_MAP, SUPPLY_MAP, isSupplyId, slotLimit, supplyCost } from './game/economy/catalog';
 import { settleMilestones } from './game/economy/milestones';
@@ -223,6 +225,18 @@ export class App implements UiActions {
   /** Seconds until the results screen appears, letting the death slow-motion play out. */
   private resultsTimer = -1;
   private lastRun: { mode: RunMode; starter: Starter; difficulty: DifficultyId } | null = null;
+  /**
+   * The training ground's panel, built only where the platform constants are false. The panel
+   * brings its own screen and its menu row; dead-code elimination drops it — copy included —
+   * from the Toy and WeChat packages entirely (same shape as `createCloud`).
+   */
+  private readonly trainingPanel: TrainingPanel | null;
+  /** The training run in flight, when one is: it scores nothing and its save is never touched. */
+  private trainingConfig: TrainingConfig | null = null;
+  /** True once the training run's level has actually opened, so a later draft means the boss fell. */
+  private trainingArmed = false;
+  /** Seconds until the training run folds back into the panel, letting the ending play out. */
+  private trainingTimer = -1;
   /** Pending wallet-mirror push; rapid purchases coalesce into one storage write. */
   private walletPushTimer: ReturnType<typeof setTimeout> | null = null;
   private autopilot = false;
@@ -461,7 +475,10 @@ export class App implements UiActions {
     this.fx = new Fx(particleCapacity(this.governor.current.quality), this.fxSettings());
     this.theme = new ThemeLayer(this.governor.current.quality);
     this.audio.setVolumes(this.save.settings.music, this.save.settings.sfx);
-    this.ui = new UI(this, this.audio, this.save);
+    // The training ground mounts before the UI binds its actions, so the menu row it appends is
+    // in the document when `bind()` looks for `data-action="training"`.
+    this.trainingPanel = __TOY__ || __WECHAT__ ? null : new TrainingPanel(this);
+    this.ui = new UI(this, this.audio, this.save, this.trainingPanel);
     this.refreshLayout();
     this.session = this.createDemo();
     this.adopt(this.session, true);
@@ -540,19 +557,28 @@ export class App implements UiActions {
   private listen(session: Session, demo: boolean): void {
     this.wireWorld(session.world, demo);
     this.sessionWires.push(
-      session.events.on('level', () => this.onLevel(session, demo)),
+      session.events.on('level', () => {
+        // A training run ends at the next draft: arm it the moment its boss level has opened.
+        if (this.trainingConfig !== null) this.trainingArmed = true;
+        this.onLevel(session, demo);
+      }),
       session.events.on('draft', (info) => {
-        if (!demo) this.noteOffered(info.options);
+        // The training ground's codex is the codex: what it offers must not write the save.
+        if (!demo && this.trainingConfig === null) this.noteOffered(info.options);
         if (demo) {
           this.demoTimer = 0.6;
           return;
         }
+        // A training run whose boss level has played is already folding home when its draft
+        // arrives; no draft screen may flash in between. An opening protocol's own intro
+        // drafts (armed false) still show as usual.
+        if (this.trainingConfig !== null && this.trainingArmed) return;
         this.ui.showDraft(info, session);
         this.audio.setMusicDuck(0.55, 0.4);
       }),
       session.events.on('pick', ({ def }) => {
         if (demo) return;
-        this.noteOffered([def]);
+        if (this.trainingConfig === null) this.noteOffered([def]);
         this.audio.ui('pick', RARITY_INFO[def.rarity].rank);
       }),
       // A wave sector paid out. Its drafts repeat the same lines above their cards.
@@ -573,6 +599,11 @@ export class App implements UiActions {
       }),
       session.events.on('phase', ({ phase }) => {
         if (!this.inRun) return;
+        // A training run never reaches the results flow: it folds back into its panel instead.
+        if (this.trainingConfig !== null) {
+          this.onTrainingPhase(phase);
+          return;
+        }
         if (phase === 'over' || phase === 'won') this.resultsTimer = 1.1;
       }),
     );
@@ -812,6 +843,47 @@ export class App implements UiActions {
     session.start();
   }
 
+  // ───────────────────────────── training ground (never recorded) ─────────────────────────────
+
+  /** Opens the training run a panel config describes: its level, its boss, its build, unrecorded. */
+  startTraining(config: TrainingConfig): void {
+    this.audio.unlock();
+    this.trainingConfig = config;
+    this.trainingArmed = false;
+    this.trainingTimer = -1;
+    // No ordinary retry may rise from a training run, and nothing here may score.
+    this.lastRun = null;
+    this.scoring = false;
+    const session = new Session('campaign', this.resolveSeed(), trainingSessionOptions(config));
+    this.ui.clearCallouts();
+    this.adopt(session, false);
+    session.start();
+  }
+
+  /** Which way a training run ends: the phase listener has already kept the results flow away. */
+  private onTrainingPhase(phase: SessionPhase): void {
+    // The opening draft (a protocol's own picks) is not an end — only after the level has played
+    // does a draft mean the boss fell. A drained shield ends mid-fight; a win ends the campaign.
+    if (phase === 'over' || phase === 'won' || (phase === 'draft' && this.trainingArmed)) {
+      this.trainingTimer = 1.1;
+    }
+  }
+
+  /** Folds a settled training run away: its summary goes home with the panel, nothing is stored. */
+  private finishTraining(): void {
+    const config = this.trainingConfig;
+    if (!config) return;
+    const summary = summarizeTraining(this.session, this.session.phase !== 'over');
+    this.trainingConfig = null;
+    this.trainingArmed = false;
+    this.trainingTimer = -1;
+    this.ui.clearCallouts();
+    this.lastRun = null;
+    this.adopt(this.createDemo(), true);
+    this.ui.showTraining(summary);
+    this.audio.setMusicDuck(1, 0.5);
+  }
+
   /** A fixed seed makes every run with the same choices identical: levels and drafts are both derived from it. */
   private resolveSeed(): number {
     const text = this.save.settings.seed.trim();
@@ -837,6 +909,10 @@ export class App implements UiActions {
 
   quitToMenu(): void {
     this.cloud?.abandonRun();
+    // A training run left mid-flight folds away unrecorded, like one that finished.
+    this.trainingConfig = null;
+    this.trainingArmed = false;
+    this.trainingTimer = -1;
     this.ui.clearCallouts();
     this.lastRun = null;
     this.adopt(this.createDemo(), true);
@@ -845,6 +921,11 @@ export class App implements UiActions {
   }
 
   retry(): void {
+    // The training ground retries its own config; it never produced a lastRun to retry.
+    if (this.trainingConfig) {
+      this.startTraining(this.trainingConfig);
+      return;
+    }
     if (this.lastRun) this.startRun(this.lastRun.mode, this.lastRun.starter, this.lastRun.difficulty);
     else this.quitToMenu();
   }
@@ -1541,6 +1622,10 @@ export class App implements UiActions {
     if (this.resultsTimer > 0 && (this.resultsTimer -= dt) <= 0) {
       this.resultsTimer = -1;
       this.finishRun(this.session.phase === 'won');
+    }
+    if (this.trainingTimer > 0 && (this.trainingTimer -= dt) <= 0) {
+      this.trainingTimer = -1;
+      this.finishTraining();
     }
   }
 

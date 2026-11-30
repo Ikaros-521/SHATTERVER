@@ -10,6 +10,7 @@ import {
 } from './config';
 import { isSupplyId, PRECHARGE_ENERGY, SUPPLY_CRYSTALS, type ShopProtocol } from './economy/catalog';
 import { difficultyOf, type Difficulty } from './difficulty';
+import type { CharacterDef } from './character';
 import { buildLevel, CAMPAIGN_LENGTH, isBossLevel, sectorStart, type LevelPlan } from './levels/generator';
 import { createRun, type Run, type RunMode } from './run';
 import type { Starter } from './starters';
@@ -81,6 +82,11 @@ export interface SessionOptions {
    * app turns it on for the levels it can show her on.
    */
   characterBoss?: boolean;
+  /**
+   * Forces *this* character onto the run's boss levels, in place of whoever the loop would cast
+   * there. Training-ground only: normal play always casts from `BOSS_LOOP`.
+   */
+  bossDef?: CharacterDef;
 }
 
 /**
@@ -107,6 +113,8 @@ export class Session {
   readonly botSloppy: boolean;
   /** Whether a character boss stands on this run's boss levels. */
   readonly characterBoss: boolean;
+  /** Who stands there when the training ground forces a cast; null in normal play. */
+  private readonly bossDef?: CharacterDef;
   readonly difficulty: Difficulty;
   world: World;
   phase: SessionPhase = 'playing';
@@ -130,6 +138,7 @@ export class Session {
     this.bot = options.bot ?? false;
     this.botSloppy = options.botSloppy ?? false;
     this.characterBoss = options.characterBoss ?? false;
+    this.bossDef = options.bossDef;
     this.difficulty = options.difficulty ?? difficultyOf('standard');
     this.rng = new RNG(hashCombine(seed, 0xd1a7));
     this.run = createRun(mode, seed);
@@ -313,6 +322,7 @@ export class Session {
       startEnergy: this.supplies.has('precharge') ? PRECHARGE_ENERGY : 0,
       secondWind: this.supplies.has('secondwind'),
       character: this.characterBoss,
+      characterDef: this.bossDef,
     });
   }
 

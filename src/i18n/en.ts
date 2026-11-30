@@ -498,7 +498,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         notes: [
           '<b>New chapter</b>: the campaign grows to 25 sectors — Chapter Five, the Grey Ridge, at dusk behind its stone walls, closing on the lattice boss Grey Watch.',
           '<b>New boss</b>: Nova the Silver Knight holds the twenty-fifth — nine pictures worn through in order; the weaker she stands, the deeper the tone.',
-          '<b>New barrage</b>: the blade — a long cold edge of steel. The stream is her signature: a chain that re-aims with every wave; her last stand is nine aimed blades, one chasing chain.',
+          '<b>New barrage</b>: the beam — a long cold ribbon of light. The stream is her signature: a chain that re-aims with every wave; her last stand is nine aimed beams, one chasing chain.',
           '<b>A longer ladder</b>: the twenty-fifth stands one step tougher and denser than the twentieth — and the ladder keeps climbing from here.',
           '<b>Boss codex</b>: Nova and the Grey Watch join the roster, and the roster now grows out of the boss loop on its own.',
         ],

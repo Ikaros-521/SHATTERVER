@@ -110,6 +110,16 @@ const CJK_TERMS = [
   '戍守',
   '戍卫',
   '甲胄',
+  // Weapon nouns and homing-projectile wording — the 2026-11-30 audit found these still hiding in
+  // the three other locales: en "the blade ... edge of steel", ja 追尾弾, ko 단칼/추적탄, zh 钢色/垛口.
+  // All are now beams/light/stone-wall wording. ('blade' as an ASCII term cannot go in LATIN_TERMS:
+  // the renderer's internal part ids blade.0 / H.blade ship as identifiers and always will.)
+  '追尾',
+  '단칼',
+  '추적탄',
+  '垛口',
+  '钢色',
+  '最后一搏',
   // Inflated claims and absolute wording.
   '免安装',
   '极致',

@@ -38,8 +38,67 @@ export interface ChangelogEntry {
  * the fights talk in garden and stargazing imagery, and no line reads as innuendo out of
  * context — a few of the originals did, and the Toy review flagged them (Nov 2026). The web and
  * the platform package share this one set of lines.
+ *
+ * The platform package carries only Hiyou and Vesper: theirs are the lines its last passed
+ * build (0.5.0) already held, while every build carrying the fox and the knight — added
+ * 2026-11-29, with the Bosses page and the 0.6.0 / 0.7.0 notes — has been rejected, rewrites
+ * included (AGENTS.md §2.9). No character boss stands in the platform's loop at all, so the
+ * two plates are never read there; the cast is typed whole so the web and the tests see four.
  */
-const characterBossCopy = {
+type CharacterBossPlate = {
+  name: string;
+  title: string;
+  code: string;
+  armor: string;
+  shieldUp: string;
+  lines: {
+    intro: string;
+    phase2: string;
+    phase3: string;
+    phase4: string;
+    partDown: string;
+    defeated: string;
+  };
+};
+
+/** The four plates, by boss id — the shape of `characterBoss` in every locale, platform or web. */
+export type CharacterBossCopy = Record<'fox' | 'hiyou' | 'vesper' | 'knight', CharacterBossPlate>;
+
+const characterBossCopy: CharacterBossCopy = __TOY__
+  // The platform package: only the two whose lines its last passed build already carried.
+  ? ({
+  hiyou: {
+    name: '樱之誓约·绯樱',
+    title: '崩界绽放的誓约之樱',
+    code: 'HIYOU',
+    armor: '装甲完整度',
+    shieldUp: '护盾未破',
+    lines: {
+      intro: '又有人闯进我的樱园了。请便——就让花瓣为你引路。',
+      phase2: '有点意思。那就，继续吧。',
+      phase3: '护盾放下了。看清楚，这才是樱园的主人。',
+      phase4: '下一击之后，天空会开满樱花。',
+      partDown: '装甲……碎了一片，不碍事。',
+      defeated: '花落了。这一局，是你赢了。',
+    },
+  },
+  vesper: {
+    name: '星炉占星师·薇斯珀',
+    title: '熔火核心的守炉人',
+    code: 'VESPER',
+    armor: '星装完整度',
+    shieldUp: '星炉未破',
+    lines: {
+      intro: '星炉已沸。请坐，让我为你占上一卦。',
+      phase2: '有点意思。可星轨从不为谁拐弯。',
+      phase3: '炉盖开了——当心，别被星屑烫到。',
+      partDown: '碎了一角。无妨，不过是换一种方式发光。',
+      phase4: '也罢。让你看看，一整片星空有多重。',
+      defeated: '这一卦……是我输了。夜还长，后会有期。',
+    },
+  },
+  } as CharacterBossCopy)
+  : {
   fox: {
     name: '焰狐·灼华',
     title: '月夜古径的守焰人',
@@ -53,6 +112,21 @@ const characterBossCopy = {
       phase4: '尾巴上的火都点着了。仔细看好落点。',
       partDown: '衣袖沾了些灰……不碍事，火还没有熄。',
       defeated: '火尽了。今夜的路，就送到这里。',
+    },
+  },
+  knight: {
+    name: '白银骑士·诺瓦',
+    title: '灰岭石城的守誓者',
+    code: 'NOA',
+    armor: '银装完整度',
+    shieldUp: '誓约未熄',
+    lines: {
+      intro: '止步。这道门后，是我守护的东西。',
+      phase2: '有份量。那便认真相待。',
+      phase3: '银装会碎，誓约不断。',
+      phase4: '石城未倒，誓约还在。',
+      partDown: '还站着，就还没输。',
+      defeated: '誓约……托付给你了。',
     },
   },
   hiyou: {
@@ -85,22 +159,37 @@ const characterBossCopy = {
       defeated: '这一卦……是我输了。夜还长，后会有期。',
     },
   },
-  knight: {
-    name: '白银骑士·诺瓦',
-    title: '灰岭石城的守誓者',
-    code: 'NOA',
-    armor: '银装完整度',
-    shieldUp: '誓约未熄',
-    lines: {
-      intro: '止步。这道门后，是我守护的东西。',
-      phase2: '有份量。那便认真相待。',
-      phase3: '银装会碎，誓约不断。',
-      phase4: '石城未倒，誓约还在。',
-      partDown: '还站着，就还没输。',
-      defeated: '誓约……托付给你了。',
-    },
-  },
-};
+  };
+
+/** The release notes about the two bosses the platform package has never carried. */
+const platformDroppedNotes = [
+      {
+        version: '0.7.0',
+        date: '2026-11-29',
+        title: '第五章节「灰岭石城」与白银骑士',
+        notes: [
+          '<b>新章节</b>：战役扩充到 25 个扇区——第五章「灰岭石城」登场，石垣暮色作底，收尾砖阵 Boss「灰岭守望者」。',
+          '<b>新 Boss</b>：白银骑士·诺瓦坐镇第 25 关——九张画随战局递进，她越弱、画面越沉。',
+          '<b>新弹幕</b>：光束——细长的冷色光轨。连发是她的招牌：一连发逐波重新瞄准，站定原地反而接得住；终幕九连逐波追随。',
+          '<b>更深的阶梯</b>：第 25 关比第 20 关更耐打、更密集——阶梯自此往下延伸，之后每五关一级。',
+          '<b>Boss图鉴</b>：诺瓦与灰岭守望者入册，图鉴名册自此由 Boss 循环自动生成。',
+        ],
+      },
+      {
+        version: '0.6.0',
+        date: '2026-11-29',
+        title: '第四章节「月夜古径」与焰狐灼华',
+        notes: [
+          '<b>新章节</b>：战役扩充到 20 个扇区——第四章「月夜古径」登场，月下星空作底，收尾砖阵 Boss「望月灯壳」。',
+          '<b>新 Boss</b>：焰狐·灼华坐镇第 10 关——整幅立绘随战局三段换图，她掷出的每一发弹都是摇曳的焰光。',
+          '<b>宿将移防</b>：星炉占星师·薇斯珀移驻第 15 关，绯樱坐镇第 20 关终盘；越往深处，弹幕越密。',
+          '<b>新弹幕</b>：悬灯焰光——悬在半空、逐颗窜落；另有摇摆连发与扇形焰光。',
+          '<b>Boss图鉴</b>：图鉴新增「Boss」页——七位 Boss 的出场位置与弹幕应对，四语齐备。',
+          '<b>制导锁 Boss</b>：制导核心与「制导蜂群」现在会锁定角色类 Boss——带制导的球优先拐向她仍然站着的部位（护盾护着的核心除外），每次触板装填的制导全部落在她身上。',
+          '<b>弹幕反弹</b>：Boss 的子弹触墙会反弹一次——左右墙与顶墙都算，第二次撞墙才碎。环射固定为 8 发：朝上那颗被顶墙送回原地，左右对称的两颗落在同一块挡板够得着的范围。',
+        ],
+      },
+    ] as ChangelogEntry[];
 
 export const zh = {
   common: {
@@ -328,7 +417,9 @@ export const zh = {
     ruleBuffs: '临时增益',
     ruleBuffsBody:
       '击碎砖块会不定期掉落<b>增益胶囊</b>——球体分裂、球体巨化、延展挡板、时停……胶囊会垂直落下，要用挡板接住才生效，漏掉就没了；拥有磁力时会被吸向挡板。生效期间画面里会同步显示剩余时间。增益只在当前关卡有效；「共振」体系的强化能让它们出现得更勤、持续得更久。',
-    bossDesc: {
+    bossDesc: __TOY__
+      ? {}
+      : {
       warden:
         '弹幕的开山课：横幕一列列落下、留出空档，炮台持续施压，最后一程时环形弹从四面八方展开。它没有部件可拆，全看落点节奏——跟着落点提示走位，站在空档下就能全接。',
       fox: '整幅立绘随战局三段换图：站姿、俯身、面具覆面。她掷出的每一发都是摇曳的焰光——成排摆着弧线、扇形收拢落下、悬灯焰光在半空停一拍再逐颗窜落。弹会拐弯，落点提示已把弧线算好；两侧的尾巴又小又脆，先拆掉能让她安静大半。',
@@ -345,8 +436,7 @@ export const zh = {
         '护面压下的白银骑士：九张画按战局递进——她越弱，画越沉。招牌是连射光束，一连发逐波重新瞄准，站定原地反而接得住；重物悬停后骤落，光弧会拐回来十字合围，终幕九连光束逐波追随。裙摆最厚、护面最脆——瞄准有回报。',
       bastion:
         '灰岭石城的守望者：横幕一列列压下留出空档，炮台持续施压，深处还有连发——每一发都重新瞄准。跟着落点提示走，站在空档下就能全接；石墙层层叠甲，靠持续输出慢慢拆。',
-    },
-    ruleCrystals: '碎晶',
+      },    ruleCrystals: '碎晶',
     ruleCrystalsBody: '击碎砖块掉落碎晶，可用于<b>刷新</b>三选一，或<b>跳过</b>换取更多碎晶。',
   },
   settings: {
@@ -498,32 +588,7 @@ export const zh = {
     // play, in the words the game itself uses for things, and within the platform review vocabulary
     // (no combat-flavoured terms, no inflated numbers, nothing that points off-platform).
     versions: [
-      {
-        version: '0.7.0',
-        date: '2026-11-29',
-        title: '第五章节「灰岭石城」与白银骑士',
-        notes: [
-          '<b>新章节</b>：战役扩充到 25 个扇区——第五章「灰岭石城」登场，石垣暮色作底，收尾砖阵 Boss「灰岭守望者」。',
-          '<b>新 Boss</b>：白银骑士·诺瓦坐镇第 25 关——九张画随战局递进，她越弱、画面越沉。',
-          '<b>新弹幕</b>：光束——细长的冷色光轨。连发是她的招牌：一连发逐波重新瞄准，站定原地反而接得住；终幕九连逐波追随。',
-          '<b>更深的阶梯</b>：第 25 关比第 20 关更耐打、更密集——阶梯自此往下延伸，之后每五关一级。',
-          '<b>Boss图鉴</b>：诺瓦与灰岭守望者入册，图鉴名册自此由 Boss 循环自动生成。',
-        ],
-      },
-      {
-        version: '0.6.0',
-        date: '2026-11-29',
-        title: '第四章节「月夜古径」与焰狐灼华',
-        notes: [
-          '<b>新章节</b>：战役扩充到 20 个扇区——第四章「月夜古径」登场，月下星空作底，收尾砖阵 Boss「望月灯壳」。',
-          '<b>新 Boss</b>：焰狐·灼华坐镇第 10 关——整幅立绘随战局三段换图，她掷出的每一发弹都是摇曳的焰光。',
-          '<b>宿将移防</b>：星炉占星师·薇斯珀移驻第 15 关，绯樱坐镇第 20 关终盘；越往深处，弹幕越密。',
-          '<b>新弹幕</b>：悬灯焰光——悬在半空、逐颗窜落；另有摇摆连发与扇形焰光。',
-          '<b>Boss图鉴</b>：图鉴新增「Boss」页——七位 Boss 的出场位置与弹幕应对，四语齐备。',
-          '<b>制导锁 Boss</b>：制导核心与「制导蜂群」现在会锁定角色类 Boss——带制导的球优先拐向她仍然站着的部位（护盾护着的核心除外），每次触板装填的制导全部落在她身上。',
-          '<b>弹幕反弹</b>：Boss 的子弹触墙会反弹一次——左右墙与顶墙都算，第二次撞墙才碎。环射固定为 8 发：朝上那颗被顶墙送回原地，左右对称的两颗落在同一块挡板够得着的范围。',
-        ],
-      },
+      ...(__TOY__ ? [] : platformDroppedNotes),
       {
         version: '0.5.0',
         date: '2026-11-26',

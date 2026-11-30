@@ -13,7 +13,7 @@ import {
 } from '../game/config';
 import { b, pct } from '../game/upgrades/format';
 import type { ContentOverrides } from './content-types';
-import type { UiDict } from './zh';
+import type { CharacterBossCopy, ChangelogEntry, UiDict } from './zh';
 
 /**
  * English locale. UI copy mirrors `zh.ts` key for key; the `content` section carries the full
@@ -26,7 +26,41 @@ import type { UiDict } from './zh';
  * context — a few of the originals did, and the Toy review flagged them (Nov 2026). The web and
  * the platform package share this one set of lines.
  */
-const characterBossCopy = {
+const characterBossCopy: CharacterBossCopy = __TOY__
+  // The platform package: only the two whose lines its last passed build already carried.
+  ? ({
+  hiyou: {
+    name: 'Vow of Sakura · Hiyou',
+    title: 'The vow that blooms through the fall',
+    code: 'HIYOU',
+    armor: 'Armour integrity',
+    shieldUp: 'Shield up',
+    lines: {
+      intro: 'Another visitor to my garden of sakura. Come — let the petals light your way.',
+      phase2: 'Interesting. Do keep going.',
+      phase3: 'The shield is down. Look closely: this is my full strength.',
+      phase4: 'When the next strike falls, the sky will bloom.',
+      partDown: 'A plate… cracked. No matter.',
+      defeated: 'The petals fall. This round is yours.',
+    },
+  },
+  vesper: {
+    name: 'Vesper the Stargazer',
+    title: 'Keeper of the molten core',
+    code: 'VESPER',
+    armor: 'Star-gear integrity',
+    shieldUp: 'Cauldron intact',
+    lines: {
+      intro: 'The star-furnace is boiling. Please sit — let me read the sky for you.',
+      phase2: 'Interesting. But the star-tracks never bend for anyone.',
+      phase3: 'The lid is off — mind you, the stardust is hot.',
+      partDown: 'A piece has come away. No matter: it only shines another way.',
+      phase4: 'Very well. Let me show you how heavy a whole sky is.',
+      defeated: 'This reading… is yours. The night is long; we shall meet again.',
+    },
+  },
+  } as CharacterBossCopy)
+  : {
   fox: {
     name: 'Emberfox · Shakka',
     title: 'The lanternkeeper of the moonlit trail',
@@ -40,6 +74,21 @@ const characterBossCopy = {
       phase4: 'Every tail is lit. Watch where each one falls.',
       partDown: 'A sleeve is dusty… no matter. The flames still burn.',
       defeated: 'The fires are out. The rest of the path is yours.',
+    },
+  },
+  knight: {
+    name: 'Nova the Silver Knight',
+    title: 'Keeper of the grey ridge',
+    code: 'NOA',
+    armor: 'Armour integrity',
+    shieldUp: 'The oath stands',
+    lines: {
+      intro: 'Stop there. What lies behind this gate is mine to keep.',
+      phase2: 'You have weight to you. Then I shall meet you properly.',
+      phase3: 'Armour may break. An oath does not.',
+      phase4: 'The wall still stands. One last push, then.',
+      partDown: 'Still standing — so still not beaten.',
+      defeated: 'My oath… is in your hands now.',
     },
   },
   hiyou: {
@@ -72,22 +121,37 @@ const characterBossCopy = {
       defeated: 'This reading… is yours. The night is long; we shall meet again.',
     },
   },
-  knight: {
-    name: 'Nova the Silver Knight',
-    title: 'Keeper of the grey ridge',
-    code: 'NOA',
-    armor: 'Armour integrity',
-    shieldUp: 'The oath stands',
-    lines: {
-      intro: 'Stop there. What lies behind this gate is mine to keep.',
-      phase2: 'You have weight to you. Then I shall meet you properly.',
-      phase3: 'Armour may break. An oath does not.',
-      phase4: 'The wall still stands. One last push, then.',
-      partDown: 'Still standing — so still not beaten.',
-      defeated: 'My oath… is in your hands now.',
-    },
-  },
-};
+  };
+
+/** The release notes about the two bosses the platform package has never carried. */
+const platformDroppedNotes = [
+      {
+        version: '0.7.0',
+        date: '2026-11-29',
+        title: 'Chapter Five, the Grey Ridge, and the Silver Knight',
+        notes: [
+          '<b>New chapter</b>: the campaign grows to 25 sectors — Chapter Five, the Grey Ridge, at dusk behind its stone walls, closing on the lattice boss Grey Watch.',
+          '<b>New boss</b>: Nova the Silver Knight holds the twenty-fifth — nine pictures worn through in order; the weaker she stands, the deeper the tone.',
+          '<b>New barrage</b>: the beam — a long cold ribbon of light. The stream is her signature: a chain that re-aims with every wave; her last stand is nine aimed beams, one chasing chain.',
+          '<b>A longer ladder</b>: the twenty-fifth stands one step tougher and denser than the twentieth — and the ladder keeps climbing from here.',
+          '<b>Boss codex</b>: Nova and the Grey Watch join the roster, and the roster now grows out of the boss loop on its own.',
+        ],
+      },
+      {
+        version: '0.6.0',
+        date: '2026-11-29',
+        title: 'Chapter Four, the Moonlit Trail, and the Emberfox',
+        notes: [
+          '<b>New chapter</b>: the campaign grows to 20 sectors — Chapter Four, the Moonlit Trail, under a night sky, closing on the lattice boss Moon Lantern.',
+          '<b>New boss</b>: Emberfox · Shakka takes the tenth level — one whole drawing that changes three times through the fight, and every shot of hers a wandering flame.',
+          '<b>The veterans move</b>: Vesper the Stargazer now stands on the fifteenth, and Hiyou closes the campaign on the twentieth — the deeper the sector, the denser the barrage.',
+          '<b>New barrage</b>: the lanterns — hung overhead, dashing down one after another; alongside them, swaying volleys and a swaying sheaf of flame.',
+          '<b>Boss codex</b>: the codex grows a Bosses page — where each of the seven stands, and how their barrages play.',
+          '<b>Guidance finds the boss</b>: the Guidance core and the SEEKER capsule now lock onto a character boss — a charged ball bends first to a part of her still standing (never the core while her shield holds it), and every charge of a trip lands on her.',
+          '<b>Ricochets</b>: boss shots rebound once off any wall — the two sides and the ceiling alike — and break on the second. A ring is eight shots: the one thrown straight up comes back to where it left, and its mirrored pair lands within one paddle’s reach.',
+        ],
+      },
+    ] as ChangelogEntry[];
 
 export const en: UiDict & { content: ContentOverrides } = {
   common: {
@@ -322,7 +386,9 @@ export const en: UiDict & { content: ContentOverrides } = {
     ruleBuffs: 'Power-ups',
     ruleBuffsBody:
       'Shattering bricks drops <b>capsules</b> from time to time — ball splits, giant balls, a longer paddle, time stop… A capsule falls straight down from where it dropped: catch it on the paddle or it is gone for good; a <b>magnet</b> pulls it in. A caught power-up lasts a few seconds, with the time left shown on screen. Power-ups last for the current level only; the <b>Resonance</b> school makes them come sooner and last longer.',
-    bossDesc: {
+    bossDesc: __TOY__
+      ? {}
+      : {
       warden:
         'The first lesson in barrages: curtains drop a column at a time with gaps to stand in, turrets keep up their plinking, and a ring of shots bursts out all round on its last stretch. It has no parts to tear off — the whole fight is rhythm. Follow the landing marks: stand under a gap and every shot is met.',
       fox: 'One whole drawing that changes three times through the fight — standing, leaning, masked. Every shot of hers is a wandering flame: rows that sway, a sheaf that closes as it drifts, hung lanterns that wait out a beat and dash down one after another. The shots bend, and the landing marks have the bend priced in; her tails are small and brittle — take them and she goes quiet for most of the fight.',
@@ -339,8 +405,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         'The Silver Knight behind her lowered visor: nine pictures worn through in order — the weaker she stands, the deeper the tone. Her signature is the light stream, a chain that re-aims with every wave: standing still is how you catch it. The weight hangs, then drops; a cross of beams curls back in; her last stand is nine aimed beams, one chasing chain. Her skirt takes the most blows and her visor the fewest — aiming pays.',
       bastion:
         'The watcher of the grey ridge: curtains drop a column at a time with gaps to stand in, the turrets keep up their plinking, and deeper in a stream that re-aims with every shot. Follow the landing marks and stand under a gap; the walls are layered — grind it down.',
-    },
-    ruleCrystals: 'Crystals',
+      },    ruleCrystals: 'Crystals',
     ruleCrystalsBody:
       'Shattered bricks drop crystals ◆ — spend them to <b>reroll</b> a draft, or <b>skip</b> the draft to bank more.',
   },
@@ -491,32 +556,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuLabel: 'Release notes',
     menuAria: 'Release notes',
     versions: [
-      {
-        version: '0.7.0',
-        date: '2026-11-29',
-        title: 'Chapter Five, the Grey Ridge, and the Silver Knight',
-        notes: [
-          '<b>New chapter</b>: the campaign grows to 25 sectors — Chapter Five, the Grey Ridge, at dusk behind its stone walls, closing on the lattice boss Grey Watch.',
-          '<b>New boss</b>: Nova the Silver Knight holds the twenty-fifth — nine pictures worn through in order; the weaker she stands, the deeper the tone.',
-          '<b>New barrage</b>: the beam — a long cold ribbon of light. The stream is her signature: a chain that re-aims with every wave; her last stand is nine aimed beams, one chasing chain.',
-          '<b>A longer ladder</b>: the twenty-fifth stands one step tougher and denser than the twentieth — and the ladder keeps climbing from here.',
-          '<b>Boss codex</b>: Nova and the Grey Watch join the roster, and the roster now grows out of the boss loop on its own.',
-        ],
-      },
-      {
-        version: '0.6.0',
-        date: '2026-11-29',
-        title: 'Chapter Four, the Moonlit Trail, and the Emberfox',
-        notes: [
-          '<b>New chapter</b>: the campaign grows to 20 sectors — Chapter Four, the Moonlit Trail, under a night sky, closing on the lattice boss Moon Lantern.',
-          '<b>New boss</b>: Emberfox · Shakka takes the tenth level — one whole drawing that changes three times through the fight, and every shot of hers a wandering flame.',
-          '<b>The veterans move</b>: Vesper the Stargazer now stands on the fifteenth, and Hiyou closes the campaign on the twentieth — the deeper the sector, the denser the barrage.',
-          '<b>New barrage</b>: the lanterns — hung overhead, dashing down one after another; alongside them, swaying volleys and a swaying sheaf of flame.',
-          '<b>Boss codex</b>: the codex grows a Bosses page — where each of the seven stands, and how their barrages play.',
-          '<b>Guidance finds the boss</b>: the Guidance core and the SEEKER capsule now lock onto a character boss — a charged ball bends first to a part of her still standing (never the core while her shield holds it), and every charge of a trip lands on her.',
-          '<b>Ricochets</b>: boss shots rebound once off any wall — the two sides and the ceiling alike — and break on the second. A ring is eight shots: the one thrown straight up comes back to where it left, and its mirrored pair lands within one paddle’s reach.',
-        ],
-      },
+      ...(__TOY__ ? [] : platformDroppedNotes),
       {
         version: '0.5.0',
         date: '2026-11-26',

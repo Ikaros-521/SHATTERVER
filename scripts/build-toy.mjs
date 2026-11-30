@@ -109,6 +109,32 @@ async function main() {
     process.exit(1);
   }
 
+  // The boss copy the platform package must not carry (AGENTS.md §2.9): the fox and the knight,
+  // the codex's barrage descriptions, and the 0.6.0 / 0.7.0 notes. The dictionaries drop them
+  // under `__TOY__` through foldable conditionals — a runtime `{...dict, x: {}}` would not do,
+  // the literals would ride along — and this is the proof the fold actually happened. One probe
+  // per family, in each of the four locales, so a gate that silently stops folding fails here.
+  const castaways = [
+    '焰狐·灼华',
+    '白银骑士·诺瓦',
+    'Emberfox · Shakka',
+    '焔狐・灼華',
+    '불꽃여우·작화',
+    '弹幕的开山课',
+    'The first lesson in barrages',
+    '弾幕の入門編',
+    '第五章节',
+    'Chapter Five, the Grey Ridge',
+    '第五章「灰嶺石城」',
+  ];
+  const bundlePath = jsFile ? path.join(assetsDir, jsFile) : null;
+  const bundle = bundlePath ? fs.readFileSync(bundlePath, 'utf8') : '';
+  const stowaways = castaways.filter((needle) => bundle.includes(needle));
+  if (bundlePath && stowaways.length > 0) {
+    console.error(`platform package still carries boss copy (AGENTS.md §2.9): ${stowaways.join(' | ')}`);
+    process.exit(1);
+  }
+
   console.log('toy package built — removed:');
   for (const item of removed) console.log(`  ${item}`);
   console.log('\nnext: pnpm check:package && pnpm test  — then zip dist/ for review');

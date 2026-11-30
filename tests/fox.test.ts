@@ -337,7 +337,7 @@ describe('what 灼华 says', () => {
       const hiyou = dict.characterBoss.hiyou;
       expect(Object.keys(hers).sort(), 'same kinds of thing as 绯樱').toEqual(Object.keys(hiyou).sort());
       expect(Object.keys(hers.lines).sort()).toEqual(Object.keys(hiyou.lines).sort());
-      expect(hers.code).toBe('KITSUNE');
+      expect(hers.code).toBe('EMBER');
       for (const line of ['intro', 'phase2', 'phase3', 'phase4', 'partDown', 'defeated']) {
         expect(hers.lines[line as keyof typeof hers.lines].length, line).toBeGreaterThan(0);
       }

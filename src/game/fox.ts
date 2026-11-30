@@ -4,7 +4,7 @@ import { FOX_DISCS } from '../render/boss/fox/layout';
 import type { CharacterDef, CharacterPart, DiscAt } from './character';
 
 /**
- * 焰狐巫女·灼华 as the fight sees her: the first boss of the fourth chapter, and the second
+ * 焰狐·灼华 as the fight sees her: the first boss of the fourth chapter, and the second
  * shown as one whole picture a stage of her fight rather than drawn part by part. Where 薇斯珀
  * throws warm and straight, she throws cold and wandering: every shot of hers is a foxfire —
  * an ember that drifts, hangs, and only then comes down.
@@ -79,7 +79,7 @@ function partsOf(): CharacterPart[] {
 
 export const FOX: CharacterDef = {
   id: 'fox',
-  name: '焰狐巫女·灼华',
+  name: '焰狐·灼华',
   parts: partsOf(),
   // No shield and no core she is guarding: she is one drawing, worn all over.
   core: null,

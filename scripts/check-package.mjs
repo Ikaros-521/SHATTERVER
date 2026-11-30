@@ -97,6 +97,19 @@ const CJK_TERMS = [
   '神殿',
   '封禁',
   '封印',
+  // Superstition / occult flavour — the fox boss shipped 焰狐巫女/狐火/九尾 from 2026-11-29 and every
+  // build carrying them was rejected (the round-7 fantasy-entity family). Copy is now 焰狐·灼华 /
+  // 焰光 / 尾巴. These never appeared in a passed build, so they stay hard failures.
+  '巫女',
+  '狐火',
+  '九尾',
+  // Military-fortification flavour — the knight chapter's 灰岭要塞/戍守/戍卫/甲胄. Neutral words
+  // replace them (灰岭石城/守望/银装). 骑士/誓约 stay: they are the boss's identity, not the
+  // rejected word class (mirrors 火力 staying for 火力协议).
+  '要塞',
+  '戍守',
+  '戍卫',
+  '甲胄',
   // Inflated claims and absolute wording.
   '免安装',
   '极致',

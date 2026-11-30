@@ -28,17 +28,17 @@ import type { UiDict } from './zh';
  */
 const characterBossCopy = {
   fox: {
-    name: 'Foxfire Maiden · Shakka',
+    name: 'Emberfox · Shakka',
     title: 'The lanternkeeper of the moonlit trail',
-    code: 'KITSUNE',
+    code: 'EMBER',
     armor: 'Regalia integrity',
-    shieldUp: 'Foxfire burning',
+    shieldUp: 'Flames still burning',
     lines: {
-      intro: 'The moon is up. Stay a while — the foxfire will light your way.',
+      intro: 'The moon is up. Stay a while — the flames will light your way.',
       phase2: 'Interesting. Then brighter still.',
       phase3: 'The mask is on. From here, I carry the lanterns myself.',
-      phase4: 'All nine tails are lit. Watch where each one falls.',
-      partDown: 'A sleeve is torn… no matter. The flames still burn.',
+      phase4: 'Every tail is lit. Watch where each one falls.',
+      partDown: 'A sleeve is dusty… no matter. The flames still burn.',
       defeated: 'The fires are out. The rest of the path is yours.',
     },
   },
@@ -74,7 +74,7 @@ const characterBossCopy = {
   },
   knight: {
     name: 'Nova the Silver Knight',
-    title: 'Keeper of the grey ridge keep',
+    title: 'Keeper of the grey ridge',
     code: 'NOA',
     armor: 'Armour integrity',
     shieldUp: 'The oath stands',
@@ -82,7 +82,7 @@ const characterBossCopy = {
       intro: 'Stop there. What lies behind this gate is mine to keep.',
       phase2: 'You have weight to you. Then I shall meet you properly.',
       phase3: 'Armour may break. An oath does not.',
-      phase4: 'The keep still stands. One last push, then.',
+      phase4: 'The wall still stands. One last push, then.',
       partDown: 'Still standing — so still not beaten.',
       defeated: 'My oath… is in your hands now.',
     },
@@ -291,7 +291,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       'Bricks drop capsules now and then; a capsule falls straight down and must be caught on the paddle (a magnet pulls it in). Its power-up lasts a few seconds — for the current level only.',
     buffTimed: '{n}s',
     buffInstant: 'Instant',
-    progressBosses: 'Stand under a landing mark and no shot gets past you.',
+    progressBosses: 'Stand under a landing mark and most shots meet your paddle.',
     progressRules: 'Thirty seconds to learn, a lifetime to escalate.',
     bossGroupCharacter: 'Character bosses · campaign',
     bossGroupLattice: 'Lattice bosses',
@@ -325,7 +325,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     bossDesc: {
       warden:
         'The first lesson in barrages: curtains drop a column at a time with gaps to stand in, turrets keep up their plinking, and a ring of shots bursts out all round on its last stretch. It has no parts to tear off — the whole fight is rhythm. Follow the landing marks: stand under a gap and every shot is met.',
-      fox: 'One whole drawing that changes three times through the fight — standing, leaning, masked. Every shot of hers is a wandering foxfire: rows that sway, a sheaf that closes as it drifts, hung lanterns that wait out a beat and dash down one after another. The shots bend, and the landing marks have the bend priced in; her two tails are small and brittle — take them and she goes quiet for most of the fight.',
+      fox: 'One whole drawing that changes three times through the fight — standing, leaning, masked. Every shot of hers is a wandering flame: rows that sway, a sheaf that closes as it drifts, hung lanterns that wait out a beat and dash down one after another. The shots bend, and the landing marks have the bend priced in; her tails are small and brittle — take them and she goes quiet for most of the fight.',
       vesper:
         'Lamp rows and slow heavy orbs alternate, her star-curtain presses down a column at a time from her second phase, rings of stars open all round, and on her last stretch the lamp pours out eight at once. An orb that is blocked never bursts, and taking the lamp first silences her rows. Her skirt takes the most blows and her head the fewest — aiming pays.',
       hiyou:
@@ -334,11 +334,11 @@ export const en: UiDict & { content: ContentOverrides } = {
         'The overloaded furnace that never rests: rings of sparks let go all round from its second phase, deeper in with arcs that curl back into a cross. Its sparks rebound once off a wall and break on the next, and the one thrown straight up comes back off the ceiling — never stand directly below for long. The furnace body is thick; grind it with steady output.',
       sovereign:
         'The throne at the bottom is the final exam: curtains with two gaps, a slow three-armed spiral, lights that hang then dash, and a pair that steer towards you, all at once. Every landing is marked — read the marks faster than you react. The throne is armoured in layers; grind it down with steady output.',
-      moon: 'Met deep in the endless mode: rows of hung foxfire dash down one after another, and the curtain presses through its gaps. The same school as the tenth level’s maiden at a denser pace — everything that worked there works here, only faster.',
+      moon: 'Met deep in the endless mode: rows of hung lantern-flames dash down one after another, and the curtain presses through its gaps. The same school as the tenth level’s fox at a denser pace — everything that worked there works here, only faster.',
       knight:
         'The Silver Knight behind her lowered visor: nine pictures worn through in order — the weaker she stands, the deeper the tone. Her signature is the light stream, a chain that re-aims with every wave: standing still is how you catch it. The weight hangs, then drops; a cross of beams curls back in; her last stand is nine aimed beams, one chasing chain. Her skirt takes the most blows and her visor the fewest — aiming pays.',
       bastion:
-        'The garrison of the grey ridge: curtains drop a column at a time with gaps to stand in, the turrets keep up their plinking, and deeper in a stream that re-aims with every shot. Follow the landing marks and stand under a gap; the keep is armoured in layers — grind it down.',
+        'The watcher of the grey ridge: curtains drop a column at a time with gaps to stand in, the turrets keep up their plinking, and deeper in a stream that re-aims with every shot. Follow the landing marks and stand under a gap; the walls are layered — grind it down.',
     },
     ruleCrystals: 'Crystals',
     ruleCrystalsBody:
@@ -496,22 +496,22 @@ export const en: UiDict & { content: ContentOverrides } = {
         date: '2026-11-29',
         title: 'Chapter Five, the Grey Ridge, and the Silver Knight',
         notes: [
-          '<b>New chapter</b>: the campaign grows to 25 sectors — Chapter Five, the Grey Ridge, at dusk behind its stone walls, closing on the lattice boss Grey Keep.',
+          '<b>New chapter</b>: the campaign grows to 25 sectors — Chapter Five, the Grey Ridge, at dusk behind its stone walls, closing on the lattice boss Grey Watch.',
           '<b>New boss</b>: Nova the Silver Knight holds the twenty-fifth — nine pictures worn through in order; the weaker she stands, the deeper the tone.',
           '<b>New barrage</b>: the blade — a long cold edge of steel. The stream is her signature: a chain that re-aims with every wave; her last stand is nine aimed blades, one chasing chain.',
           '<b>A longer ladder</b>: the twenty-fifth stands one step tougher and denser than the twentieth — and the ladder keeps climbing from here.',
-          '<b>Boss codex</b>: Nova and the Grey Keep join the roster, and the roster now grows out of the boss loop on its own.',
+          '<b>Boss codex</b>: Nova and the Grey Watch join the roster, and the roster now grows out of the boss loop on its own.',
         ],
       },
       {
         version: '0.6.0',
         date: '2026-11-29',
-        title: 'Chapter Four, the Moonlit Trail, and the foxfire maiden',
+        title: 'Chapter Four, the Moonlit Trail, and the Emberfox',
         notes: [
           '<b>New chapter</b>: the campaign grows to 20 sectors — Chapter Four, the Moonlit Trail, under a night sky, closing on the lattice boss Moon Lantern.',
-          '<b>New boss</b>: Foxfire Maiden · Shakka takes the tenth level — one whole drawing that changes three times through the fight, and every shot of hers a wandering foxfire.',
+          '<b>New boss</b>: Emberfox · Shakka takes the tenth level — one whole drawing that changes three times through the fight, and every shot of hers a wandering flame.',
           '<b>The veterans move</b>: Vesper the Stargazer now stands on the fifteenth, and Hiyou closes the campaign on the twentieth — the deeper the sector, the denser the barrage.',
-          '<b>New barrage</b>: the lanterns — hung overhead, dashing down one after another; alongside them, swaying volleys and a swaying sheaf of foxfire.',
+          '<b>New barrage</b>: the lanterns — hung overhead, dashing down one after another; alongside them, swaying volleys and a swaying sheaf of flame.',
           '<b>Boss codex</b>: the codex grows a Bosses page — where each of the seven stands, and how their barrages play.',
           '<b>Guidance finds the boss</b>: the Guidance core and the SEEKER capsule now lock onto a character boss — a charged ball bends first to a part of her still standing (never the core while her shield holds it), and every charge of a trip lands on her.',
           '<b>Ricochets</b>: boss shots rebound once off any wall — the two sides and the ceiling alike — and break on the second. A ring is eight shots: the one thrown straight up comes back to where it left, and its mirrored pair lands within one paddle’s reach.',
@@ -1253,13 +1253,13 @@ export const en: UiDict & { content: ContentOverrides } = {
       },
       {
         places: [
-          'Crenellated Stair',
+          'Stone Stairway',
           'Chalk Tower',
-          'Signal Banner Terrace',
-          'Stone Bridge Crossing',
+          'Wind-worn Terrace',
+          'Stone Bridge Way',
           'The Quiet Gallery',
-          'Deep Behind the Wall',
-          'Watch Platform',
+          'Deep in the Stone City',
+          'Overlook Platform',
         ],
       },
     ],
@@ -1307,8 +1307,8 @@ export const en: UiDict & { content: ContentOverrides } = {
         title: 'The night-light of the moonlit trail',
       },
       bastion: {
-        name: 'Grey Keep',
-        title: 'The garrison of the grey ridge keep',
+        name: 'Grey Watch',
+        title: 'The watcher of the grey ridge',
       },
     },
     reactions: {

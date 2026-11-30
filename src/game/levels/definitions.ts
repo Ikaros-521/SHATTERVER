@@ -47,12 +47,12 @@ export const CHAPTERS: ChapterDef[] = [
     places: ['灯笼坡道', '月下石阶', '红叶山径', '风铃渡口', '苔石小径', '古径深处', '夜枫坂'],
   },
   {
-    name: '灰岭要塞',
+    name: '灰岭石城',
     en: 'GREY RIDGE',
     bg: [0x252e42, 0x3d3148, 0x070a10],
     bricks: [0xcdd6e4, 0x9fc0ff, 0xe8d9a8, 0x7d95c9],
     accent: 0x9fc0ff,
-    places: ['垛口长阶', '白垩塔楼', '旗语高台', '石桥要冲', '静默回廊', '壁垒深处', '了望平台'],
+    places: ['石阶长道', '白垩塔楼', '风蚀高台', '石桥古道', '静默回廊', '石城深处', '观景平台'],
   },
 ];
 
@@ -298,9 +298,9 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'bastion',
-    name: '灰岭戍卫',
-    en: 'GREY KEEP',
-    title: '灰岭要塞的戍守者',
+    name: '灰岭守望者',
+    en: 'GREY WATCH',
+    title: '灰岭石城的守望者',
     rows: [
       '..########..',
       '.###@@@@###.',

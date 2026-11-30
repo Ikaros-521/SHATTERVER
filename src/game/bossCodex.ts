@@ -84,7 +84,7 @@ export function bossCodexTitle(entry: BossCodexEntry): string {
   return def ? bossTitle(def) : '';
 }
 
-/** The boss's code line: the cast's KITSUNE, or the lattice def's romanised WARDEN-0. */
+/** The boss's code line: the cast's EMBER, or the lattice def's romanised WARDEN-0. */
 export function bossCodexCode(entry: BossCodexEntry): string {
   if (entry.kind === 'character') return castPlate()[entry.id]?.code ?? '';
   return BOSSES.find((one) => one.id === entry.id)?.en ?? '';

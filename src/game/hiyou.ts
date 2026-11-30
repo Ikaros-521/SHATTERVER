@@ -172,6 +172,14 @@ export const HIYOU: CharacterDef = {
       spread: 1,
       shot: { radius: 8, visual: 'seeker', seek: 1.2, turn: 1.6, speed: 240 },
     },
+    // And the marks: spots of light told of low over where the paddle stands, each bursting into
+    // a shower of petals that falls where the spot stood — hers to tell the ground itself.
+    {
+      kind: 'bloom',
+      from: ['Body', ANY_PART],
+      phase: 3,
+      shot: { radius: 6, visual: 'mote', tint: 0xff8ae0 },
+    },
     // Her last stand, the moment her last phase opens and never again: the storm — three arms of
     // petals wound eight times round from her core, told of by a longer gathering of light. Every
     // attack she keeps for a late phase ends its parts with "whatever she has left": her head is

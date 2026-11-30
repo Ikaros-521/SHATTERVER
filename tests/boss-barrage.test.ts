@@ -190,8 +190,8 @@ describe('the lattice bosses through the world', () => {
     const world = stand(5, false);
     play(world);
     enduring(world);
-    // It lists four patterns, and has the sweep, the lowest of them, only from the tenth.
-    expect(WARDEN.attacks!.length).toBe(4);
+    // It lists five patterns, and has the sweep, the lowest of them, only from the tenth.
+    expect(WARDEN.attacks!.length).toBe(5);
     expect(PATTERN_LEVELS.sweep).toBe(10);
     const thrown = barrage(world, 60);
     expect([...thrown.keys()]).toEqual(['plain']);
@@ -327,6 +327,99 @@ describe('the lattice bosses through the world', () => {
       expect(landings.length, `${where}: what comes down`).toBeLessThanOrEqual(4);
       expect(coverable(landings), where).toBeNull();
     }
+  });
+});
+
+describe('the told-of and the beams, through the world', () => {
+  /** Forces the warden of this world to throw its beams now: at this depth its rotation runs sweep, fan, laser, stream, and its fifth turn is the laser's. */
+  function itsBeams(world: World): void {
+    const boss = world.boss!;
+    boss.attackAt = 5;
+    boss.shootCd = 0;
+    for (let t = 0; t < 2 && world.beams().length === 0; t += DT) world.update(DT);
+    expect(world.beams().length, 'lanes lit').toBe(3);
+  }
+
+  it('strikes its told-of beams where they were lit, and only where the paddle stood in one', () => {
+    const under = stand(30, false, false);
+    play(under);
+    enduring(under);
+    const aside = stand(30, false, false);
+    play(aside);
+    enduring(aside);
+    itsBeams(under);
+    itsBeams(aside);
+    const [left, middle] = under.beams();
+    // In the middle lane when it strikes: one shield, no more — the side lanes are a stride away.
+    under.input.x = middle!.x;
+    for (let t = 0; t < 2 && under.beams().length > 0; t += DT) under.update(DT);
+    expect(under.hp).toBe(98);
+    // Standing between the lanes when they strike: nothing at all.
+    aside.input.x = (left!.x + middle!.x) / 2;
+    for (let t = 0; t < 2 && aside.beams().length > 0; t += DT) aside.update(DT);
+    expect(aside.hp).toBe(99);
+  });
+
+  it('is met by leaving: the driver steps out of a lit lane and is no shield shorter for it', () => {
+    const world = stand(30, false);
+    play(world);
+    enduring(world);
+    itsBeams(world);
+    // Under the first lane to strike, as a player who has not read the tell yet would be.
+    const lane = world.beams()[0]!;
+    world.paddle.x = lane.x;
+    world.paddle.targetX = lane.x;
+    for (let t = 0; t < 2 && world.beams().length > 0; t += DT) world.update(DT);
+    expect(world.hp).toBe(99);
+  });
+
+  it('the marks hang low over the paddle’s ground and burst into showers, five petals to a mark', () => {
+    const world = stand(35, false);
+    play(world);
+    enduring(world);
+    expect(world.boss!.def.id).toBe('solar');
+    // The furnace's second pattern turn at this depth is its marks.
+    const boss = world.boss!;
+    boss.attackAt = 3;
+    boss.shootCd = 0;
+    for (let t = 0; t < 2 && world.charges().length === 0; t += DT) world.update(DT);
+    const tells = world.charges();
+    expect(tells.length, 'every mark told of').toBe(6);
+    for (const tell of tells) expect(tell.y, 'low over the field').toBeLessThan(600);
+    // Six marks at this depth, five petals each — and nothing but the marks until they burst.
+    const fresh = tally(world);
+    expect(fresh()).toHaveLength(0);
+    let motes = 0;
+    for (let t = 0; t < 3 && motes < 30; t += DT) {
+      world.update(DT);
+      motes += fresh().filter((bullet) => bullet.visual === 'mote').length;
+    }
+    expect(motes).toBe(30);
+  });
+});
+
+describe('the small bosses’ guns', () => {
+  it('a turret brick throws the bosses’ patterns on its own third turn, once the ladder gives it them', () => {
+    const world = stand(21, false);
+    play(world);
+    const turret = world.bricks.find((brick) => brick.type === 'turret' && !brick.boss);
+    expect(turret, 'the twenty-first level fields a turret').toBeTruthy();
+    // It will live to its pattern turn: the fight is the clock's, not the paddle's — and the
+    // other guns hold their fire, so what the tally catches is this one gun's own throw.
+    const tough = turret! as { maxHp: number; hp: number };
+    tough.maxHp = 1e9;
+    tough.hp = 1e9;
+    for (const other of world.bricks)
+      if (other !== turret && other.type === 'turret' && !other.boss) other.shootCd = 9999;
+    const fresh = tally(world);
+    // Its pattern turn is offset by its id: the first of its turns where the two sum to three.
+    const patternTurn = 3 - (turret!.id % 3);
+    for (let t = 0; t < 25 && turret!.shots < patternTurn && world.state === 'playing'; t += DT)
+      world.update(DT);
+    expect(turret!.shots, 'its pattern turn came round').toBe(patternTurn);
+    // The sprinkle: three stars of its own colour, from where it stands — and its plain shot
+    // keeps the turns between, as the bosses' plain shot does.
+    expect(fresh().filter((bullet) => bullet.visual === 'mote')).toHaveLength(3);
   });
 });
 

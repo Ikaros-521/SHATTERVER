@@ -167,13 +167,15 @@ export const BOSSES: BossDef[] = [
     summon: 'wings',
     enrage: 70,
     // Its patterns climb the ladder one rung at a time: the curtain and the ring from the tenth
-    // level, the closing fan from the fifteenth, the stream from the twenty-fifth. So the boss of
-    // the fifth level throws none of them, and the one the endless mode meets on the twentieth —
-    // and every fifteenth level after — has more each time, and throws it wider.
+    // level, the closing fan from the fifteenth, the told-of beams from the twentieth, the stream
+    // from the twenty-fifth. So the boss of the fifth level throws none of them, and the one the
+    // endless mode meets on the twentieth — and every fifteenth level after — has more each time,
+    // and throws it wider.
     attacks: [
       { kind: 'sweep', shot: { radius: 8, visual: 'mote', tint: 0x7de9ff } },
       { kind: 'ring', phase: 2, shot: { radius: 8, visual: 'mote', tint: 0x7de9ff } },
       { kind: 'fan', shot: { radius: 8, visual: 'mote', tint: 0x7de9ff } },
+      { kind: 'laser', shot: { damage: 1 } },
       { kind: 'stream', level: 25, shot: { radius: 8, visual: 'mote', tint: 0x7de9ff } },
     ],
   },
@@ -203,11 +205,13 @@ export const BOSSES: BossDef[] = [
     enrage: 80,
     // The furnace's: a ring of sparks from its second phase — tenth-level stuff, so it is the one
     // thing here it has standing in for 薇斯珀 — then, from the fifteenth level, arcs that curl
-    // back into a cross and a winding spiral of three arms.
+    // back into a cross, a winding spiral of three arms, and the marks: spots told of low over
+    // the paddle's ground that burst into showers of sparks where they stood.
     attacks: [
       { kind: 'ring', phase: 2, shot: { radius: 8, visual: 'mote', tint: 0xffb057 } },
       { kind: 'arc', shots: 5, shot: { radius: 8, visual: 'shard', tint: 0xffb057 } },
       { kind: 'spiral', phase: 2, shot: { radius: 8, visual: 'mote', tint: 0xffb057 } },
+      { kind: 'bloom', shot: { radius: 6, visual: 'mote', tint: 0xffb057 } },
     ],
   },
   {

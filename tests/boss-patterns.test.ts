@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_REBOUNDS, stepFlight, type FlightDrift } from '../src/game/bulletFlight';
-import { fireAttack, PATTERNS, PATTERN_LEVELS, type ShotContext } from '../src/game/bossShots';
+import {
+  fireAttack,
+  PATTERNS,
+  PATTERN_LEVELS,
+  type BeamSpec,
+  type ShotContext,
+} from '../src/game/bossShots';
 import type { BossDisc } from '../src/game/character';
 import { HIYOU } from '../src/game/hiyou';
 import { VESPER } from '../src/game/vesper';
@@ -37,13 +43,15 @@ interface Record {
   spawned: Bullet[];
   standard: { n: number };
   queued: Due[];
+  beams: BeamSpec[];
 }
 
-/** A field that records what is spawned, where the standard shots would go, and what is thrown later. */
+/** A field that records what is spawned, where the standard shots would go, what is thrown later, and what beams are told of. */
 function field(paddleX = 360, rank = 1, pace = 1): Record {
   const spawned: Bullet[] = [];
   const standard = { n: 0 };
   const queued: Due[] = [];
+  const beams: BeamSpec[] = [];
   const ctx: ShotContext = {
     paddle: { x: paddleX, y: PADDLE_Y },
     level: 5 * (rank + 1),
@@ -59,8 +67,9 @@ function field(paddleX = 360, rank = 1, pace = 1): Record {
     later: (seconds, fire, windup) => {
       queued.push({ in: seconds, fire, windup });
     },
+    beam: (spec) => beams.push(spec),
   };
-  return { ctx, spawned, standard, queued };
+  return { ctx, spawned, standard, queued, beams };
 }
 
 const part = (id: string, x: number, y: number, radius = 30): BossDisc => ({
@@ -369,6 +378,81 @@ describe('what the ladder brings', () => {
     expect(record.spawned).toHaveLength(5);
     for (const shot of record.spawned.slice(0, 1)) expect(landsAt(shot)).toBeCloseTo(200, 0);
     for (const shot of record.spawned.slice(1)) expect(landsAt(shot)).toBeCloseTo(520, 0);
+  });
+
+  it('a laser: beams told of where they will fall, about where the paddle stood, struck one after another', () => {
+    const record = field(300);
+    const span = fireAttack(record.ctx, parts(), { kind: 'laser', from: ['head'] });
+    // Nothing of a laser flies: the lane lit is the whole of the attack.
+    expect(record.spawned).toHaveLength(0);
+    expect(record.beams).toHaveLength(1);
+    expect(record.beams[0]!.x).toBe(300);
+    expect(record.beams[0]!.width).toBeGreaterThan(0);
+    expect(record.beams[0]!.damage).toBe(1);
+    // How long the attack runs is how long its one lane hangs.
+    expect(span).toBeCloseTo(record.beams[0]!.seconds, 6);
+    // Deeper, there are three: laid about where the paddle stood, a lane's stride apart, struck
+    // one after another, and told of together.
+    const deep = field(360, 3);
+    fireAttack(deep.ctx, parts(), { kind: 'laser', from: ['head'] });
+    expect(deep.beams.map((beam) => beam.x)).toEqual([130, 360, 590]);
+    expect(deep.beams.map((beam) => beam.seconds)).toEqual([0.6, 0.82, 1.04]);
+    expect(deep.beams.every((beam) => beam.damage === 1)).toBe(true);
+    // Told straight down instead, they are laid about her own column, not the paddle's.
+    const down = field(600, 1);
+    fireAttack(down.ctx, [part('head', 200, 130, 24)], { kind: 'laser', from: ['head'], aim: 'down' });
+    expect(down.beams[0]!.x).toBe(200);
+    // And where the lanes would crowd a wall they are one.
+    const cornered = field(40, 3);
+    fireAttack(cornered.ctx, parts(), { kind: 'laser', from: ['head'] });
+    const xs = cornered.beams.map((beam) => beam.x);
+    expect(xs.length).toBeLessThan(3);
+    for (let i = 1; i < xs.length; i++) expect(xs[i]! - xs[i - 1]!).toBeGreaterThanOrEqual(200);
+  });
+
+  it('a bloom: spots told of low over the paddle’s ground, bursting one after another into showers that fall where they stood', () => {
+    const record = field(360, 2);
+    const span = fireAttack(record.ctx, parts(), {
+      kind: 'bloom',
+      from: ['head'],
+      shot: { radius: 6, visual: 'mote' },
+    });
+    // Nothing flies yet: the marks are told of first, low over the middle of the field, about
+    // where the paddle stood.
+    expect(record.spawned).toHaveLength(0);
+    expect(record.queued).toHaveLength(4);
+    expect(span).toBeCloseTo(0.6 + 3 * 0.14, 6);
+    const delays = record.queued.map((due) => due.in);
+    const marks = record.queued.map((due) => due.windup!);
+    for (const mark of marks) {
+      expect(mark.y, 'low over the field').toBeGreaterThan(300);
+      expect(mark.y, 'low over the field').toBeLessThan(600);
+      expect(Math.abs(mark.x - 360), 'about the paddle').toBeLessThanOrEqual(320);
+    }
+    // Each burst is its own spot's shower: five petals that share where it was lit.
+    runQueue(record);
+    expect(record.spawned).toHaveLength(4 * 5);
+    const spots = [...new Set(record.spawned.map((petal) => petal.x))];
+    expect(spots).toEqual(marks.map((mark) => mark.x));
+    for (const spot of spots)
+      expect(record.spawned.filter((petal) => petal.x === spot)).toHaveLength(5);
+    // What comes down of it a paddle can meet: the showers arrive in their marks' order, a beat
+    // apart, and the petals of one shower land close enough to straddle.
+    const landings: Landing[] = [];
+    for (const [at, spot] of spots.entries())
+      for (const petal of record.spawned.filter((each) => each.x === spot)) {
+        const landing = lands(petal);
+        if (landing) landings.push({ t: landing.t + delays[at]!, x: landing.x });
+      }
+    expect(landings.length).toBeGreaterThan(15);
+    expect(coverable(landings)).toBeNull();
+    // Grown by the ladder like a fan: one more spot a boss level, six at most.
+    const early = field(360, 1);
+    fireAttack(early.ctx, parts(), { kind: 'bloom', from: ['head'] });
+    expect(early.queued).toHaveLength(3);
+    const deep = field(360, 9);
+    fireAttack(deep.ctx, parts(), { kind: 'bloom', from: ['head'] });
+    expect(deep.queued).toHaveLength(6);
   });
 
   it('lets any attack be thrown in waves, with a wind-up told of before the first of them', () => {

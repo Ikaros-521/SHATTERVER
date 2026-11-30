@@ -94,7 +94,7 @@ import {
   stepCharacterBoss,
   type CharacterBoss,
 } from './characterBoss';
-import { fireAttack, type ShotContext } from './bossShots';
+import { fireAttack, type BeamSpec, type ShotContext } from './bossShots';
 import { isLive, isSpent, offWalls, stepFlight, WALL_HIT, type FlightDrift } from './bulletFlight';
 import { latticeAttack } from './latticeBoss';
 import type { BossDisc, CharacterDef } from './character';
@@ -172,6 +172,20 @@ export interface Charge {
   left: number;
   whole: number;
   /** 0xRRGGBB: the colour of whoever is gathering it. */
+  color: number;
+}
+
+/**
+ * A beam of light told of where it will fall, and not yet struck: its lane, how much of its
+ * hanging is left and how long it was told of for. Plain state, for the renderer to draw the lane
+ * and for the driver to leave it — a beam is dodged, not blocked (`bossShots.ts`).
+ */
+export interface BeamTell {
+  x: number;
+  width: number;
+  left: number;
+  whole: number;
+  /** 0xRRGGBB: the colour of whoever lit it. */
   color: number;
 }
 
@@ -324,6 +338,8 @@ export class World {
   bullets: Bullet[] = [];
   /** The later waves of an attack already thrown, each counted down and fired from wherever she stands then (`bossShots.ts`). */
   private shotQueue: Queued[] = [];
+  /** The beams an attack has told of, each counted down to its strike (`bossShots.ts`). */
+  private beamList: (BeamTell & { damage: number })[] = [];
   /** Scratch for the flight modules: how far a step moved a shot beyond its own velocity. */
   private readonly drift: FlightDrift = { dx: 0, dy: 0 };
   holes: Hole[] = [];
@@ -814,6 +830,9 @@ export class World {
 
     this.updateBoss(dt);
     this.updateCharacter(dt);
+    // The beams an attack has told of hang with the rest of the enemy's world: frozen by a time
+    // stop like everything else that means the paddle harm, struck when their hanging is over.
+    this.stepBeams(dt);
     // Last, so that a wave thrown this step is not also a step nearer: what comes due leaves now.
     this.fireQueued(dt);
 
@@ -843,7 +862,7 @@ export class World {
         brick.shootCd -= dt;
         if (brick.shootCd <= 0) {
           brick.shootCd = 3.8 / this.diff.bulletMult;
-          this.shoot(brick.x, brick.y + brick.h / 2);
+          this.turretShoot(brick);
         }
       }
     }
@@ -1230,8 +1249,10 @@ export class World {
       boss.state.defeated = true;
       boss.state.face = 'defeated';
       boss.state.line = 'defeated';
-      // Nothing more leaves her: the waves she had thrown are dropped with her.
+      // Nothing more leaves her: the waves she had thrown are dropped with her, and the lanes she
+      // had lit go dark — a beam whose thrower has fallen is never struck.
       this.shotQueue.length = 0;
+      this.beamList.length = 0;
       this.events.emit('character', {
         kind: 'line',
         phase: boss.state.phase,
@@ -1311,7 +1332,51 @@ export class World {
         this.shotQueue.push({ in: seconds, fire, tell });
         if (tell) this.events.emit('charge', { x: tell.x, y: tell.y, seconds });
       },
+      beam: (spec: BeamSpec) => {
+        const color = this.character?.def.color ?? this.boss?.def.color ?? 0xffe089;
+        this.beamList.push({
+          x: spec.x,
+          width: spec.width,
+          left: spec.seconds,
+          whole: spec.seconds,
+          damage: spec.damage,
+          color,
+        });
+        // The lane lighting up is sounded like any wind-up: what is about to fall is told of.
+        this.events.emit('charge', { x: spec.x, y: this.paddle.y - 240, seconds: spec.seconds });
+      },
     };
+  }
+
+  /** The beams told of and not yet struck — where, how wide, how far into their hanging — for the renderer and the driver. */
+  beams(): readonly BeamTell[] {
+    return this.beamList;
+  }
+
+  /**
+   * Counts the told-of beams down. When one has hung long enough it strikes: the flash is the
+   * world's to show, and the cost is the paddle's to pay only where it stood in the lane — the
+   * whole point of a beam is that the leaving was the defence, and a paddle that left pays
+   * nothing. A beam the level outlived (its thrower fell, the fight ended) is dropped, not struck.
+   */
+  private stepBeams(dt: number): void {
+    if (this.beamList.length === 0) return;
+    if (this.state !== 'playing') {
+      this.beamList.length = 0;
+      return;
+    }
+    let keep = 0;
+    for (const beam of this.beamList) {
+      beam.left -= dt;
+      if (beam.left > 0) {
+        this.beamList[keep++] = beam;
+        continue;
+      }
+      this.events.emit('beam', { x: beam.x, color: beam.color, width: beam.width });
+      if (Math.abs(this.paddle.x - beam.x) <= this.paddle.halfW + beam.width / 2 + 4)
+        this.damagePlayer(beam.damage);
+    }
+    this.beamList.length = keep;
   }
 
   /** The waves that have come due leave now, from wherever her parts stand; the rest are a step nearer. */
@@ -1405,6 +1470,43 @@ export class World {
     this.shoot(x, y);
   }
 
+  /**
+   * A turret brick's turn: its plain aimed shot, and — every third turn, from the rungs the
+   * ladder gives it — one of the bosses' own patterns thrown from where it stands (`bossShots.ts`).
+   * A turret is a small boss's gun: what it gains with depth is what a boss gains, a rung every
+   * fifth level. What it throws leaves in one wave, so nothing of its own waits on the boss's
+   * queue — and where the field is full its turn simply passes, as any shot's would.
+   */
+  private turretShoot(brick: Brick): void {
+    brick.shots++;
+    // Its pattern turn is its own, offset by its id: several guns on one clock would otherwise
+    // all throw at once — a spike, where the field reads a rhythm.
+    const kind =
+      (brick.shots + brick.id) % 3 === 0 ? turretPatternAt(this.level.index) : null;
+    if (kind) {
+      const span = fireAttack(
+        this.shotContext(),
+        [
+          {
+            id: 'turret',
+            key: -1,
+            x: brick.x,
+            y: brick.y + brick.h / 2,
+            radius: 14,
+            state: 'intact',
+            defense: 0,
+          },
+        ],
+        // The sprinkle is three stars; what closes and the curtain count from the depth as the
+        // bosses' own do. Whatever it throws carries the turret's own colour.
+        { kind, shots: kind === 'rain' ? 3 : undefined, shot: { radius: 7, visual: 'mote', tint: brick.color } },
+      );
+      brick.shootCd = Math.max(brick.shootCd, span + SHOT_TAIL);
+      return;
+    }
+    this.shoot(brick.x, brick.y + brick.h / 2);
+  }
+
   private summon(kind: SummonKind): void {
     const boss = this.boss;
     if (!boss || this.bricks.length > 150) return;
@@ -1465,6 +1567,7 @@ export class World {
     boss.dead = true;
     this.bosses++;
     this.shotQueue.length = 0;
+    this.beamList.length = 0;
     this.events.emit('boss', { phase: 'die' });
     let i = 0;
     for (const brick of this.bricks) {
@@ -2402,6 +2505,18 @@ export class World {
     return alive;
   }
 }
+
+/**
+ * The one pattern a turret of this depth has earned: what the bosses throw, rungs behind them —
+ * the sprinkle from the twentieth, what closes past the campaign, and the curtain itself one lap
+ * deeper. A turret is a small boss's gun, not a boss: it never gains what steers or what strikes,
+ * only what lands where a paddle standing under the aim meets it. Two deliberate placements: the
+ * sprinkle waits for the twentieth so the nightmare tier's tuning depth (the same number) is
+ * untouched by the wall's new tricks, and everything past the sprinkle waits for the endless
+ * mode, where the bosses' own ladder already carries the climb.
+ */
+const turretPatternAt = (level: number): string | null =>
+  level >= 31 ? 'sweep' : level >= 26 ? 'fan' : level >= 20 ? 'rain' : null;
 
 function compact<T extends { dead: boolean }>(items: T[]): void {
   let write = 0;

@@ -23,6 +23,7 @@ interface Record {
   spawned: Bullet[];
   standard: { n: number };
   queued: Due[];
+  beams: { n: number };
 }
 
 /** A field that records what is spawned, where the standard shots would go, and what is thrown later. */
@@ -31,6 +32,7 @@ function field(capacity = true, paddleX = PADDLE.x, rank = 1): Record {
   // A box, not a number: the closure adds to what the caller reads.
   const standard = { n: 0 };
   const queued: Due[] = [];
+  const beams = { n: 0 };
   const ctx: ShotContext = {
     paddle: { x: paddleX, y: PADDLE.y },
     level: 5 * (rank + 1),
@@ -46,8 +48,11 @@ function field(capacity = true, paddleX = PADDLE.x, rank = 1): Record {
     later: (seconds, fire, windup) => {
       queued.push({ in: seconds, fire, windup });
     },
+    beam: () => {
+      beams.n++;
+    },
   };
-  return { ctx, spawned, standard, queued };
+  return { ctx, spawned, standard, queued, beams };
 }
 
 const part = (id: string, x: number, y: number, radius = 30): BossDisc => ({

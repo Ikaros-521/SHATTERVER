@@ -94,6 +94,30 @@ export function botTarget(world: World): number {
   const minX = WALL + paddle.halfW;
   const maxX = ARENA_W - WALL - paddle.halfW;
 
+  // A beam told of is dodged, not blocked: standing in a lit lane when it strikes costs what any
+  // shot past the paddle costs, and the tell gives the time to be somewhere else. The soonest
+  // lane that will strike under the paddle sends it out of the lane now — before any catch or
+  // block — and a distracted slice sees none of them, as it sees none of the bullets. The side
+  // it leaves by is the lane's own, not the paddle's: a side chosen afresh every frame flips as
+  // the paddle crosses the lane's middle, and a paddle that flips never leaves.
+  if (!sloppy || !world.botMind.blind) {
+    for (const beam of world.beams()) {
+      const margin = beam.width / 2 + 12;
+      if (beam.left > 0.35) continue;
+      if (Math.abs(paddle.x - beam.x) > paddle.halfW + margin) continue;
+      const toward = beam.x < ARENA_W / 2 ? 1 : -1;
+      const target = clamp(beam.x + toward * (paddle.halfW + margin + 8), minX, maxX);
+      // A lane beside this one still to strike: out the other way instead.
+      if (
+        world
+          .beams()
+          .some((other) => other.left <= 0.35 && Math.abs(target - other.x) <= other.width / 2 + 12)
+      )
+        return clamp(beam.x - toward * (paddle.halfW + margin + 8), minX, maxX);
+      return target;
+    }
+  }
+
   let ball: Ball | null = null;
   let ballT = Infinity;
   for (const candidate of world.balls) {
@@ -176,15 +200,26 @@ export function botTarget(world: World): number {
 
   // Handle whatever reaches the paddle line first. The paddle closes ~95% of any gap in 0.1s,
   // so a bullet that lands clearly before the catch can be blocked and the catch still made.
-  if (bulletDue && (!catchDue || bulletT < catchT - 0.15)) {
-    return catchDue && coverBoth ? ((catchX as number) + (blockX as number)) / 2 : (blockX as number);
+  let chosen: number;
+  if (bulletDue && (!catchDue || bulletT < catchT - 0.15))
+    chosen =
+      catchDue && coverBoth ? ((catchX as number) + (blockX as number)) / 2 : (blockX as number);
+  else if (catchDue)
+    chosen =
+      bulletDue && !coverBoth && Math.abs(bulletT - catchT) < 0.3
+        ? (blockX as number)
+        : (catchX as number);
+  else if (bulletDue) chosen = blockX as number;
+  else if (catchX !== null) chosen = catchX;
+  else chosen = ARENA_W / 2;
+  // A lane told of and about to strike is no place to be: whatever the paddle chose, it chooses
+  // just outside it — the one already standing in a lane is leaving (above), and one drawn
+  // towards a lane by a catch or a block never arrives. Out by the lane's own side, as above.
+  for (const beam of world.beams()) {
+    if (beam.left > 0.3) continue;
+    const reach = paddle.halfW + beam.width / 2 + 4;
+    if (Math.abs(chosen - beam.x) <= reach)
+      chosen = beam.x + (beam.x < ARENA_W / 2 ? 1 : -1) * (reach + 10);
   }
-  if (catchDue) {
-    // Simultaneous and out of reach of each other: protect the life, sacrifice the catch.
-    if (bulletDue && !coverBoth && Math.abs(bulletT - catchT) < 0.3) return blockX as number;
-    return catchX as number;
-  }
-  if (bulletDue) return blockX as number;
-  if (catchX !== null) return catchX;
-  return ARENA_W / 2;
+  return clamp(chosen, minX, maxX);
 }

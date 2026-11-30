@@ -280,7 +280,18 @@ describe('her attacks', () => {
       return seen;
     };
     // Whole: the two of them round and round, everything kept for a later phase passing her by.
-    expect(round(1)).toEqual(['volley', 'orb', 'volley', 'orb', 'volley', 'orb', 'volley', 'orb', 'volley']);
+    expect(round(1)).toEqual([
+      'volley',
+      'orb',
+      'volley',
+      'orb',
+      'volley',
+      'orb',
+      'volley',
+      'orb',
+      'volley',
+      'orb',
+    ]);
     // Her second: the cross and the darts join the round; her third phase's passes by, and the
     // round carries on from where it left off — with the volley, not back at the top of the list.
     expect(round(2)).toEqual([
@@ -293,6 +304,7 @@ describe('her attacks', () => {
       'arc',
       'fan(dart)',
       'volley',
+      'orb',
     ]);
     // Her third: all of it but the last stand, which passes by and lets the round come round again.
     expect(round(3)).toEqual([
@@ -304,6 +316,7 @@ describe('her attacks', () => {
       'rain',
       'spiral',
       'fan(seeker)',
+      'bloom',
       'volley',
     ]);
   });

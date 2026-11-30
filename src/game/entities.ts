@@ -84,6 +84,8 @@ export interface Brick {
   /** Self-descent speed for bricks that were summoned mid-level. */
   vy: number;
   shootCd: number;
+  /** Turns it has fired since it stood up: every third is one of the small boss's patterns (`world.ts`). */
+  shots: number;
   boss: boolean;
   bossRole: BossRole | null;
 }
@@ -136,6 +138,7 @@ export function makeBrick(init: BrickInit): Brick {
     cloaked: false,
     vy: 0,
     shootCd: 1.5,
+    shots: 0,
     boss: bossRole !== null,
     bossRole,
   };

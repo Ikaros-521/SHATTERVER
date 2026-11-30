@@ -1,6 +1,7 @@
 import type { RNG } from '../core/rng';
+import { clamp } from '../core/math';
 import { hasFlight, startFlight } from './bulletFlight';
-import { ARENA_W } from './config';
+import { ARENA_W, WALL } from './config';
 import type { Bullet, FlightSpec } from './entities';
 import type { BossDisc } from './character';
 import type { BossPartId } from '../render/boss/types';
@@ -161,6 +162,25 @@ export interface ShotContext {
     fire: (ctx: ShotContext, parts: readonly BossDisc[]) => void,
     windup?: { x: number; y: number },
   ): void;
+  /**
+   * Tells of a beam of light down this column, to strike `seconds` from now: the world lights the
+   * lane the whole while — the tell is the attack — and then strikes it, where standing in it
+   * costs `damage`. It is the one shot here that is met by leaving rather than by standing under
+   * something, so it is the world's to judge, not a projectile to spawn: nothing flies.
+   */
+  beam(spec: BeamSpec): void;
+}
+
+/** A beam of light told of where it will fall: the column, its width, how long it hangs, and what standing in it costs. */
+export interface BeamSpec {
+  /** The column's centre, in world units across the field. */
+  x: number;
+  /** How wide the lane is, in world units. */
+  width: number;
+  /** Seconds the lane is lit before it strikes. */
+  seconds: number;
+  /** Shields lost by standing in it when it strikes. */
+  damage: number;
 }
 
 /** The standard pace of an aimed shot, as the lattice's turret shots fly. */
@@ -470,6 +490,95 @@ const spiral: Pattern = (ctx, parts, attack) =>
   );
 
 /**
+ * How far apart two of a bloom's spots stand, how long one spot's burst waits behind the one
+ * before it, how wide its petals fan about straight down, how many of them there are, and how
+ * long a shower takes to land.
+ */
+const BLOOM_SPACING = 150;
+const BLOOM_STEP = 0.14;
+const BLOOM_SPREAD = 0.32;
+const BLOOM_PETALS = 5;
+const BLOOM_FALL = 2.3;
+/** Where a bloom's spots hang: low over the middle of the field, a little either way. */
+const BLOOM_Y = 480;
+
+/**
+ * A bloom: spots of light told of low over where the paddle stands, each hanging a breath and
+ * then bursting into a small shower of petals that falls where the spot stood. It is the delayed
+ * birth — the field itself marked, and then blooming — and it is fair the way a fan is: the
+ * shower closes on one clean beat, every petal arriving together within the paddle's reach of
+ * where it was lit (each petal's pace into the ground is reckoned off the spot's own height for
+ * that), and the spot is lit the whole while it hangs, so the paddle that was under it has gone
+ * before it opens. What makes it its own rhythm is the stagger — the spots burst one after
+ * another, a beat apart — so the showers arrive in order, never all at once.
+ */
+const bloom: Pattern = (ctx, parts, attack) => {
+  const part = parts[0];
+  if (!part) return 0;
+  const spec = attack.shot ?? {};
+  const count = shotsOf(attack, ctx.rank, 3, 6);
+  const windup = attack.windup ?? 0.6;
+  for (let at = 0; at < count; at++) {
+    // Laid about where the paddle stands — where it stands now, and no further: the marks are
+    // where it *was*, not where it is going.
+    const x = clamp(
+      ctx.paddle.x + (at - (count - 1) / 2) * BLOOM_SPACING,
+      WALL + 40,
+      ARENA_W - WALL - 40,
+    );
+    const y = BLOOM_Y + ctx.rng.range(-36, 36);
+    ctx.later(
+      windup + at * BLOOM_STEP,
+      (later) => {
+        // One beat: every petal's vertical share is the spot's own height over the paddle's line
+        // over the shower's fall, so they land together; only the angle carries them apart.
+        // Slowed, the whole shower flies the same path, only slower.
+        const fall = Math.max(120, later.paddle.y - y);
+        for (let petal = 0; petal < BLOOM_PETALS; petal++) {
+          if (!later.capacity()) return;
+          const off = (petal / (BLOOM_PETALS - 1) - 0.5) * BLOOM_SPREAD;
+          const speed = (fall / (BLOOM_FALL * Math.cos(off))) * later.pace;
+          later.spawn(projectile(x, y, Math.PI / 2 + off, speed, spec, later.pace));
+        }
+        later.announce(x, y);
+      },
+      { x, y },
+    );
+  }
+  return windup + (count - 1) * BLOOM_STEP;
+};
+
+/** How wide a beam's lane is, how far apart two beams of one strike stand, and how long one waits behind the one before it. */
+const BEAM_WIDTH = 26;
+const BEAM_SPACING = 230;
+const BEAM_STEP = 0.22;
+
+/**
+ * A laser: beams of light told of where they will fall, hanging in their lanes a breath, then
+ * striking — where standing in one costs what any shot that reaches the floor costs. It is met
+ * by leaving, not by standing under something: the lane is lit the whole while, so the paddle
+ * that was there is gone before it strikes, and the pattern's pressure falls on wherever the
+ * paddle *was*, not wherever it is going. Several beams are laid about the aim — the paddle's
+ * column, or hers straight down — a gap apart, so where they crowd a wall they are one.
+ */
+const laser: Pattern = (ctx, parts, attack) => {
+  const part = parts[0];
+  if (!part) return 0;
+  const spec = attack.shot ?? {};
+  const count = shotsOf(attack, ctx.rank, 1, 3);
+  const windup = attack.windup ?? 0.6;
+  const about = attack.aim === 'down' ? part.x : ctx.paddle.x;
+  const columns: number[] = [];
+  for (let at = 0; at < count; at++) {
+    const x = clamp(about + (at - (count - 1) / 2) * BEAM_SPACING, WALL + 30, ARENA_W - WALL - 30);
+    if (columns.every((laid) => Math.abs(laid - x) > 40)) columns.push(x);
+  }
+  for (const [at, x] of columns.entries())
+    ctx.beam({ x, width: BEAM_WIDTH, seconds: windup + at * BEAM_STEP, damage: spec.damage ?? 1 });
+  return windup + (columns.length - 1) * BEAM_STEP;
+};
+
+/**
  * A stream: one shot a wave, every wave aimed afresh at the paddle — a hose that follows whoever
  * stands still under it, and is met by standing still. The tightest rhythm the gap allows.
  */
@@ -534,8 +643,9 @@ const lanterns: Pattern = (ctx, parts, attack) => inWaves(ctx, parts, attack, la
  *
  * They are listed in the order the game introduces them, which is the order of `PATTERN_LEVELS`
  * below: the aimed ones every boss has always thrown, then what hangs, curtains and rings about
- * on the tenth level, then what curls and winds on the fifteenth — and from there the lattice
- * bosses take the same ladder into the endless mode, a rung every fifth level.
+ * on the tenth level, then what curls and winds on the fifteenth — and what is told of and
+ * strikes, blooms and beams, on the twentieth — and from there the lattice bosses take the same
+ * ladder into the endless mode, a rung every fifth level.
  */
 export const PATTERNS: Record<string, Pattern> = {
   volley,
@@ -547,6 +657,8 @@ export const PATTERNS: Record<string, Pattern> = {
   fan,
   arc,
   spiral,
+  bloom,
+  laser,
   stream,
 };
 
@@ -555,9 +667,10 @@ export const PATTERNS: Record<string, Pattern> = {
  * entry names none. An attack thrown before its rung passes by, like one held back for a phase.
  *
  * The campaign's first boss, on the fifth level, throws only what is aimed. 灼华 brings the ring,
- * the sweep and the lanterns to the tenth, 薇斯珀 what closes, curls, darts and winds to the
- * fifteenth — and the lattice bosses climb the same ladder through the endless mode, where they
- * are the bosses.
+ * the sweep and the lanterns to the tenth, 薇斯珀 what closes, curls and winds to the fifteenth,
+ * 绯樱 what is told of and bursts to the twentieth — and the lattice bosses climb the same
+ * ladder through the endless mode, where they are the bosses. The stream, the tightest rhythm
+ * there is, is kept for the last rung of all.
  */
 export const PATTERN_LEVELS: Readonly<Record<string, number>> = {
   volley: 1,
@@ -569,6 +682,8 @@ export const PATTERN_LEVELS: Readonly<Record<string, number>> = {
   fan: 15,
   arc: 15,
   spiral: 15,
+  bloom: 15,
+  laser: 20,
   stream: 25,
 };
 

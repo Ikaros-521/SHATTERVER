@@ -112,8 +112,15 @@ export const KNIGHT: CharacterDef = {
     { kind: 'arc', from: ['skirt', ANY_PART], shot: BLADE },
     // From her second phase the hose lengthens: seven aimed blades in the one chain.
     { kind: 'stream', from: ['body', ANY_PART], waves: 7, phase: 2, shot: BLADE },
-    // Her third: the three-armed spiral of blades, told of by a gathering of light.
+    // Her third: the three-armed spiral of blades, told of by a gathering of light; and her
+    // judgment — lanes of cold light told of where they will fall, striking where the paddle
+    // stood. The leaving is the defence, and hers is the one cast that teaches it.
     { kind: 'spiral', from: ['body', ANY_PART], phase: 3, windup: 0.45, shot: BLADE },
+    // Her judgment: one lane of cold light told of where it will fall, striking where the paddle
+    // stood — the leaving is the defence, and hers is the one cast that teaches it. One lane and
+    // a long breath after it, not three: her fight is already the deepest wall the bot meets, and
+    // the gate in `boss-balance.test.ts` is set against this much of her.
+    { kind: 'laser', from: ['body', ANY_PART], phase: 3, shots: 1, cd: 4.5, windup: 0.7 },
     // Her last stand, thrown the moment the fourth phase opens and never again: nine aimed
     // blades, one chain, re-aimed with every one of them.
     { kind: 'stream', from: ['body', ANY_PART], waves: 9, phase: 4, once: true, shot: BLADE },

@@ -468,6 +468,24 @@ function drawHazards(pen: Pen, world: World, time: number): void {
     pen.ring(charge.x, charge.y, 12 + 50 * (1 - easeOutCubic(far)), 2.2, color, 0.25 + 0.75 * far);
     pen.ring(charge.x, charge.y, 7 + 2 * pulse, 1.4, 0xffffff, 0.3 + 0.6 * far);
   }
+  // The lanes an attack has told of: a column that gathers from haze toward a bright hair the
+  // longer it hangs, and a tick on the paddle's line where it will strike. What is lit is the
+  // whole of the attack — the leaving is the defence — so the lane reads plain and grows only
+  // brighter, never wider than the lane it will strike down.
+  for (const beam of world.beams()) {
+    const far = clamp(1 - beam.left / beam.whole, 0, 1);
+    pen.light(
+      beam.x,
+      ARENA_H * 0.52,
+      beam.width * (0.9 + 0.6 * far),
+      ARENA_H * 0.58,
+      beam.color,
+      0.07 + 0.13 * far,
+      0.2,
+    );
+    pen.light(beam.x, ARENA_H * 0.52, 1.6, ARENA_H * 0.55, beam.color, 0.1 + 0.45 * far, 0.55);
+    pen.light(beam.x, world.paddle.y, beam.width * (0.55 + 0.45 * far), 3.5, beam.color, 0.3 + 0.55 * far, 0.6);
+  }
 
   for (const bullet of world.bullets) {
     if (bullet.dead) continue;

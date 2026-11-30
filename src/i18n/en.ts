@@ -27,7 +27,7 @@ import type { CharacterBossCopy, ChangelogEntry, UiDict } from './zh';
  * the platform package share this one set of lines.
  */
 const characterBossCopy: CharacterBossCopy = __TOY__
-  // The platform package: only the two whose lines its last passed build already carried.
+  // The platform package: everyone but the fox — its lines no passed build has carried yet.
   ? ({
   hiyou: {
     name: 'Vow of Sakura · Hiyou',
@@ -59,6 +59,22 @@ const characterBossCopy: CharacterBossCopy = __TOY__
       defeated: 'This reading… is yours. The night is long; we shall meet again.',
     },
   },
+  knight: {
+    name: 'Nova the Silver Knight',
+    title: 'Keeper of the grey ridge',
+    code: 'NOA',
+    armor: 'Armour integrity',
+    shieldUp: 'The oath stands',
+    lines: {
+      intro: 'Stop there. What lies behind this gate is mine to keep.',
+      phase2: 'You have weight to you. Then I shall meet you properly.',
+      phase3: 'Armour may break. An oath does not.',
+      phase4: 'The wall still stands. One last push, then.',
+      partDown: 'Still standing — so still not beaten.',
+      defeated: 'My oath… is in your hands now.',
+    },
+  },
+
   } as CharacterBossCopy)
   : {
   fox: {

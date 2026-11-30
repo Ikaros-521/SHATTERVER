@@ -27,7 +27,7 @@ import type { CharacterBossCopy, ChangelogEntry, UiDict } from './zh';
  * the platform package share this one set of lines.
  */
 const characterBossCopy: CharacterBossCopy = __TOY__
-  // The platform package: only the two whose lines its last passed build already carried.
+  // The platform package: everyone but the fox — its lines no passed build has carried yet.
   ? ({
   hiyou: {
     name: '桜の誓約・緋桜',
@@ -59,6 +59,22 @@ const characterBossCopy: CharacterBossCopy = __TOY__
       defeated: 'この占いは……あなたの勝ちです。夜は長い。また会いましょう。',
     },
   },
+  knight: {
+    name: '白銀の騎士・ノヴァ',
+    title: '灰嶺石城の誓い守り',
+    code: 'NOA',
+    armor: '銀装の完全度',
+    shieldUp: '誓いは絶えていない',
+    lines: {
+      intro: '止まりなさい。この門の先は、私が守るもの。',
+      phase2: 'いい重さだ。では、本気で応えよう。',
+      phase3: '銀装は砕けても、誓いは砕けない。',
+      phase4: '壁はまだ落ちていない。最後のひと押し。',
+      partDown: 'まだ立てるなら、まだ負けていない。',
+      defeated: '誓いは……あなたに託す。',
+    },
+  },
+
   } as CharacterBossCopy)
   : {
   fox: {

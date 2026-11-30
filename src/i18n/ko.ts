@@ -27,7 +27,7 @@ import type { CharacterBossCopy, ChangelogEntry, UiDict } from './zh';
  * the platform package share this one set of lines.
  */
 const characterBossCopy: CharacterBossCopy = __TOY__
-  // The platform package: only the two whose lines its last passed build already carried.
+  // The platform package: everyone but the fox — its lines no passed build has carried yet.
   ? ({
   hiyou: {
     name: '벚꽃 서약·희벚꽃',
@@ -59,6 +59,22 @@ const characterBossCopy: CharacterBossCopy = __TOY__
       defeated: '이번 점괘는… 네가 이겼어. 밤은 아직 기니, 다시 만나자.',
     },
   },
+  knight: {
+    name: '백은의 기사·노바',
+    title: '회령 석성의 맹세 수호자',
+    code: 'NOA',
+    armor: '은빛 의장 온전도',
+    shieldUp: '맹세는 꺼지지 않았다',
+    lines: {
+      intro: '멈추시오. 이 문 너머는 내가 지키는 것.',
+      phase2: '제법 무겁군. 그럼 제대로 응수하지.',
+      phase3: '은빛 의장은 부서져도, 맹세는 부서지지 않는다.',
+      phase4: '성벽은 아직 서 있다. 마지막 한 수다.',
+      partDown: '아직 서 있으면, 아직 진 것이 아니다.',
+      defeated: '맹세는…… 그대에게 맡긴다.',
+    },
+  },
+
   } as CharacterBossCopy)
   : {
   fox: {

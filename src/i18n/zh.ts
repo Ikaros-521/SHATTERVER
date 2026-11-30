@@ -65,7 +65,7 @@ type CharacterBossPlate = {
 export type CharacterBossCopy = Record<'fox' | 'hiyou' | 'vesper' | 'knight', CharacterBossPlate>;
 
 const characterBossCopy: CharacterBossCopy = __TOY__
-  // The platform package: only the two whose lines its last passed build already carried.
+  // The platform package: everyone but the fox — its lines no passed build has carried yet.
   ? ({
   hiyou: {
     name: '樱之誓约·绯樱',
@@ -97,6 +97,22 @@ const characterBossCopy: CharacterBossCopy = __TOY__
       defeated: '这一卦……是我输了。夜还长，后会有期。',
     },
   },
+  knight: {
+    name: '白银骑士·诺瓦',
+    title: '灰岭石城的守誓者',
+    code: 'NOA',
+    armor: '银装完整度',
+    shieldUp: '誓约未熄',
+    lines: {
+      intro: '止步。这道门后，是我守护的东西。',
+      phase2: '有份量。那便认真相待。',
+      phase3: '银装会碎，誓约不断。',
+      phase4: '石城未倒，誓约还在。',
+      partDown: '还站着，就还没输。',
+      defeated: '誓约……托付给你了。',
+    },
+  },
+
   } as CharacterBossCopy)
   : {
   fox: {

@@ -386,9 +386,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     ruleBuffs: 'Power-ups',
     ruleBuffsBody:
       'Shattering bricks drops <b>capsules</b> from time to time — ball splits, giant balls, a longer paddle, time stop… A capsule falls straight down from where it dropped: catch it on the paddle or it is gone for good; a <b>magnet</b> pulls it in. A caught power-up lasts a few seconds, with the time left shown on screen. Power-ups last for the current level only; the <b>Resonance</b> school makes them come sooner and last longer.',
-    bossDesc: __TOY__
-      ? {}
-      : {
+    bossDesc: {
       warden:
         'The first lesson in barrages: curtains drop a column at a time with gaps to stand in, turrets keep up their plinking, and a ring of shots bursts out all round on its last stretch. It has no parts to tear off — the whole fight is rhythm. Follow the landing marks: stand under a gap and every shot is met.',
       fox: 'One whole drawing that changes three times through the fight — standing, leaning, masked. Every shot of hers is a wandering flame: rows that sway, a sheaf that closes as it drifts, hung lanterns that wait out a beat and dash down one after another. The shots bend, and the landing marks have the bend priced in; her tails are small and brittle — take them and she goes quiet for most of the fight.',
@@ -492,7 +490,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       <p>SHATTERVERSE is a <b>roguelite brick-breaker that gets more absurd the longer you play</b>: shatter every level's bricks and grow the paddle and the balls into your own ridiculous school of thought.</p>
       <p>The campaign runs 25 sectors and 5 bosses; Endless has no final sector — the deeper you go, the harder it gets.</p>
       <p>The next few pages take a minute. In a hurry? <b>Skip</b> at any time — you can always come back via "How to play" in the main menu.</p>`,
-      },
+    },
       {
         eyebrow: 'TUTORIAL · 02',
         title: 'The paddle and the balls',

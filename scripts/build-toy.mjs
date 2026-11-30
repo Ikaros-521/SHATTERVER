@@ -109,20 +109,21 @@ async function main() {
     process.exit(1);
   }
 
-  // The boss copy the platform package must not carry (AGENTS.md §2.9): the fox and the knight,
-  // the codex's barrage descriptions, and the 0.6.0 / 0.7.0 notes. The dictionaries drop them
-  // under `__TOY__` through foldable conditionals — a runtime `{...dict, x: {}}` would not do,
-  // the literals would ride along — and this is the proof the fold actually happened. One probe
-  // per family, in each of the four locales, so a gate that silently stops folding fails here.
+  // The boss copy the platform package must not carry (AGENTS.md §2.9). The block ladder: the
+  // codex's barrage descriptions went back in first (round 20, submitted), then the knight and
+  // the fox plates, then the 0.6.0 / 0.7.0 notes — one block per submission, gated one at a
+  // time. The dictionaries drop the gated blocks under `__TOY__` through foldable conditionals —
+  // a runtime `{...dict, x: {}}` would not do, the literals would ride along — and this is the
+  // proof the fold actually happened. One probe per gated block, in each of the four locales,
+  // so a gate that silently stops folding fails here.
   const castaways = [
+    // The character plates (still gated).
     '焰狐·灼华',
     '白银骑士·诺瓦',
     'Emberfox · Shakka',
     '焔狐・灼華',
     '불꽃여우·작화',
-    '弹幕的开山课',
-    'The first lesson in barrages',
-    '弾幕の入門編',
+    // The 0.6.0 / 0.7.0 release notes (still gated).
     '第五章节',
     'Chapter Five, the Grey Ridge',
     '第五章「灰嶺石城」',

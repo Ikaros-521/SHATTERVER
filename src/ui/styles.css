@@ -4776,7 +4776,7 @@ button.shop-theme-art:focus-visible {
    360-wide phone the band is ~54px tall, which holds a coarse badge exactly; on 390 it is ~99px. */
 @media (max-width: 760px) {
   .companion-dock {
-    top: calc(var(--ay) + var(--ah) + 6px);
+    top: calc(var(--ay) + var(--ah) + 16px);
     transform: translate(-100%, 0);
   }
 }

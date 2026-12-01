@@ -527,8 +527,10 @@ export class App implements UiActions {
     this.theme = new ThemeLayer(this.governor.current.quality);
     this.audio.setVolumes(this.save.settings.music, this.save.settings.sfx);
     // The training ground mounts before the UI binds its actions, so the menu row it appends is
-    // in the document when `bind()` looks for `data-action="training"`.
-    this.trainingPanel = __TOY__ || __WECHAT__ ? null : new TrainingPanel(this);
+    // in the document when `bind()` looks for `data-action="training"`. The Toy build carries it
+    // (its copy is written to the release-copy red lines and gates on `check:package`); only the
+    // WeChat package leaves it out.
+    this.trainingPanel = __WECHAT__ ? null : new TrainingPanel(this);
     this.ui = new UI(this, this.audio, this.save, this.trainingPanel);
     // A companion's badge is a button: tapping it casts her, and is nothing else.
     this.ui.hud.castCompanion = (index) => this.castCompanion(index);

@@ -2,10 +2,11 @@
  * The training ground's own copy, in the four interface languages.
  *
  * Deliberately not in the shared `i18n` dictionaries: the whole feature — panel, logic, and
- * these strings — must tree-shake out of the platform packages (`__TOY__` / `__WECHAT__`)
- * without a trace, and a shared-dict entry would ride along in every build. The tables are
- * keyed by the zh table, so the other three cannot drift out of step at compile time, and
- * `tests/training.test.ts` walks all four against the release-copy red lines.
+ * these strings — must tree-shake out of the WeChat package without a trace, and a shared-dict
+ * entry would ride along in every build. The tables are keyed by the zh table, so the other
+ * three cannot drift out of step at compile time, and `tests/training.test.ts` walks all four
+ * against the release-copy red lines (`check:package` also scans the Toy bundle that carries
+ * them now).
  */
 
 import { getLang, type Lang } from '../core/i18n';

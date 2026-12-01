@@ -199,8 +199,8 @@ const SCREENS: ScreenId[] = [
   'history',
   'cloud',
   'shop',
-  // The training ground mounts its own section at runtime; the platform packages never build
-  // it, so `show` treats a missing element as already hidden instead of throwing.
+  // The training ground mounts its own section at runtime; the WeChat package never builds it,
+  // so `show` treats a missing element as already hidden instead of throwing.
   'training',
 ];
 
@@ -280,7 +280,7 @@ export class UI implements HudHost {
     private readonly actions: UiActions,
     private readonly audio: AudioDirector,
     private readonly save: SaveData,
-    /** The training ground's panel, where this build has one; null on the platform packages. */
+    /** The training ground's panel, where this build has one; null on the WeChat package. */
     private readonly trainingPanel: TrainingPanel | null,
   ) {
     this.difficulty = save.settings.difficulty;
@@ -439,7 +439,7 @@ export class UI implements HudHost {
 
   private show(id: ScreenId | null): void {
     this.current = id;
-    // A screen this build never mounted (the training ground on the platform packages) counts as
+    // A screen this build never mounted (the training ground on the WeChat package) counts as
     // already hidden rather than a missing element.
     for (const name of SCREENS) {
       const screen = document.getElementById(`screen-${name}`);

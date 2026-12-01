@@ -2,10 +2,11 @@
  * The training ground's screen: pick a boss, a difficulty, an opening protocol and any number of
  * upgrades, then send a run at it — recorded nowhere.
  *
- * The whole panel is built in code rather than static markup so the platform packages (`__TOY__`
- * / `__WECHAT__`) never see it: the App constructs it only where those constants are false, and
- * dead-code elimination drops this module, its logic and its copy table from those bundles.
- * Copy lives in `trainingText.ts`; the rule side lives in `game/training.ts`.
+ * The whole panel is built in code rather than static markup so the WeChat package never sees
+ * it: the App constructs it only where `__WECHAT__` is false, and dead-code elimination drops
+ * this module, its logic and its copy table from that bundle. The Toy build carries the panel —
+ * its copy is written to the release-copy red lines. Copy lives in `trainingText.ts`; the rule
+ * side lives in `game/training.ts`.
  */
 
 import { t } from '../core/i18n';
@@ -141,7 +142,7 @@ export class TrainingPanel {
     return el('section', { class: 'training-section' }, el('h3', { class: 'training-label', text: label }), ...rest);
   }
 
-  /** The menu's way in: a row of its own, appended once, where only the web build can see it. */
+  /** The menu's way in: a row of its own, appended once, wherever the panel is constructed. */
   private mountMenuButton(): void {
     const list = document.querySelector('.menu-list');
     if (!list) return;

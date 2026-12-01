@@ -215,7 +215,15 @@ describe('ToyChannel boards', () => {
 
   it('lists every tab the screen should show, in order', async () => {
     const ids = (await channel(new FakeSdk()).knownBoards()).map((board) => board.scoreboardId);
-    expect(ids).toEqual(['all-time', 'weekly', 'daily', 'mode-endless', 'mode-campaign', 'diff-abyss']);
+    expect(ids).toEqual([
+      'all-time',
+      'weekly',
+      'daily',
+      'season',
+      'mode-endless',
+      'mode-campaign',
+      'diff-abyss',
+    ]);
   });
 
   it('lists the global mirror only when a Chedda client was handed in', async () => {
@@ -226,6 +234,7 @@ describe('ToyChannel boards', () => {
       'all-time',
       'weekly',
       'daily',
+      'season',
       'mode-endless',
       'mode-campaign',
       'diff-abyss',

@@ -3412,6 +3412,17 @@ button.sigil-tile:hover {
   color: var(--ink-faint);
 }
 
+/* The season tab's reward line: the reason to climb, quoted from the payout tables. */
+.cloud-season-note {
+  margin: 0 0 8px;
+  padding: 7px 10px;
+  border-left: 2px solid var(--accent);
+  font-size: 11.5px;
+  line-height: 1.7;
+  letter-spacing: 0.04em;
+  color: var(--ink-dim);
+}
+
 .cloud-foot {
   margin-right: auto;
 }
@@ -4812,5 +4823,4 @@ body.dock-outside.has-party {
   .companion-chip .chip-key {
     display: none;
   }
-
 }

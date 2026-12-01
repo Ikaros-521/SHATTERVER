@@ -159,7 +159,9 @@
         </button>
         <!-- The cast ceremony: a companion's portrait, flashed once as she casts. Painted only by
              the animation (opacity 0 at rest); pointer-events off, so it never eats an input. -->
-        <div id="companion-flash" class="companion-flash" aria-hidden="true"><img alt="" draggable="false" /><i></i></div>
+        <div id="companion-flash" class="companion-flash" aria-hidden="true">
+          <img alt="" draggable="false" /><i></i>
+        </div>
         <!-- The companions' badges: one per companion carried, the shared clock drawn as a ring. A
              badge is a button, so touch players cast by hand with it (app.ts keeps the paddle from
              following a tap that lands here). -->
@@ -226,6 +228,7 @@
           </nav>
           <footer class="menu-foot">
             <span id="menu-records" class="menu-records"></span>
+            <span id="menu-season" class="menu-records" hidden></span>
             <span class="menu-meta">
               <span id="menu-wish" class="menu-wish" hidden></span>
               <span id="menu-stardust" class="menu-stardust"></span>

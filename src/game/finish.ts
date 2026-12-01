@@ -15,6 +15,7 @@
 import { FIRST_GIFT, FIRST_USE_REWARD, applyDailyHalving, dayKey, runCoins } from './economy/coins';
 import { advanceDaily, doubleFirstRun, rollDaily } from './economy/dailies';
 import { SWIFT_SECONDS, settleMilestones } from './economy/milestones';
+import { advanceSeason } from './season';
 import { addRunRecord, runRank, storeSave } from '../core/storage';
 import type { EconomyPayout, RunRecord, SaveData } from '../core/storage';
 import type { Session } from './session';
@@ -128,6 +129,10 @@ function settleEconomy(
   // The daily loop re-arms on the same day key as the soft cap: a date change re-draws the
   // missions, zeroes their progress and re-arms the first-run double.
   rollDaily(econ, date);
+  // The season re-arms the same lazy way: a run that lands after a month boundary settles the
+  // finished season first, then counts into the new one.
+  advanceSeason(econ, new Date());
+  econ.season.runs += 1;
   // The day's first scoring run has its run share doubled, before the cap — the doubled value
   // is what counts against the room. One-time rewards below never pass through this.
   const share = doubleFirstRun(econ, earned.total);

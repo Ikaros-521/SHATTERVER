@@ -39,6 +39,7 @@ import type { TrainingSummary } from '../game/training';
 import { CAMPAIGN_LENGTH } from '../game/levels/generator';
 import { CHAPTERS, REACTIONS } from '../game/levels/definitions';
 import type { RunMode } from '../game/run';
+import { seasonDaysLeft, seasonIndexAt, seasonTagOf } from '../game/season';
 import type { TrainingPanel } from './training';
 import type { SectorReward, Session, SessionEvents } from '../game/session';
 import { STARTERS, STARTER_SORT_IDS, sortStarters, type Starter, type StarterSortId } from '../game/starters';
@@ -558,6 +559,7 @@ export class UI implements HudHost {
     if (records.wins > 0) parts.push(t('menu.recordWins', { n: records.wins }));
     if (records.runs > 0) parts.push(t('menu.recordRuns', { n: records.runs }));
     byId('menu-records').textContent = parts.length > 0 ? parts.join(' · ') : t('menu.recordsEmpty');
+    this.renderSeasonLine();
     // A build without credentials simply has no cloud section: no dead menu entry.
     byId('menu-cloud').hidden = this.cloudPanel === null;
     this.syncMenuMeta();
@@ -580,6 +582,28 @@ export class UI implements HudHost {
     this.setAccent(DEFAULT_ACCENT);
     this.show('menu');
     if (!notesDue && !tutorialDue) this.maybeAskNickname();
+  }
+
+  /**
+   * The menu's season line: the current ladder's countdown, plus the finished season's payout
+   * once one has settled. Always shown — the countdown is the invitation to the season tab;
+   * only the payout half is optional.
+   */
+  private renderSeasonLine(): void {
+    const line = byId('menu-season');
+    const now = new Date();
+    const index = seasonIndexAt(now);
+    let text = t('menu.season', { tag: seasonTagOf(index), d: seasonDaysLeft(index, now) });
+    const settled = this.save.economy.season.settled;
+    if (settled) {
+      text +=
+        ' · ' +
+        (settled.rank !== null
+          ? t('menu.seasonSettled', { rank: settled.rank, n: settled.reward })
+          : t('menu.seasonSettledPlain', { n: settled.reward }));
+    }
+    line.hidden = false;
+    line.textContent = text;
   }
 
   /**
@@ -2564,7 +2588,10 @@ export class UI implements HudHost {
         body.append(
           el(
             'article',
-            { class: 'codex-row codex-boss', style: `--rarity:${hexCss(entry.color)};--c:${hexCss(entry.color)}` },
+            {
+              class: 'codex-row codex-boss',
+              style: `--rarity:${hexCss(entry.color)};--c:${hexCss(entry.color)}`,
+            },
             el('img', {
               class: 'codex-portrait',
               src: bossPortraitSrc(entry.id),

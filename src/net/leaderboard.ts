@@ -36,8 +36,13 @@ export interface Leaderboard {
   knownBoards(): Promise<BoardInfo[]>;
   /** A board's entries, or null when unreadable. */
   board(scoreboardId: string, limit?: number): Promise<BoardView | null>;
-  /** This player's position on the main board, or null when not ranked / unknown. */
-  myRank(): Promise<PlayerRank | null>;
+  /**
+   * This player's position on a windowed board — the fan-out board by default, `'season'` for
+   * the current month's ladder — or null when not ranked / unknown. Channels that cannot report
+   * a season rank return null for the tab rather than the fan-out answer, so the caller can
+   * tell "no season data" from "no data".
+   */
+  myRank(tab?: string): Promise<PlayerRank | null>;
   /** Sets a custom nickname (Chedda). On Toy this always declines; the UI hides the input. */
   rename(raw: string): Promise<NicknameOutcome>;
   /**

@@ -188,6 +188,9 @@ export const ja: UiDict & { content: ContentOverrides } = {
     recordBestScore: '最高スコア {n}',
     recordWins: '{n}回コンプリート',
     recordRuns: '{n}局プレイ',
+    season: 'シーズン{tag} · 残り{d}日',
+    seasonSettled: '前回{rank}位 · ✦{n}',
+    seasonSettledPlain: '前回参加 · ✦{n}',
   },
   hud: {
     shield: 'シールド',
@@ -371,6 +374,8 @@ export const ja: UiDict & { content: ContentOverrides } = {
     streak: '最大コンボ {n}',
     totalEntries: '全{n}件',
     myRank: 'あなたの順位 #{rank}',
+    seasonRewards:
+      '月間順位で支給：総合 ✦{overallTop}/{overallHigh} · エンドレス ✦{endlessTop}/{endlessHigh} · アビス ✦{abyssTop}/{abyssHigh} · キャンペーン ✦{campaignTop}/{campaignHigh}（トップ10／トップ100）· 参加で ✦{play}',
     myRankOf: 'あなたの順位 #{rank} / {total}',
   },
   codex: {
@@ -797,6 +802,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
     boardAllTime: '総合',
     boardWeekly: '週間',
     boardDaily: '今日',
+    boardSeason: 'シーズン',
     boardEndless: 'エンドレス',
     boardCampaign: 'キャンペーン',
     boardAbyss: 'アビス',

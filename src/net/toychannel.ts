@@ -23,7 +23,7 @@ import type { RunRecord } from '../core/storage';
 import type { RunMode } from '../game/run';
 import type { BoardInfo, BoardView, CloudApi, PlayerRank } from './cheddaboards';
 import type { CloudOutcome, NicknameOutcome } from './cloud';
-import { FANOUT_BOARDS } from './cloud';
+import { FANOUT_BOARDS, SEASON_TAB } from './cloud';
 import type { Leaderboard } from './leaderboard';
 import { TOY_BOARDS, ToyBoards, decompressToyScore, loadToySdk, type ToyFailure, type ToyLike } from './toy';
 import { ToyWalletMirror, type WalletMirror } from './toywallet';
@@ -31,11 +31,12 @@ import { ToyWalletMirror, type WalletMirror } from './toywallet';
 /** How long one board read is reused. Matches the Chedda edge cache; Toy reads cost quota. */
 const BOARD_TTL_MS = 30_000;
 
-/** Toy `period` for each fan-out tab. They all live on board 1. */
-const PERIOD_BY_TAB: Record<string, 'all' | 'week' | 'day'> = {
+/** Toy `period` for each windowed tab. The fan-out trio lives on board 1, the season on endless. */
+const PERIOD_BY_TAB: Record<string, 'all' | 'week' | 'day' | 'month'> = {
   'all-time': 'all',
   weekly: 'week',
   daily: 'day',
+  season: 'month',
 };
 
 /** Tabs beyond the fan-out trio, in display order. Ids keep the Chedda naming for the shared UI. */
@@ -53,6 +54,9 @@ function boardSlot(tab: string): number | null {
     case 'weekly':
     case 'daily':
       return TOY_BOARDS.overall;
+    // The season is the endless ladder's month window: same slot, different period, so it costs
+    // no board slot and no extra submit — the endless submit already feeds it.
+    case SEASON_TAB.scoreboardId:
     case 'mode-endless':
       return TOY_BOARDS.endless;
     case 'mode-campaign':
@@ -96,10 +100,10 @@ export class ToyChannel implements Leaderboard {
   private readonly now: () => number;
   private client: ToyBoards | null = null;
   private readonly cache = new Map<string, { at: number; view: BoardView }>();
-  /** This player's last rank read and when it landed; one SDK call per 30 s instead of per open. */
-  private rankCache: { at: number; value: PlayerRank | null } | null = null;
-  /** A rank read still on the wire; concurrent readers join it instead of doubling the quota. */
-  private rankInflight: Promise<PlayerRank | null> | null = null;
+  /** Per-tab rank reads and when they landed; one SDK call per 30 s per tab instead of per open. */
+  private readonly rankCache = new Map<string, { at: number; value: PlayerRank | null }>();
+  /** Rank reads still on the wire, per tab; concurrent readers join instead of doubling the quota. */
+  private readonly rankInflight = new Map<string, Promise<PlayerRank | null>>();
 
   constructor(deps: ToyChannelDeps = {}) {
     this.sdkLoader = deps.sdk ?? loadToySdk;
@@ -203,12 +207,30 @@ export class ToyChannel implements Leaderboard {
       data && typeof data.ranked === 'boolean' && data.ranked && Number.isFinite(data.rank)
         ? data.rank
         : null;
+    // The season payout ranks boards, so every board this run landed on gets one month-window
+    // rank read: overall always, the mode board, abyss when it applies. That matches the
+    // cadence the outcome line already spends on the fan-out board, and a board the run missed
+    // simply keeps its earlier snapshot. Campaign reads its own board — every mode ladder pays.
+    const seasonRanks: Record<string, number> = {};
+    const monthTabs: Array<[string, number]> = [
+      ['all-time', TOY_BOARDS.overall],
+      [modeTab(record.mode), record.mode === 'campaign' ? TOY_BOARDS.campaign : TOY_BOARDS.endless],
+      ...(record.difficulty === 'abyss'
+        ? ([['diff-abyss', TOY_BOARDS.abyss]] as Array<[string, number]>)
+        : []),
+    ];
+    for (const [tab, slot] of monthTabs) {
+      const month = await client.myRank(slot, 'month');
+      const data = month.ok ? month.data : null;
+      if (data && data.ranked === true && Number.isFinite(data.rank)) seasonRanks[tab] = data.rank;
+    }
     return {
       ok: true,
       message:
         placed !== null ? `${t('net.uploaded')} · ${t('cloud.myRank', { rank: placed })}` : t('net.uploaded'),
       boards: landed,
       ...(placed !== null ? { rank: { rank: placed, total: 0 } } : {}),
+      ...(Object.keys(seasonRanks).length > 0 ? { seasonRanks } : {}),
     };
   }
 
@@ -220,7 +242,7 @@ export class ToyChannel implements Leaderboard {
     const categories = this.chedda
       ? CATEGORY_TABS
       : CATEGORY_TABS.filter((tab) => tab.scoreboardId !== 'cb-global');
-    return [...FANOUT_BOARDS, ...categories];
+    return [...FANOUT_BOARDS, SEASON_TAB, ...categories];
   }
 
   /** A tab's entries, from a 30-second cache. Null when unreadable — never an exception. */
@@ -259,23 +281,27 @@ export class ToyChannel implements Leaderboard {
   }
 
   /**
-   * This player's position on the fan-out board, from a 30-second cache. The platform gives no
-   * total, so none is shown.
+   * This player's position on a windowed board — the fan-out board by default, `'season'` for
+   * the endless month window — from a 30-second cache. The platform gives no total, so none is
+   * shown.
    */
-  async myRank(): Promise<PlayerRank | null> {
-    const cached = this.rankCache;
+  async myRank(tab = 'all-time'): Promise<PlayerRank | null> {
+    const cached = this.rankCache.get(tab);
     if (cached && this.now() - cached.at < BOARD_TTL_MS) return cached.value;
-    if (this.rankInflight) return this.rankInflight;
-    this.rankInflight = this.readMyRank().finally(() => {
-      this.rankInflight = null;
+    const inflight = this.rankInflight.get(tab);
+    if (inflight) return inflight;
+    const promise = this.readMyRank(tab).finally(() => {
+      if (this.rankInflight.get(tab) === promise) this.rankInflight.delete(tab);
     });
-    return this.rankInflight;
+    this.rankInflight.set(tab, promise);
+    return promise;
   }
 
-  private async readMyRank(): Promise<PlayerRank | null> {
+  private async readMyRank(tab: string): Promise<PlayerRank | null> {
     const client = await this.boards();
     if (!client) return null;
-    const result = await client.myRank(TOY_BOARDS.overall, 'all');
+    const slot = tab === SEASON_TAB.scoreboardId ? TOY_BOARDS.endless : TOY_BOARDS.overall;
+    const result = await client.myRank(slot, PERIOD_BY_TAB[tab] ?? 'all');
     if (!result.ok) return null;
     const data = result.data;
     // Host shape: an unplaced, malformed or mis-typed answer is no rank rather than a crash.
@@ -287,15 +313,15 @@ export class ToyChannel implements Leaderboard {
       streak: 0,
       totalPlayers: 0,
     };
-    this.rankCache = { at: this.now(), value };
+    this.rankCache.set(tab, { at: this.now(), value });
     return value;
   }
 
   invalidate(): void {
     this.cache.clear();
-    // A submit just rewrote this player's best: the cached rank must not outlive it.
-    this.rankCache = null;
-    this.rankInflight = null;
+    // A submit just rewrote this player's best: the cached ranks must not outlive it.
+    this.rankCache.clear();
+    this.rankInflight.clear();
   }
 
   private async cheddaBoard(limit: number): Promise<BoardView | null> {

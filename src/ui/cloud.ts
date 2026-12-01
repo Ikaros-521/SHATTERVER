@@ -20,6 +20,7 @@
 import type { AudioDirector } from '../audio/director';
 import { t } from '../core/i18n';
 import { formatNumber, formatScore } from '../core/math';
+import { SEASON_BOARD_TIERS, SEASON_REWARD } from '../game/season';
 import type { BoardInfo, BoardView, PlayerRank } from '../net/cheddaboards';
 import type { Leaderboard } from '../net/leaderboard';
 import { NICKNAME_MAX, NICKNAME_MIN, checkNickname } from '../net/nickname';
@@ -32,6 +33,7 @@ const BOARD_KEYS: Record<string, string> = {
   'all-time': 'net.boardAllTime',
   weekly: 'net.boardWeekly',
   daily: 'net.boardDaily',
+  season: 'net.boardSeason',
   'mode-endless': 'net.boardEndless',
   'mode-campaign': 'net.boardCampaign',
   'diff-abyss': 'net.boardAbyss',
@@ -233,25 +235,56 @@ export class CloudPanel {
       // Read depth is the board's display cap: top 100 on every channel. The Toy platform's
       // backend caps reads at 100, so this is the largest number both services agree on.
       this.cloud.board(boardId, 100),
-      boardId === 'all-time' ? this.cloud.myRank() : Promise.resolve(null),
+      boardId === 'all-time' || boardId === 'season'
+        ? this.cloud.myRank(boardId === 'season' ? 'season' : undefined)
+        : Promise.resolve(null),
     ]);
     if (generation !== this.generation || boardId !== this.boardId) return;
     this.renderBody(boardId, view, rank);
+  }
+
+  /**
+   * The season tab's reward line — the reason to climb at all, quoted straight from the payout
+   * tables so the board can never promise a number the settlement would not pay.
+   */
+  private seasonNote(): HTMLElement {
+    const tiers = SEASON_BOARD_TIERS;
+    const none = { top: 0, high: 0 };
+    const overall = tiers['all-time'] ?? none;
+    const endless = tiers['mode-endless'] ?? none;
+    const abyss = tiers['diff-abyss'] ?? none;
+    const campaign = tiers['mode-campaign'] ?? none;
+    return el('p', {
+      class: 'cloud-season-note',
+      text: t('cloud.seasonRewards', {
+        overallTop: overall.top,
+        overallHigh: overall.high,
+        endlessTop: endless.top,
+        endlessHigh: endless.high,
+        abyssTop: abyss.top,
+        abyssHigh: abyss.high,
+        campaignTop: campaign.top,
+        campaignHigh: campaign.high,
+        play: SEASON_REWARD,
+      }),
+    });
   }
 
   /** Draws one fetched board read. Also the re-render path when only the nickname has arrived. */
   private renderBody(boardId: string, view: BoardView | null, rank: PlayerRank | null): void {
     this.lastBody = view ? { boardId, view, rank } : null;
 
+    const note = boardId === 'season' ? [this.seasonNote()] : [];
     this.foot.replaceChildren();
     if (!view) {
-      this.body.replaceChildren(el('p', { class: 'cloud-empty', text: t('cloud.offline') }));
+      // The reward note stays up even when the read failed: it is the reason to climb at all.
+      this.body.replaceChildren(...note, el('p', { class: 'cloud-empty', text: t('cloud.offline') }));
       return;
     }
 
     const entries = view.entries ?? [];
     if (entries.length === 0) {
-      this.body.replaceChildren(el('p', { class: 'cloud-empty', text: t('cloud.emptyBoard') }));
+      this.body.replaceChildren(...note, el('p', { class: 'cloud-empty', text: t('cloud.emptyBoard') }));
     } else {
       const mine = this.cloud.nickname;
       // Name equality is the only key the boards return — Chedda suffixes duplicate handles and
@@ -259,6 +292,7 @@ export class CloudPanel {
       // the best-ranked match keeps a same-named stranger from stacking a second「你」chip.
       let mineMatched = false;
       this.body.replaceChildren(
+        ...note,
         ...entries.map((entry, index) => {
           const isMine = mine !== '' && !mineMatched && entry.nickname === mine;
           if (isMine) mineMatched = true;

@@ -7,6 +7,7 @@ import { AudioDirector } from './audio/director';
 import { ARENA_W } from './game/config';
 import { difficultyOf, type DifficultyId } from './game/difficulty';
 import { settleFinishedRun } from './game/finish';
+import { advanceSeason } from './game/season';
 import { BUFF_MAP, isBuffId } from './game/buffs/defs';
 import { buffColor } from './game/buffs/present';
 import { UPGRADE_MAP } from './game/upgrades/defs';
@@ -460,6 +461,9 @@ export class App implements UiActions {
 
   constructor(canvas: HTMLCanvasElement) {
     this.save = loadSave();
+    // A season that ended while the game was closed settles before anything reads the wallet:
+    // the menu banner quotes the payout the first time the menu shows.
+    if (advanceSeason(this.save.economy, new Date())) storeSave(this.save);
     // A save from before the shop existed settles its milestones on first launch: progress
     // already sitting on the records pays out once, and never again (earned ids are remembered).
     const retro = settleMilestones(this.save.records, this.save.economy);
@@ -1415,6 +1419,18 @@ export class App implements UiActions {
     const outcome = await this.cloud.finishRun(record);
     this.cloud.invalidate();
     if (outcome.ok) {
+      // Per-board season ranks ride the submit outcome; keep the best snapshot per board for
+      // the settlement's tier tables. A channel without season reads never sets them.
+      const seasonRanks = outcome.seasonRanks;
+      if (seasonRanks && Object.keys(seasonRanks).length > 0) {
+        const best = this.save.economy.season.best;
+        for (const [tab, rank] of Object.entries(seasonRanks)) {
+          if (!Number.isFinite(rank) || rank < 1) continue;
+          const placed = Math.floor(rank);
+          best[tab] = best[tab] === undefined ? placed : Math.min(best[tab], placed);
+        }
+        storeSave(this.save);
+      }
       if (this.lastCloudRecord === record) this.ui.cloudStatus(outcome.message, 'ok');
       // The network just proved itself: anything queued by earlier failures can go out now too.
       void this.flushPendingSubmits();

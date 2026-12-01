@@ -20,6 +20,7 @@ import { t } from '../core/i18n';
 import type { RunRecord } from '../core/storage';
 import type { DifficultyId } from '../game/difficulty';
 import type { RunMode } from '../game/run';
+import { seasonIndexAt, seasonStartMs } from '../game/season';
 import {
   type BoardInfo,
   type BoardView,
@@ -77,6 +78,11 @@ export interface CloudOutcome {
   /** Boards the score landed on, by id. */
   boards: string[];
   rank?: { rank: number; total: number };
+  /**
+   * Toy only: this run's month-window rank per landed board (`'all-time'`, `'mode-endless'`,
+   * …), when placed — the snapshots the season settlement's tier tables pay on.
+   */
+  seasonRanks?: Record<string, number>;
   error?: string;
 }
 
@@ -99,6 +105,15 @@ export const FANOUT_BOARDS: readonly BoardInfo[] = [
   { scoreboardId: 'weekly', name: '本周', period: 'weekly' },
   { scoreboardId: 'daily', name: '今日', period: 'daily' },
 ];
+
+/**
+ * The season tab: the current calendar month's ladder. It is not a server board — the web
+ * channel derives it from the all-time board by submit date ({@link Cloud.readSeasonBoard}),
+ * the Toy channel reads the endless slot's month window, and a channel that can do neither
+ * simply omits the tab. The name is translated in the UI by scoreboardId; this is the zh
+ * fallback, like the fan-out names above.
+ */
+export const SEASON_TAB: BoardInfo = { scoreboardId: 'season', name: '赛季榜' };
 
 export class Cloud {
   /** The channel marker: this class is the CheddaBoards-backed service. */
@@ -277,7 +292,7 @@ export class Cloud {
       void this.reconcileNickname();
     }
 
-    const rank = fanout.ok ? await this.myRank(true) : null;
+    const rank = fanout.ok ? await this.freshRank() : null;
     return {
       ok: fanout.ok,
       message: fanout.ok
@@ -373,7 +388,12 @@ export class Cloud {
         name: known?.name ?? board.name ?? board.scoreboardId,
       });
     }
-    return [...byId.values()];
+    const boards = [...byId.values()];
+    // The season tab rides right after the fan-out trio: it is always derivable, so it does not
+    // wait on the operator having created any boards.
+    const trioEnd = boards.findIndex((board) => board.scoreboardId === 'daily') + 1;
+    boards.splice(trioEnd > 0 ? trioEnd : boards.length, 0, SEASON_TAB);
+    return boards;
   }
 
   /** Which of our category boards the operator has actually created. */
@@ -412,6 +432,14 @@ export class Cloud {
     entry: InflightBoard,
   ): Promise<BoardView | null> {
     try {
+      // The season tab is derived, not fetched: one all-time read feeds the date filter below.
+      if (scoreboardId === SEASON_TAB.scoreboardId) {
+        const view = await this.readSeasonBoard(limit);
+        if (view && entry.generation === this.boardGeneration) {
+          this.boardCache.set(scoreboardId, { at: this.now(), view });
+        }
+        return view ?? this.boardCache.get(scoreboardId)?.view ?? null;
+      }
       const result = await this.client.getBoard(scoreboardId, limit);
       // Only the current generation may fill the cache: a slow earlier response that lands after
       // a newer one must not serve stale entries for the next 30 seconds.
@@ -427,18 +455,50 @@ export class Cloud {
   }
 
   /**
-   * This player's position on the game-wide board, from a 30-second cache so repeated panel
-   * opens do not spend the request budget twice. A submit passes `force` to read past the cache
-   * — the line it feeds must reflect the score that just landed. Null until a score has created
-   * the profile; a failed read is not cached, so the next call retries.
+   * The web season board: the all-time board filtered down to bests set this season. Chedda has
+   * no month window on reads, but every entry carries when its best was set, so the filter is
+   * exact for the ranks it shows. Its blind spot: a player whose all-time best predates the
+   * season keeps that old timestamp even on a lower new submit, so this view undercounts
+   * exactly the "grounded hard last season, playing again now" slice — the Toy channel sees
+   * those rows. A display-only view either way: season payouts never read it.
    */
-  async myRank(force = false): Promise<PlayerRank | null> {
+  private async readSeasonBoard(limit: number): Promise<BoardView | null> {
+    const result = await this.client.getBoard('all-time', 1000);
+    if (!result.ok) return null;
+    const startMs = seasonStartMs(seasonIndexAt(new Date()));
+    // `submittedAt` is documented as nanoseconds, but a self-hosted mirror may send milliseconds
+    // or seconds: bucket by magnitude instead of trusting one unit.
+    const atMs = (nanos: number): number =>
+      nanos > 1e15 ? nanos / 1e6 : nanos > 1e11 ? nanos : nanos * 1000;
+    const entries = result.data.entries.filter(
+      (entry) => typeof entry.submittedAt === 'number' && atMs(entry.submittedAt) >= startMs,
+    );
+    return {
+      scoreboardId: SEASON_TAB.scoreboardId,
+      entries: entries.slice(0, limit).map((entry, index) => ({ ...entry, rank: index + 1 })),
+      // The total is only stated when the read provably held everyone: a filtered slice of a
+      // 1000-row cap says nothing about the rows it never saw.
+      ...(entries.length <= limit ? { totalEntries: entries.length } : {}),
+    };
+  }
+
+  /**
+   * This player's position on the game-wide board, from a 30-second cache so repeated panel
+   * opens do not spend the request budget twice. Null until a score has created the profile; a
+   * failed read is not cached, so the next call retries. The tab argument exists for the shared
+   * interface — Chedda ranks one game-wide position per player and has no per-board answer, so
+   * every tab reads the same thing and the season tab simply shows no rank line.
+   */
+  async myRank(_tab?: string): Promise<PlayerRank | null> {
     if (!this.scored) return null;
-    if (!force) {
-      const cached = this.rankCache;
-      if (cached && this.now() - cached.at < BOARD_TTL_MS) return cached.value;
-      if (this.rankInflight) return this.rankInflight;
-    }
+    const cached = this.rankCache;
+    if (cached && this.now() - cached.at < BOARD_TTL_MS) return cached.value;
+    if (this.rankInflight) return this.rankInflight;
+    return this.freshRank();
+  }
+
+  /** An uncached rank read for a submit that just landed: its line must show the new score. */
+  private freshRank(): Promise<PlayerRank | null> {
     const request = this.client
       .myRank(this.playerId)
       .then((result) => {

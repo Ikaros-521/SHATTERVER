@@ -122,6 +122,35 @@ export interface DailyState {
   missions: DailyMissionState[];
 }
 
+/** What a finished season paid; quoted by the menu banner until the next rollover. */
+export interface SeasonSettlement {
+  /** Absolute month index the settlement belongs to (`year * 12 + month`). */
+  index: number;
+  /** The best rank snapshot the season saw, when its channel could report one. */
+  rank: number | null;
+  /** Stardust paid with the settlement; always at least `SEASON_REWARD`. */
+  reward: number;
+}
+
+/**
+ * Best month-window rank per board this season, keyed by board tab id (`'all-time'`,
+ * `'mode-endless'`, …). Only the Toy channel fills it today; structural here, with the payout
+ * tables living in `game/season`.
+ */
+export type SeasonBest = Record<string, number>;
+
+/** The monthly season loop (see `game/season` for the rules and the payout). */
+export interface SeasonState {
+  /** Absolute month index this state belongs to; 0 means a fresh save that has not armed yet. */
+  index: number;
+  /** Scoring runs settled inside the current season. */
+  runs: number;
+  /** Best month-window rank per board so far; empty until a channel reports one. */
+  best: SeasonBest;
+  /** The finished season's settlement, or null while none has been paid. */
+  settled: SeasonSettlement | null;
+}
+
 /**
  * Everything the 星尘商店 owns: the wallet, what has been bought and carried, milestone progress
  * and the aggregate counters the milestones read. Earned only by playing — nothing here can be
@@ -167,6 +196,8 @@ export interface EconomyState {
   dailyRunCoins: number;
   /** The daily loop: first-run double and the day's missions (`game/economy/dailies`). */
   daily: DailyState;
+  /** The monthly season loop: run count, rank snapshot and the last settlement (`game/season`). */
+  season: SeasonState;
   /** Best combo ever, so combo milestones survive the 50-run history cap. */
   bestCombo: number;
   /** Campaign wins per difficulty tier; first-clear milestones read this. */
@@ -247,6 +278,7 @@ export const DEFAULT_ECONOMY: EconomyState = {
   dailyDate: '',
   dailyRunCoins: 0,
   daily: { date: '', doubled: false, runs: 0, missions: [] },
+  season: { index: 0, runs: 0, best: {}, settled: null },
   bestCombo: 0,
   winsByDifficulty: {},
   winsByStarter: {},
@@ -272,6 +304,7 @@ export function defaultEconomy(): EconomyState {
     picksByStarter: {},
     counters: { ...DEFAULT_ECONOMY.counters },
     daily: { ...DEFAULT_ECONOMY.daily, missions: [] },
+    season: { ...DEFAULT_ECONOMY.season, best: {} },
   };
 }
 
@@ -383,6 +416,41 @@ export function parseEconomyState(raw: unknown): EconomyState | null {
           progress: Math.min(num(m.progress), DAILY_MISSION_MAP[m.id].target),
           done: m.done === true,
         });
+      }
+    }
+  }
+  // The season state: every field well-formed or back to a fresh save. A negative or missing
+  // index reads as "not armed yet", which the next settle or launch re-arms onto today. The
+  // per-board rank record is structural — keys are board tab ids the payout tables filter, so
+  // an unknown key costs nothing and a known one must be a placed rank.
+  if (e.season && typeof e.season === 'object') {
+    const s = e.season as Partial<SeasonState>;
+    economy.season.index = num(s.index);
+    economy.season.runs = num(s.runs);
+    if (s.best && typeof s.best === 'object') {
+      const entries = Object.entries(s.best as Record<string, unknown>).filter(
+        (entry): entry is [string, number] =>
+          typeof entry[0] === 'string' &&
+          entry[0].length <= 24 &&
+          typeof entry[1] === 'number' &&
+          Number.isFinite(entry[1]) &&
+          entry[1] >= 1,
+      );
+      for (const [id, rank] of entries.slice(0, 8)) {
+        economy.season.best[id] = Math.floor(rank);
+      }
+    }
+    if (s.settled && typeof s.settled === 'object') {
+      const t = s.settled as Partial<SeasonSettlement>;
+      const index = num(t.index);
+      const reward = num(t.reward);
+      if (index > 0 && reward > 0) {
+        economy.season.settled = {
+          index,
+          rank:
+            typeof t.rank === 'number' && Number.isFinite(t.rank) && t.rank >= 1 ? Math.floor(t.rank) : null,
+          reward,
+        };
       }
     }
   }

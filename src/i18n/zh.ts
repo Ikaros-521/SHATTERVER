@@ -224,6 +224,9 @@ export const zh = {
     recordBestScore: '最高分 {n}',
     recordWins: '通关 {n} 次',
     recordRuns: '已打 {n} 局',
+    season: '赛季{tag} · 余{d}天',
+    seasonSettled: '上届名次 #{rank} · 发放✦{n}',
+    seasonSettledPlain: '上届参与 · 发放✦{n}',
   },
   hud: {
     shield: '护盾',
@@ -393,6 +396,8 @@ export const zh = {
     streak: '最高连击 {n}',
     totalEntries: '共 {n} 条',
     myRank: '你排第 {rank}',
+    seasonRewards:
+      '结算按当月名次发放：总榜 ✦{overallTop}／{overallHigh} · 无尽 ✦{endlessTop}／{endlessHigh} · 深渊 ✦{abyssTop}／{abyssHigh} · 战役 ✦{campaignTop}／{campaignHigh}（前10／前100名）· 参与即得 ✦{play}',
     myRankOf: '你排第 {rank} / {total}',
   },
   codex: {
@@ -818,6 +823,7 @@ export const zh = {
     boardAllTime: '总榜',
     boardWeekly: '本周',
     boardDaily: '今日',
+    boardSeason: '赛季榜',
     boardEndless: '无尽榜',
     boardCampaign: '战役榜',
     boardAbyss: '深渊榜',

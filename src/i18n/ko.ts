@@ -188,6 +188,9 @@ export const ko: UiDict & { content: ContentOverrides } = {
     recordBestScore: '최고 점수 {n}',
     recordWins: '{n}회 클리어',
     recordRuns: '{n}판 플레이',
+    season: '시즌 {tag} · 잔여 {d}일',
+    seasonSettled: '지난 시즌 #{rank}위 · ✦{n}',
+    seasonSettledPlain: '지난 시즌 참여 · ✦{n}',
   },
   hud: {
     shield: '실드',
@@ -371,6 +374,8 @@ export const ko: UiDict & { content: ContentOverrides } = {
     streak: '최고 콤보 {n}',
     totalEntries: '총 {n}건',
     myRank: '내 순위 #{rank}',
+    seasonRewards:
+      '월간 순위로 지급: 종합 ✦{overallTop}/{overallHigh} · 엔드리스 ✦{endlessTop}/{endlessHigh} · 심연 ✦{abyssTop}/{abyssHigh} · 캠페인 ✦{campaignTop}/{campaignHigh}（10위／100위）· 참여 시 ✦{play}',
     myRankOf: '내 순위 #{rank} / {total}',
   },
   codex: {
@@ -797,6 +802,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
     boardAllTime: '종합',
     boardWeekly: '주간',
     boardDaily: '오늘',
+    boardSeason: '시즌',
     boardEndless: '엔드리스',
     boardCampaign: '캠페인',
     boardAbyss: '심연',

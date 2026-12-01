@@ -188,6 +188,9 @@ export const en: UiDict & { content: ContentOverrides } = {
     recordBestScore: 'Best score {n}',
     recordWins: '{n} campaigns cleared',
     recordRuns: '{n} runs played',
+    season: 'Season {tag} · {d}d left',
+    seasonSettled: 'Last season #{rank} · ✦{n}',
+    seasonSettledPlain: 'Last season played · ✦{n}',
   },
   hud: {
     shield: 'Shield',
@@ -375,6 +378,8 @@ export const en: UiDict & { content: ContentOverrides } = {
     streak: 'Best combo {n}',
     totalEntries: '{n} entries',
     myRank: 'You rank #{rank}',
+    seasonRewards:
+      'Settled monthly: Overall ✦{overallTop}/{overallHigh} · Endless ✦{endlessTop}/{endlessHigh} · Abyss ✦{abyssTop}/{abyssHigh} · Campaign ✦{campaignTop}/{campaignHigh} (top 10/top 100) · playing pays ✦{play}',
     myRankOf: 'You rank #{rank} / {total}',
   },
   codex: {
@@ -802,6 +807,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     boardAllTime: 'All-time',
     boardWeekly: 'Weekly',
     boardDaily: 'Today',
+    boardSeason: 'Season',
     boardEndless: 'Endless',
     boardCampaign: 'Campaign',
     boardAbyss: 'Abyss',

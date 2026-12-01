@@ -13,10 +13,11 @@ import type { CharacterDef, CharacterPart, DiscAt } from './character';
  * turns after the paddle for a breath) and that her last stand is the mobile fortress the
  * pictures show her wings becoming.
  *
- * Her five pictures are her wings wearing out — folded, spread, at their fullest under her
- * battle halo, one of them broken, and furled at the last with the first smile on her face and
- * a watermelon in her arms: no wound anywhere in them, only the comic grammar of the comic she
- * is from, which is what the platform's imagery rules ask of her.
+ * Her six pictures are her wings wearing out — still, braced, at their fullest, broken, guttering
+ * — and furled at the last with the first smile on her face and a watermelon in her arms: no
+ * wound anywhere in them, only the comic grammar of the comic she is from, which is what the
+ * platform's imagery rules ask of her. Her eyes change as she wakes — green, gold for battle,
+ * red in it, green again as she fails — and it is by them the six are hung on one line.
  *
  * Her durability comes from the loop's own curve (`bossDurabilityAt`): one more step than 苏棠
  * at the thirtieth, the same growth every boss after her will stand on.
@@ -38,12 +39,16 @@ const APOLLON = { ...FEATHER, radius: 10, speed: 110, accel: 720, top: 520, hold
 /**
  * The regions of her a ball can strike, with how tough each is and how much of her it is.
  *
- * The same broad parts as 苏棠's cut — head, body, and the skirt band behind everything — laid
- * over her by `tools/boss-cut/stages.py`. A part wears by the blow, not by the damage
- * (`characterBoss.ts`), so `hp` is blows; her weight follows her durability, so the gauge moves
- * evenly however the player aims. Where the cut lays discs at either side of her (her wings,
- * where a picture spreads them) they wear the skirt down as one: a side drawn by some pictures
- * only would be a region the balls could never finish alone.
+ * Three regions, the cut's own (`tools/boss-cut/stages.py`), read by where the ball meets them.
+ * A part wears by the blow, not by the damage (`characterBoss.ts`), so `hp` is blows; her weight
+ * follows her durability, so the gauge moves evenly however the player aims.
+ *
+ * Her legs and boots are the band a ball from below lands on first, so they are where most of
+ * her stands; her dress and torso come next; her head is small, high, and the mark of a good
+ * aim. Where the cut lays discs at either side of her — her wings, where a picture spreads them
+ * — they wear the legs' region down as one: the wings go with the wide band, so a ball that
+ * clips a feather does not leave her torso drawn but hollow, and a side drawn by some pictures
+ * only is never a region the balls would have to finish alone.
  */
 /**
  * The protocols strike her too — the laser's lane, the lance, the thunderhead, the blasts and
@@ -52,19 +57,22 @@ const APOLLON = { ...FEATHER, radius: 10, speed: 110, accel: 720, top: 520, hold
  * (the Artemis pursuit, the lanes, the spiral), and a paddle that spends its time under it lands
  * fewer blows a second. Rebased with the cast when the knockback cap landed
  * (`characterBoss.ts`, 2026-11-30): her parts no longer walk off the field under fire, and at
- * her first cut the bots' median win fell to sixty-nine seconds. One number for her, set
- * against the gates in `boss-balance.test.ts`.
+ * her first cut the bots' median win fell to sixty-nine seconds. Rebased again on her own
+ * pictures: her legs are a narrower mark than the garden's skirt was, and the last stretch of
+ * her catches fewer balls — at the cast's mark-up the bots' median ran three minutes and a
+ * half. One number for her, set against the gates in `boss-balance.test.ts`.
  */
-export const PROTOCOL_BLOWS = 3;
+export const PROTOCOL_BLOWS = 2.2;
 
 const TOTAL = Math.round(bossDurabilityAt(35) * PROTOCOL_BLOWS);
 
 const REGION: Record<string, { defense: number; hp: number; weight: number; order: number }> = {
   // Her head under its ahoge: small, high, and the mark of a good aim.
   head: { defense: 0.1, hp: Math.round(TOTAL * 0.145), weight: 0.145, order: 3 },
-  // Her body: where the ball lands once the skirt has gone.
+  // Her dress and torso: where the ball lands once the legs have gone.
   body: { defense: 0.2, hp: Math.round(TOTAL * 0.17), weight: 0.17, order: 2 },
-  // The broad band behind everything — her dress, and her wings where a picture spreads them.
+  // The broad band the ball meets first — her legs and boots, and her wings where a picture
+  // spreads them.
   skirt: { defense: 0.3, hp: Math.round(TOTAL * 0.685), weight: 0.685, order: 0 },
 };
 
@@ -72,7 +80,8 @@ const REGION: Record<string, { defense: number; hp: number; weight: number; orde
 function partsOf(): CharacterPart[] {
   const byRegion = new Map<string, DiscAt[]>();
   for (const [cut, fx, fy, radius, live] of IKAROS_DISCS) {
-    // The cut's side zones are her wings, and hang beside the dress: they wear it down as one.
+    // The cut's side zones are her wings, and hang beside her shoulders: they wear the broad
+    // band down as one.
     const region = cut === 'side.L' || cut === 'side.R' ? 'skirt' : cut;
     const list = byRegion.get(region) ?? [];
     // Solid where a picture draws it and nowhere else: the cut says which pictures those are.
@@ -93,19 +102,25 @@ export const IKAROS: CharacterDef = {
   // No shield and no core she is guarding: she is one drawing, worn all over.
   core: null,
   shield: null,
-  // Five pictures, each giving way at a fifth of her: folded, spread, at their fullest under
-  // her halo, one wing broken, and furled — the last standing while nothing of her is.
-  stages: { until: [0.8, 0.6, 0.4, 0.2] },
+  // Six pictures, each giving way at a share of how much of her is standing: still, braced, at
+  // their fullest, broken, guttering, and furled — the last standing while nothing of her is.
+  // The thresholds are the phases': her second opens as the wings reach their full span, her
+  // third as they break, her last stand just after they gutter, and the smile with the
+  // watermelon is only the final eighth of her.
+  stages: { until: [0.8, 0.6, 0.4, 0.25, 0.12] },
   // Her phases fall where her pictures change — 0.6 and 0.4 are picture changes, and her last
-  // opens at 0.22, a shade before her darkest picture, so her last stand plays while she is
-  // still on her feet.
+  // opens at 0.22, a shade after her wings gutter, so her last stand plays while she is still
+  // on her feet and before the smile.
   phases: [0.6, 0.4, 0.22],
-  // Figure units are measured off the pictures by her eyes, 20 apart (`stages.py`). Like 苏棠
-  // she is a full-length drawing, and hangs where she does: her crown clear of the HUD and her
-  // hem fading out above the field.
-  figure: 2.2,
+  // Figure units are measured off the pictures at one scale for all six: her eyes fall 33
+  // drawing pixels apart in every one of them, and are set 20 units apart (`stages.py --eyes`,
+  // the middle between them given for each picture — a bowed head's eyes sit closer together
+  // on the page than a level one's, and her body is not drawn any smaller for it). A
+  // full-length drawing like 苏棠, hung where the garden is: her ahoge clear of the HUD, her
+  // boots fading out above the field.
+  figure: 1.58,
   x: ARENA_W / 2,
-  y: 222,
+  y: 211,
   swayX: 24,
   swayRate: 0.8,
   bobY: 5,
@@ -129,7 +144,6 @@ export const IKAROS: CharacterDef = {
     { kind: 'arc', from: ['skirt', ANY_PART], shot: FEATHER },
     // The Artemis curtain: a column at a time across the whole width, with two beats of rest.
     { kind: 'sweep', from: ['body', ANY_PART], phase: 2, gaps: 2, shot: FEATHER },
-    // Her third: the Aegis pulse — a ring, eight feathers laid all round her, of which what
     // Her third opens with the Aegis pulse — one ring, eight feathers laid all round her, of
     // which what comes down lands under her — thrown the moment the phase comes and never
     // again: a ring in every round was a fight the paddle never got a blow in edgewise (its

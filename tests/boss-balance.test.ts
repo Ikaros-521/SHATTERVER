@@ -311,12 +311,14 @@ describe("the thirtieth level's boss, through campaigns", () => {
  * 伊卡洛斯, the one who fell out of the sky onto the starfall field, on the thirty-fifth level.
  * Same sample, for the same reason: every draft that falls to the garden never sees her, so
  * fourteen of the thirty-six live to reach her sector. The sample stands behind these numbers,
- * rebased on the knockback cap (`characterBoss.ts`, 2026-11-30): all fourteen beat her, in about
- * two minutes and a half (median 146), none quick (the fastest eighty-two seconds), the slowest
- * of them five and a quarter. Her first cut asked a ring of every round of her third, and the
- * bots' median win ran four minutes; her third now opens with one ring, spent. What must hold:
- * the hardiest reach her, nearly all of those beat her, no win is a walk-over, she is no war of
- * attrition, and everything of hers flies as feathers.
+ * read again on her own pictures (2026-12-01): her legs are a narrower mark than the garden's
+ * skirt was, and the last stretch of her catches fewer balls — at the cast's mark-up the bots'
+ * median ran three minutes and a half, and at her own mark-up (a shade under the garden's) all
+ * fourteen beat her, in about two minutes and a half (median 157), none quick (the fastest
+ * eighty-six seconds), the slowest of them nearly six. Her first design asked a ring of every
+ * round of her third, and the bots' median win ran four minutes; her third now opens with one
+ * ring, spent. What must hold: the hardiest reach her, all of those beat her, no win is a
+ * walk-over, she is no war of attrition, and everything of hers flies as feathers.
  */
 const IKAROS_FLOOR = 70;
 const IKAROS_SEEDS = FLORE_SEEDS;
@@ -327,7 +329,7 @@ describe("the thirty-fifth level's boss, through campaigns", () => {
   const fights = (): Fight[] => (fought ??= IKAROS_SEEDS.map((seed) => fightAt(seed, 35)));
   const hers = (): [number, Fight][] => IKAROS_SEEDS.map((seed, at) => [seed, fights()[at]!]);
 
-  it('is reached by the hardiest of the drafts, and beaten by nearly all of those', () => {
+  it('is reached by the hardiest of the drafts, and beaten by every one of those', () => {
     const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
     const won = reached.filter(([, fight]) => fight.cleared);
     expect(reached.length, 'fights that reached her').toBeGreaterThanOrEqual(10);

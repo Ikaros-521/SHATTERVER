@@ -13,7 +13,9 @@ import {
 } from '../src/game/characterBoss';
 import { buildLevel } from '../src/game/levels/generator';
 import { createRun } from '../src/game/run';
+import { ARENA_W } from '../src/game/config';
 import { IKAROS, PROTOCOL_BLOWS } from '../src/game/ikaros';
+import { IKAROS_STAGES } from '../src/render/boss/ikaros/layout';
 import { World } from '../src/game/world';
 
 /**
@@ -96,19 +98,43 @@ describe('伊卡洛斯 as a fight', () => {
     expect(PROTOCOL_BLOWS).toBeLessThan(3.3);
   });
 
-  it('is shown in five pictures, each giving way at a share of how much of her is standing', () => {
+  it('is shown in six pictures, each giving way at a share of how much of her is standing', () => {
     const until = IKAROS.stages!.until;
-    expect(until).toHaveLength(4);
+    expect(until).toHaveLength(5);
     expect(stageOf(IKAROS, 1)).toBe(0);
     for (const [at, share] of until.entries()) {
       expect(stageOf(IKAROS, share + 1e-3), `stage past ${share}`).toBe(at);
       expect(stageOf(IKAROS, share - 1e-3), `stage at ${share}`).toBe(at + 1);
     }
-    expect(stageOf(IKAROS, 0)).toBe(4);
-    // Her phases fall on picture changes, her last a shade before the darkest picture: the last
-    // stand opens while she is still on her feet.
-    expect(IKAROS.phases![2]).toBeGreaterThan(until[3]!);
+    expect(stageOf(IKAROS, 0)).toBe(5);
+    // Her second and third phases open as the pictures they belong to come — the wings at their
+    // fullest, the wings broken — and her last stand just after they gutter, before the smile:
+    // it plays while she is still on her feet.
+    const [second, third, last] = IKAROS.phases!;
+    expect(second).toBe(until[1]);
+    expect(third).toBe(until[2]);
+    expect(last).toBeGreaterThan(until[4]!);
+    expect(last).toBeLessThan(until[3]!);
     expect(characterPhase(startCharacterBoss(IKAROS)).phase).toBe(1);
+  });
+
+  it('hangs where the garden does: her ahoge clear of the HUD, her boots fading out above the field', () => {
+    // One scale for all six pictures (`figure`), the middle between her eyes the origin (`y`):
+    // read every picture's box off the cut and place it in the field.
+    const top = Math.min(...Object.values(IKAROS_STAGES).map(([box]) => box[1]));
+    const bottom = Math.max(...Object.values(IKAROS_STAGES).map(([box]) => box[3]));
+    const left = Math.min(...Object.values(IKAROS_STAGES).map(([box]) => box[0]));
+    const right = Math.max(...Object.values(IKAROS_STAGES).map(([box]) => box[2]));
+    const { figure, x, y } = IKAROS;
+    // Nothing of her above the fox's ears (the highest any cast hangs) or below the garden's
+    // hem (the lowest), and her widest wings inside the walls.
+    expect(y + top * figure, 'her ahoge').toBeGreaterThan(58);
+    expect(y + bottom * figure, 'her boots').toBeLessThan(725);
+    expect(x + left * figure, 'her left wing').toBeGreaterThan(20);
+    expect(x + right * figure, 'her right wing').toBeLessThan(ARENA_W - 20);
+    // And she is drawn life-size against the garden: as tall, near enough, as 苏棠 is.
+    expect((bottom - top) * figure).toBeGreaterThan(450);
+    expect((bottom - top) * figure).toBeLessThan(650);
   });
 
   it('keeps every standing region strikeable on every picture: the fight is always finishable', () => {

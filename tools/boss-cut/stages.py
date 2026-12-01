@@ -52,18 +52,22 @@ ap.add_argument('--heal-grazes', action='store_true',
                 help='after the recolour, heal faint scrape/spatter marks toward their surroundings. '
                      'Covered-face casts only — a bare-faced cast would lose its lips.')
 ap.add_argument('--no-glow', action='store_true')
+ap.add_argument('--no-deblood', action='store_true',
+                help='recolour nothing: for a cast whose own hair or costume is red. The recolour below takes every '
+                     'saturated red in the band, costume or not, so a pink-haired cast would come out violet. '
+                     'Her pictures are looked over for blood by eye instead, and keep every hue they were drawn with.')
 ap.add_argument('--only', default='', help='stages to keep, counting from 0: "0,1,2,3". All if left out')
 ap.add_argument('--max-discs', type=int, default=80, help='the most hitboxes to lay over her; she is covered from her middle outwards')
-ap.add_argument('--preview', default='', help='a folder to write preview.png to: every stage on a night sky, with her hitboxes')
-args = ap.parse_args()
-
-FOLDER = os.path.isdir(args.sheet)
 ap.add_argument('--radius', type=float, default=0.0,
                 help='hitbox radius in figure units. Left out: 7.5%% of her height, 12 to 24 — sized for a gown. '
                      'A slim cast (thin legs, a narrow dress) wants 13 or so, or no disc fits a limb')
 ap.add_argument('--head', type=float, default=0.27,
                 help='where her head region ends, as a share of her height from her crown. Left out: 0.27 — a hat '
                      'and all. A small head over a tall frame of wings wants it at the chin, 0.2 or so')
+ap.add_argument('--preview', default='', help='a folder to write preview.png to: every stage on a night sky, with her hitboxes')
+args = ap.parse_args()
+
+FOLDER = os.path.isdir(args.sheet)
 if FOLDER:
     # Numbered from 1 in reading order; `0` is the sheet they were cut from, if it is kept beside them.
     def order(f):
@@ -210,7 +214,7 @@ def save(rgba, name, quality):
     im = Image.fromarray((np.clip(rgba, 0, 1) * 255 + 0.5).astype(np.uint8))
     path = os.path.join(art, name + '.webp')
     im.save(path, 'WEBP', quality=quality, method=6)
-    if name.startswith('stage-'):
+    if name.startswith('stage-') and not args.no_deblood:
         # The stage art ships inside the game package, and platform review rejects blood in
         # imagery: recolour blood-red pixels toward the costume violet before they can ship.
         import deblood

@@ -14,6 +14,7 @@ import { formatNumber, formatScore } from '../core/math';
 import type { SaveData } from '../core/storage';
 import { PROTOCOLS, PROTOCOL_MAP, SUPPLIES, SUPPLY_MAP, isSupplyId } from '../game/economy/catalog';
 import { CAMPAIGN_LENGTH } from '../game/levels/generator';
+import { seasonDaysLeft, seasonIndexAt, seasonTagOf } from '../game/season';
 import { starterName } from '../i18n/content';
 import type { MenuModel } from '../ui/canvas/menu';
 
@@ -52,7 +53,23 @@ export function wishlistLine(save: SaveData): string | null {
   return t('shop.wishLine', { name, n: Math.max(0, price - econ.stardust) });
 }
 
-/** Assembles the whole menu model: records, 星尘 line, wishlist nudge, shop badge. */
+/** The menu's season line: the countdown, plus the finished season's payout once one settled. */
+export function seasonLine(save: SaveData): string {
+  const now = new Date();
+  const index = seasonIndexAt(now);
+  let text = t('menu.season', { tag: seasonTagOf(index), d: seasonDaysLeft(index, now) });
+  const settled = save.economy.season.settled;
+  if (settled) {
+    text +=
+      ' · ' +
+      (settled.rank !== null
+        ? t('menu.seasonSettled', { rank: settled.rank, n: settled.reward })
+        : t('menu.seasonSettledPlain', { n: settled.reward }));
+  }
+  return text;
+}
+
+/** Assembles the whole menu model: records, 星尘 line, wishlist nudge, shop badge, season. */
 export function buildMenuModel(save: SaveData): MenuModel {
   const records = save.records;
   const econ = save.economy;
@@ -71,5 +88,6 @@ export function buildMenuModel(save: SaveData): MenuModel {
     stardustText: started ? t('shop.stardustLine', { n: formatNumber(econ.stardust) }) : '',
     wishText: wishlistLine(save),
     badgeText: badge,
+    seasonText: seasonLine(save),
   };
 }

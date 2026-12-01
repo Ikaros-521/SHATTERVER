@@ -1,11 +1,12 @@
 /**
- * The codex screen (强化图鉴) as a widget tree: four tabs over the same scroll body.
+ * The codex screen (强化图鉴) as a widget tree: six tabs over the same scroll body.
  *
  * Mirrors the DOM dialog: upgrades grouped by rarity (undiscovered ones marked), the reactions
- * with their element recipes, the buff capsules, and the how-to-play rules. Descriptions come
- * from the shared content readers, so a language switch re-renders them. Every row is the DOM
- * `.codex-row`: the entry's own sigil in a leading column beside the text, a rarity bar down the
- * left edge. Pure view — the shell owns the save and the tab state.
+ * with their element recipes, the buff capsules, the Boss roster, the 拾遗 fragments grouped by
+ * their story line, and the how-to-play rules. Descriptions come from the shared content
+ * readers, so a language switch re-renders them. Every row is the DOM `.codex-row`: the entry's
+ * own sigil in a leading column beside the text, a rarity bar down the left edge. Pure view —
+ * the shell owns the save and the tab state.
  */
 
 import { t } from '../../core/i18n';
@@ -19,6 +20,7 @@ import {
 import { BUFFS } from '../../game/buffs/defs';
 import { buffColor } from '../../game/buffs/present';
 import { REACTIONS } from '../../game/levels/definitions';
+import { RELIC_LINES, RELICS, relicBody, relicTitle } from '../../game/economy/relics';
 import { UPGRADES } from '../../game/upgrades/defs';
 import { RARITY_INFO, RARITY_ORDER, TAG_INFO, upgradeColor } from '../../game/upgrades/present';
 import type { Rarity } from '../../game/upgrades/types';
@@ -50,12 +52,14 @@ import {
   type Widget,
 } from '../../ui/canvas/widgets';
 
-export type CodexTab = 'upgrades' | 'reactions' | 'buffs' | 'bosses' | 'rules';
+export type CodexTab = 'upgrades' | 'reactions' | 'buffs' | 'bosses' | 'relics' | 'rules';
 
 export interface CodexState {
   tab: CodexTab;
   /** Upgrade ids this save has ever been offered or taken (the save's `discovered`). */
   discovered: ReadonlySet<string>;
+  /** 拾遗 fragment ids owned so far (the save's `economy.relics`). */
+  relics: ReadonlySet<string>;
 }
 
 export interface CodexActions {
@@ -69,6 +73,7 @@ export const TABS: { id: CodexTab; label: string }[] = [
   { id: 'reactions', label: t('codex.tabReactions') },
   { id: 'buffs', label: t('codex.tabBuffs') },
   { id: 'bosses', label: t('codex.tabBosses') },
+  { id: 'relics', label: t('codex.tabRelics') },
   { id: 'rules', label: t('codex.tabRules') },
 ];
 
@@ -134,6 +139,8 @@ function progressLine(state: CodexState): string {
       return t('codex.progressBuffs');
     case 'bosses':
       return t('codex.progressBosses');
+    case 'relics':
+      return t('codex.progressRelics', { n: state.relics.size, total: RELICS.length });
     default:
       return t('codex.progressRules');
   }
@@ -178,9 +185,57 @@ function tabBody(state: CodexState): Widget[] {
       ];
     case 'bosses':
       return bossGroups();
+    case 'relics':
+      return relicGroups(state);
     default:
       return rulesBody();
   }
+}
+
+/**
+ * The 拾遗 tab: fragments grouped by their story line, the DOM dialog's order. An unowned
+ * fragment shows only its locked shape — no title, no body, no count of what is missing.
+ */
+function relicGroups(state: CodexState): Widget[] {
+  const widgets: Widget[] = [
+    label(`RELICS · ${t('codex.tabRelics')} × ${state.relics.size}/${RELICS.length}`, {
+      size: 12,
+      color: 'accent',
+      weight: '800',
+      spacing: 3,
+    }),
+  ];
+  for (const line of RELIC_LINES) {
+    const relics = RELICS.filter((relic) => relic.line === line);
+    const got = relics.filter((relic) => state.relics.has(relic.id)).length;
+    widgets.push(
+      label(`${t(`codex.relicLine.${line}`)} · ${got}/${relics.length}`, {
+        size: 12,
+        color: 'accent',
+        weight: '800',
+        spacing: 3,
+      }),
+    );
+    for (const relic of relics) {
+      const has = state.relics.has(relic.id);
+      widgets.push(
+        codexRow(`relic:${relic.id}`, 0xffd24a, 0xffd24a, [
+          entryHead(
+            has ? relicTitle(relic.id) : '？？？',
+            'RELIC',
+            null,
+            has ? 'rgba(255, 210, 74, 1)' : 'rgba(159, 176, 207, 0.6)',
+          ),
+          paragraph(has ? relicBody(relic.id) : t('codex.relicLocked'), {
+            size: 14,
+            color: 'inkDim',
+            lineHeight: 1.6,
+          }),
+        ]),
+      );
+    }
+  }
+  return widgets;
 }
 
 /**

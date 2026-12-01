@@ -21,9 +21,10 @@
 import { t } from '../core/i18n';
 import type { RunRecord } from '../core/storage';
 import { wxStorageRead, wxStorageWrite } from '../core/wxstorage';
+import { seasonIndexAt, seasonStartMs } from '../game/season';
 import type { BoardEntry, BoardInfo, BoardView, PlayerRank } from './cheddaboards';
 import type { CloudOutcome, NicknameOutcome } from './cloud';
-import { FANOUT_BOARDS } from './cloud';
+import { FANOUT_BOARDS, SEASON_TAB } from './cloud';
 import type { Leaderboard } from './leaderboard';
 import { cleanNickname, isBlockedName, isReservedName } from './nickname';
 
@@ -140,9 +141,9 @@ function renameFailureMessage(reason: string): string {
 // ───────────────────────────── host data coercion ─────────────────────────────
 
 /** One `list` entry from the server, or null when it is not shaped like an entry. */
-function coerceEntry(raw: unknown, index: number): BoardEntry | null {
+function coerceEntry(raw: unknown, index: number): (BoardEntry & { at?: number }) | null {
   if (!raw || typeof raw !== 'object') return null;
-  const e = raw as { rank?: unknown; nickname?: unknown; score?: unknown; streak?: unknown };
+  const e = raw as { rank?: unknown; nickname?: unknown; score?: unknown; streak?: unknown; at?: unknown };
   if (typeof e.nickname !== 'string' || typeof e.score !== 'number' || !Number.isFinite(e.score)) {
     return null;
   }
@@ -151,6 +152,9 @@ function coerceEntry(raw: unknown, index: number): BoardEntry | null {
     nickname: e.nickname.slice(0, WX_NICKNAME_MAX),
     score: Math.max(0, Math.round(e.score)),
     streak: typeof e.streak === 'number' && Number.isFinite(e.streak) ? Math.max(0, Math.round(e.streak)) : 0,
+    // The submit timestamp the season view filters by; absent on a cloud function predating it,
+    // which is exactly the case the season board's empty degradation covers.
+    ...(typeof e.at === 'number' && Number.isFinite(e.at) && e.at > 0 ? { at: Math.floor(e.at) } : {}),
   };
 }
 
@@ -326,11 +330,13 @@ export class WeChatChannel implements Leaderboard {
 
   /** Every tab this channel serves; the ids are the ones the shared screen already knows. */
   async knownBoards(): Promise<BoardInfo[]> {
-    return [...FANOUT_BOARDS, ...CATEGORY_TABS];
+    // The season tab rides right after the fan-out trio, the web channel's display order.
+    return [...FANOUT_BOARDS, SEASON_TAB, ...CATEGORY_TABS];
   }
 
   /** A tab's entries, from a 30-second cache. Null when unreadable — never an exception. */
   async board(scoreboardId: string, limit = 100): Promise<BoardView | null> {
+    if (scoreboardId === SEASON_TAB.scoreboardId) return this.seasonBoard(limit);
     const board = boardForTab(scoreboardId);
     if (board === null) return null;
     const cached = this.cache.get(scoreboardId);
@@ -345,6 +351,40 @@ export class WeChatChannel implements Leaderboard {
     const view = coerceBoardView(scoreboardId, result);
     if (view) this.cache.set(scoreboardId, { at: this.now(), view });
     return view ?? cached?.view ?? null;
+  }
+
+  /**
+   * The season board: the all-time board filtered down to bests set this calendar month — the
+   * same display-only derivation as the web channel. Keep-best never lowers a score, so a doc
+   * keeps its first timestamp even on a later lower submit; like the web view this undercounts
+   * the "grounded hard last season, playing again now" slice, and it is never read for payouts
+   * (the season settlement here pays participation only, per `game/season.ts`).
+   */
+  private async seasonBoard(limit: number): Promise<BoardView | null> {
+    const id = SEASON_TAB.scoreboardId;
+    const cached = this.cache.get(id);
+    if (cached && this.now() - cached.at < BOARD_TTL_MS) return cached.view;
+    const all = await this.board('all-time', limit);
+    if (!all) return null;
+    const startMs = seasonStartMs(seasonIndexAt(new Date()));
+    const entries = all.entries
+      .map((entry) => entry as BoardEntry & { at?: number })
+      .filter((entry) => typeof entry.at === 'number' && entry.at >= startMs)
+      .slice(0, limit)
+      // Ranks recompute over the filtered slice: the all-time ranks say nothing here.
+      .map((entry, index) => {
+        const { at: _at, ...rest } = entry;
+        return { ...rest, rank: index + 1 };
+      });
+    const view: BoardView = {
+      scoreboardId: id,
+      entries,
+      // The total is only stated when the read provably held everyone: a filtered slice of a
+      // 50-row cap says nothing about the rows it never saw (the web channel's same rule).
+      ...(all.entries.length <= limit ? { totalEntries: entries.length } : {}),
+    };
+    this.cache.set(id, { at: this.now(), view });
+    return view;
   }
 
   /**

@@ -7,9 +7,10 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../src/core/i18n';
 import { randomSeed } from '../src/core/rng';
-import { defaultSave, runRank } from '../src/core/storage';
+import { defaultSave, runRank, type RunRecord } from '../src/core/storage';
 import { Session } from '../src/game/session';
 import { settleFinishedRun } from '../src/game/finish';
+import { RELICS, relicTitle } from '../src/game/economy/relics';
 import { resultsTree } from '../src/wechat/screens/results';
 import { uniformMeasurer } from '../src/ui/canvas/text';
 import {
@@ -113,6 +114,26 @@ describe('resultsTree', () => {
     cloud(): void {},
   };
 
+  /** One stored run, enough for the tree's headline, tiles and payout lines. */
+  function recordOf(): RunRecord {
+    return {
+      mode: 'endless',
+      difficulty: 'standard',
+      score: 12_345,
+      level: 7,
+      code: '∞7',
+      name: '落星之野',
+      combo: 9,
+      damage: 800,
+      kills: 40,
+      time: 100,
+      won: false,
+      date: 1,
+      seed: 1,
+      build: {},
+    };
+  }
+
   function tree(model: Parameters<typeof resultsTree>[0]): Widget {
     return resultsTree(model, acts, 400, 800, m);
   }
@@ -201,6 +222,46 @@ describe('resultsTree', () => {
     const bare = collect([]);
     expect(bare.marks).toBe(0);
     expect(bare.texts).not.toContain('FINAL BUILD');
+  });
+
+  it('names the achievement and the relic in the payout parts when one landed', () => {
+    const texts: string[] = [];
+    const walk = (w: Widget): void => {
+      if (w.kind === 'label' || w.kind === 'paragraph') texts.push(w.text);
+      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+      if (w.kind === 'scroll') walk(w.child);
+    };
+    const record = recordOf();
+    walk(
+      tree({
+        won: false,
+        record,
+        fresh: [],
+        rank: null,
+        payout: {
+          earned: 10,
+          runPaid: 10,
+          halved: false,
+          gift: 0,
+          firstUse: 0,
+          milestones: 0,
+          milestoneCount: 0,
+          missions: 0,
+          achievements: 120,
+          relic: RELICS[0]!.id,
+          total: 130,
+        },
+        uploadLine: null,
+        uploadOk: false,
+        build: [],
+      }),
+    );
+    expect(texts).toContain(t('shop.earnedLine', { n: 130 }));
+    // The parts ride one paragraph that wraps at layout, so each part is matched per line.
+    expect(texts.some((line) => line.includes(t('shop.earnedAchievements', { n: 120 })))).toBe(true);
+    expect(
+      texts.some((line) => line.includes(t('shop.relicFound', { name: relicTitle(RELICS[0]!.id) }))),
+    ).toBe(true);
   });
 
   it('reduces to the outcome headline on an unscored run', () => {

@@ -12,6 +12,7 @@
  */
 
 import { t } from '../../core/i18n';
+import { APP_VERSION } from '../../core/version';
 import type { TextMeasurer } from './text';
 import { uniformMeasurer } from './text';
 import {
@@ -20,6 +21,7 @@ import {
   layoutWidget,
   panel,
   paragraph,
+  row,
   scroll,
   spacer,
   type ScrollWidget,
@@ -35,6 +37,8 @@ export interface MenuModel {
   wishText: string | null;
   /** The shop entry's trailing badge (first gift, affordable items), or null for none. */
   badgeText: string | null;
+  /** The season ladder's countdown (plus the settled payout), always present. */
+  seasonText: string;
 }
 
 export interface MenuActions {
@@ -46,6 +50,8 @@ export interface MenuActions {
   history(): void;
   cloud(): void;
   settings(): void;
+  /** The release notes, from the version link pinned under the footer. */
+  changelog(): void;
 }
 
 /** The entries' English captions; shared by all four languages, same as the DOM build. */
@@ -123,8 +129,13 @@ export function menuTree(
   );
 
   // The DOM narrow footer flows its lines centred under the list. Each line is a paragraph so a
-  // records run longer than the phone width wraps instead of running off the edge.
-  const footRows: Widget[] = [paragraph(model.recordsText, { size: 12, color: 'inkFaint', align: 'center' })];
+  // records run longer than the phone width wraps instead of running off the edge. The season
+  // line leads (the countdown is the invitation to the season tab), and the version link — the
+  // one place the version shows on screen — closes the footer the way the DOM pins it.
+  const footRows: Widget[] = [
+    paragraph(model.seasonText, { size: 12, color: 'accent', alpha: 0.9, align: 'center' }),
+    paragraph(model.recordsText, { size: 12, color: 'inkFaint', align: 'center' }),
+  ];
   if (model.wishText !== null)
     footRows.push(paragraph(model.wishText, { size: 12, color: 'gold', alpha: 0.85, align: 'center' }));
   if (model.stardustText !== '')
@@ -136,6 +147,11 @@ export function menuTree(
         scroll(content, viewportH),
         spacer(6),
         panel(footRows, { padding: 8, gap: 3, bg: false, stroke: false }),
+        row([button(`v${APP_VERSION}`, actions.changelog, { variant: 'tab', size: 11, paddingH: 10 })], {
+          justify: 'center',
+          align: 'center',
+        }),
+        spacer(2),
       ],
       { padding: 0, gap: 0, bg: false, stroke: false },
     );

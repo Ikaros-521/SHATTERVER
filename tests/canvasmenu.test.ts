@@ -30,6 +30,7 @@ const actions: MenuActions = {
   history: () => fired.push('history'),
   cloud: () => fired.push('cloud'),
   settings: () => fired.push('settings'),
+  changelog: () => fired.push('changelog'),
 };
 
 const MODEL = {
@@ -37,6 +38,7 @@ const MODEL = {
   stardustText: '星尘 420',
   wishText: '心愿:轨道打击 · 还差 60',
   badgeText: '首礼',
+  seasonText: '赛季2026-12 · 余30天',
 };
 
 function menu(width = 400, height = 800): Widget {
@@ -66,7 +68,8 @@ describe('menuTree', () => {
     // The DOM narrow menu stacks its footer lines as centred paragraphs (each wraps).
     expect(footer?.kind).toBe('panel');
     const all = buttons(root);
-    expect(all).toHaveLength(8);
+    // Eight numbered entries plus the footer's version link (the release-notes door).
+    expect(all).toHaveLength(9);
     // The shop entry carries the badge as its trailing note; the others carry none.
     expect(all[2]?.trailing).toBe('首礼');
     expect(all[3]?.trailing).toBeUndefined();
@@ -79,7 +82,8 @@ describe('menuTree', () => {
   it('hides the stardust line on a brand-new player', () => {
     const root = menuTree(actions, { ...MODEL, stardustText: '', wishText: null, badgeText: null }, 400, 800);
     const footer = (root as { children: Widget[] }).children[2] as { children: Widget[] };
-    expect(footer.children).toHaveLength(1); // only the records line
+    // The season line leads the footer at all times; only the 星尘 half is optional.
+    expect(footer.children).toHaveLength(2); // season + records
   });
 
   it('dispatches each entry to its action', () => {
@@ -95,6 +99,7 @@ describe('menuTree', () => {
       'history',
       'cloud',
       'settings',
+      'changelog',
     ]);
   });
 });

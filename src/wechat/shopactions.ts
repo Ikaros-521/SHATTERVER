@@ -8,6 +8,7 @@
  */
 
 import { storeSave, type SaveData } from '../core/storage';
+import { COMPANION_MAP, companionsAvailable, mayBuyCompanion, partySeats } from '../game/companions';
 import { PROTOCOL_MAP, SUPPLY_MAP, isSupplyId, slotLimit, supplyCost } from '../game/economy/catalog';
 import { SKIN_MAP, canBuySkin, canEquipSkin, type SkinKind } from '../render/skins';
 import {
@@ -141,5 +142,67 @@ export function toggleWishlist(save: SaveData, id: string): void {
   const econ = save.economy;
   if (!PROTOCOL_MAP[id] && !isSupplyId(id)) return;
   econ.wishlist = econ.wishlist === id ? null : id;
+  storeSave(save);
+}
+
+// ───────────────────────────── companions ─────────────────────────────
+
+/** 1 once any campaign has been won on any tier; the seat and unlock gates read it. */
+function campaignClears(save: SaveData): number {
+  return Object.values(save.economy.winsByDifficulty).some((n) => (n ?? 0) > 0) ? 1 : 0;
+}
+
+/** Every companion this save may carry: bought with stardust, or cleared on her own level. */
+export function companionsOwned(save: SaveData) {
+  const { economy, records } = save;
+  return companionsAvailable(economy.companions, records.bestCampaign, campaignClears(save));
+}
+
+/** Spends 星尘 on a companion — for the player who cannot reach her chapter. False when unavailable or unaffordable. */
+export function buyCompanion(save: SaveData, id: string): boolean {
+  const econ = save.economy;
+  const available = companionsOwned(save).map((one) => one.id);
+  if (!mayBuyCompanion(econ.stardust, available, id)) return false;
+  econ.stardust -= COMPANION_MAP[id]!.price;
+  econ.companions.push(id);
+  if (econ.wishlist === id) econ.wishlist = null;
+  storeSave(save);
+  return true;
+}
+
+/** Carries a companion into the next run, or takes her out. False when she is not available or the seats are full. */
+export function toggleParty(save: SaveData, id: string): boolean {
+  const econ = save.economy;
+  if (!companionsOwned(save).some((one) => one.id === id)) return false;
+  const index = econ.party.indexOf(id);
+  if (index >= 0) {
+    econ.party.splice(index, 1);
+    econ.partyManual = econ.partyManual.filter((one) => one !== id);
+  } else {
+    const seats = partySeats(econ.companions, save.records.bestCampaign, campaignClears(save));
+    if (econ.party.length >= seats) return false;
+    econ.party.push(id);
+  }
+  storeSave(save);
+  return true;
+}
+
+/** Sets where a carried companion takes her turn: on her own (`auto`), or at the player's word. */
+export function setCompanionAuto(save: SaveData, id: string, auto: boolean): void {
+  const econ = save.economy;
+  if (!econ.party.includes(id)) return;
+  const manual = econ.partyManual.filter((one) => one !== id);
+  if (!auto) manual.push(id);
+  econ.partyManual = manual;
+  storeSave(save);
+}
+
+/** Moves a carried companion to `to` in the turn order. */
+export function moveParty(save: SaveData, id: string, to: number): void {
+  const econ = save.economy;
+  const from = econ.party.indexOf(id);
+  if (from < 0) return;
+  econ.party.splice(from, 1);
+  econ.party.splice(Math.max(0, Math.min(econ.party.length, to)), 0, id);
   storeSave(save);
 }

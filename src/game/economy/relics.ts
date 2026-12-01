@@ -25,7 +25,7 @@ export interface RelicDef {
 }
 
 /** The story lines, in the order the codex shows them. */
-export const RELIC_LINES = ['shatter', 'keepers', 'regions', 'ferry'] as const;
+export const RELIC_LINES = ['shatter', 'keepers', 'regions', 'ferry', 'wings', 'notes'] as const;
 export type RelicLine = (typeof RELIC_LINES)[number];
 
 export const RELICS: readonly RelicDef[] = [
@@ -35,6 +35,9 @@ export const RELICS: readonly RelicDef[] = [
   { id: 'kp-vesper', line: 'keepers' },
   { id: 'kp-knight', line: 'keepers' },
   { id: 'kp-fox', line: 'keepers' },
+  { id: 'kp-astraea', line: 'keepers' },
+  { id: 'kp-nymph', line: 'keepers' },
+  { id: 'kp-ikaros', line: 'keepers' },
   { id: 'rg-sakura', line: 'regions' },
   { id: 'rg-sea', line: 'regions' },
   { id: 'rg-forest', line: 'regions' },
@@ -42,6 +45,13 @@ export const RELICS: readonly RelicDef[] = [
   { id: 'lm1', line: 'ferry' },
   { id: 'lm2', line: 'ferry' },
   { id: 'lm3', line: 'ferry' },
+  { id: 'w1', line: 'wings' },
+  { id: 'w2', line: 'wings' },
+  { id: 'w3', line: 'wings' },
+  { id: 'n1', line: 'notes' },
+  { id: 'n2', line: 'notes' },
+  { id: 'n3', line: 'notes' },
+  { id: 'n4', line: 'notes' },
 ];
 
 /**

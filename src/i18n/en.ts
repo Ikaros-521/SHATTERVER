@@ -407,6 +407,8 @@ export const en: UiDict & { content: ContentOverrides } = {
       keepers: 'Keepers of the Shards',
       regions: 'Four Regions',
       ferry: 'The Lamplighter',
+      wings: 'Fallen Wings',
+      notes: 'Notes of Light',
     },
     relic: {
       sh1: 'The First Crack｜The first crack appeared in a sky no one was watching. No great sound — the world simply split, quietly, like an old porcelain bowl.',
@@ -418,6 +420,12 @@ export const en: UiDict & { content: ContentOverrides } = {
         'The Silver Oath｜The silver watcher keeps the grey stone city. His oath is one line long: while the stone city stands, the watch goes on.',
       'kp-fox':
         'Ember on the Old Steps｜The ember fox guards a nameless flight of steps. Her flames do not light the way — they keep time for a promise: before the last lamp fades, someone will come to take the shift.',
+      'kp-astraea':
+        'The Hardest Card｜The pink-haired guardian holds the hardest punch in the shard-world, and keeps the softest heart for the people beside her. Not one thing she means to protect gets left behind.',
+      'kp-nymph':
+        'The Contrary Current｜Her mouth sends everyone away; her fingertips keep reconnecting the line, one more time, every time. She learned it at last: caring about someone needs no program’s permission.',
+      'kp-ikaros':
+        'The Wing She Meant to Be｜She once knew only obedience. Then she learned one thing better — carrying the one she means to protect wherever they wish to go. That, it is said, is what wings are for.',
       'rg-sakura':
         'The Endless Bloom｜On the sakura highlands, blossom season never ends. Open the folding fan, it is said, and fallen petals will cover the cracks for one more season.',
       'rg-sea':
@@ -429,6 +437,13 @@ export const en: UiDict & { content: ContentOverrides } = {
       lm1: 'The Narrow Board｜After the shattering, the story goes, someone built a narrow board and chased a single light. Not to cross any sea — only to carry the dust of light home, one catch at a time.',
       lm2: 'The Worn Marks｜The lamplighter never speaks. The marks on the board run layer upon layer — one light, then another, each the place where it landed.',
       lm3: 'The Lamp Is Lit｜What happens when enough dust of light is gathered? The lamplighter does not know, and does not ask. The road is long, the lamp is lit — that is enough to keep walking.',
+      w1: 'The Machine That Cried｜When the world broke, the finest wings fell too. She knew nothing of pain — yet at the sight of where her companion had fallen, she stopped for the first time. No program contained that.',
+      w2: 'The Unwritable Program｜A wish is a strange program: no one can write it, yet it carries people farther than any engine. The ones who stayed say it never once broke down.',
+      w3: 'A Sky of Her Own｜The day the chains came off, no one pointed a direction. She wheeled three times among the shards, then flew down toward the sky she had chosen.',
+      n1: 'One More Light｜Coming up empty a hundred times is fine. Light does not laugh at anyone; it simply comes back once more. Stand ready, and catch it.',
+      n2: 'The First One｜Nobody is born on a thousand-streak. Every thousand began somewhere — with one wobbly light, caught.',
+      n3: 'Lamps Rest at Night｜Stopping is nothing to be ashamed of. Even a lamp rests through the night, and lights up again come morning.',
+      n4: 'Your Own Marks｜Someone else’s score is someone else’s road. The marks on your board are yours — one light at a time, each one you caught.',
     },
     bossGroupCharacter: 'Character bosses · campaign',
     bossGroupLattice: 'Lattice bosses',

@@ -101,7 +101,7 @@ describe('relic drops', () => {
     expect(featuredRelicLine(seasonIndexAt(new Date(2026, 11, 15)))).toBe('shatter');
     expect(featuredRelicLine(seasonIndexAt(new Date(2027, 0, 5)))).toBe('keepers');
     // One season before shipping walks the rotation backwards into the last line.
-    expect(featuredRelicLine(seasonIndexAt(new Date(2026, 10, 5)))).toBe('ferry');
+    expect(featuredRelicLine(seasonIndexAt(new Date(2026, 10, 5)))).toBe('notes');
   });
 
   it('pick only unowned fragments and return null on a completed pool', () => {
@@ -122,16 +122,17 @@ describe('relic drops', () => {
   it('weigh the featured line above the rest', () => {
     const season = seasonIndexAt(new Date(2026, 11, 15)); // shatter featured
     // The pool: each featured fragment weighs 4, every other fragment weighs 1 — the line
-    // therefore holds 3·4 of 21 total weight, far above any single other fragment.
+    // therefore holds 3·4 of 32 total weight, far above any single other fragment.
     const lineSize = RELICS.filter((relic) => relic.line === 'shatter').length;
     const others = RELICS.length - lineSize;
-    expect(lineSize * 4 + others).toBe(22);
+    expect(lineSize * 4 + others).toBe(32);
     let shatter = 0;
     const samples = 4000;
     for (let i = 0; i < samples; i++) {
       if (rollRelicDrop([], season, Math.random)?.startsWith('sh')) shatter++;
     }
-    expect(shatter / samples).toBeGreaterThan(0.45);
+    // 12 of 32 weight ≈ 37.5%: the featured line still dwarfs any single other fragment (1/32).
+    expect(shatter / samples).toBeGreaterThan(0.3);
   });
 
   it('drop on the chance path, miss on the rest, and always pay the pity', () => {

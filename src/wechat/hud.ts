@@ -67,7 +67,13 @@ export function hudSignature(session: Session, dps: number, extras: HudExtras = 
   const world = session.world;
   const run = session.run;
   const boss = world.boss && !world.boss.dead ? world.boss : null;
+  const char = world.character ?? null;
   const tier = world.comboTier >= 0 ? COMBO_TIERS[world.comboTier] : null;
+  // A character boss's gauge: her standing integrity by parts' weights, plus the shield flag —
+  // the bar the lattice branch below cannot represent.
+  const gauge = char
+    ? `C${char.def.id}${Math.round(char.state.integrity * 60)}${char.state.shielded ? 'S' : ''}`
+    : null;
   // The dock: per carried companion her charge percent (a repaint ~1/s while she charges), her
   // ready flag and the momentum window that lights a cast gold.
   const dock = world.party
@@ -83,9 +89,10 @@ export function hudSignature(session: Session, dps: number, extras: HudExtras = 
     world.hp,
     run.maxHp,
     hudCode(world),
-    boss
-      ? `B${boss.def.id}${boss.phase}${Math.round((boss.hp / boss.maxHp) * 60)}`
-      : Math.round(hudProgress(world) * 100),
+    gauge ??
+      (boss
+        ? `B${boss.def.id}${boss.phase}${Math.round((boss.hp / boss.maxHp) * 60)}`
+        : Math.round(hudProgress(world) * 100)),
     formatNumber(run.crystals),
     formatScore(run.score),
     world.combo,
@@ -197,8 +204,11 @@ export function drawHud(
   ctx.fillText(`◆ ${formatNumber(run.crystals)}`, width - 62, 14 + safeTop);
   drawPauseButton(ctx, width, font, safeTop);
 
-  // Row two: sector code + name, and the clear/boss progress line under them.
+  // Row two: sector code + name, and the clear/boss progress line under them. A character
+  // boss owns the slot too — her code and name, her shield/phase tag, and the gauge reading
+  // how much of her is standing (the DOM HUD's same three-way slot).
   const boss = world.boss && !world.boss.dead ? world.boss : null;
+  const char = world.character ?? null;
   ctx.textAlign = 'left';
   ctx.font = `700 14px ${font}`;
   ctx.fillStyle = '#eaf2ff';
@@ -209,6 +219,18 @@ export function drawHud(
     ctx.fillText(bossName(boss.def), 16, 62 + safeTop);
     ctx.fillStyle = boss.enraged ? '#ff3d5a' : '#ffd24a';
     ctx.fillText(boss.enraged ? t('hud.enraged') : t('hud.phase', { n: boss.phase }), 110, 62 + safeTop);
+  } else if (char) {
+    const who = `characterBoss.${char.def.id}`;
+    ctx.fillText(t(`${who}.code`), 16, 44 + safeTop);
+    ctx.font = `400 12px ${font}`;
+    ctx.fillStyle = '#9fb0cf';
+    ctx.fillText(t(`${who}.name`), 16, 62 + safeTop);
+    ctx.fillStyle = char.state.shielded ? '#27e0ff' : '#ffd24a';
+    ctx.fillText(
+      char.state.shielded ? t(`${who}.shieldUp`) : t('hud.phase', { n: char.state.phase }),
+      110,
+      62 + safeTop,
+    );
   } else {
     const code = hudCode(world);
     ctx.fillText(code, 16, 44);
@@ -218,11 +240,12 @@ export function drawHud(
     const after = world.level.waves > 1 ? 16 + ctx.measureText(code).width + 8 : 50;
     ctx.fillText(levelName(world.level.chapter, world.level.name), after, 46);
   }
-  // Progress: brick clearance (of the whole sector), or the boss's remaining health in the same slot.
-  const progress = boss ? boss.hp / boss.maxHp : hudProgress(world);
+  // Progress: brick clearance (of the whole sector), or the boss's remaining health / a
+  // character boss's standing integrity in the same slot.
+  const progress = char ? char.state.integrity : boss ? boss.hp / boss.maxHp : hudProgress(world);
   ctx.fillStyle = 'rgba(39, 224, 255, 0.18)';
   ctx.fillRect(16, 78 + safeTop, width - 32, 6);
-  ctx.fillStyle = boss ? '#ff9f2e' : '#27e0ff';
+  ctx.fillStyle = boss || char ? '#ff9f2e' : '#27e0ff';
   ctx.fillRect(16, 78 + safeTop, (width - 32) * Math.max(0, Math.min(1, progress)), 6);
 
   // ── score + combo band ──

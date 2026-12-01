@@ -73,7 +73,7 @@ describe('menuTree', () => {
     // Every entry shows its index in the leading column, the DOM menu's 01..08.
     expect(all[0]?.index).toBe('01');
     expect(all[7]?.index).toBe('08');
-    expect(all[0]?.sub).toBe('CAMPAIGN · 40 SECTORS');
+    expect(all[0]?.sub).toBe('CAMPAIGN · 45 SECTORS');
   });
 
   it('hides the stardust line on a brand-new player', () => {

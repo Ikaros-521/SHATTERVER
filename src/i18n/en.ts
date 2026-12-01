@@ -132,6 +132,21 @@ const characterBossCopy: CharacterBossCopy = {
       defeated: 'I lost… hmph, it’s not as if I wanted to help. One candy apple — half each?',
     },
   },
+  astraea: {
+    name: 'Astraea of the Golden Wings',
+    title: 'The pursuer from the Sky Gate',
+    code: 'DELTA',
+    armor: 'Gold-gear integrity',
+    shieldUp: 'Aegis holding',
+    lines: {
+      intro: 'Found you! By order of Synapse… uh, what was the order again? Never mind — fight first!',
+      phase2: 'Huh, a crack in the shield? No big deal — it still holds!',
+      phase3: 'The shield— it broke! …It’s fine, it’s fine! I’ve still got my light slash!',
+      phase4: 'Getting serious now — no holding back!',
+      partDown: 'A plate came off… no matter. Still good to fight.',
+      defeated: 'I’m hungry… the mission can wait! Food first — and the gate’s open, come back any time.',
+    },
+  },
 };
 
 export const en: UiDict & { content: ContentOverrides } = {
@@ -229,7 +244,7 @@ export const en: UiDict & { content: ContentOverrides } = {
 
     partyTitle: 'Companions',
     sub: 'The protocol is where your build begins. Every three-way draft after that is yours to call.',
-    campaignEyebrow: 'CAMPAIGN · 40 SECTORS · 8 BOSSES',
+    campaignEyebrow: 'CAMPAIGN · 45 SECTORS · 9 BOSSES',
     endlessEyebrow: 'ENDLESS · NO FINAL SECTOR',
     crystals: '+{n} crystals',
     diffRowLabel: 'Difficulty',
@@ -279,7 +294,7 @@ export const en: UiDict & { content: ContentOverrides } = {
   over: {
     titleWon: 'The rift has been shattered',
     titleLost: 'Shield breached',
-    subWon: 'Eight bosses, forty sectors, one completely absurd build.',
+    subWon: 'Nine bosses, forty-five sectors, one completely absurd build.',
     diffSuffix: '{name} · ',
     campaignMode: 'Campaign',
     endlessMode: 'Endless',
@@ -419,6 +434,9 @@ export const en: UiDict & { content: ContentOverrides } = {
         'One whole drawing that steps through six states — still, braced, at full span, wings broken, wings guttering, wings furled. Her signature is Artemis, the pursuit volley: light-feathers that turn after the paddle for a breath, so standing still catches every one. Apollon is the foretold lanes of light — step out of a lane and it cannot touch you. From her third phase a ring and a three-armed spiral join in; her last stand looses three rings at once, then a chain that re-aims with every feather. Her legs take the most blows and her head the fewest — aiming pays.',
       nymph:
         'One whole drawing that steps through six states — arms crossed, the intrusion, the song, wings lost, one grown back, the truce. Her signature is Paradise Song: a wave of sound that sweeps the whole width from the left, a column at a time with no rest in it — travel with the wave front and you catch every note. Aphrodite is the foretold lanes of light — step out of a lane and it cannot touch you. Everything of hers weaves on its course (the landing marks have the curve reckoned), and her drone terminals hang a breath before dashing down one after another. Her last stand lights six marks at once, each bursting where it stood. Her skirt takes the most blows and her head the fewest — aiming pays.',
+        'One whole drawing that steps through five states — arms crossed, the intrusion, the song, wings lost, wings grown back. Her signature is Paradise Song: a wave of sound that sweeps the whole width from the left, a column at a time with no rest in it — travel with the wave front and you catch every note. Aphrodite is the foretold lanes of light — step out of a lane and it cannot touch you. Everything of hers weaves on its course (the landing marks have the curve reckoned), and her drone terminals hang a breath before dashing down one after another. Her last stand lights six marks at once, each bursting where it stood. Her skirt takes the most blows and her head the fewest — aiming pays.',
+      astraea:
+        'One whole drawing that steps through six states — arrival, stance, the shield cracking, the shield gone, the kneel, the rice ball. Hers is the quickest hand and the wildest aim: the Chrysaor light weaves as it falls, and her lunges hang a breath before they dart. Her signature is the leap: marks of light where the paddle stood, each falling there a beat later — step off a mark and it cannot touch you. Her light shield is a breakable part, a hard one, and it breaks for sure as her third phase opens, into one ring of shards; from then her cleave and her shield throw are gone from her rounds. Her skirt takes the most blows and her head the fewest — aiming pays.',
     },
     ruleCrystals: 'Crystals',
     ruleCrystalsBody:
@@ -505,7 +523,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         title: 'Welcome to the rift',
         html: `
       <p>SHATTERVERSE is a <b>roguelite brick-breaker that gets more absurd the longer you play</b>: shatter every level's bricks and grow the paddle and the balls into your own ridiculous school of thought.</p>
-      <p>The campaign runs 40 sectors and 8 bosses; Endless has no final sector — the deeper you go, the harder it gets.</p>
+      <p>The campaign runs 45 sectors and 9 bosses; Endless has no final sector — the deeper you go, the harder it gets.</p>
       <p>The next few pages take a minute. In a hurry? <b>Skip</b> at any time — you can always come back via "How to play" in the main menu.</p>`,
     },
       {
@@ -571,6 +589,18 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuLabel: 'Release notes',
     menuAria: 'Release notes',
     versions: [
+      {
+        version: '0.11.0',
+        date: '2026-12-01',
+        title: 'Chapter Nine, the Sky Gate, and a new boss',
+        notes: [
+          '<b>New chapter</b>: the campaign grows to 45 sectors, with Chapter Nine, the Sky Gate.',
+          '<b>New boss</b>: the forty-fifth brings a new boss, whose whole picture changes as the fight goes.',
+          '<b>New mechanic</b>: her light shield is a breakable part, and it breaks for sure as the third phase opens.',
+          '<b>Endless</b>: the endless boss rotation gains the new boss, one of hers every five levels.',
+          '<b>Codex</b>: her barrage page joins the codex.',
+        ],
+      },
       {
         version: '0.10.0',
         date: '2026-12-01',
@@ -713,7 +743,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         date: '2026-11-25',
         title: 'Launch',
         notes: [
-          'The roguelite breakout that gets more absurd the longer you play: a 40-sector campaign and an endless mode, 62 upgrades, elemental reactions, 8 multi-part bosses and a local leaderboard.',
+          'The roguelite breakout that gets more absurd the longer you play: a 45-sector campaign and an endless mode, 62 upgrades, elemental reactions, 9 multi-part bosses and a local leaderboard.',
         ],
       },
     ],
@@ -1417,6 +1447,17 @@ export const en: UiDict & { content: ContentOverrides } = {
           'Windway Glide',
           'Static Plain',
           'End of the Course',
+        ],
+      },
+      {
+        places: [
+          'Cloudtop Stair',
+          'Golden Forecourt',
+          'Gate Colonnade',
+          'Still-air Terrace',
+          'Stair of Light',
+          'Light Beyond the Gate',
+          'The Sky Gate',
         ],
       },
     ],

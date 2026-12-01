@@ -50,7 +50,7 @@ export interface MenuActions {
 
 /** The entries' English captions; shared by all four languages, same as the DOM build. */
 const CAPTIONS = {
-  campaign: 'CAMPAIGN · 40 SECTORS',
+  campaign: 'CAMPAIGN · 45 SECTORS',
   endless: 'ENDLESS',
   shop: 'STARDUST SHOP',
   tutorial: 'TUTORIAL',

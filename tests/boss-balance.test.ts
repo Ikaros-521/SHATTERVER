@@ -379,6 +379,59 @@ describe("the thirty-fifth level's boss, through campaigns", () => {
 const NYMPH_FLOOR = 70;
 const NYMPH_SEEDS = FLORE_SEEDS;
 
+/**
+ * 阿斯特蕾亚, the one sent after the first two, on the forty-fifth level — the campaign's end.
+ * Same sample, and the thinnest yet: five more sectors of attrition before her, and ten of the
+ * thirty-six drafts live to see her sector. The sample stands behind these numbers: seven of
+ * those ten beat her, in about two minutes and a half (median 151), none quick (the fastest
+ * over two minutes), the slowest of them four. Her first cut stood at the cast's mark-up and
+ * the bots won six of ten in three-minute fights; a tenth off her asks and the wins come a
+ * half-minute sooner. What must hold: the hardiest reach her, most of those beat her, no win is
+ * a walk-over, she is no war of attrition, and everything of hers is one of her four lights.
+ */
+const ASTRAEA_FLOOR = 70;
+const ASTRAEA_SEEDS = FLORE_SEEDS;
+
+describe("the forty-fifth level's boss, through campaigns", () => {
+  let fought: Fight[] | null = null;
+  /** The thirty-six fights, played once however many times they are asked for. */
+  const fights = (): Fight[] => (fought ??= ASTRAEA_SEEDS.map((seed) => fightAt(seed, 45)));
+  const hers = (): [number, Fight][] => ASTRAEA_SEEDS.map((seed, at) => [seed, fights()[at]!]);
+
+  it('is reached by the hardiest of the drafts, and beaten by most of those', () => {
+    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+    const won = reached.filter(([, fight]) => fight.cleared);
+    expect(reached.length, 'fights that reached her').toBeGreaterThanOrEqual(8);
+    expect(won.length, 'fights that beat her').toBeGreaterThanOrEqual(5);
+    for (const [, fight] of won) {
+      expect(fight.time, 'seconds').toBeGreaterThan(ASTRAEA_FLOOR);
+    }
+  }, 420_000);
+
+  it('is no war of attrition either: the median win sits under three minutes', () => {
+    const won = hers()
+      .filter(([, fight]) => fight.cleared)
+      .map(([, fight]) => fight.time)
+      .sort((a, b) => a - b);
+    expect(won.length).toBeGreaterThan(0);
+    expect(won[Math.floor(won.length / 2)], 'median seconds').toBeLessThan(180);
+  }, 420_000);
+
+  it('throws nothing but her four lights — the slash, the dart, the shield, the shard — and nothing is plain', () => {
+    const hers_looks = new Set(['blade', 'dart', 'mote', 'shard', 'orb']);
+    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+    for (const [seed, fight] of reached) {
+      expect(fight.visuals.has('blade'), `seed ${seed}: her slashes`).toBe(true);
+      for (const look of fight.visuals)
+        expect(hers_looks.has(look!), `seed ${seed}: ${look} is hers`).toBe(true);
+    }
+    for (const [, fight] of hers()) expect(fight.plainRush, `nothing plain`).toBe(0);
+    // Her lunges are her last stand's: fights that live there see them.
+    const deep = hers().filter(([, fight]) => fight.phases[3]! >= 6);
+    expect(deep.length, 'fights that reached her last phase').toBeGreaterThanOrEqual(7);
+  }, 420_000);
+});
+
 describe("the fortieth level's boss, through campaigns", () => {
   let fought: Fight[] | null = null;
   /** The thirty-six fights, played once however many times they are asked for. */

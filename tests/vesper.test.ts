@@ -21,6 +21,7 @@ import { FOX } from '../src/game/fox';
 import { KNIGHT } from '../src/game/knight';
 import { FLORE } from '../src/game/flore';
 import { IKAROS } from '../src/game/ikaros';
+import { ASTRAEA } from '../src/game/astraea';
 import { NYMPH } from '../src/game/nymph';
 import { makeBall } from '../src/game/entities';
 import { buildLevel } from '../src/game/levels/generator';
@@ -65,8 +66,9 @@ describe('薇斯珀 as a fight', () => {
     expect(characterFor(30)).toBe(FLORE);
     expect(characterFor(35)).toBe(IKAROS);
     expect(characterFor(40)).toBe(NYMPH);
+    expect(characterFor(45)).toBe(ASTRAEA);
     expect(characterFor(7)).toBeNull();
-    expect(characterFor(50)).toBeNull(); // past the campaign the endless boss levels alternate
+    expect(characterFor(55)).toBeNull(); // past the campaign the endless boss levels alternate
   });
 
   it('is five regions of one drawing that are all of her, each laid over with hitboxes', () => {

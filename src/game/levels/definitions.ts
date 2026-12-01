@@ -78,6 +78,14 @@ export const CHAPTERS: ChapterDef[] = [
     accent: 0x7ec8ff,
     places: ['雾桥栈道', '信号灯塔', '雷云层带', '浮空码头', '风廊滑翔道', '静电平原', '航路尽头'],
   },
+  {
+    name: '穹界之门',
+    en: 'SKY GATE',
+    bg: [0x1a2a4e, 0x6e5a14, 0x070a12],
+    bricks: [0xffd27a, 0xff6a5a, 0x9adfff, 0xfff0a8],
+    accent: 0xffd27a,
+    places: ['云顶天梯', '黄金前庭', '门扉回廊', '静风平台', '光之长阶', '门后之光', '穹界正门'],
+  },
 ];
 
 export type ModifierId = 'gravity' | 'rush' | 'regen' | 'stealth' | 'flak' | 'gold';

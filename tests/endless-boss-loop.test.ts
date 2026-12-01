@@ -8,6 +8,7 @@ import { HIYOU } from '../src/game/hiyou';
 import { IKAROS } from '../src/game/ikaros';
 import { KNIGHT } from '../src/game/knight';
 import { NYMPH } from '../src/game/nymph';
+import { ASTRAEA } from '../src/game/astraea';
 import { buildLevel } from '../src/game/levels/generator';
 import { createRun } from '../src/game/run';
 import { VESPER } from '../src/game/vesper';
@@ -32,30 +33,33 @@ function blowsToTear(boss: Fight, id: Fight['def']['parts'][number]['id']): numb
 }
 
 describe('the loop past the campaign', () => {
-  it('hands every other endless boss level to the seven in turn and keeps the lattice between', () => {
-    expect(characterFor(40)).toBe(NYMPH); // her own level: the campaign's last
-    expect(characterFor(45)).toBe(FOX);
-    expect(characterFor(50)).toBeNull(); // the lattice's rung
-    expect(characterFor(55)).toBe(VESPER);
-    expect(characterFor(60)).toBeNull();
-    expect(characterFor(65)).toBe(HIYOU);
-    expect(characterFor(70)).toBeNull();
-    expect(characterFor(75)).toBe(KNIGHT);
-    expect(characterFor(80)).toBeNull();
-    expect(characterFor(85)).toBe(FLORE);
-    expect(characterFor(90)).toBeNull();
-    expect(characterFor(95)).toBe(IKAROS);
-    expect(characterFor(100)).toBeNull();
-    expect(characterFor(105)).toBe(NYMPH);
-    expect(characterFor(110)).toBeNull();
-    // And the cycle comes round, one of hers every fourteen levels.
-    expect(characterFor(115)).toBe(FOX);
-    expect(characterFor(125)).toBe(VESPER);
-    expect(characterFor(135)).toBe(HIYOU);
-    expect(characterFor(145)).toBe(KNIGHT);
-    expect(characterFor(155)).toBe(FLORE);
-    expect(characterFor(165)).toBe(IKAROS);
-    expect(characterFor(175)).toBe(NYMPH);
+  it('hands every other endless boss level to the eight in turn and keeps the lattice between', () => {
+    expect(characterFor(45)).toBe(ASTRAEA); // her own level: the campaign's last
+    expect(characterFor(50)).toBe(FOX);
+    expect(characterFor(55)).toBeNull(); // the lattice's rung
+    expect(characterFor(60)).toBe(VESPER);
+    expect(characterFor(65)).toBeNull();
+    expect(characterFor(70)).toBe(HIYOU);
+    expect(characterFor(75)).toBeNull();
+    expect(characterFor(80)).toBe(KNIGHT);
+    expect(characterFor(85)).toBeNull();
+    expect(characterFor(90)).toBe(FLORE);
+    expect(characterFor(95)).toBeNull();
+    expect(characterFor(100)).toBe(IKAROS);
+    expect(characterFor(105)).toBeNull();
+    expect(characterFor(110)).toBe(NYMPH);
+    expect(characterFor(115)).toBeNull();
+    expect(characterFor(120)).toBe(ASTRAEA);
+    expect(characterFor(125)).toBeNull();
+    // And the cycle comes round, one of hers every sixteen levels.
+    expect(characterFor(130)).toBe(FOX);
+    expect(characterFor(140)).toBe(VESPER);
+    expect(characterFor(150)).toBe(HIYOU);
+    expect(characterFor(160)).toBe(KNIGHT);
+    expect(characterFor(170)).toBe(FLORE);
+    expect(characterFor(180)).toBe(IKAROS);
+    expect(characterFor(190)).toBe(NYMPH);
+    expect(characterFor(200)).toBe(ASTRAEA);
   });
 
   it('leaves the campaign as it was: her own level, the first sector to the lattice, nothing between bosses', () => {
@@ -67,13 +71,14 @@ describe('the loop past the campaign', () => {
     expect(characterFor(30)).toBe(FLORE);
     expect(characterFor(35)).toBe(IKAROS);
     expect(characterFor(40)).toBe(NYMPH);
+    expect(characterFor(45)).toBe(ASTRAEA);
     expect(characterFor(7)).toBeNull();
     expect(characterFor(27)).toBeNull();
   });
 
   it('keeps the lattice def on her endless level all the same: the plan still names it', () => {
-    expect(buildLevel(40, new RNG(3)).boss).not.toBeNull();
     expect(buildLevel(45, new RNG(3)).boss).not.toBeNull();
+    expect(buildLevel(50, new RNG(3)).boss).not.toBeNull();
   });
 
   it('stands taller in the endless mode by the durability curve, and exactly as tall at home', () => {
@@ -83,8 +88,9 @@ describe('the loop past the campaign', () => {
     expect(startCharacterBoss(FLORE, 30).stretch).toBe(1);
     expect(startCharacterBoss(IKAROS, 35).stretch).toBe(1);
     expect(startCharacterBoss(NYMPH, 40).stretch).toBe(1);
-    expect(startCharacterBoss(FOX, 45).stretch).toBe(bossDurabilityAt(45) / bossDurabilityAt(10));
-    expect(startCharacterBoss(KNIGHT, 75).stretch).toBe(bossDurabilityAt(75) / bossDurabilityAt(25));
+    expect(startCharacterBoss(ASTRAEA, 45).stretch).toBe(1);
+    expect(startCharacterBoss(FOX, 50).stretch).toBe(bossDurabilityAt(50) / bossDurabilityAt(10));
+    expect(startCharacterBoss(KNIGHT, 80).stretch).toBe(bossDurabilityAt(80) / bossDurabilityAt(25));
   });
 
   it('asks the stretched blows of her, not new shares: the same three states, more blows a state', () => {
@@ -109,9 +115,9 @@ describe('the loop past the campaign', () => {
     expect(world.boss).toBeNull();
     expect(world.bricks.filter((brick) => brick.boss)).toHaveLength(0);
     expect(world.level.boss).not.toBeNull();
-    // Her rung between: the fiftieth stays the lattice's.
+    // Her rung between: the fifty-fifth stays the lattice's.
     const rng2 = new RNG(11);
-    const lattice = new World(createRun('endless', 11), buildLevel(50, rng2), rng2.fork(), {
+    const lattice = new World(createRun('endless', 11), buildLevel(55, rng2), rng2.fork(), {
       bot: true,
       character: true,
     });

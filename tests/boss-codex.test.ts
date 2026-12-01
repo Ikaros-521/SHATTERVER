@@ -10,6 +10,7 @@ import { HIYOU } from '../src/game/hiyou';
 import { IKAROS } from '../src/game/ikaros';
 import { KNIGHT } from '../src/game/knight';
 import { NYMPH } from '../src/game/nymph';
+import { ASTRAEA } from '../src/game/astraea';
 import { BOSSES } from '../src/game/levels/definitions';
 import { BOSS_EVERY, CAMPAIGN_LENGTH, buildLevel } from '../src/game/levels/generator';
 import { en } from '../src/i18n/en';
@@ -29,7 +30,7 @@ import { VESPER } from '../src/game/vesper';
 describe('the boss codex walks with the bosses', () => {
   it('names everyone the registries know, once each', () => {
     const entries = bossCodexEntries();
-    const cast = [FOX, VESPER, HIYOU, KNIGHT, FLORE, IKAROS, NYMPH].map((def) => def.id);
+    const cast = [FOX, VESPER, HIYOU, KNIGHT, FLORE, IKAROS, NYMPH, ASTRAEA].map((def) => def.id);
     const rosters = [...cast, ...BOSSES.map((boss) => boss.id)];
     expect(entries.map((entry) => entry.id).sort(), 'every boss, and only bosses').toEqual(
       [...new Set(rosters)].sort(),
@@ -57,6 +58,7 @@ describe('the boss codex walks with the bosses', () => {
     expect(colours.get('flore')).toBe(FLORE.color);
     expect(colours.get('ikaros')).toBe(IKAROS.color);
     expect(colours.get('nymph')).toBe(NYMPH.color);
+    expect(colours.get('astraea')).toBe(ASTRAEA.color);
 
     // Every lattice boss stands somewhere: its campaign slot, or the first endless boss level
     // that is the lattice's own — the endless boss levels alternate, hers and the lattice's —

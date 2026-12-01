@@ -93,6 +93,11 @@ const CAMPAIGN: Record<number, Recipe> = {
   37: () => P.cross(9),
   38: () => P.wave(5),
   39: () => P.pyramid(6),
+  // The sky gate's last stair keeps to it too: four light walls before the gate itself.
+  41: () => P.checker(4),
+  42: () => P.wave(6),
+  43: () => P.cross(9),
+  44: () => P.diamond(7),
 };
 
 /** Building blocks for the endless mode, where layouts are stacked at random. */

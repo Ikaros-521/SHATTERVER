@@ -126,7 +126,7 @@ function screens(width: number, height: number): [string, Widget][] {
             mode: 'endless',
             difficulty: 'standard',
             score: 144129,
-            level: 41,
+            level: 46,
             code: '1-4',
             name: '赤铁矿带',
             combo: 130,

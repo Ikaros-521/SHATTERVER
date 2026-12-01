@@ -21,6 +21,7 @@ import { KNIGHT } from './knight';
 import { FLORE } from './flore';
 import { IKAROS } from './ikaros';
 import { NYMPH } from './nymph';
+import { ASTRAEA } from './astraea';
 import type { BossPartId } from '../render/boss/types';
 
 /**
@@ -63,6 +64,7 @@ export const BOSS_LOOP: readonly BossLoopEntry[] = [
   { level: 30, def: FLORE },
   { level: 35, def: IKAROS },
   { level: 40, def: NYMPH },
+  { level: 45, def: ASTRAEA },
 ];
 
 /**

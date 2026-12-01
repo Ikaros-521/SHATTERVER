@@ -64,6 +64,9 @@ import { ikarosMotion } from './render/boss/ikaros/motion';
 import { loadNYMPH } from './render/boss/nymph/art';
 import { NYMPH_STAGES } from './render/boss/nymph/layout';
 import { nymphMotion } from './render/boss/nymph/motion';
+import { loadASTRAEA } from './render/boss/astraea/art';
+import { ASTRAEA_STAGES } from './render/boss/astraea/layout';
+import { astraeaMotion } from './render/boss/astraea/motion';
 import { stageSource } from './render/boss/stage/source';
 import { HIYOU } from './game/hiyou';
 import { VESPER } from './game/vesper';
@@ -72,6 +75,7 @@ import { KNIGHT } from './game/knight';
 import { FLORE } from './game/flore';
 import { IKAROS } from './game/ikaros';
 import { NYMPH } from './game/nymph';
+import { ASTRAEA } from './game/astraea';
 import { THEMES } from './render/themes';
 import {
   canBuyTheme,
@@ -510,6 +514,9 @@ export class App implements UiActions {
     const nymph = stageSource(loadNYMPH, NYMPH_STAGES, nymphMotion, NYMPH.figure);
     this.boss.register(NYMPH.id, nymph);
     void nymph.preload();
+    const astraea = stageSource(loadASTRAEA, ASTRAEA_STAGES, astraeaMotion, ASTRAEA.figure);
+    this.boss.register(ASTRAEA.id, astraea);
+    void astraea.preload();
     this.fx = new Fx(particleCapacity(this.governor.current.quality), this.fxSettings());
     this.theme = new ThemeLayer(this.governor.current.quality);
     this.audio.setVolumes(this.save.settings.music, this.save.settings.sfx);

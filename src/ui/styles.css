@@ -4771,6 +4771,16 @@ button.shop-theme-art:focus-visible {
    the same band, the overdrive pill lives below the arena, the pause pill the top-right), and a
    tap on a badge is her cast. The old narrow/touch re-placements overlapped the strip. */
 
+/* Narrow screens: the hollow band between the wall and the protocol strip — right-aligned
+   under the wall, above the overdrive pill and the strip that share the band lower down. On a
+   360-wide phone the band is ~54px tall, which holds a coarse badge exactly; on 390 it is ~99px. */
+@media (max-width: 760px) {
+  .companion-dock {
+    top: calc(var(--ay) + var(--ah) + 6px);
+    transform: translate(-100%, 0);
+  }
+}
+
 /* Wide layouts with side margins (`body.dock-outside`, set from the same measurement that
    places the stats panel): the dock moves outside the right wall, level with the paddle zone —
    the lower margin is empty there, and reaching for a cast can never drag the paddle across the
@@ -4780,6 +4790,13 @@ body.dock-outside .companion-dock {
   top: auto;
   bottom: calc(100vh - var(--ay) - var(--ah) + 30px);
   transform: none;
+  gap: 12px;
+}
+
+/* The side margin is roomy — let the badges use it. */
+body.dock-outside .companion-chip {
+  width: 56px;
+  height: 56px;
 }
 
 body.dock-outside.has-party {

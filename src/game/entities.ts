@@ -164,6 +164,12 @@ export interface Ball {
   respawnT: number;
   /** True once an eraser brick or a purge has eaten this ball: gone for the rest of the level. */
   voided: boolean;
+  /**
+   * Seconds until an interference boss rewrites this ball into one of her own shots. Marked
+   * balls glitch where they fly; the shot she makes of one falls straight down, and the paddle
+   * that blocks it takes the ball back.
+   */
+  mark: number;
   ttl: number;
   ghost: boolean;
   child: boolean;
@@ -224,6 +230,7 @@ export function makeBall(init: BallInit): Ball {
     docked: false,
     respawnT: 0,
     voided: false,
+    mark: 0,
     ttl: init.ttl ?? Infinity,
     ghost: init.ghost ?? false,
     child: init.child ?? false,
@@ -326,6 +333,11 @@ export interface Bullet extends FlightSpec {
   tint?: number;
   /** How many walls it has come off so far (`bulletFlight.ts`). Absent until it meets the first. */
   rebounds?: number;
+  /**
+   * A ball an interference boss rewrote into this shot: the paddle that blocks it takes the
+   * ball back at once, so what she steals she dangles back within reach.
+   */
+  stolen?: boolean;
 }
 
 /** A temporary gravity well that chews bricks and bends ball trajectories. */

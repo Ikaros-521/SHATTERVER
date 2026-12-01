@@ -124,6 +124,17 @@ export interface CharacterAttack {
   windup?: number;
   /** Columns a sweep leaves out, spread evenly along it: beats of rest in the rhythm. */
   gaps?: number;
+  /**
+   * How wide a laser's lane is struck, in world units, where the pattern's own width is not the
+   * one the entry wants: a sword's edge is a lane a whole paddle stands inside.
+   */
+  beamWidth?: number;
+  /**
+   * Seconds an interference field stands after it is cast (`jam`). Left out: the pattern's own.
+   */
+  dur?: number;
+  /** How many balls an interference cast rewrites (`steal`). Left out: the pattern's own. */
+  steals?: number;
 }
 
 /**
@@ -169,6 +180,22 @@ export interface ShotContext {
    * something, so it is the world's to judge, not a projectile to spawn: nothing flies.
    */
   beam(spec: BeamSpec): void;
+  /**
+   * Casts a field of interference over the open field, standing for `seconds`: while it stands,
+   * every ball inside it has its heading rewritten — a slow spin to `spin`'s side, and a pull
+   * down towards the floor. It is the one attack here that touches the player's own shots
+   * instead of throwing against them, so it is the world's to step, the way a beam is the
+   * world's to strike: nothing flies out of it.
+   */
+  field(spec: FieldSpec): void;
+  /**
+   * Marks the player's flying balls for her own: up to `count` of them, a beat apart, are
+   * rewritten after `seconds` into shots of hers that fall where they flew. The world picks
+   * which balls and keeps a core of them beyond her reach; the paddle that blocks what she made
+   * of one takes the ball straight back — what she steals she dangles, and the theft is met by
+   * catching, not by hiding.
+   */
+  steal(spec: StealSpec): void;
 }
 
 /** A beam of light told of where it will fall: the column, its width, how long it hangs, and what standing in it costs. */
@@ -181,6 +208,27 @@ export interface BeamSpec {
   seconds: number;
   /** Shields lost by standing in it when it strikes. */
   damage: number;
+}
+
+/** A field of interference told of where it will stand: the dome, how long it lasts, and which way it spins what flies through. */
+export interface FieldSpec {
+  /** The dome's centre, in world units. */
+  x: number;
+  y: number;
+  /** How wide the dome is, in world units across. */
+  r: number;
+  /** Seconds the interference stands after it is cast. */
+  seconds: number;
+  /** −1 or 1: which way the zone spins what flies through it. */
+  spin: number;
+}
+
+/** A cast of interference against the player's own shots: how many balls, and how long each is told of before it is rewritten. */
+export interface StealSpec {
+  /** The most balls the cast may rewrite. The world keeps a core of them beyond her reach. */
+  count: number;
+  /** Seconds each marked ball flies glitching before she makes her shot of it. */
+  seconds: number;
 }
 
 /** The standard pace of an aimed shot, as the lattice's turret shots fly. */
@@ -567,6 +615,7 @@ const laser: Pattern = (ctx, parts, attack) => {
   const spec = attack.shot ?? {};
   const count = shotsOf(attack, ctx.rank, 1, 3);
   const windup = attack.windup ?? 0.6;
+  const width = attack.beamWidth ?? BEAM_WIDTH;
   const about = attack.aim === 'down' ? part.x : ctx.paddle.x;
   const columns: number[] = [];
   for (let at = 0; at < count; at++) {
@@ -574,7 +623,7 @@ const laser: Pattern = (ctx, parts, attack) => {
     if (columns.every((laid) => Math.abs(laid - x) > 40)) columns.push(x);
   }
   for (const [at, x] of columns.entries())
-    ctx.beam({ x, width: BEAM_WIDTH, seconds: windup + at * BEAM_STEP, damage: spec.damage ?? 1 });
+    ctx.beam({ x, width, seconds: windup + at * BEAM_STEP, damage: spec.damage ?? 1 });
   return windup + (columns.length - 1) * BEAM_STEP;
 };
 
@@ -637,6 +686,107 @@ const lanternWave: Wave = (ctx, parts, attack, at) => {
 
 const lanterns: Pattern = (ctx, parts, attack) => inWaves(ctx, parts, attack, lanternWave);
 
+/** Seconds between two notes of a song: the beat the paddle rides the playing on. */
+const SONG_STEP = 0.34;
+/** How wide one note's chord is fanned about its column, in radians. */
+const SONG_SPREAD = 0.16;
+/** Shots in one note's chord. */
+const SONG_CHORD = 2;
+
+/**
+ * A song: the whole width told of at once — a row of notes lit across the open field — and then
+ * the song itself, played note by note from one side to the other, each note falling as a tight
+ * chord where it was lit. It is the sweep's curtain made of what a song is: the score on the
+ * stand first, the notes in order after. The row is the tell — every place the song will touch,
+ * lit together a breath before the first note, each note going out as it is played — and the
+ * paddle that travels with the playing meets every chord the way a fan is met: standing under
+ * it, then moving on to the next.
+ */
+const song: Pattern = (ctx, parts, attack) => {
+  const spec = attack.shot ?? {};
+  const notes = shotsOf(attack, ctx.rank, 8, 11);
+  const windup = attack.windup ?? 0.9;
+  const every = attack.every ?? SONG_STEP;
+  const span = ARENA_W - SWEEP_MARGIN * 2;
+  // It falls from where she stands, but never from lower than the middle of the field, as a
+  // sweep's columns do.
+  const y = Math.min(300, parts[0]?.y ?? 150);
+  for (let at = 0; at < notes; at++) {
+    const x = SWEEP_MARGIN + ((at + 0.5) / notes) * span;
+    const delay = windup + at * every;
+    ctx.later(
+      delay,
+      (later) => {
+        // One chord: both notes fall together about the column, a fan's width apart, landing
+        // inside the paddle's reach of where the note was lit.
+        const speed = spec.speed ?? shotPace(later) * 0.85;
+        for (let i = 0; i < SONG_CHORD; i++) {
+          if (!later.capacity()) return;
+          const off = (i / (SONG_CHORD - 1) - 0.5) * SONG_SPREAD;
+          later.spawn(projectile(x, y, Math.PI / 2 + off, speed, spec, later.pace));
+        }
+        later.announce(x, y);
+      },
+      // The note is lit from the moment the score lights up until it is played: the whole row
+      // stands together, and goes out in the order of the song.
+      { x, y },
+    );
+  }
+  return windup + (notes - 1) * every;
+};
+
+/** Where a field of hers hangs: low over the middle of the open field, and how wide it stands. */
+const JAM_Y = 500;
+const JAM_RADIUS = 150;
+const JAM_DUR = 3.6;
+const JAM_WINDUP = 0.7;
+
+/**
+ * A jam: a dome of interference told of over where the paddle stands, then standing a while —
+ * and while it stands, every ball of the player's that flies through it has its course
+ * rewritten: spun to the dome's own side, dragged down towards the floor. It is met by neither
+ * standing under nor leaving, but by routing: the dome is drawn the whole while it stands, and
+ * where the balls come out of it is what the rewriting was for. Nothing flies out of it, so the
+ * world steps it the way it strikes a beam — the dome is the attack.
+ */
+const jam: Pattern = (ctx, _parts, attack) => {
+  const windup = attack.windup ?? JAM_WINDUP;
+  // Where the paddle stood is where she casts: her interference answers a place, not a chase.
+  const x = clamp(ctx.paddle.x, WALL + JAM_RADIUS, ARENA_W - WALL - JAM_RADIUS);
+  ctx.later(
+    windup,
+    (later) => {
+      later.field({
+        x,
+        y: JAM_Y,
+        r: JAM_RADIUS,
+        seconds: attack.dur ?? JAM_DUR,
+        spin: later.rng.range(-1, 1) > 0 ? 1 : -1,
+      });
+      later.announce(x, JAM_Y);
+    },
+    { x, y: JAM_Y },
+  );
+  return windup;
+};
+
+/** How long a marked ball flies glitching before she makes her shot of it. */
+const STEAL_TELL = 0.8;
+
+/**
+ * A steal: the player's own balls, told of on their flight — each marked where it flies,
+ * glitching a breath, then rewritten into a shot of hers that falls straight down from where the
+ * ball was. The theft is met by catching: the paddle that blocks what she made of a ball takes
+ * the ball straight back, so a mark is a promise of a shot to come and of a ball to be taken
+ * back. Which balls, and how many, are the world's to pick — it keeps a core of them beyond her
+ * reach — so this pattern asks and the field answers.
+ */
+const steal: Pattern = (ctx, _parts, attack) => {
+  const windup = attack.windup ?? STEAL_TELL;
+  ctx.steal({ count: attack.steals ?? 2, seconds: windup });
+  return windup;
+};
+
 /**
  * The registry: every kind of barrage a boss can name. A new one is an entry here: it gets the
  * field, the parts standing and the table entry, and the world never hears of it.
@@ -645,7 +795,9 @@ const lanterns: Pattern = (ctx, parts, attack) => inWaves(ctx, parts, attack, la
  * below: the aimed ones every boss has always thrown, then what hangs, curtains and rings about
  * on the tenth level, then what curls and winds on the fifteenth — and what is told of and
  * strikes, blooms and beams, on the twentieth — and from there the lattice bosses take the same
- * ladder into the endless mode, a rung every fifth level.
+ * ladder into the endless mode, a rung every fifth level. Past the stream sit what the winged
+ * cast brought down with them: the song, and the two kinds of interference that touch the
+ * player's own shots instead of throwing against them.
  */
 export const PATTERNS: Record<string, Pattern> = {
   volley,
@@ -660,6 +812,9 @@ export const PATTERNS: Record<string, Pattern> = {
   bloom,
   laser,
   stream,
+  song,
+  jam,
+  steal,
 };
 
 /**
@@ -685,6 +840,9 @@ export const PATTERN_LEVELS: Readonly<Record<string, number>> = {
   bloom: 15,
   laser: 20,
   stream: 25,
+  song: 25,
+  jam: 30,
+  steal: 35,
 };
 
 /**

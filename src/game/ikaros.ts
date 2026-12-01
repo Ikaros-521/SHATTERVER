@@ -10,8 +10,9 @@ import type { CharacterDef, CharacterPart, DiscAt } from './character';
  * the sky cracked and she fell through it, into the starfall field — and her fight is what fell
  * with her: the oldest and heaviest of the winged arsenals. Everything the garden threw, she
  * throws harder and a beat slower; what is hers alone is that her shots do not give up (Artemis
- * turns after the paddle for a breath) and that her last stand is the mobile fortress the
- * pictures show her wings becoming.
+ * turns after the paddle for a breath), that her launcher breaks open over the field into a
+ * swarm that closes (Herakles, the pod and the salvo it scatters into), and that her last stand
+ * is the mobile fortress the pictures show her wings becoming.
  *
  * Her six pictures are her wings wearing out — still, braced, at their fullest, broken, guttering
  * — and furled at the last with the first smile on her face and a watermelon in her arms: no
@@ -31,10 +32,24 @@ const FEATHER = { radius: 7, visual: 'feather', tint: 0xff9ad5 } as const;
  */
 const ARTEMIS = { ...FEATHER, radius: 8, seek: 1.4, turn: 1.8 } as const;
 /**
- * Apollon's heavy core: thrown slow, hung a beat, then dropping fast — and bursting into its
- * scatter of feathers mid-air, as her great bow looses a sheaf and not one shaft.
+ * Herakles: the pod itself — thrown slow, hung a beat, then dropping fast, and bursting into its
+ * scatter of missiles mid-air, the way the launcher's salvo breaks open over the field.
  */
-const APOLLON = { ...FEATHER, radius: 10, speed: 110, accel: 720, top: 520, hold: 0.55 } as const;
+const HERAKLES = {
+  ...FEATHER,
+  radius: 10,
+  visual: 'missile',
+  speed: 110,
+  accel: 720,
+  top: 520,
+  hold: 0.55,
+} as const;
+/**
+ * One missile of that salvo: thrown wide, weaving on its course, steering after the paddle for a
+ * breath and flying straight from then — the launcher's work, arriving not as one aimed shot but
+ * as a swarm that closes.
+ */
+const MISSILE = { ...FEATHER, radius: 8, visual: 'missile', seek: 0.8, turn: 1.2, sway: 5, swayRate: 3 } as const;
 
 /**
  * The regions of her a ball can strike, with how tough each is and how much of her it is.
@@ -131,10 +146,10 @@ export const IKAROS: CharacterDef = {
   attackCd: [2.8, 2.4, 2.0, 1.7],
   attacks: [
     // Her introductions: an aimed pair off her brow, feathers shaken loose across her wings,
-    // and the heavy core that hangs a beat before it drops and bursts into feathers mid-air.
+    // and the pod that hangs a beat before it drops and bursts into its missiles mid-air.
     { kind: 'volley', from: ['head'], shots: 2, shot: FEATHER },
     { kind: 'rain', from: ['body'], shots: 6, shot: FEATHER },
-    { kind: 'orb', from: ['skirt', 'body'], scatter: 5, shot: APOLLON },
+    { kind: 'orb', from: ['skirt', 'body'], scatter: 5, shot: HERAKLES },
     // Artemis, from her second phase: the homing fan — four feathers that turn after the
     // paddle for a breath. They close on whoever stands still, and are met by standing still.
     { kind: 'fan', from: ['head', ANY_PART], phase: 2, shots: 4, spread: 0.2, shot: ARTEMIS },
@@ -148,10 +163,22 @@ export const IKAROS: CharacterDef = {
     // which what comes down lands under her — thrown the moment the phase comes and never
     // again: a ring in every round was a fight the paddle never got a blow in edgewise (its
     // median ran four minutes in the bots' hands; once, under two). After it, her third is the
-    // lanes of light where Apollon's great arrows will fall — the move that is met by leaving —
-    // and the three-armed spiral.
+    // lanes of light told of where they will fall — the move that is met by leaving — the
+    // Herakles salvo, three fans of missiles thrown one after another that each steer after the
+    // paddle for a breath, and the three-armed spiral.
     { kind: 'ring', from: ['body', ANY_PART], phase: 3, once: true, cd: 1.5, shot: FEATHER },
     { kind: 'laser', from: ['body', ANY_PART], phase: 3, shots: 2, cd: 3.5, windup: 0.7 },
+    {
+      kind: 'fan',
+      from: ['body', ANY_PART],
+      phase: 3,
+      shots: 3,
+      spread: 0.22,
+      waves: 3,
+      every: 0.42,
+      cd: 3.2,
+      shot: MISSILE,
+    },
     { kind: 'spiral', from: ['body', ANY_PART], phase: 3, windup: 0.45, shot: FEATHER },
     // Her last stand opens with the Uranus System: three rings in a row, one pulse after
     // another, and never again. Then the Artemis hose follows on a short breath — a chain of

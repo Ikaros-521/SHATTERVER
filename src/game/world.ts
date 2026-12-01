@@ -94,7 +94,7 @@ import {
   stepCharacterBoss,
   type CharacterBoss,
 } from './characterBoss';
-import { fireAttack, type BeamSpec, type ShotContext } from './bossShots';
+import { fireAttack, type BeamSpec, type FieldSpec, type ShotContext, type StealSpec } from './bossShots';
 import {
   castCompanionSkill,
   companionMayCast,
@@ -205,6 +205,25 @@ export interface BeamTell {
   color: number;
 }
 
+/**
+ * A field of interference told of, then standing: a dome over the open field that rewrites the
+ * heading of every ball inside it — a slow spin to one side, and a pull down towards the floor —
+ * for as long as it lasts. Plain state, for the renderer to draw the dome and for the driver to
+ * route around it; the balls it bends are the world's to step.
+ */
+export interface JamZone {
+  x: number;
+  y: number;
+  r: number;
+  /** Seconds of interference left, and how long the zone was cast for. */
+  left: number;
+  whole: number;
+  /** −1 or 1: which way the zone spins what flies through it. */
+  spin: number;
+  /** 0xRRGGBB: the colour of whoever cast it. */
+  color: number;
+}
+
 /** A shot an attack has thrown that has not left her yet: counted down in world time. */
 interface Queued {
   in: number;
@@ -215,6 +234,26 @@ interface Queued {
 
 /** Seconds of quiet after an attack's last shot leaves before her next is due: a drawn-out attack is never run into. */
 const SHOT_TAIL = 0.5;
+
+// ── interference (the electronic-warfare bosses) ──
+
+/** Radians a second a jamming field spins what flies inside it: felt, but never a wall. */
+const JAM_SPIN = 1.5;
+/** Radians a second the same field drags a heading towards straight down. */
+const JAM_PULL = 1.1;
+/** Balls an interference boss keeps out of her reach: what she rewrites, she never rewrites whole. */
+const STEAL_CORE = 2;
+/** Seconds one marked ball's rewrite starts after the one before it. */
+const STEAL_STEP = 0.18;
+
+/** Turns a ball's velocity by `by` radians: positive is clockwise on the screen. */
+function veerBall(ball: Ball, by: number): void {
+  const c = Math.cos(by);
+  const s = Math.sin(by);
+  const vx = ball.vx;
+  ball.vx = vx * c - ball.vy * s;
+  ball.vy = vx * s + ball.vy * c;
+}
 
 /**
  * Intent emitted by the simulation. Rendering, audio and the HUD all subscribe to this;
@@ -310,6 +349,12 @@ export interface WorldEvents {
   companion: { id: string; x: number; y: number; color: number; boosted: boolean };
   /** The party's clock filled: a cast is waiting, and `id` is whose turn it is. */
   companionReady: { id: string };
+  /** An interference field opened where it was told of: `spin` is which way it bends the balls. */
+  jam: { x: number; y: number; r: number; spin: number };
+  /** A marked ball was rewritten into one of her own shots from where it flew. */
+  steal: { x: number; y: number };
+  /** A stolen shot the paddle blocked: the ball it was made from is back. */
+  reclaim: { x: number; y: number };
 }
 
 export function comboTierOf(combo: number): number {
@@ -361,6 +406,8 @@ export class World {
   private shotQueue: Queued[] = [];
   /** The beams an attack has told of, each counted down to its strike (`bossShots.ts`). */
   private beamList: (BeamTell & { damage: number })[] = [];
+  /** The interference fields standing, each counted down to its expiry (`bossShots.ts`). */
+  private jamList: JamZone[] = [];
   /** Scratch for the flight modules: how far a step moved a shot beyond its own velocity. */
   private readonly drift: FlightDrift = { dx: 0, dy: 0 };
   holes: Hole[] = [];
@@ -882,6 +929,9 @@ export class World {
     // The beams an attack has told of hang with the rest of the enemy's world: frozen by a time
     // stop like everything else that means the paddle harm, struck when their hanging is over.
     this.stepBeams(dt);
+    // The interference fields she has cast keep standing with the rest of her world too, and go
+    // dark the same way.
+    this.stepJam(dt);
     // Last, so that a wave thrown this step is not also a step nearer: what comes due leaves now.
     this.fireQueued(dt);
 
@@ -1041,6 +1091,8 @@ export class World {
         this.gainEnergy(1.5);
         paddle.flash = Math.max(paddle.flash, 0.6);
         this.events.emit('bulletPop', { x: bullet.x, y: bullet.y, blocked: true });
+        // A shot she made of a stolen ball gives the ball back to whoever blocks it.
+        if (bullet.stolen) this.reclaimStolen(bullet);
         // The block itself is unchanged; with a charge in hand the shot is batted back as well.
         if (this.stats.riposte > 0 && this.parryCharges > 0) this.parry(bullet);
       }
@@ -1301,9 +1353,12 @@ export class World {
       boss.state.face = 'defeated';
       boss.state.line = 'defeated';
       // Nothing more leaves her: the waves she had thrown are dropped with her, and the lanes she
-      // had lit go dark — a beam whose thrower has fallen is never struck.
+      // had lit go dark — a beam whose thrower has fallen is never struck. The fields she cast
+      // and the balls she had marked go with her too: her interference was hers, and she is done.
       this.shotQueue.length = 0;
       this.beamList.length = 0;
+      this.jamList.length = 0;
+      for (const ball of this.balls) ball.mark = 0;
       this.events.emit('character', {
         kind: 'line',
         phase: boss.state.phase,
@@ -1396,6 +1451,30 @@ export class World {
         // The lane lighting up is sounded like any wind-up: what is about to fall is told of.
         this.events.emit('charge', { x: spec.x, y: this.paddle.y - 240, seconds: spec.seconds });
       },
+      field: (spec: FieldSpec) => {
+        const color = this.character?.def.color ?? this.boss?.def.color ?? 0xffe089;
+        this.jamList.push({
+          x: spec.x,
+          y: spec.y,
+          r: spec.r,
+          left: spec.seconds,
+          whole: spec.seconds,
+          spin: spec.spin,
+          color,
+        });
+        this.events.emit('jam', { x: spec.x, y: spec.y, r: spec.r, spin: spec.spin });
+      },
+      steal: (spec: StealSpec) => {
+        const flying = this.balls.filter(
+          (ball) => ball.alive && !ball.docked && !ball.child && !ball.ghost && ball.mark <= 0,
+        );
+        // She rewrites what flies, and leaves a core of her own to fall back on: two balls stay
+        // beyond her reach, whatever she asks for.
+        const room = Math.max(0, flying.length - STEAL_CORE);
+        const count = Math.min(spec.count, room);
+        // A beat apart, so what she makes of them does not land as one wall.
+        for (let i = 0; i < count; i++) flying[i]!.mark = spec.seconds + i * STEAL_STEP;
+      },
     };
   }
 
@@ -1428,6 +1507,30 @@ export class World {
         this.damagePlayer(beam.damage);
     }
     this.beamList.length = keep;
+  }
+
+  /** The interference fields standing — where, how wide, how far into their span — for the renderer and the driver. */
+  jamZones(): readonly JamZone[] {
+    return this.jamList;
+  }
+
+  /**
+   * Counts the standing interference fields down; what expires goes dark. A field the level
+   * outlived (its caster fell, the fight ended) is dropped with the rest of her world — a dome
+   * whose caster is gone rewrites nobody.
+   */
+  private stepJam(dt: number): void {
+    if (this.jamList.length === 0) return;
+    if (this.state !== 'playing') {
+      this.jamList.length = 0;
+      return;
+    }
+    let keep = 0;
+    for (const zone of this.jamList) {
+      zone.left -= dt;
+      if (zone.left > 0) this.jamList[keep++] = zone;
+    }
+    this.jamList.length = keep;
   }
 
   /** The waves that have come due leave now, from wherever her parts stand; the rest are a step nearer. */
@@ -1633,6 +1736,7 @@ export class World {
     this.bosses++;
     this.shotQueue.length = 0;
     this.beamList.length = 0;
+    this.jamList.length = 0;
     this.events.emit('boss', { phase: 'die' });
     let i = 0;
     for (const brick of this.bricks) {
@@ -1964,6 +2068,33 @@ export class World {
       }
       ball.dryT += dt;
 
+      // A ball an interference boss has marked counts down to its rewrite: the ball she makes of
+      // it falls where it flew, and the paddle that blocks that shot takes the ball straight
+      // back. Only while the fight runs — a level being cleared owes nobody a stolen shot.
+      if (this.state === 'playing' && ball.mark > 0) {
+        ball.mark -= dt;
+        if (ball.mark <= 0) {
+          ball.mark = 0;
+          this.convertBall(ball);
+          continue;
+        }
+      }
+
+      // Inside a standing interference field a ball's heading is rewritten as it flies: a slow
+      // spin to the dome's own side, and a pull down towards the floor. The dome is drawn and it
+      // is bounded — the route around it is the player's to find, or through it, at the price of
+      // where the ball was going.
+      for (const zone of this.jamList) {
+        const dx = ball.x - zone.x;
+        const dy = ball.y - zone.y;
+        if (dx * dx + dy * dy >= zone.r * zone.r) continue;
+        veerBall(ball, zone.spin * JAM_SPIN * dt);
+        let off = Math.PI / 2 - Math.atan2(ball.vy, ball.vx);
+        while (off > Math.PI) off -= Math.PI * 2;
+        while (off < -Math.PI) off += Math.PI * 2;
+        veerBall(ball, Math.max(-JAM_PULL * dt, Math.min(JAM_PULL * dt, off)));
+      }
+
       const px = ball.x;
       const py = ball.y;
       stepBall(this, ball, dt, aims);
@@ -2084,6 +2215,42 @@ export class World {
     this.events.emit('ballVoided', { x: ball.x, y: ball.y });
   }
 
+  /**
+   * An interference boss rewrites a marked ball into one of her own shots: the ball falls from
+   * where it flew, straight down, wearing her look — and blocking that shot takes the ball back,
+   * so what she steals she dangles within reach. The ball itself is only lost the way any lost
+   * ball is: it comes back from the paddle on its own if nobody catches her shot of it.
+   */
+  private convertBall(ball: Ball): void {
+    ball.alive = false;
+    ball.docked = false;
+    ball.ignore.clear();
+    ball.respawnT = 1.0;
+    const color = this.character?.def.color ?? this.boss?.def.color ?? 0x7ec8ff;
+    this.bullets.push({
+      id: allocId(),
+      x: ball.x,
+      y: ball.y,
+      vx: 0,
+      vy: Math.min(320, 230 + this.level.index * 2),
+      r: 7,
+      dead: false,
+      visual: 'bit',
+      tint: color,
+      stolen: true,
+    });
+    this.events.emit('steal', { x: ball.x, y: ball.y });
+  }
+
+  /** A stolen shot the paddle blocked: the ball it was made from is re-launched at once. */
+  private reclaimStolen(bullet: Bullet): void {
+    const lost = this.balls.find(
+      (ball) => !ball.alive && !ball.voided && !ball.child && ball.respawnT > 0,
+    );
+    if (lost) lost.respawnT = 0;
+    this.events.emit('reclaim', { x: bullet.x, y: bullet.y });
+  }
+
   /** The abyss tier's slow drain on multiball stacks: one surplus ball per period. */
   private tickPurge(dt: number): void {
     if (this.diff.purgePeriod <= 0 || this.state !== 'playing') return;
@@ -2199,6 +2366,7 @@ export class World {
     ball.dryT = 0;
     ball.guided = this.live.guidedCharges;
     ball.lock = 0;
+    ball.mark = 0;
     ball.ignore.clear();
     const angle = -Math.PI / 2 + (isGuided(ball, this.live.homing) ? this.rng.range(-0.6, 0.6) : 0);
     ball.speed = this.ballSpeed();

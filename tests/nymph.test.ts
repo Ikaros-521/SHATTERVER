@@ -140,12 +140,14 @@ describe('妮姆芙 as a fight', () => {
   });
 
   it('throws nothing but bits: every bullet of hers weaves, none of them pursues, and nothing is plain', () => {
-    // The laser names no shot — it is the world's lane, not a projectile. Everything else
-    // carries her bit look, whichever pattern throws it, and every one of them weaves: nothing
-    // of hers flies straight. The pursuit is 伊卡洛斯's and not hers — she interferes.
+    // The laser, the jamming dome and the theft name no shot — they are the world's lane, field
+    // and marks, not projectiles. Everything else carries her bit look, whichever pattern throws
+    // it, and every one of them weaves: nothing of hers flies straight. The pursuit is
+    // 伊卡洛斯's and not hers — she interferes.
+    const worldJudged = new Set(['laser', 'jam', 'steal']);
     for (const attack of NYMPH.attacks) {
       const shot = attack.shot;
-      if (attack.kind !== 'laser') {
+      if (!worldJudged.has(attack.kind)) {
         expect(shot?.visual, `${attack.kind} of hers`).toBe('bit');
         expect(shot?.sway, `${attack.kind} of hers weaves`).toBeGreaterThan(0);
       }
@@ -154,15 +156,24 @@ describe('妮姆芙 as a fight', () => {
     // Her packet bursts: a data packet breaking into its bits, not a plain heavy ball.
     const packet = NYMPH.attacks.find((attack) => attack.kind === 'orb')!;
     expect(packet.scatter ?? 0).toBeGreaterThan(0);
+    // Her interference is bounded: the dome stands its while, the theft never takes more than it
+    // leaves her — a core of balls stays beyond her reach.
+    const jam = NYMPH.attacks.find((attack) => attack.kind === 'jam')!;
+    expect(jam.dur ?? 0).toBeGreaterThan(1);
+    expect(jam.dur ?? 0).toBeLessThanOrEqual(4);
+    const steal = NYMPH.attacks.find((attack) => attack.kind === 'steal')!;
+    expect(steal.steals ?? 0).toBeGreaterThanOrEqual(1);
+    expect(steal.steals ?? 0).toBeLessThanOrEqual(3);
+    expect(steal.windup ?? 0).toBeGreaterThanOrEqual(0.5);
   });
 
-  it('sings one song: a single sweep with no rest in it, from her third phase', () => {
-    const songs = NYMPH.attacks.filter((attack) => attack.kind === 'sweep');
+  it('sings one song: the whole width told of first, then played note by note, from her third phase', () => {
+    const songs = NYMPH.attacks.filter((attack) => attack.kind === 'song');
     expect(songs).toHaveLength(1);
     expect(songs[0]!.phase).toBe(3);
-    expect(songs[0]!.gaps).toBe(0);
-    // Slower than any curtain the lattice drops: the wave front is the tell, and it has to be
-    // read at a walking pace.
+    // The score lights before the first note: a breath to read the row by.
+    expect(songs[0]!.windup ?? 0).toBeGreaterThanOrEqual(0.8);
+    // Slower than any curtain the lattice drops: the playing has to be followed at a walking pace.
     expect(songs[0]!.every).toBeGreaterThanOrEqual(0.3);
   });
 
@@ -170,9 +181,10 @@ describe('妮姆芙 as a fight', () => {
     const once = NYMPH.attacks.filter((attack) => attack.once);
     expect(once.map((attack) => [attack.kind, attack.phase])).toEqual([['bloom', 4]]);
     expect(once[0]!.shots).toBeGreaterThan(3);
-    // Everything else she keeps for a phase comes round again, phase by phase.
+    // Everything else she keeps for a phase comes round again, phase by phase — the theft of her
+    // last stand included.
     const held = NYMPH.attacks.filter((attack) => (attack.phase ?? 1) > 1 && !attack.once);
-    expect([...new Set(held.map((attack) => attack.phase))].sort()).toEqual([2, 3]);
+    expect([...new Set(held.map((attack) => attack.phase))].sort()).toEqual([2, 3, 4]);
   });
 });
 

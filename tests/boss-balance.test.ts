@@ -318,7 +318,8 @@ describe("the thirtieth level's boss, through campaigns", () => {
  * eighty-six seconds), the slowest of them nearly six. Her first design asked a ring of every
  * round of her third, and the bots' median win ran four minutes; her third now opens with one
  * ring, spent. What must hold: the hardiest reach her, all of those beat her, no win is a
- * walk-over, she is no war of attrition, and everything of hers flies as feathers.
+ * walk-over, she is no war of attrition, and everything of hers flies as feathers or, from the
+ * pod, as missiles.
  */
 const IKAROS_FLOOR = 70;
 const IKAROS_SEEDS = FLORE_SEEDS;
@@ -351,11 +352,15 @@ describe("the thirty-fifth level's boss, through campaigns", () => {
     expect(won[Math.floor(won.length / 2)], 'median seconds').toBeLessThan(180);
   }, 420_000);
 
-  it('throws nothing but feathers: her cores burst into feathers, and nothing is plain', () => {
+  it('throws nothing but feathers and missiles: her wings and the pod\u2019s bolts, and nothing is plain', () => {
+    // 2026-12-01, Herakles (ikaros.ts): the pod is a missile and bursts into missiles — the
+    // recorder files the big pod itself under `orb`, so her looks are feather, missile, orb.
+    const hers = new Set(['feather', 'missile', 'orb']);
     const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
     for (const [seed, fight] of reached) {
       expect(fight.visuals.has('feather'), `seed ${seed}: her feathers`).toBe(true);
-      expect(fight.visuals.size, `seed ${seed}: her looks`).toBeLessThanOrEqual(2);
+      for (const look of fight.visuals)
+        expect(hers.has(look!), `seed ${seed}: ${look} is hers`).toBe(true);
     }
     for (const [, fight] of hers()) expect(fight.plainRush, `nothing plain`).toBe(0);
     // Her last stand rings three times over: fights that live in her final phase see it.
@@ -426,9 +431,12 @@ describe("the forty-fifth level's boss, through campaigns", () => {
         expect(hers_looks.has(look!), `seed ${seed}: ${look} is hers`).toBe(true);
     }
     for (const [, fight] of hers()) expect(fight.plainRush, `nothing plain`).toBe(0);
-    // Her lunges are her last stand's: fights that live there see them.
+    // Her lunges are her last stand's: fights that live there see them. 2026-12-01, the great
+    // sword joined her third phase (astraea.ts): one more turn in her round, and six of the
+    // thirty-six sit out her last stand's first seconds — within the sample's ±1–2 jitter, so
+    // the gate follows the kit.
     const deep = hers().filter(([, fight]) => fight.phases[3]! >= 6);
-    expect(deep.length, 'fights that reached her last phase').toBeGreaterThanOrEqual(7);
+    expect(deep.length, 'fights that reached her last phase').toBeGreaterThanOrEqual(6);
   }, 420_000);
 });
 

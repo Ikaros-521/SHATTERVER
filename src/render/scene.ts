@@ -413,6 +413,15 @@ function drawBalls(
       pen.disc(ball.x, ball.y, s.solarRadius, 0xff6b1a, 0.16, 0.1);
       pen.ring(ball.x, ball.y, s.solarRadius, 3, 0xff8a3d, 0.07 + 0.04 * Math.sin(time * 13));
     }
+
+    // A ball she has marked for her own: a glitching ring in her blue that closes as the rewrite
+    // nears — the mark is a promise of a shot to come, and of the ball to be taken back.
+    if (ball.mark > 0) {
+      const urgency = clamp(1 - ball.mark / 0.8, 0, 1);
+      const glitch = 0.75 + 0.25 * Math.sin(time * 30 + ball.id * 2.1);
+      pen.ring(ball.x, ball.y, r + 6 + 3 * (1 - urgency), 1.6, 0x7ec8ff, (0.35 + 0.55 * urgency) * glitch);
+      pen.ring(ball.x, ball.y, r + 11, 1, 0xeaf7ff, 0.2 * glitch);
+    }
   }
 
   // Launch fan: shows where the volley will go during the countdown.
@@ -486,6 +495,21 @@ function drawHazards(pen: Pen, world: World, time: number): void {
     );
     pen.light(beam.x, ARENA_H * 0.52, 1.6, ARENA_H * 0.55, beam.color, 0.1 + 0.45 * far, 0.55);
     pen.light(beam.x, world.paddle.y, beam.width * (0.55 + 0.45 * far), 3.5, beam.color, 0.3 + 0.55 * far, 0.6);
+  }
+
+  // The interference fields she has cast: a dome of her light standing on the open field, drawn
+  // the whole while it rewrites what flies inside it. The rim breathes, a faint inner ring marks
+  // the reach, and a sweep-hand turns inside at the dome's own rate — the spin it puts on every
+  // ball's course, told in the dome itself.
+  for (const zone of world.jamZones()) {
+    const age = zone.whole - zone.left;
+    const alpha = clamp(Math.min(age, zone.left) / 0.35, 0, 1);
+    const r = zone.r * (1 + 0.03 * Math.sin(time * 5 + zone.x));
+    pen.light(zone.x, zone.y, r * 1.3, r * 1.3, zone.color, 0.05 + 0.06 * alpha, 0.5);
+    pen.disc(zone.x, zone.y, r, zone.color, 0.12 * alpha, 0.5);
+    pen.ring(zone.x, zone.y, r, 1.8, zone.color, 0.5 * alpha + 0.12);
+    pen.ring(zone.x, zone.y, r * 0.62, 1.1, 0xeaf7ff, 0.14 * alpha);
+    pen.light(zone.x, zone.y, r * 0.8, 1.2, zone.color, 0.28 * alpha, 0.4, time * zone.spin * 2.2);
   }
 
   for (const bullet of world.bullets) {
@@ -737,6 +761,24 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
     rimmed(pen, bullet.x, bullet.y, hw, hh, turn, 2.2);
     pen.surface(bullet.x, bullet.y, hw, hh, color, { rot: turn, radius: 2.2, halo: 0.35 });
     pen.surface(bullet.x, bullet.y, hw * 0.45, hh * 0.45, 0xeaf7ff, { rot: turn, radius: 1 });
+  },
+  // A missile: the salvo the sky-queen's pod breaks into. A slim body laid hard along its course
+  // with a bright tip at the head and an exhaust of her own light dragged behind — longer and
+  // straighter than a feather, so the eye sorts her storm's arrows from its plumes at a glance.
+  // While it still turns after the paddle it wears the seeker's spinning ring.
+  missile(pen, bullet, time) {
+    const color = bullet.tint ?? 0xff9ad5;
+    const angle = Math.atan2(bullet.vy, bullet.vx);
+    const speed = Math.hypot(bullet.vx, bullet.vy);
+    const hw = 10 + clamp(speed / 60, 0, 5);
+    const hh = 2.6;
+    pen.light(bullet.x, bullet.y, 20, 8, color, 0.4, 0.5, angle);
+    pen.light(bullet.x - bullet.vx * 0.06, bullet.y - bullet.vy * 0.06, 26, 4.5, color, 0.4, 0.35, angle);
+    rimmed(pen, bullet.x, bullet.y, hw, hh, angle, hh);
+    pen.surface(bullet.x, bullet.y, hw, hh, color, { rot: angle, radius: hh, halo: 0.3 });
+    pen.surface(bullet.x, bullet.y, hw * 0.42, hh * 0.62, 0xfff0f8, { rot: angle, radius: hh * 0.5 });
+    const chasing = bullet.seek !== undefined && (bullet.age ?? 0) < bullet.seek;
+    if (chasing) pen.ring(bullet.x, bullet.y, bullet.r + 6, 1.4, 0xffffff, 0.5 + 0.4 * Math.sin(time * 18));
   },
 };
 

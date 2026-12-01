@@ -167,16 +167,26 @@ describe('伊卡洛斯 as a fight', () => {
     expect(world.level.boss!.id).toBe('solar');
   });
 
-  it('throws nothing but feathers: every bullet of hers is one, and nothing is plain', () => {
-    // The laser names no shot — it is the world's lane, not a projectile. Everything else
-    // carries her feather look, whichever pattern throws it.
+  it('throws feathers and missiles, and nothing plain: the plumes of her wings, the bolts of her pod', () => {
+    // The laser names no shot — it is the world's lane, not a projectile. Everything else is
+    // one of her two looks: the feathers her wings shake loose, and the missiles of the pod —
+    // Herakles throws them from her third phase on, as the bursting orb and the salvo fans.
     for (const attack of IKAROS.attacks) {
       if (attack.kind === 'laser') continue;
-      expect(attack.shot?.visual, `${attack.kind} of hers`).toBe('feather');
+      // The salvo fan is the pod's (it comes in waves); the Artemis fan is feathers.
+      const pod = attack.kind === 'orb' || (attack.kind === 'fan' && attack.waves !== undefined);
+      expect(attack.shot?.visual, `${attack.kind} of hers`).toBe(pod ? 'missile' : 'feather');
     }
-    // Her heavy core bursts: a core loosed from the great bow, not a plain heavy ball.
+    // The pod itself bursts: a salvo breaking open over the field, not a plain heavy ball.
     const heavy = IKAROS.attacks.find((attack) => attack.kind === 'orb')!;
     expect(heavy.scatter ?? 0).toBeGreaterThan(0);
+    // The salvo arrives as a swarm, not a wall: three fans of three, one after another.
+    const salvo = IKAROS.attacks.find((attack) => attack.kind === 'fan' && attack.waves)!;
+    expect(salvo.waves).toBeGreaterThanOrEqual(2);
+    expect(salvo.shots ?? 0).toBeLessThanOrEqual(4);
+    // And the pod's bolts steer only a breath, like everything of hers that pursues.
+    expect(salvo.shot?.seek ?? 0).toBeGreaterThan(0);
+    expect(salvo.shot?.seek ?? 0).toBeLessThanOrEqual(2);
   });
 
   it('keeps Artemis a pursuit cut down to what a still paddle meets, and her rings at eight', () => {

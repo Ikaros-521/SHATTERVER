@@ -51,6 +51,8 @@ function field(capacity = true, paddleX = PADDLE.x, rank = 1): Record {
     beam: () => {
       beams.n++;
     },
+    field: () => {},
+    steal: () => {},
   };
   return { ctx, spawned, standard, queued, beams };
 }

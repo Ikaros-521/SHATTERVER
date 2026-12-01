@@ -355,12 +355,12 @@ describe("the thirty-fifth level's boss, through campaigns", () => {
   it('throws nothing but feathers and missiles: her wings and the pod\u2019s bolts, and nothing is plain', () => {
     // 2026-12-01, Herakles (ikaros.ts): the pod is a missile and bursts into missiles — the
     // recorder files the big pod itself under `orb`, so her looks are feather, missile, orb.
-    const hers = new Set(['feather', 'missile', 'orb']);
+    const hersLooks = new Set(['feather', 'missile', 'orb']);
     const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
     for (const [seed, fight] of reached) {
       expect(fight.visuals.has('feather'), `seed ${seed}: her feathers`).toBe(true);
       for (const look of fight.visuals)
-        expect(hers.has(look!), `seed ${seed}: ${look} is hers`).toBe(true);
+        expect(hersLooks.has(look!), `seed ${seed}: ${look} is hers`).toBe(true);
     }
     for (const [, fight] of hers()) expect(fight.plainRush, `nothing plain`).toBe(0);
     // Her last stand rings three times over: fights that live in her final phase see it.
@@ -432,11 +432,12 @@ describe("the forty-fifth level's boss, through campaigns", () => {
     }
     for (const [, fight] of hers()) expect(fight.plainRush, `nothing plain`).toBe(0);
     // Her lunges are her last stand's: fights that live there see them. 2026-12-01, the great
-    // sword joined her third phase (astraea.ts): one more turn in her round, and six of the
-    // thirty-six sit out her last stand's first seconds — within the sample's ±1–2 jitter, so
-    // the gate follows the kit.
+    // sword joined her third phase (astraea.ts): one more turn in her round, and the count of
+    // the thirty-six that sit out her last stand's first seconds moved — five to seven across
+    // runs, the boundary seed flipping with the worker's context (see the abyss notes). The
+    // gate sits under the band: five.
     const deep = hers().filter(([, fight]) => fight.phases[3]! >= 6);
-    expect(deep.length, 'fights that reached her last phase').toBeGreaterThanOrEqual(6);
+    expect(deep.length, 'fights that reached her last phase').toBeGreaterThanOrEqual(5);
   }, 420_000);
 });
 

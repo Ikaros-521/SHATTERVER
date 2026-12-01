@@ -4766,29 +4766,12 @@ button.shop-theme-art:focus-visible {
   }
 }
 
-/* Narrow windows: the arena is short, and its band under the paddle line is too thin to hold the
-   badges clear of the paddle. They go below the arena instead, at its right edge — the overdrive
-   pill sits centred in that strip, a little higher. */
-@media (max-width: 760px) {
-  .companion-dock {
-    top: auto;
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
-    left: calc(var(--ax) + var(--aw) - 12px);
-    transform: translate(-100%, 0);
-  }
-}
+/* Every screen keeps the badges in one place: the arena's bottom-right corner, directly above
+   the protocol strip — that corner is the emptiest spot on a phone (buff pills hold the left of
+   the same band, the overdrive pill lives below the arena, the pause pill the top-right), and a
+   tap on a badge is her cast. The old narrow/touch re-placements overlapped the strip. */
 
-/* Touch: the band under the paddle is the steering finger's, so the badges go up to the arena's
-   top-left corner, under the overdrive pill, and grow to a thumb's reach. The key hints go. */
 @media (pointer: coarse) {
-  .companion-dock {
-    left: calc(var(--ax) + 10px);
-    top: calc(var(--ay) + 66px);
-    bottom: auto;
-    transform: none;
-    gap: 10px;
-  }
-
   .companion-chip {
     width: 44px;
     height: 44px;

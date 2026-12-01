@@ -434,7 +434,6 @@ export const en: UiDict & { content: ContentOverrides } = {
         'One whole drawing that steps through six states — still, braced, at full span, wings broken, wings guttering, wings furled. Her signature is Artemis, the pursuit volley: light-feathers that turn after the paddle for a breath, so standing still catches every one. Apollon is the foretold lanes of light — step out of a lane and it cannot touch you. From her third phase a ring and a three-armed spiral join in; her last stand looses three rings at once, then a chain that re-aims with every feather. Her legs take the most blows and her head the fewest — aiming pays.',
       nymph:
         'One whole drawing that steps through six states — arms crossed, the intrusion, the song, wings lost, one grown back, the truce. Her signature is Paradise Song: a wave of sound that sweeps the whole width from the left, a column at a time with no rest in it — travel with the wave front and you catch every note. Aphrodite is the foretold lanes of light — step out of a lane and it cannot touch you. Everything of hers weaves on its course (the landing marks have the curve reckoned), and her drone terminals hang a breath before dashing down one after another. Her last stand lights six marks at once, each bursting where it stood. Her skirt takes the most blows and her head the fewest — aiming pays.',
-        'One whole drawing that steps through five states — arms crossed, the intrusion, the song, wings lost, wings grown back. Her signature is Paradise Song: a wave of sound that sweeps the whole width from the left, a column at a time with no rest in it — travel with the wave front and you catch every note. Aphrodite is the foretold lanes of light — step out of a lane and it cannot touch you. Everything of hers weaves on its course (the landing marks have the curve reckoned), and her drone terminals hang a breath before dashing down one after another. Her last stand lights six marks at once, each bursting where it stood. Her skirt takes the most blows and her head the fewest — aiming pays.',
       astraea:
         'One whole drawing that steps through six states — arrival, stance, the shield cracking, the shield gone, the kneel, the rice ball. Hers is the quickest hand and the wildest aim: the Chrysaor light weaves as it falls, and her lunges hang a breath before they dart. Her signature is the leap: marks of light where the paddle stood, each falling there a beat later — step off a mark and it cannot touch you. Her light shield is a breakable part, a hard one, and it breaks for sure as her third phase opens, into one ring of shards; from then her cleave and her shield throw are gone from her rounds. Her skirt takes the most blows and her head the fewest — aiming pays.',
     },
@@ -590,7 +589,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuAria: 'Release notes',
     versions: [
       {
-        version: '0.11.0',
+        version: '0.12.0',
         date: '2026-12-01',
         title: 'Chapter Nine, the Sky Gate, and a new boss',
         notes: [
@@ -599,6 +598,17 @@ export const en: UiDict & { content: ContentOverrides } = {
           '<b>New mechanic</b>: her light shield is a breakable part, and it breaks for sure as the third phase opens.',
           '<b>Endless</b>: the endless boss rotation gains the new boss, one of hers every five levels.',
           '<b>Codex</b>: her barrage page joins the codex.',
+        ],
+      },
+      {
+        version: '0.11.0',
+        date: '2026-12-01',
+        title: 'Companions',
+        notes: [
+          '<b>New</b>: companions. Clear a boss’s level to carry her into a run, or exchange Stardust for her in the shop.',
+          '<b>Carrying</b>: up to three before a run; seats open with the companions met and with a campaign clear.',
+          '<b>Casting</b>: the party shares one cooldown of about 30 seconds. Set a companion to throw on her own, or press the key or tap her badge to cast by hand.',
+          '<b>Momentum</b>: cast within 2 seconds of a perfect catch or a parry for +25% effect.',
         ],
       },
       {
@@ -615,13 +625,6 @@ export const en: UiDict & { content: ContentOverrides } = {
       },
       {
         version: '0.9.0',
-        date: '2026-12-01',
-        title: 'Companions',
-        notes: [
-          '<b>New</b>: companions. Clear a boss’s level to carry her into a run, or exchange Stardust for her in the shop.',
-          '<b>Carrying</b>: up to three before a run; seats open with the companions met and with a campaign clear.',
-          '<b>Casting</b>: the party shares one cooldown of about 30 seconds. Set a companion to throw on her own, or press the key or tap her badge to cast by hand.',
-          '<b>Momentum</b>: cast within 2 seconds of a perfect catch or a parry for +25% effect.',
         date: '2026-11-30',
         title: 'Chapter Seven, the Starfall Field, and a new boss',
         notes: [

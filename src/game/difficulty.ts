@@ -119,8 +119,13 @@ export const DIFFICULTIES: readonly Difficulty[] = [
     en: 'ABYSS',
     color: 0xff2fb0,
     scoreMult: 4,
-    descentMult: 1.75,
-    hpMult: 1.6,
+    // Read on 2026-12-01 with the bot that parks under the wall's lowest row while idle
+    // (`bot.ts`): at 1.75/1.6 no seed of thirty-six cleared the road — the wall's pressure
+    // always outran the chew, and every death was a breach. 1.6/1.5 leaves the tier brutal
+    // but open: two seeds in thirty-six clear it outright, the median run still dies around
+    // depth eleven, and the gate lives in `tests/balance.test.ts`.
+    descentMult: 1.6,
+    hpMult: 1.5,
     extraRows: 4,
     paddleMult: 0.85,
     ballSpeedMult: 0.92,
@@ -128,8 +133,8 @@ export const DIFFICULTIES: readonly Difficulty[] = [
     eraserChance: 0.1,
     purgePeriod: 16,
     detail: [
-      '砖块耐久 +60%',
-      '下沉速度 +75%',
+      '砖块耐久 +50%',
+      '下沉速度 +60%',
       '额外 4 行砖',
       '挡板 −15%',
       '球速 −8%',

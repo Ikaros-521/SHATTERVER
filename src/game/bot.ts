@@ -1,7 +1,15 @@
 import { clamp } from '../core/math';
-import { ARENA_WALLS, ARENA_W, PADDLE_BOUNCE_SPREAD, PADDLE_H, WALL } from './config';
+import {
+  ARENA_WALLS,
+  ARENA_W,
+  DANGER_BAND,
+  DANGER_Y,
+  PADDLE_BOUNCE_SPREAD,
+  PADDLE_H,
+  WALL,
+} from './config';
 import { flightLanding, isLive } from './bulletFlight';
-import type { Ball, Bullet, Pickup } from './entities';
+import type { Ball, Brick, Bullet, Pickup } from './entities';
 import type { World } from './world';
 
 /** Where a descending ball will cross the paddle line, with wall bounces folded in. */
@@ -85,6 +93,30 @@ function thinkSloppy(world: World): void {
   mind.due = world.time + world.botRng.range(BOT_THINK_MIN, BOT_THINK_MAX);
   mind.blind = world.botRng.chance(BOT_BLIND_CHANCE);
   mind.wobble = mind.blind ? 0 : world.botRng.range(-1, 1) * BOT_BLOCK_WOBBLE;
+}
+
+/**
+ * Where to wait when nothing needs the paddle: under the live brick nearest the danger line,
+ * but only on the abyss tier, where the field always presses. A launch goes straight up from
+ * wherever the paddle rests — the level's opening volley and every relaunch after a lost ball —
+ * so parking there aims it at the wall's lowest row, the way a waiting player does.
+ *
+ * The tier gate is the instrument, not a judgement: every other tier's campaigns, floors and
+ * companion clocks were calibrated against the bot that idles at centre, and this paddle read
+ * moves whole runs (a launch into the wall's low row reshapes every draft after it). Boss
+ * fights never qualify either: a lattice wall holds its line, and a character's discs hang
+ * near the line by design (`bricks` carries them too) — both keep the old centre.
+ */
+function idleSpot(world: World): number {
+  if (world.diff.id !== 'abyss' || world.level.descent <= 0) return ARENA_W / 2;
+  let threat: Brick | null = null;
+  for (const brick of world.bricks) {
+    if (!brick.dead && (!threat || brick.y > threat.y)) threat = brick;
+  }
+  // Half the band: the row has to be a real emergency, not merely near, before the paddle
+  // gives up its centre for it.
+  if (!threat || threat.y + threat.h / 2 < DANGER_Y - DANGER_BAND / 2) return ARENA_W / 2;
+  return threat.x;
 }
 
 export function botTarget(world: World): number {
@@ -211,7 +243,7 @@ export function botTarget(world: World): number {
         : (catchX as number);
   else if (bulletDue) chosen = blockX as number;
   else if (catchX !== null) chosen = catchX;
-  else chosen = ARENA_W / 2;
+  else chosen = idleSpot(world);
   // A lane told of and about to strike is no place to be: whatever the paddle chose, it chooses
   // just outside it — the one already standing in a lane is leaving (above), and one drawn
   // towards a lane by a catch or a block never arrives. Out by the lane's own side, as above.

@@ -1347,8 +1347,8 @@ export const en: UiDict & { content: ContentOverrides } = {
       abyss: {
         name: 'Abyss',
         detail: [
-          'Brick durability +60%',
-          'Descent speed +75%',
+          'Brick durability +50%',
+          'Descent speed +60%',
           '+4 rows of bricks',
           'Paddle −15%',
           'Ball speed −8%',

@@ -1549,10 +1549,15 @@ export class App implements UiActions {
       // targeting the element they landed on, so this also covers a tap that slides off the pill
       // — or across the stats panel, which on portrait floats over the field when unfolded.
       // The mouse keeps steering everywhere: its cursor is a hair-thin pointer, not a thumb.
+      // The dock is a click target on every platform: a pointer over it — mouse included — is
+      // reaching for a cast, and must never drag the paddle along the way.
+      if (event.target instanceof Element && event.target.closest('#companion-dock')) {
+        return;
+      }
       if (
         event.pointerType !== 'mouse' &&
         event.target instanceof Element &&
-        event.target.closest('#od-hint, #panel-stats, #companion-dock')
+        event.target.closest('#od-hint, #panel-stats')
       ) {
         return;
       }

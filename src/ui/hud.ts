@@ -131,6 +131,10 @@ export class HUD {
     this.buildPanel.hidden = !buildVisible;
     this.statsPanel.hidden = !statsVisible;
     this.buffs.setInline(buffsInline);
+    // `buffsInline` is exactly "not a portrait screen and the side margin has room": the one
+    // signal the companion dock's placement needs — outside the right wall when it stands,
+    // inside the arena's bottom corner when it does not.
+    document.body.classList.toggle('dock-outside', buffsInline);
   }
 
   private put(node: HTMLElement, value: string): void {

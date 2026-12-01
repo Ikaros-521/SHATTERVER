@@ -14,10 +14,11 @@ import type { CharacterDef, CharacterPart, DiscAt } from './character';
  * and the song she cannot help (Paradise Song): one slow wave of sound that sweeps the whole
  * width, column after column from the left, with no rest in it — met by travelling with it.
  *
- * Her five pictures are her story in the order it was told: arms crossed, calling the one below
- * her a bug; the intrusion; the song; her wings torn out — and grown back. She is the one cast
- * who loses something whole and gets it again; no wound is anywhere in her pictures, only a
- * pair of wings gone from one and back in the next.
+ * Her six pictures are her story in the order it was told: arms crossed, calling the one below
+ * her a bug; the intrusion; the song; her wings torn out; one grown back; both back, with a
+ * caramel apple in her hands and the first smile on her face. She is the one cast who loses
+ * something whole and gets it again; no wound is anywhere in her pictures, only a pair of
+ * wings gone from one and back in the next.
  *
  * Her durability comes from the loop's own curve (`bossDurabilityAt`): one more step than
  * 伊卡洛斯 at the thirty-fifth, the same growth every boss after her will stand on.
@@ -33,13 +34,15 @@ const DRONE = { ...BIT, radius: 8, speed: 110, accel: 800, top: 540, hold: 0.6 }
 /**
  * The regions of her a ball can strike, with how tough each is and how much of her it is.
  *
- * The same broad parts as the cast's cuts — head, body, and the skirt band behind everything —
- * laid over her by `tools/boss-cut/stages.py`. A part wears by the blow, not by the damage
- * (`characterBoss.ts`), so `hp` is blows; her weight follows her durability, so the gauge moves
- * evenly however the player aims. Where the cut lays discs at either side of her (her wings,
- * where a picture draws them) they wear the skirt down as one: a side drawn by some pictures
- * only would be a region the balls could never finish alone — and hers are absent from one
- * picture whole.
+ * Three broad parts laid over her by `tools/boss-cut/stages.py`: her head, her body to the hem
+ * of her dress, and what stands below it — her legs, where the ball arrives first. A part wears
+ * by the blow, not by the damage (`characterBoss.ts`), so `hp` is blows; her weight follows her
+ * durability, so the gauge moves evenly however the player aims. She is a slim cast, and was cut
+ * with a disc half the gown's size (`--radius 13 --head 0.2`): at the gown's disc nothing fit a
+ * limb, and two discs were left to carry her legs. Where the cut lays discs at either side of
+ * her — the tips of her wings, of her holograms, of her song — they wear the legs down as one:
+ * a side drawn by some pictures only would be a region the balls could never finish alone, and
+ * hers are absent from two pictures whole.
  */
 /**
  * The protocols strike her too — the laser's lane, the lance, the thunderhead, the blasts and
@@ -53,19 +56,21 @@ export const PROTOCOL_BLOWS = 3;
 const TOTAL = Math.round(bossDurabilityAt(40) * PROTOCOL_BLOWS);
 
 const REGION: Record<string, { defense: number; hp: number; weight: number; order: number }> = {
-  // Her head under its headband: small, high, and the mark of a good aim.
-  head: { defense: 0.1, hp: Math.round(TOTAL * 0.145), weight: 0.145, order: 3 },
-  // Her body: where the ball lands once the skirt has gone.
-  body: { defense: 0.2, hp: Math.round(TOTAL * 0.17), weight: 0.17, order: 2 },
-  // The broad band behind everything — her dress, and her wings where a picture draws them.
-  skirt: { defense: 0.3, hp: Math.round(TOTAL * 0.685), weight: 0.685, order: 0 },
+  // Her head under its headband, twin-tails and all: the mark of a good aim, and never the
+  // first thing the ball finds.
+  head: { defense: 0.1, hp: Math.round(TOTAL * 0.15), weight: 0.15, order: 3 },
+  // Her body and dress — and her wings where a picture spreads them, within reach of her middle.
+  body: { defense: 0.2, hp: Math.round(TOTAL * 0.45), weight: 0.45, order: 2 },
+  // Her legs, the front line the ball comes up against, and the far tips of her wings and
+  // holograms behind everything.
+  skirt: { defense: 0.3, hp: Math.round(TOTAL * 0.4), weight: 0.4, order: 0 },
 };
 
 /** Every hitbox the cut laid over her, gathered by the region it belongs to. */
 function partsOf(): CharacterPart[] {
   const byRegion = new Map<string, DiscAt[]>();
   for (const [cut, fx, fy, radius, live] of NYMPH_DISCS) {
-    // The cut's side zones are her wings, and hang beside the dress: they wear it down as one.
+    // The cut's side zones are the tips of her wings and holograms: they wear the legs down as one.
     const region = cut === 'side.L' || cut === 'side.R' ? 'skirt' : cut;
     const list = byRegion.get(region) ?? [];
     // Solid where a picture draws it and nowhere else: the cut says which pictures those are.
@@ -86,19 +91,21 @@ export const NYMPH: CharacterDef = {
   // No shield and no core she is guarding: she is one drawing, worn all over.
   core: null,
   shield: null,
-  // Five pictures, each giving way at a fifth of her: arms crossed, the intrusion, the song,
-  // her wings gone, her wings grown back — the last standing while nothing of her is.
-  stages: { until: [0.8, 0.6, 0.4, 0.2] },
-  // Her phases fall where her pictures change — 0.6 and 0.4 are picture changes, and her last
-  // opens at 0.22, a shade before her last picture: her last stand plays while she is still on
-  // her feet, and the wings come back into the fight under it.
-  phases: [0.6, 0.4, 0.22],
+  // Six pictures, each giving way at a sixth of her: arms crossed, the intrusion, the song, her
+  // wings gone, one back, both back — the last standing while nothing of her is.
+  stages: { until: [0.84, 0.68, 0.52, 0.36, 0.2] },
+  // Her phases fall where her pictures change: she gets serious as the song begins (0.68), her
+  // third opens on the wings gone (0.52), and her last on the one grown back (0.36) — each
+  // phase's line said over the picture it is about.
+  phases: [0.68, 0.52, 0.36],
   // Figure units are measured off the pictures by her eyes, 20 apart (`stages.py`). She is
-  // drawn the smallest of the cast and hangs where the garden does, her crown clear of the HUD
-  // and her hem fading out above the field.
-  figure: 2.2,
+  // drawn the smallest of the cast, and seven heads tall where the garden is five: at the
+  // garden's scale her boots would reach the danger line. So she hangs at four fifths of it —
+  // her crown clear of the HUD, her boots fading out above the field, and her holograms inside
+  // the walls.
+  figure: 1.8,
   x: ARENA_W / 2,
-  y: 222,
+  y: 226,
   swayX: 20,
   swayRate: 0.9,
   bobY: 5,

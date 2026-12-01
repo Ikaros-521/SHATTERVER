@@ -58,6 +58,12 @@ ap.add_argument('--preview', default='', help='a folder to write preview.png to:
 args = ap.parse_args()
 
 FOLDER = os.path.isdir(args.sheet)
+ap.add_argument('--radius', type=float, default=0.0,
+                help='hitbox radius in figure units. Left out: 7.5%% of her height, 12 to 24 — sized for a gown. '
+                     'A slim cast (thin legs, a narrow dress) wants 13 or so, or no disc fits a limb')
+ap.add_argument('--head', type=float, default=0.27,
+                help='where her head region ends, as a share of her height from her crown. Left out: 0.27 — a hat '
+                     'and all. A small head over a tall frame of wings wants it at the chin, 0.2 or so')
 if FOLDER:
     # Numbered from 1 in reading order; `0` is the sheet they were cut from, if it is kept beside them.
     def order(f):
@@ -288,12 +294,14 @@ mid = float(np.median(ox))
 spread = np.percentile(np.abs(ox - mid), 84)
 
 REGIONS = [
-    ('head', 0.0, 0.27, 0.0, 2.0),
-    ('body', 0.27, (waist / height), 0.0, 1.25),
+    ('head', 0.0, args.head, 0.0, 2.0),
+    ('body', args.head, (waist / height), 0.0, 1.25),
     ('skirt', (waist / height), 1.0, 0.0, 1.35),
-    # `side` says which way of her middle a region lies: -1.0 her left, 1.0 her right.
-    ('side.L', 0.2, 0.95, -1.0, 1.0),
-    ('side.R', 0.2, 0.95, 1.0, 1.0),
+    # `side` says which way of her middle a region lies: -1.0 her left, 1.0 her right. It runs
+    # from a shade under her crown's share, so that a crown drawn wide (a hat, a halo, hair
+    # thrown up) is her head's and not a thing hanging at her side.
+    ('side.L', args.head - 0.07, 0.95, -1.0, 1.0),
+    ('side.R', args.head - 0.07, 0.95, 1.0, 1.0),
 ]
 
 
@@ -306,7 +314,7 @@ def in_region(x, y, top, bottom, side, reach):
     return ((x - frame[0]) - mid) * side > reach * spread
 
 
-radius = float(np.clip(0.075 * fh, 12, 24))
+radius = args.radius if args.radius > 0 else float(np.clip(0.075 * fh, 12, 24))
 # The share of a disc's area the drawing must cover before a region without a live disc there
 # gets one anyway. Tests/vesper.test.ts guards the fight is always finishable; if that guard
 # ever fails for a region, lower this or re-cut the picture.

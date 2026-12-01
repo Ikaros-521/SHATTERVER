@@ -363,14 +363,16 @@ describe("the thirty-fifth level's boss, through campaigns", () => {
 });
 
 /**
- * 妮姆芙, the one who came looking for her, on the fortieth level. Same sample: thirteen of the
- * thirty-six drafts live to see her sector. The sample stands behind these numbers: eleven of
- * those thirteen beat her, in about two minutes and a half (median 157), none quick (the fastest
- * ninety-eight seconds), the slowest of them four and a quarter. Her first cut kept the garden's
- * pace after every attack, and her third round — the song, two waves of drones, the spiral —
- * was the one the bots fell to most (five of thirteen); a breath after the drones and after her
- * lanes hands most of them back. What must hold: the hardiest reach her, most of those beat
- * her, no win is a walk-over, she is no war of attrition, and everything of hers flies as bits.
+ * 妮姆芙, the one who came looking for her, on the fortieth level. Same sample: fourteen of the
+ * thirty-six drafts live to see her sector. The sample stands behind these numbers, read again
+ * on her own pictures (2026-12-01): her legs carry less of her than a gown's skirt did, so the
+ * fight spends longer upstairs where fewer balls arrive — yet at the cast's mark-up thirteen of
+ * those fourteen beat her (median 133, the fastest seventy-seven, the slowest three and a
+ * third; the one loss in her last stand). Her first cut kept the garden's pace after every
+ * attack, and her third round — the song, two waves of drones, the spiral — was the one the
+ * bots fell to most; a breath after the drones and after her lanes hands them back. What must
+ * hold: the hardiest reach her, most of those beat her, no win is a walk-over, she is no war of
+ * attrition, and everything of hers flies as bits.
  */
 const NYMPH_FLOOR = 70;
 const NYMPH_SEEDS = FLORE_SEEDS;

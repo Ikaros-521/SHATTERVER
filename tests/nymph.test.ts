@@ -93,18 +93,19 @@ describe('妮姆芙 as a fight', () => {
     expect(PROTOCOL_BLOWS).toBeGreaterThan(1);
   });
 
-  it('is shown in five pictures, each giving way at a share of how much of her is standing', () => {
+  it('is shown in six pictures, each giving way at a share of how much of her is standing', () => {
     const until = NYMPH.stages!.until;
-    expect(until).toHaveLength(4);
+    expect(until).toHaveLength(5);
     expect(stageOf(NYMPH, 1)).toBe(0);
     for (const [at, share] of until.entries()) {
       expect(stageOf(NYMPH, share + 1e-3), `stage past ${share}`).toBe(at);
       expect(stageOf(NYMPH, share - 1e-3), `stage at ${share}`).toBe(at + 1);
     }
-    expect(stageOf(NYMPH, 0)).toBe(4);
-    // Her phases fall on picture changes, her last a shade before her last picture: the last
-    // stand opens while she is still on her feet, and the wings come back under it.
-    expect(NYMPH.phases![2]).toBeGreaterThan(until[3]!);
+    expect(stageOf(NYMPH, 0)).toBe(5);
+    // Her phase lines are said over the picture each is about: she gets serious as the song
+    // begins, her third opens on the wings gone, her last on the first one grown back — every
+    // phase sits exactly on a picture change.
+    expect(NYMPH.phases).toEqual([until[1], until[2], until[3]]);
     expect(characterPhase(startCharacterBoss(NYMPH)).phase).toBe(1);
   });
 

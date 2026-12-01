@@ -399,6 +399,37 @@ export const en: UiDict & { content: ContentOverrides } = {
     buffInstant: 'Instant',
     progressBosses: 'Stand under a landing mark and most shots meet your paddle.',
     progressRules: 'Thirty seconds to learn, a lifetime to escalate.',
+    tabRelics: 'Echoes',
+    progressRelics: '{n}/{total} echoes recovered.',
+    relicLocked: 'Not yet recovered. Play a few runs — it will slip in quietly at settlement.',
+    relicLine: {
+      shatter: 'The Shattering',
+      keepers: 'Keepers of the Shards',
+      regions: 'Four Regions',
+      ferry: 'The Lamplighter',
+    },
+    relic: {
+      sh1: 'The First Crack｜The first crack appeared in a sky no one was watching. No great sound — the world simply split, quietly, like an old porcelain bowl.',
+      sh2: 'The Held Breath｜On the night the crack spread, every light in the world dimmed at once. Later generations named that one moment the Held Breath.',
+      sh3: 'The Suspended Bricks｜The broken pieces never landed. They hang where they came loose — the silent bricks of today’s arena. Shatter one, and its dust of light drifts back into place.',
+      'kp-vesper':
+        'Keeper of the Lanterns｜The star-lantern keeper. Her lanterns light no road; they shine only on the suspended shards — where, the story goes, an old world’s dusk still sleeps.',
+      'kp-knight':
+        'The Silver Oath｜The silver watcher keeps the grey stone city. His oath is one line long: while the stone city stands, the watch goes on.',
+      'kp-fox':
+        'Ember on the Old Steps｜The ember fox guards a nameless flight of steps. Her flames do not light the way — they keep time for a promise: before the last lamp fades, someone will come to take the shift.',
+      'rg-sakura':
+        'The Endless Bloom｜On the sakura highlands, blossom season never ends. Open the folding fan, it is said, and fallen petals will cover the cracks for one more season.',
+      'rg-sea':
+        'The Ebbing Lantern｜In the deep-sea ruins the tide lanterns still burn. Each time one flares, the water retreats another inch toward the old world.',
+      'rg-forest':
+        'The Carrying Roots｜No wind moves the verdant forest, yet its shadows never stop swaying. The keepers say it is the roots below, carrying the shards down into the deep.',
+      'rg-rust':
+        'The Dustless Gear｜The rust highland is the quietest of all. Its windmills have turned beyond counting, yet no dust settles on the gears — someone, somewhere, tends this plain.',
+      lm1: 'The Narrow Board｜After the shattering, the story goes, someone built a narrow board and chased a single light. Not to cross any sea — only to carry the dust of light home, one catch at a time.',
+      lm2: 'The Worn Marks｜The lamplighter never speaks. The marks on the board run layer upon layer — one light, then another, each the place where it landed.',
+      lm3: 'The Lamp Is Lit｜What happens when enough dust of light is gathered? The lamplighter does not know, and does not ask. The road is long, the lamp is lit — that is enough to keep walking.',
+    },
     bossGroupCharacter: 'Character bosses · campaign',
     bossGroupLattice: 'Lattice bosses',
     bossLevel: 'Level {n}',
@@ -1654,6 +1685,8 @@ export const en: UiDict & { content: ContentOverrides } = {
     earnedFirstUse: 'First use +{n}',
     earnedMilestone: 'Milestone +{n}',
     earnedDaily: 'Daily missions +{n}',
+    earnedAchievements: 'Achievements +{n}',
+    relicFound: 'Echo recovered: “{name}”',
     earnedHalved: 'Today\u2019s run stardust hit the cap; the rest pays half',
     progressLine: '{n} / {total} reached',
     progressNote:
@@ -1799,6 +1832,26 @@ export const en: UiDict & { content: ContentOverrides } = {
       runs: 'Finish {n} runs',
       win: 'Win {n} campaign runs',
       combo: 'Reach a combo of {n} in one run',
+    },
+    achTitle: 'Achievements',
+    achMaxed: 'Every tier done',
+    achNext: '{v} now · next tier at {at}',
+    ach: {
+      parryRun: 'Swift Return｜Balls parried back in a single run',
+      overdriveRun: 'Overdrive Pulse｜Overdrives released in a single run',
+      perfectRun: 'Sure Hands｜Perfect catches in a single run',
+      flawlessRun: 'Spotless｜Sectors cleared unhit in a single run',
+      bossRun: 'Unbroken Streak｜Bosses beaten in a single run',
+      bricks: 'Shatterbound｜Bricks shattered, lifetime total',
+      reactions: 'Element Scholar｜Elemental reactions triggered, lifetime total',
+      perfects: 'Practice of Light｜Perfect catches, lifetime total',
+      bosses: 'The Ledger｜Bosses beaten, lifetime total',
+      runs: 'Old Ferryman｜Runs completed, lifetime total',
+      depth: 'Far Descent｜Deepest endless run reached',
+      codex: 'Naturalist｜Upgrade kinds discovered in the codex',
+      collection: 'The Shelf｜Skins, supplies and protocols owned',
+      companions: 'Fellow Travelers｜Companions owned',
+      alltier: 'Five Tiers Conquered｜A campaign clear on every difficulty tier',
     },
     dailyTitle: 'Daily missions',
     dailyNote: 'Three missions a day: they settle as you finish them and reset tomorrow.',

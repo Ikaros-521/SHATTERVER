@@ -141,6 +141,7 @@ function screens(width: number, height: number): [string, Widget][] {
           fresh: ['score'],
           rank: { rank: 1, total: 43 },
           payout: {
+            achievements: 0,
             earned: 38,
             runPaid: 38,
             halved: false,

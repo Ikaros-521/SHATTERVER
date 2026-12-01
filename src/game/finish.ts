@@ -13,9 +13,11 @@
  */
 
 import { FIRST_GIFT, FIRST_USE_REWARD, applyDailyHalving, dayKey, runCoins } from './economy/coins';
+import { settleAchievements } from './economy/achievements';
 import { advanceDaily, doubleFirstRun, rollDaily } from './economy/dailies';
 import { SWIFT_SECONDS, settleMilestones } from './economy/milestones';
-import { advanceSeason } from './season';
+import { dropRelic } from './economy/relics';
+import { advanceSeason, seasonIndexAt } from './season';
 import { addRunRecord, runRank, storeSave } from '../core/storage';
 import type { EconomyPayout, RunRecord, SaveData } from '../core/storage';
 import type { Session } from './session';
@@ -150,10 +152,22 @@ function settleEconomy(
   econ.counters.overdrives += run.overdrives;
   econ.counters.reactions += run.reactionTriggers;
   econ.counters.bosses += run.bosses;
+  econ.counters.bricks += run.kills;
+  // The per-run peaks fold beside the lifetime sums: the best single run ever showed, which is
+  // what the achievement ladders grade.
+  econ.counters.bestReactions = Math.max(econ.counters.bestReactions, run.reactionTriggers);
+  econ.counters.bestOverdrives = Math.max(econ.counters.bestOverdrives, run.overdrives);
+  econ.counters.bestPerfects = Math.max(econ.counters.bestPerfects, run.perfects);
+  econ.counters.bestBosses = Math.max(econ.counters.bestBosses, run.bosses);
+  let runFlawless = 0;
   for (const level of run.history) {
-    if (level.damageTaken <= 0) econ.counters.flawless++;
+    if (level.damageTaken <= 0) {
+      econ.counters.flawless++;
+      runFlawless++;
+    }
     if (level.time > 0 && level.time < SWIFT_SECONDS) econ.counters.swift++;
   }
+  econ.counters.bestFlawless = Math.max(econ.counters.bestFlawless, runFlawless);
   let firstUse = 0;
   for (const [id, level] of Object.entries(run.upgrades)) {
     if (level > 0 && !econ.firstUsed[id]) {
@@ -170,7 +184,11 @@ function settleEconomy(
   // Daily missions fold after the counters and settle like milestones: no claim step, and the
   // reward bypasses the soft cap — one-time by nature, capped by the daily reset itself.
   const daily = advanceDaily(econ, run, won);
-  const total = runPaid + gift + firstUse + settled.reward + daily.missionReward;
+  // Achievements settle off the same folded state, and the 拾遗 drop rides the settlement too:
+  // both live outside the simulation's deterministic RNG, so a replayed seed farms nothing.
+  const achs = settleAchievements(save.records, econ);
+  const relic = dropRelic(econ, seasonIndexAt(new Date()), Math.random);
+  const total = runPaid + gift + firstUse + settled.reward + daily.missionReward + achs.reward;
   econ.stardust += total;
   econ.lifetime += total;
   return {
@@ -182,6 +200,8 @@ function settleEconomy(
     milestones: settled.reward,
     milestoneCount: settled.earned.length,
     missions: daily.missionReward,
+    achievements: achs.reward,
+    ...(relic ? { relic } : {}),
     total,
   };
 }

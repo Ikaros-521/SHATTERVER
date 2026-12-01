@@ -28,6 +28,12 @@ function wallet(overrides: Partial<EconomyState> = {}): EconomyState {
     bosses: 4,
     flawless: 3,
     swift: 2,
+    bricks: 900,
+    bestReactions: 4,
+    bestOverdrives: 3,
+    bestPerfects: 12,
+    bestFlawless: 2,
+    bestBosses: 2,
   };
   return { ...state, ...overrides };
 }

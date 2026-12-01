@@ -65,6 +65,10 @@ export interface EconomyPayout {
   milestoneCount: number;
   /** Daily missions this run completed; their reward bypasses the daily cap. */
   missions: number;
+  /** Achievement tiers settled with this run; bypasses the daily cap like every one-time reward. */
+  achievements: number;
+  /** The 拾遗 fragment this run dropped, when one did. The id resolves in the UI dictionaries. */
+  relic?: string;
   total: number;
 }
 
@@ -102,6 +106,14 @@ export interface EconomyCounters {
   flawless: number;
   /** Sectors cleared inside the swift-clear window. */
   swift: number;
+  /** Bricks shattered, lifetime total. */
+  bricks: number;
+  /** Per-run peaks the achievement ladders grade; the best a single run has ever shown. */
+  bestReactions: number;
+  bestOverdrives: number;
+  bestPerfects: number;
+  bestFlawless: number;
+  bestBosses: number;
 }
 
 /** One daily mission's progress inside `EconomyState.daily`. */
@@ -187,6 +199,12 @@ export interface EconomyState {
   trialSupply: string | null;
   /** Earned milestone ids; they settle automatically, there is no claim step. */
   milestones: string[];
+  /** Achievement id → tiers already settled (`game/economy/achievements`). */
+  achievements: Record<string, number>;
+  /** 拾遗 fragment ids owned so far (`game/economy/relics`). */
+  relics: string[];
+  /** Scoring runs since the last relic drop; the pity guarantee reads this. */
+  relicDry: number;
   /** Upgrade kinds whose first-use bonus has already been paid. */
   firstUsed: Record<string, boolean>;
   firstGift: boolean;
@@ -279,11 +297,28 @@ export const DEFAULT_ECONOMY: EconomyState = {
   dailyRunCoins: 0,
   daily: { date: '', doubled: false, runs: 0, missions: [] },
   season: { index: 0, runs: 0, best: {}, settled: null },
+  achievements: {},
+  relics: [],
+  relicDry: 0,
   bestCombo: 0,
   winsByDifficulty: {},
   winsByStarter: {},
   picksByStarter: {},
-  counters: { perfects: 0, capsules: 0, overdrives: 0, reactions: 0, bosses: 0, flawless: 0, swift: 0 },
+  counters: {
+    perfects: 0,
+    capsules: 0,
+    overdrives: 0,
+    reactions: 0,
+    bosses: 0,
+    flawless: 0,
+    swift: 0,
+    bricks: 0,
+    bestReactions: 0,
+    bestOverdrives: 0,
+    bestPerfects: 0,
+    bestFlawless: 0,
+    bestBosses: 0,
+  },
 };
 
 /** A fresh economy state, with every collection re-created so saves never share arrays. */
@@ -305,6 +340,8 @@ export function defaultEconomy(): EconomyState {
     counters: { ...DEFAULT_ECONOMY.counters },
     daily: { ...DEFAULT_ECONOMY.daily, missions: [] },
     season: { ...DEFAULT_ECONOMY.season, best: {} },
+    achievements: {},
+    relics: [],
   };
 }
 
@@ -454,6 +491,31 @@ export function parseEconomyState(raw: unknown): EconomyState | null {
       }
     }
   }
+  // The honor layer: achievements keep only well-formed tier counts, relics keep short unique
+  // string ids. Both are structural here — the def tables in `game/economy` decide what a key
+  // actually means, so a key this build does not know simply idles.
+  if (e.achievements && typeof e.achievements === 'object') {
+    const rows = Object.entries(e.achievements as Record<string, unknown>).filter(
+      (entry): entry is [string, number] =>
+        typeof entry[0] === 'string' &&
+        entry[0].length <= 32 &&
+        typeof entry[1] === 'number' &&
+        Number.isFinite(entry[1]) &&
+        entry[1] >= 0,
+    );
+    for (const [id, tiers] of rows.slice(0, 48)) {
+      economy.achievements[id] = Math.min(8, Math.floor(tiers));
+    }
+  }
+  if (Array.isArray(e.relics)) {
+    for (const id of e.relics) {
+      if (typeof id === 'string' && id.length <= 32 && !economy.relics.includes(id)) {
+        economy.relics.push(id);
+      }
+      if (economy.relics.length >= 64) break;
+    }
+  }
+  economy.relicDry = num(e.relicDry);
   economy.bestCombo = num(e.bestCombo);
   count(e.winsByDifficulty, economy.winsByDifficulty as Record<string, number>);
   count(e.winsByStarter, economy.winsByStarter);

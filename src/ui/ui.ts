@@ -56,6 +56,8 @@ import {
 import { COMPANIONS, companionsAvailable, partySeats, type CompanionDef } from '../game/companions';
 import { MILESTONES } from '../game/economy/milestones';
 import { DAILY_MISSION_REWARD, dailyMissionsFor } from '../game/economy/dailies';
+import { ACHIEVEMENTS } from '../game/economy/achievements';
+import { RELIC_LINES, RELICS, relicBody, relicTitle } from '../game/economy/relics';
 import { dayKey } from '../game/economy/coins';
 import { UPGRADES, UPGRADE_MAP } from '../game/upgrades/defs';
 import { dependentsBrokenBy } from '../game/upgrades/draft';
@@ -239,7 +241,7 @@ export class UI implements HudHost {
   private difficulty: DifficultyId;
   /** Roster sort on the starter screen; remembered across sessions via settings. */
   private starterSort: StarterSortId;
-  private codexTab: 'upgrades' | 'reactions' | 'buffs' | 'bosses' | 'rules' = 'upgrades';
+  private codexTab: 'upgrades' | 'reactions' | 'buffs' | 'bosses' | 'relics' | 'rules' = 'upgrades';
   private historyTab: 'campaign' | 'endless' = 'campaign';
   private shopTab: 'protocols' | 'supplies' | 'companions' | 'skins' | 'progress' = 'protocols';
   private accent = DEFAULT_ACCENT;
@@ -370,6 +372,7 @@ export class UI implements HudHost {
         picked !== 'reactions' &&
         picked !== 'buffs' &&
         picked !== 'bosses' &&
+        picked !== 'relics' &&
         picked !== 'rules'
       )
         return;
@@ -1236,6 +1239,8 @@ export class UI implements HudHost {
       if (payout.firstUse > 0) parts.push(t('shop.earnedFirstUse', { n: payout.firstUse }));
       if (payout.milestones > 0) parts.push(t('shop.earnedMilestone', { n: payout.milestones }));
       if (payout.missions > 0) parts.push(t('shop.earnedDaily', { n: payout.missions }));
+      if (payout.achievements > 0) parts.push(t('shop.earnedAchievements', { n: payout.achievements }));
+      if (payout.relic) parts.push(t('shop.relicFound', { name: relicTitle(payout.relic) }));
       const wish = this.wishlistLine();
       dust.hidden = false;
       dust.replaceChildren(
@@ -1743,7 +1748,57 @@ export class UI implements HudHost {
         el('span', { class: 'shop-ms-reward', text: t('shop.stardustLine', { n: milestone.reward }) }),
       );
     });
-    return [...this.dailyRows(), head, ...rows];
+    return [...this.dailyRows(), head, ...rows, ...this.achievementRows()];
+  }
+
+  /**
+   * The achievement ladders, below the milestones in the progress tab. A row shows where the
+   * ladder stands and the next tier's line; tier numbers render from the def tables, so the
+   * panel can never promise a payout the settlement would not make.
+   */
+  private achievementRows(): HTMLElement[] {
+    const econ = this.save.economy;
+    const records = this.save.records;
+    const completeCount = ACHIEVEMENTS.filter(
+      (def) => (econ.achievements[def.id] ?? 0) >= def.tiers.length,
+    ).length;
+    const head = el(
+      'div',
+      { class: 'shop-progress-head' },
+      el('span', { text: t('shop.achTitle') }),
+      el('span', {
+        class: 'shop-progress-note',
+        text: t('shop.progressLine', { n: completeCount, total: ACHIEVEMENTS.length }),
+      }),
+    );
+    const rows = ACHIEVEMENTS.map((def) => {
+      const reached = econ.achievements[def.id] ?? 0;
+      const complete = reached >= def.tiers.length;
+      const [name, desc] = t(`shop.ach.${def.id}`).split('｜');
+      const next = complete ? null : def.tiers[reached]!;
+      return el(
+        'div',
+        { class: `shop-ms${complete ? ' done' : ''}` },
+        el('span', { class: 'shop-ms-mark', text: complete ? '✓' : '' }),
+        el(
+          'div',
+          { class: 'shop-ms-body' },
+          el('h4', { text: name ?? def.id }),
+          el('p', { text: desc ?? '' }),
+          el('p', {
+            class: 'shop-progress-note',
+            text: complete
+              ? t('shop.achMaxed')
+              : t('shop.achNext', { v: formatNumber(def.value(records, econ)), at: formatNumber(next!.at) }),
+          }),
+        ),
+        el('span', {
+          class: 'shop-ms-reward',
+          text: complete ? '' : t('shop.stardustLine', { n: next!.reward }),
+        }),
+      );
+    });
+    return [head, ...rows];
   }
 
   /**
@@ -2611,6 +2666,38 @@ export class UI implements HudHost {
               el('p', { class: 'req', text: bossCodexTitle(entry) }),
               el('p', { class: 'desc', text: bossCodexDesc(entry) }),
             ),
+          ),
+        );
+      }
+      return;
+    }
+
+    if (this.codexTab === 'relics') {
+      // The 拾遗 tab: fragments grouped by their story line. An unowned fragment shows only the
+      // lock — what a piece says is the reward for catching it, so it never leaks early.
+      const owned = new Set(this.save.economy.relics);
+      setText(byId('codex-progress'), t('codex.progressRelics', { n: owned.size, total: RELICS.length }));
+      for (const line of RELIC_LINES) {
+        const relics = RELICS.filter((relic) => relic.line === line);
+        const got = relics.filter((relic) => owned.has(relic.id)).length;
+        body.append(
+          el(
+            'section',
+            { class: 'codex-group' },
+            el('h3', { text: `${t(`codex.relicLine.${line}`)} · ${got}/${relics.length}` }),
+            ...relics.map((relic) => {
+              const has = owned.has(relic.id);
+              return el(
+                'article',
+                { class: `codex-row codex-relic${has ? '' : ' locked'}` },
+                el(
+                  'div',
+                  {},
+                  el('h4', { text: has ? relicTitle(relic.id) : '？？？' }),
+                  el('p', { class: 'desc', text: has ? relicBody(relic.id) : t('codex.relicLocked') }),
+                ),
+              );
+            }),
           ),
         );
       }

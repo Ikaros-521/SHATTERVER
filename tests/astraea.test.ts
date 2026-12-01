@@ -178,14 +178,24 @@ describe('阿斯特蕾亚 as a fight', () => {
 
   it('throws nothing but her four lights, and nothing is plain or aimed true', () => {
     const hers = ['blade', 'dart', 'mote', 'shard'];
+    // The great sword is the one exception, and it is no projectile: a lane of her light as wide
+    // as a paddle, told of where the paddle stood — the leaving is the defence, and the lane is
+    // wide enough that standing in it is standing in her swing.
+    const slam = ASTRAEA.attacks.find((attack) => attack.kind === 'laser')!;
+    expect(slam.beamWidth ?? 0).toBeGreaterThan(80);
+    expect(slam.windup ?? 0).toBeGreaterThanOrEqual(1);
+    expect(slam.shots ?? 1).toBe(1);
     for (const attack of ASTRAEA.attacks) {
+      if (attack === slam) continue;
       expect(hers, `${attack.kind} of hers is one of her lights`).toContain(attack.shot?.visual);
     }
     // The shield throw bursts, as the packet and the bud do.
     const thrown = ASTRAEA.attacks.find((attack) => attack.kind === 'orb')!;
     expect(thrown.scatter ?? 0).toBeGreaterThan(0);
-    // Nobody's aim: no stream, no lane of light — hers are the wide fan and the leap.
-    expect(ASTRAEA.attacks.some((attack) => attack.kind === 'stream' || attack.kind === 'laser')).toBe(false);
+    // Nobody's aim: no stream, and the one lane she has is the sword's — committed to a place,
+    // never a chain of them.
+    expect(ASTRAEA.attacks.some((attack) => attack.kind === 'stream')).toBe(false);
+    expect(ASTRAEA.attacks.filter((attack) => attack.kind === 'laser')).toHaveLength(1);
   });
 
   it('throws her shield arm\u2019s two from the shield alone: gone from her rounds once it is off', () => {

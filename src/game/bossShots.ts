@@ -124,6 +124,17 @@ export interface CharacterAttack {
   windup?: number;
   /** Columns a sweep leaves out, spread evenly along it: beats of rest in the rhythm. */
   gaps?: number;
+  /**
+   * How wide a laser's lane is struck, in world units, where the pattern's own width is not the
+   * one the entry wants: a sword's edge is a lane a whole paddle stands inside.
+   */
+  beamWidth?: number;
+  /**
+   * Seconds an interference field stands after it is cast (`jam`). Left out: the pattern's own.
+   */
+  dur?: number;
+  /** How many balls an interference cast rewrites (`steal`). Left out: the pattern's own. */
+  steals?: number;
 }
 
 /**
@@ -169,6 +180,31 @@ export interface ShotContext {
    * something, so it is the world's to judge, not a projectile to spawn: nothing flies.
    */
   beam(spec: BeamSpec): void;
+  /**
+   * Casts a field of interference over the open field, standing for `seconds`: while it stands,
+   * every ball inside it has its heading rewritten — a slow spin to `spin`'s side, and a pull
+   * down towards the floor. It is the one attack here that touches the player's own shots
+   * instead of throwing against them, so it is the world's to step, the way a beam is the
+   * world's to strike: nothing flies out of it.
+   */
+  field(spec: FieldSpec): void;
+  /**
+   * Marks the player's flying balls for her own: up to `count` of them, a beat apart, are
+   * rewritten after `seconds` into shots of hers that fall where they flew. The world picks
+   * which balls and keeps a core of them beyond her reach; the paddle that blocks what she made
+   * of one takes the ball straight back — what she steals she dangles, and the theft is met by
+   * catching, not by hiding.
+   */
+  steal(spec: StealSpec): void;
+  /**
+   * Sings a shockwave rolling down the field: a band of light as wide as a paddle stands in,
+   * crest foremost, told of before it rolls — and while the paddle stands inside the band, the
+   * wave beats, and each beat costs a shield. It is met by holding: the band is one paddle's
+   * width plus a little room to step, and the beats come slow enough to count. The world rolls
+   * it and strikes its beats, the way it stands a field of interference: nothing flies out
+   * of it.
+   */
+  wave(spec: WaveSpec): void;
 }
 
 /** A beam of light told of where it will fall: the column, its width, how long it hangs, and what standing in it costs. */
@@ -180,6 +216,43 @@ export interface BeamSpec {
   /** Seconds the lane is lit before it strikes. */
   seconds: number;
   /** Shields lost by standing in it when it strikes. */
+  damage: number;
+}
+
+/** A field of interference told of where it will stand: the dome, how long it lasts, and which way it spins what flies through. */
+export interface FieldSpec {
+  /** The dome's centre, in world units. */
+  x: number;
+  y: number;
+  /** How wide the dome is, in world units across. */
+  r: number;
+  /** Seconds the interference stands after it is cast. */
+  seconds: number;
+  /** −1 or 1: which way the zone spins what flies through it. */
+  spin: number;
+}
+
+/** A cast of interference against the player's own shots: how many balls, and how long each is told of before it is rewritten. */
+export interface StealSpec {
+  /** The most balls the cast may rewrite. The world keeps a core of them beyond her reach. */
+  count: number;
+  /** Seconds each marked ball flies glitching before she makes her shot of it. */
+  seconds: number;
+}
+
+/** A shockwave of song: a paddle-wide band of green light rolling down the field, beating as it goes. */
+export interface WaveSpec {
+  /** The band's centre column, in world units. */
+  x: number;
+  /** How wide the band is across, in world units. */
+  width: number;
+  /** How fast the crest travels down, in world units a second. */
+  speed: number;
+  /** How tall the band is, crest to tail, in world units. */
+  depth: number;
+  /** Seconds between the band's beats. */
+  every: number;
+  /** Shields lost by the paddle standing in the band when it beats. */
   damage: number;
 }
 
@@ -567,6 +640,7 @@ const laser: Pattern = (ctx, parts, attack) => {
   const spec = attack.shot ?? {};
   const count = shotsOf(attack, ctx.rank, 1, 3);
   const windup = attack.windup ?? 0.6;
+  const width = attack.beamWidth ?? BEAM_WIDTH;
   const about = attack.aim === 'down' ? part.x : ctx.paddle.x;
   const columns: number[] = [];
   for (let at = 0; at < count; at++) {
@@ -574,7 +648,7 @@ const laser: Pattern = (ctx, parts, attack) => {
     if (columns.every((laid) => Math.abs(laid - x) > 40)) columns.push(x);
   }
   for (const [at, x] of columns.entries())
-    ctx.beam({ x, width: BEAM_WIDTH, seconds: windup + at * BEAM_STEP, damage: spec.damage ?? 1 });
+    ctx.beam({ x, width, seconds: windup + at * BEAM_STEP, damage: spec.damage ?? 1 });
   return windup + (columns.length - 1) * BEAM_STEP;
 };
 
@@ -637,6 +711,100 @@ const lanternWave: Wave = (ctx, parts, attack, at) => {
 
 const lanterns: Pattern = (ctx, parts, attack) => inWaves(ctx, parts, attack, lanternWave);
 
+/** Seconds between two beats of a rolling shockwave: the rhythm the paddle holds against. */
+const SONG_STEP = 0.34;
+/** How wide a shockwave's band is, against the paddle's own width: a paddle and a little room. */
+const SONG_WIDTH = 150;
+/** How tall the band is, crest to tail. */
+const SONG_DEPTH = 190;
+/** How fast the crest travels down the field. */
+const SONG_SPEED = 120;
+
+/**
+ * A song: a shockwave of green light told of over the paddle's ground, then rolling down the
+ * field — a band as wide as a paddle stands in, crest foremost, and while it rolls it beats:
+ * each beat costs a shield where the paddle stands inside the band. It is met by holding, not
+ * by dodging: the band is one paddle's width plus a little room to step either way, and the
+ * beats come slow enough to count. The world rolls it and strikes its beats (`WaveSpec`), the
+ * way it stands a field of interference — nothing flies out of it.
+ */
+const song: Pattern = (ctx, parts, attack) => {
+  const windup = attack.windup ?? 0.9;
+  // Where the paddle stood is where she sings: the wave answers a place, as her interference does.
+  const x = clamp(ctx.paddle.x, WALL + SONG_WIDTH / 2, ARENA_W - WALL - SONG_WIDTH / 2);
+  const spec = attack.shot ?? {};
+  ctx.later(
+    windup,
+    (later) => {
+      later.wave({
+        x,
+        width: SONG_WIDTH,
+        speed: spec.speed ?? SONG_SPEED,
+        depth: SONG_DEPTH,
+        every: attack.every ?? SONG_STEP,
+        damage: spec.damage ?? 1,
+      });
+      later.announce(x, parts[0]?.y ?? 150);
+    },
+    { x, y: Math.min(300, parts[0]?.y ?? 150) },
+  );
+  // The whole of the attack is the wave rolling through and past the paddle's ground: the
+  // crest's ride down the field plus a beat's worth of tail.
+  return windup + SONG_DEPTH / (spec.speed ?? SONG_SPEED) + (attack.every ?? SONG_STEP);
+};
+
+/** Where a field of hers hangs: low over the middle of the open field, and how wide it stands. */
+const JAM_Y = 500;
+const JAM_RADIUS = 150;
+const JAM_DUR = 3.6;
+const JAM_WINDUP = 0.7;
+
+/**
+ * A jam: a dome of interference told of over where the paddle stands, then standing a while —
+ * and while it stands, every ball of the player's that flies through it has its course
+ * rewritten: spun to the dome's own side, dragged down towards the floor. It is met by neither
+ * standing under nor leaving, but by routing: the dome is drawn the whole while it stands, and
+ * where the balls come out of it is what the rewriting was for. Nothing flies out of it, so the
+ * world steps it the way it strikes a beam — the dome is the attack.
+ */
+const jam: Pattern = (ctx, _parts, attack) => {
+  const windup = attack.windup ?? JAM_WINDUP;
+  // Where the paddle stood is where she casts: her interference answers a place, not a chase.
+  const x = clamp(ctx.paddle.x, WALL + JAM_RADIUS, ARENA_W - WALL - JAM_RADIUS);
+  ctx.later(
+    windup,
+    (later) => {
+      later.field({
+        x,
+        y: JAM_Y,
+        r: JAM_RADIUS,
+        seconds: attack.dur ?? JAM_DUR,
+        spin: later.rng.range(-1, 1) > 0 ? 1 : -1,
+      });
+      later.announce(x, JAM_Y);
+    },
+    { x, y: JAM_Y },
+  );
+  return windup;
+};
+
+/** How long a marked ball flies glitching before she makes her shot of it. */
+const STEAL_TELL = 0.8;
+
+/**
+ * A steal: the player's own balls, told of on their flight — each marked where it flies,
+ * glitching a breath, then rewritten into a shot of hers that falls straight down from where the
+ * ball was. The theft is met by catching: the paddle that blocks what she made of a ball takes
+ * the ball straight back, so a mark is a promise of a shot to come and of a ball to be taken
+ * back. Which balls, and how many, are the world's to pick — it keeps a core of them beyond her
+ * reach — so this pattern asks and the field answers.
+ */
+const steal: Pattern = (ctx, _parts, attack) => {
+  const windup = attack.windup ?? STEAL_TELL;
+  ctx.steal({ count: attack.steals ?? 2, seconds: windup });
+  return windup;
+};
+
 /**
  * The registry: every kind of barrage a boss can name. A new one is an entry here: it gets the
  * field, the parts standing and the table entry, and the world never hears of it.
@@ -645,7 +813,9 @@ const lanterns: Pattern = (ctx, parts, attack) => inWaves(ctx, parts, attack, la
  * below: the aimed ones every boss has always thrown, then what hangs, curtains and rings about
  * on the tenth level, then what curls and winds on the fifteenth — and what is told of and
  * strikes, blooms and beams, on the twentieth — and from there the lattice bosses take the same
- * ladder into the endless mode, a rung every fifth level.
+ * ladder into the endless mode, a rung every fifth level. Past the stream sit what the winged
+ * cast brought down with them: the song, and the two kinds of interference that touch the
+ * player's own shots instead of throwing against them.
  */
 export const PATTERNS: Record<string, Pattern> = {
   volley,
@@ -660,6 +830,9 @@ export const PATTERNS: Record<string, Pattern> = {
   bloom,
   laser,
   stream,
+  song,
+  jam,
+  steal,
 };
 
 /**
@@ -685,6 +858,9 @@ export const PATTERN_LEVELS: Readonly<Record<string, number>> = {
   bloom: 15,
   laser: 20,
   stream: 25,
+  song: 25,
+  jam: 30,
+  steal: 35,
 };
 
 /**

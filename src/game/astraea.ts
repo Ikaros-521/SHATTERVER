@@ -11,9 +11,12 @@ import type { CharacterDef, CharacterPart, DiscAt } from './character';
  * raise a hand, and the only one who cannot aim. Nothing of hers is thrown true — her light
  * slashes weave on their course, her leaps land where the paddle stood a breath ago, her lunges
  * are committed the moment they leave her — and every big chain of hers ends in a long pause
- * while she gets her breath back. What is hers alone is her shield: a part of her like any
- * other, hard and not worth the breaking, that comes off her the moment her third phase opens
- * whether anybody broke it or not — and takes her shield arm's two throws with it.
+ * while she gets her breath back. Her great sword is the same story told wide: from her third
+ * phase a whole lane of her golden light is told of where the paddle stands, hanging a long
+ * breath, then falling — an edge as wide as a paddle is long, committed to the ground it was
+ * lit over, and met by leaving it. What is hers alone otherwise is her shield: a part of her
+ * like any other, hard and not worth the breaking, that comes off her the moment her third
+ * phase opens whether anybody broke it or not — and takes her shield arm's two throws with it.
  *
  * Her six pictures are her story in the order it was told: the arrival, the stance, the shield
  * cracking, the shield gone, the kneel, the rice ball. No wound is anywhere in them; what wears
@@ -192,8 +195,12 @@ export const ASTRAEA: CharacterDef = {
     { kind: 'arc', from: ['skirt', ANY_PART], shot: EDGE },
     // ── Her third opens with the shield coming off her: one ring of shards, thrown the moment
     // the phase comes and never again — from wherever she stands, since the shield itself is
-    // gone by then. Then the spinning slashes, and five lunges in a row, and the wait after. ──
+    // gone by then. Then the great sword: a lane of her light as wide as a paddle, told of where
+    // the paddle stands and hanging a long breath before it falls — committed to the ground it
+    // was lit over, and met by leaving. Then the spinning slashes, and five lunges in a row,
+    // and the wait after. ──
     { kind: 'ring', from: ['aegis', ANY_PART], phase: 3, once: true, cd: 2, shot: SHARD },
+    { kind: 'laser', from: ['body', ANY_PART], phase: 3, shots: 1, windup: 1.05, cd: 3.2, beamWidth: 120 },
     { kind: 'spiral', from: ['body', ANY_PART], phase: 3, windup: 0.45, shot: SLASH },
     { kind: 'lanterns', from: ['body', ANY_PART], phase: 3, shots: 5, cd: 2.5, shot: DASH },
     // ── Her last stand opens with everything she has: seven lunges, one after another — and

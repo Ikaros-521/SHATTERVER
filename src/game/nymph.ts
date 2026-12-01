@@ -9,16 +9,22 @@ import type { CharacterDef, CharacterPart, DiscAt } from './character';
  * level — the second of the three who fell into the shattered world, and the one who came
  * looking for the first. She is electronic warfare and nothing else: where 伊卡洛斯 pursues, she
  * interferes. Nothing of hers flies straight — every shot of hers is a chip of signal weaving on
- * its course — and what she does to the field is what she does to anything: lanes of jamming
- * light where the paddle stood, drone terminals hung overhead and dashed down one after another,
- * and the song she cannot help (Paradise Song): one slow wave of sound that sweeps the whole
- * width, column after column from the left, with no rest in it — met by travelling with it.
+ * its course — and what she does to the field is what she does to anything. Her interference
+ * works on the player's own shots, not only against them: a dome of jamming told of over where
+ * the paddle stands, inside which every ball's course is rewritten while it lasts (spun, and
+ * dragged down); and from her last stand on, the balls themselves — a few marked where they fly,
+ * glitching a breath, then falling again as shots of hers, each one dangling the ball it was
+ * back within the paddle's reach, for the blocking of it takes the ball straight home. Her lanes
+ * of light stand where the paddle stood, her drone terminals hang overhead and dash down one
+ * after another; and the song she cannot help (Paradise Song) is the whole width told of at
+ * once — a row of notes lit across the field, then played, one after another from the left,
+ * each falling as a chord where it was lit — met by travelling with the playing.
  *
  * Her six pictures are her story in the order it was told: arms crossed, calling the one below
  * her a bug; the intrusion; the song; her wings torn out; one grown back; both back, with a
  * caramel apple in her hands and the first smile on her face. She is the one cast who loses
- * something whole and gets it again; no wound is anywhere in her pictures, only a pair of
- * wings gone from one and back in the next.
+ * something whole and gets it again; no wound is anywhere in her pictures, only a pair of wings
+ * gone from one and back in the next.
  *
  * Her durability comes from the loop's own curve (`bossDurabilityAt`): one more step than
  * 伊卡洛斯 at the thirty-fifth, the same growth every boss after her will stand on.
@@ -120,30 +126,26 @@ export const NYMPH: CharacterDef = {
     { kind: 'volley', from: ['head'], shots: 2, shot: BIT },
     { kind: 'rain', from: ['body'], shots: 6, shot: BIT },
     { kind: 'orb', from: ['skirt', 'body'], scatter: 6, shot: PACKET },
-    // From her second phase: Aphrodite, her particle jamming — two lanes of light told of where
-    // the paddle stands, struck where it stood; the leaving is the defence. And her drone
-    // terminals, thrown slow to where they were aimed, hanging a breath, then dashing down one
-    // after another — met, as any fan is, by standing under the aim.
+    // From her second phase the interference begins in earnest: Aphrodite, her particle jamming —
+    // two lanes of light told of where the paddle stands, struck where it stood; the leaving is
+    // the defence. Beside it, the jamming dome proper — told of over where the paddle stands,
+    // standing a while, and every ball that flies through it coming out with a rewritten course:
+    // spun, and dragged down towards the floor. The route around it is the player's to find. And
+    // her drone terminals, thrown slow to where they were aimed, hanging a breath, then dashing
+    // down one after another — met, as any fan is, by standing under the aim.
     { kind: 'laser', from: ['body', ANY_PART], phase: 2, shots: 2, cd: 4.5, windup: 0.7 },
+    { kind: 'jam', from: ['body', ANY_PART], phase: 2, cd: 5, windup: 0.7, dur: 3.6 },
     { kind: 'lanterns', from: ['skirt', ANY_PART], phase: 2, shots: 4, shot: DRONE },
     { kind: 'volley', from: ['head'], shots: 2, shot: BIT },
     // The closing weave: a fan thrown wide that curls back on its course into a cross —
     // fifteenth-level stuff, hers by the ladder the moment she stands.
     { kind: 'arc', from: ['skirt', ANY_PART], shot: BIT },
-    // Her third is the Paradise Song: one slow wave of sound that sweeps the whole width, column
-    // after column from the left, with no rest in it — she sings and cannot help it. The wave
-    // front is the tell, and the paddle that travels with it meets every note; then it comes
-    // round again, a breath longer than anything else she throws.
-    {
-      kind: 'sweep',
-      from: ['body', ANY_PART],
-      phase: 3,
-      gaps: 0,
-      every: 0.34,
-      windup: 0.5,
-      cd: 3,
-      shot: BIT,
-    },
+    // Her third is the Paradise Song: the whole width told of at once — a row of notes lit
+    // across the field, each standing until its turn — and then the song itself, played one
+    // note after another from the left, each falling as a tight chord where it was lit. She
+    // sings and cannot help it; the paddle that travels with the playing meets every chord, and
+    // the playing lasts longer than anything else she throws.
+    { kind: 'song', from: ['body', ANY_PART], phase: 3, every: 0.34, windup: 0.9, cd: 3.4, shot: BIT },
     // Her drones come two waves at a time from her third, the second from wherever she stands,
     // and she waits a breath after them: at the garden's pace this round of hers was the one the
     // bots fell to most (five of thirteen), and the breath after the drones hands most of them
@@ -151,8 +153,11 @@ export const NYMPH: CharacterDef = {
     { kind: 'lanterns', from: ['skirt', ANY_PART], phase: 3, shots: 6, waves: 2, cd: 2.5, shot: DRONE },
     { kind: 'spiral', from: ['body', ANY_PART], phase: 3, windup: 0.45, shot: BIT },
     // Her last stand opens with the full intrusion: six marks lit low over the field at once,
-    // each bursting where it stood, one after another — and never again.
+    // each bursting where it stood, one after another — and never again. After it, the theft:
+    // balls marked where they fly, glitching a breath, then falling again as shots of hers —
+    // each one catchable, and the catching of it hands the ball straight back.
     { kind: 'bloom', from: ['body', ANY_PART], phase: 4, once: true, shots: 6, shot: BIT },
+    { kind: 'steal', from: ['body', ANY_PART], phase: 4, steals: 2, windup: 0.8, cd: 4.5 },
   ],
   color: 0x7ec8ff,
   // Her hold over the brick field: her force-field program, laying a row of armoured bricks

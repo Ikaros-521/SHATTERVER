@@ -5,7 +5,10 @@ import {
   PATTERNS,
   PATTERN_LEVELS,
   type BeamSpec,
+  type FieldSpec,
   type ShotContext,
+  type StealSpec,
+  type WaveSpec,
 } from '../src/game/bossShots';
 import type { BossDisc } from '../src/game/character';
 import { HIYOU } from '../src/game/hiyou';
@@ -25,7 +28,9 @@ import { coverable, lands, landsAt, REACH, type Landing } from './landings';
  * that comes down. For what is aimed, that is a paddle standing where the attack was aimed; for
  * what is laid all round — the ring and the spiral, whose shots ricochet off the walls — it is
  * that every landing is reached from the one before it, and no two land at once out of one
- * paddle's reach (`coverable`, `landings.ts`).
+ * paddle's reach (`coverable`, `landings.ts`). What touches the player's own shots instead of
+ * throwing against them — the song's row of tells, the jamming dome, the theft — is held to its
+ * own tells: the field is told of before it stands, and the marks are seen before they fall.
  */
 
 const DT = 1 / 60;
@@ -44,14 +49,20 @@ interface Record {
   standard: { n: number };
   queued: Due[];
   beams: BeamSpec[];
+  fields: FieldSpec[];
+  steals: StealSpec[];
+  waves: WaveSpec[];
 }
 
-/** A field that records what is spawned, where the standard shots would go, what is thrown later, and what beams are told of. */
+/** A field that records what is spawned, where the standard shots would go, what is thrown later, what beams, fields and waves are told of, and what balls are asked for. */
 function field(paddleX = 360, rank = 1, pace = 1): Record {
   const spawned: Bullet[] = [];
   const standard = { n: 0 };
   const queued: Due[] = [];
   const beams: BeamSpec[] = [];
+  const fields: FieldSpec[] = [];
+  const steals: StealSpec[] = [];
+  const waves: WaveSpec[] = [];
   const ctx: ShotContext = {
     paddle: { x: paddleX, y: PADDLE_Y },
     level: 5 * (rank + 1),
@@ -68,8 +79,11 @@ function field(paddleX = 360, rank = 1, pace = 1): Record {
       queued.push({ in: seconds, fire, windup });
     },
     beam: (spec) => beams.push(spec),
+    field: (spec) => fields.push(spec),
+    steal: (spec) => steals.push(spec),
+    wave: (spec) => waves.push(spec),
   };
-  return { ctx, spawned, standard, queued, beams };
+  return { ctx, spawned, standard, queued, beams, fields, steals, waves };
 }
 
 const part = (id: string, x: number, y: number, radius = 30): BossDisc => ({
@@ -453,6 +467,81 @@ describe('what the ladder brings', () => {
     const deep = field(360, 9);
     fireAttack(deep.ctx, parts(), { kind: 'bloom', from: ['head'] });
     expect(deep.queued).toHaveLength(6);
+  });
+
+  it('a song: a shockwave told of over the paddle\u2019s ground, then rolling — a band one paddle wide plus a little, beating as it goes', () => {
+    const record = field(240, 2);
+    const span = fireAttack(record.ctx, parts(), { kind: 'song', from: ['head'] });
+    // Nothing flies: the wave is the world's to roll, told of first where the paddle stood.
+    expect(record.spawned).toHaveLength(0);
+    expect(record.waves).toHaveLength(0);
+    expect(record.queued).toHaveLength(1);
+    expect(record.queued[0]!.windup!.x).toBe(240);
+    expect(span).toBeGreaterThan(1);
+    runQueue(record);
+    expect(record.waves).toHaveLength(1);
+    const wave = record.waves[0]!;
+    // A band one paddle's width plus a little room to step: never the whole field, never a slit.
+    expect(wave.width).toBeGreaterThanOrEqual(120);
+    expect(wave.width).toBeLessThanOrEqual(180);
+    // It beats slow enough to count, and each beat costs what a shot past the paddle costs.
+    expect(wave.every).toBeGreaterThanOrEqual(0.28);
+    expect(wave.damage).toBe(1);
+    // It rolls at a walking pace: the crest crosses the field in seconds, not frames.
+    expect(wave.speed).toBeGreaterThanOrEqual(90);
+    expect(wave.speed).toBeLessThanOrEqual(180);
+    // Clamped inside the walls where the paddle stood near one.
+    const cornered = field(30, 1);
+    fireAttack(cornered.ctx, parts(), { kind: 'song', from: ['head'] });
+    runQueue(cornered);
+    expect(cornered.waves[0]!.x).toBeGreaterThan(cornered.waves[0]!.width / 2 - 1);
+  });
+
+  it('a jam: a dome of interference told of over where the paddle stood, standing a while, throwing nothing', () => {
+    const record = field(240);
+    const span = fireAttack(record.ctx, parts(), { kind: 'jam', from: ['head'] });
+    // Nothing flies, and nothing stands yet: the dome is told of first.
+    expect(record.spawned).toHaveLength(0);
+    expect(record.fields).toHaveLength(0);
+    expect(record.queued).toHaveLength(1);
+    expect(record.queued[0]!.windup).toEqual({ x: 240, y: 500 });
+    expect(span).toBeCloseTo(0.7, 6);
+    // Cast, it stands: a bounded dome over where the paddle stood, a while, one way round.
+    runQueue(record);
+    expect(record.fields).toHaveLength(1);
+    const dome = record.fields[0]!;
+    expect(dome.x).toBe(240);
+    expect(dome.y).toBe(500);
+    expect(dome.r).toBeGreaterThan(100);
+    expect(dome.seconds).toBeGreaterThan(2);
+    expect(Math.abs(dome.spin)).toBe(1);
+    // Clamped inside the walls where the paddle stood near one.
+    const cornered = field(30);
+    fireAttack(cornered.ctx, parts(), { kind: 'jam', from: ['head'] });
+    runQueue(cornered);
+    expect(cornered.fields[0]!.x).toBeGreaterThan(dome.r / 2);
+  });
+
+  it('a steal: the balls asked for by count, told of a breath, and no shot thrown by the pattern itself', () => {
+    const record = field(360, 1);
+    const span = fireAttack(record.ctx, parts(), {
+      kind: 'steal',
+      from: ['head'],
+      steals: 3,
+      windup: 0.6,
+    });
+    expect(record.spawned).toHaveLength(0);
+    expect(record.queued).toHaveLength(0);
+    expect(span).toBeCloseTo(0.6, 6);
+    // The world is asked for three balls, told of for the breath the entry names; which balls,
+    // and whether there are that many to take, are the world's to keep.
+    expect(record.steals).toHaveLength(1);
+    expect(record.steals[0]!.count).toBe(3);
+    expect(record.steals[0]!.seconds).toBeCloseTo(0.6, 6);
+    // Left to its own count, two: what she rewrites, she never rewrites whole.
+    const own = field(360, 1);
+    fireAttack(own.ctx, parts(), { kind: 'steal', from: ['head'] });
+    expect(own.steals[0]!.count).toBe(2);
   });
 
   it('lets any attack be thrown in waves, with a wind-up told of before the first of them', () => {

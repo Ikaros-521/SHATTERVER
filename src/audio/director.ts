@@ -220,6 +220,12 @@ export class AudioDirector {
       on('dodge', () => this.play('dodge', undefined, 1.2)),
       on('strike', () => this.play('strike', undefined, 0.9)),
       on('floorBounce', () => this.play('floor', undefined, 0.5)),
+      // Interference: a field opening, a ball rewritten into one of hers, the ball taken back,
+      // and the song's beat where the paddle stands.
+      on('jam', () => this.play('hole', undefined, 0.9)),
+      on('steal', () => this.play('void', undefined, 0.9)),
+      on('reclaim', () => this.play('perfect', undefined, 0.7)),
+      on('song', () => this.play('bounce', 240, 0.35)),
     ];
     this.pickupChain = 0;
     return () => {

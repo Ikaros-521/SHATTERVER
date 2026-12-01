@@ -217,7 +217,8 @@ export class Fx {
       on('hurt', () => this.onHurt()),
       on('pickup', (e) => this.onPickup(e.x, e.y, e.kind)),
       on('bolt', (e) => this.onBolt(e.x0, e.y0, e.x1, e.y1, e.color)),
-      on('laser', (e) => this.onLaser(e.x0, e.y0, e.x1, e.y1)),
+      on('laser', (e) => this.onLaser(e.x0, e.y0, e.x1, e.y1, e.color)),
+      on('companion', (e) => this.flare(e.x, e.y, e.boosted ? 16 : 10, 60, e.color, 0.16, 2.4)),
       on('beam', (e) => this.onBeam(e.x, e.color)),
       on('hole', (e) => this.onHole(e.hole.x, e.hole.y, e.hole.r, e.phase)),
       on('freeze', (e) => this.sparks(e.x, e.y, 5, 0x9be8ff, 180, 0.35)),
@@ -601,12 +602,12 @@ export class Fx {
     this.camera.shake(dense ? 0.006 : 0.018);
   }
 
-  private onLaser(x0: number, y0: number, x1: number, y1: number): void {
+  private onLaser(x0: number, y0: number, x1: number, y1: number, color = 0xffe14d): void {
     this.frameEvents++;
     if (this.beams.length < MAX_BEAMS) {
-      this.beams.push({ x0, y0, x1, y1, width: 5, life: 0.13, maxLife: 0.13, color: 0xffe14d });
+      this.beams.push({ x0, y0, x1, y1, width: 5, life: 0.13, maxLife: 0.13, color });
     }
-    this.flare(x1, y1, 14, 44, 0xffe14d, 0.1, 1.8);
+    this.flare(x1, y1, 14, 44, color, 0.1, 1.8);
   }
 
   private onBeam(x: number, color: number): void {

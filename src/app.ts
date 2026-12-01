@@ -17,6 +17,15 @@ import { summarizeTraining, trainingSessionOptions, type TrainingConfig } from '
 import { TrainingPanel } from './ui/training';
 import { STARTERS, type Starter } from './game/starters';
 import { PROTOCOL_MAP, SUPPLY_MAP, isSupplyId, slotLimit, supplyCost } from './game/economy/catalog';
+import {
+  COMPANION_MAP,
+  companionsAvailable,
+  mayBuyCompanion,
+  partyPicks,
+  partySeats,
+  type CompanionDef,
+  type CompanionPick,
+} from './game/companions';
 import { settleMilestones } from './game/economy/milestones';
 import {
   buffName,
@@ -419,6 +428,16 @@ export class App implements UiActions {
     /** For tests: equips as the shop's buttons do, with the same ownership rules. */
     equipSkin: (id: string | null, kind: 'ball' | 'paddle' | 'bg'): boolean => this.equipSkin(id, kind),
     equipTheme: (id: string | null): boolean => this.equipTheme(id),
+    /** For tests: the companions' shelf and party as the screens' buttons work them, with the same rules. */
+    companions: {
+      owned: (): string[] => this.companionsOwned().map((one) => one.id),
+      buy: (id: string): boolean => this.buyCompanion(id),
+      toggle: (id: string): boolean => this.toggleParty(id),
+      auto: (id: string, auto: boolean): void => this.setCompanionAuto(id, auto),
+      move: (id: string, to: number): void => this.moveParty(id, to),
+      /** Throws a companion's cast in the run being played, by her place in the party. */
+      cast: (index?: number): boolean => this.isPlaying() && this.session.world.castCompanion(index),
+    },
   };
 
   constructor(canvas: HTMLCanvasElement) {
@@ -484,6 +503,8 @@ export class App implements UiActions {
     // in the document when `bind()` looks for `data-action="training"`.
     this.trainingPanel = __TOY__ || __WECHAT__ ? null : new TrainingPanel(this);
     this.ui = new UI(this, this.audio, this.save, this.trainingPanel);
+    // A companion's badge is a button: tapping it casts her, and is nothing else.
+    this.ui.hud.castCompanion = (index) => this.castCompanion(index);
     this.refreshLayout();
     this.session = this.createDemo();
     this.adopt(this.session, true);
@@ -778,6 +799,18 @@ export class App implements UiActions {
           }),
         ),
       ),
+      world.events.on('companion', ({ id, color, boosted }) =>
+        whenPlaying(() =>
+          this.ui.banner({
+            title: t(`companion.${id}.name`),
+            sub: `${t(`characterBoss.${id}.name`)}${boosted ? ` · ${t('companion.boost')} +25%` : ''}`,
+            color,
+            small: true,
+            duration: 1.1,
+            key: 'companion',
+          }),
+        ),
+      ),
       world.events.on('clear', () =>
         whenPlaying(() => {
           const { wave, waves } = world.level;
@@ -827,6 +860,7 @@ export class App implements UiActions {
       level,
       difficulty: difficultyOf(difficulty),
       supplies,
+      companions: this.partyPicks(),
       // The web build can show a character wherever the world puts one (her boss sectors of
       // the campaign); the WeChat shell has no layer for her, so it never turns this on.
       characterBoss: true,
@@ -964,6 +998,15 @@ export class App implements UiActions {
   overdrive(): void {
     this.audio.unlock();
     this.session.world.tryOverdrive();
+  }
+
+  /** A companion's cast by hand: whoever's turn it is, or the one at `index` in the party. */
+  private castCompanion(index?: number): void {
+    this.audio.unlock();
+    if (!this.isPlaying()) return;
+    // Nothing thrown — the clock is short, the level is between states, or nothing is there to
+    // hit — reads as a refusal, never as a silent press.
+    if (!this.session.world.castCompanion(index)) this.audio.ui('deny');
   }
 
   updateSettings(patch: Partial<Settings>): void {
@@ -1123,6 +1166,79 @@ export class App implements UiActions {
     storeSave(this.save);
     this.pushWallet();
     return true;
+  }
+
+  // ───────────────────────────── companions ─────────────────────────────
+
+  /** 1 once any campaign has been won on any tier; the seat and unlock gates read it. */
+  private campaignClears(): number {
+    return Object.values(this.save.economy.winsByDifficulty).some((n) => (n ?? 0) > 0) ? 1 : 0;
+  }
+
+  /** Every companion this save may carry: bought with stardust, or cleared on her own level. */
+  companionsOwned(): CompanionDef[] {
+    const { economy, records } = this.save;
+    return companionsAvailable(economy.companions, records.bestCampaign, this.campaignClears());
+  }
+
+  /** Spends 星尘 on a companion — for the player who cannot reach her chapter. One already cleared is not for sale. */
+  buyCompanion(id: string): boolean {
+    const econ = this.save.economy;
+    const available = this.companionsOwned().map((one) => one.id);
+    if (!mayBuyCompanion(econ.stardust, available, id)) return false;
+    econ.stardust -= COMPANION_MAP[id]!.price;
+    econ.companions.push(id);
+    if (econ.wishlist === id) econ.wishlist = null;
+    storeSave(this.save);
+    this.pushWallet();
+    return true;
+  }
+
+  /** Carries a companion into the next run, or takes her out. False when she is not available or the seats are full. */
+  toggleParty(id: string): boolean {
+    const econ = this.save.economy;
+    if (!this.companionsOwned().some((one) => one.id === id)) return false;
+    const index = econ.party.indexOf(id);
+    if (index >= 0) {
+      econ.party.splice(index, 1);
+      econ.partyManual = econ.partyManual.filter((one) => one !== id);
+    } else {
+      const seats = partySeats(econ.companions, this.save.records.bestCampaign, this.campaignClears());
+      if (econ.party.length >= seats) return false;
+      econ.party.push(id);
+    }
+    storeSave(this.save);
+    this.pushWallet();
+    return true;
+  }
+
+  /** Sets where a carried companion takes her turn: on her own (`auto`), or at the player's word. */
+  setCompanionAuto(id: string, auto: boolean): void {
+    const econ = this.save.economy;
+    if (!econ.party.includes(id)) return;
+    const manual = econ.partyManual.filter((one) => one !== id);
+    if (!auto) manual.push(id);
+    econ.partyManual = manual;
+    storeSave(this.save);
+    this.pushWallet();
+  }
+
+  /** The party in the order the run takes its turns: the saved order. */
+  moveParty(id: string, to: number): void {
+    const econ = this.save.economy;
+    const from = econ.party.indexOf(id);
+    if (from < 0) return;
+    econ.party.splice(from, 1);
+    econ.party.splice(Math.max(0, Math.min(econ.party.length, to)), 0, id);
+    storeSave(this.save);
+    this.pushWallet();
+  }
+
+  /** The party as a run carries it, dropping anyone no longer available. */
+  partyPicks(): CompanionPick[] {
+    const econ = this.save.economy;
+    const owned = new Set(this.companionsOwned().map((one) => one.id));
+    return partyPicks(econ.party, econ.partyManual).filter((pick) => owned.has(pick.id));
   }
 
   // ───────────────────────────── wallet mirror (B站 Toy storage) ─────────────────────────────
@@ -1405,7 +1521,7 @@ export class App implements UiActions {
       if (
         event.pointerType !== 'mouse' &&
         event.target instanceof Element &&
-        event.target.closest('#od-hint, #panel-stats')
+        event.target.closest('#od-hint, #panel-stats, #companion-dock')
       ) {
         return;
       }
@@ -1415,6 +1531,11 @@ export class App implements UiActions {
     });
     window.addEventListener('pointerdown', (event) => {
       this.audio.unlock();
+      // A press on a companion's badge is her cast and nothing else: not a click for overdrive,
+      // and not a place to steer the paddle to.
+      if (this.isPlaying() && event.target instanceof Element && event.target.closest('#companion-dock')) {
+        return;
+      }
       // A click fires overdrive: there is nothing else a click could mean mid-game. Touch is excluded,
       // because on a touch screen a tap is how the paddle is positioned; the prompt button covers that case.
       if (this.isPlaying() && event.pointerType === 'mouse' && (event.button === 0 || event.button === 2)) {
@@ -1494,6 +1615,17 @@ export class App implements UiActions {
       return;
     }
     if (!this.isPlaying()) return;
+    // A companion's cast: E (or Q) throws whoever's turn it is; 1, 2 and 3 throw her by number.
+    if (key === 'KeyE' || key === 'KeyQ') {
+      event.preventDefault();
+      this.castCompanion();
+      return;
+    }
+    if (key === 'Digit1' || key === 'Digit2' || key === 'Digit3') {
+      event.preventDefault();
+      this.castCompanion(Number(key.slice(-1)) - 1);
+      return;
+    }
     if (key === 'ArrowLeft' || key === 'KeyA') {
       event.preventDefault();
       world.input.left = true;
@@ -1842,6 +1974,18 @@ export class App implements UiActions {
       balls: world.balls.length,
       combo: world.combo,
       paddleX: Math.round(world.paddle.x),
+      /** The party's clock, whose turn it is, what a cast left in the air, and how much has landed. */
+      companion: {
+        party: world.party.map((pick) => pick.id),
+        charge: +world.companionCharge.toFixed(3),
+        ready: world.companionReady,
+        turn: world.companionTurn,
+        momentum: +world.companionMomentum.toFixed(2),
+        casts: world.companionCasts,
+        hits: world.companionHits,
+        lights: world.companionShots.length,
+        beam: world.companionBeam ? +world.companionBeam.left.toFixed(2) : null,
+      },
       /** Every ball in flight, as [x, y, ordinary] in world units, for pointing a camera at one. */
       ballList: world.balls
         .filter((ball) => ball.alive && !ball.docked)

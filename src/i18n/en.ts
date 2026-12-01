@@ -150,6 +150,10 @@ export const en: UiDict & { content: ContentOverrides } = {
     buildEmpty: 'Clear a level, draft one of three.',
     keySpace: 'Space',
     odReady: 'Overdrive ready · click',
+
+    keyCompanion: 'E',
+    companionReady: 'Companion ready · E or tap the badge',
+    companionSelf: 'Half effect against herself',
     phase: 'PHASE {n}',
     enraged: 'ENRAGED',
     statDamage: 'Total damage',
@@ -167,8 +171,33 @@ export const en: UiDict & { content: ContentOverrides } = {
   },
   // A character boss, each by the name her fight knows her by (`game/character.ts`).
   characterBoss: characterBossCopy,
+  // What each companion throws on the player's side (`game/companions.ts`), by boss id. She
+  // herself keeps the name her fight knows her by (`characterBoss.<id>.name`).
+  companion: {
+    fox: { name: 'Emberlight', desc: 'Six embers, each flying to the lowest brick or part on the field.' },
+    vesper: {
+      name: 'Star Lamps',
+      desc: 'Eight star lamps fan up from over the paddle; where the paddle stands is where they go.',
+    },
+    hiyou: {
+      name: 'Petal Burst',
+      desc: "A core light climbs the paddle's column and bursts where it lands into eight petals, each finding a neighbour.",
+    },
+    knight: {
+      name: 'Oath Ribbon',
+      desc: 'For 2.5 seconds a ribbon of light follows the paddle, striking the lowest target in its lane every 0.5 seconds and clearing the shots it crosses.',
+    },
+    flore: {
+      name: 'Bloom',
+      desc: 'Five marks are laid across the densest parts of the field and bloom one after another, each striking what lies within.',
+    },
+    boost: 'Momentum',
+    boostNote: 'Throw within 2 seconds of a perfect catch or a parry for +25% effect.',
+  },
   starter: {
     title: 'Pick a starting protocol',
+
+    partyTitle: 'Companions',
     sub: 'The protocol is where your build begins. Every three-way draft after that is yours to call.',
     campaignEyebrow: 'CAMPAIGN · 30 SECTORS · 6 BOSSES',
     endlessEyebrow: 'ENDLESS · NO FINAL SECTOR',
@@ -508,6 +537,17 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuLabel: 'Release notes',
     menuAria: 'Release notes',
     versions: [
+      {
+        version: '0.9.0',
+        date: '2026-12-01',
+        title: 'Companions',
+        notes: [
+          '<b>New</b>: companions. Clear a boss’s level to carry her into a run, or exchange Stardust for her in the shop.',
+          '<b>Carrying</b>: up to three before a run; seats open with the companions met and with a campaign clear.',
+          '<b>Casting</b>: the party shares one cooldown of about 30 seconds. Set a companion to throw on her own, or press the key or tap her badge to cast by hand.',
+          '<b>Momentum</b>: cast within 2 seconds of a perfect catch or a parry for +25% effect.',
+        ],
+      },
       {
         version: '0.8.0',
         date: '2026-11-30',
@@ -1420,6 +1460,8 @@ export const en: UiDict & { content: ContentOverrides } = {
     wishLine: 'Wishlist · {name}: {n} to go',
     tabProtocols: 'Protocols',
     tabSupplies: 'Supplies',
+
+    tabCompanions: 'Companions',
     tabSkins: 'Skins',
     tabProgress: 'Progress',
     buy: 'Exchange',
@@ -1439,6 +1481,22 @@ export const en: UiDict & { content: ContentOverrides } = {
     gateRuns: 'Unlocks after {n} runs',
     gateClear: 'Unlocks after clearing the campaign',
     loadoutTitle: 'Supplies',
+
+    companion: {
+      seats: 'Companion seats {used}/{limit}',
+      gateCompanions: 'Seat 2 opens with the third companion',
+      unlockNote: 'Clear level {n} to carry her, or exchange for her here.',
+      cleared: 'Joined on clear',
+      auto: 'Auto',
+      manual: 'Manual',
+      autoTip: 'Throws on her own once charged, waiting a moment for a perfect catch or a parry.',
+      manualTip:
+        'Waits for you once charged: press E or tap her badge in play, and aim with where the paddle stands.',
+      moveLeft: 'One turn earlier',
+      moveRight: 'One turn later',
+      rule: 'The party shares one cooldown: more companions means more to choose from each time, never more casts.',
+      self: 'Half effect against herself',
+    },
     headstartEyebrow: 'HEAD START · OPENING SUPPLY',
     wildcardEyebrow: 'WILDCARD · YOUR OPENING',
     secondWindSub: 'Second Wind · shield restored by 2',

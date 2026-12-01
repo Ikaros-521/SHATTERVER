@@ -22,6 +22,7 @@ import {
   type TrainingSummary,
 } from '../game/training';
 import { DIFFICULTIES } from '../game/difficulty';
+import { COMPANIONS } from '../game/companions';
 import { UPGRADES } from '../game/upgrades/defs';
 import { RARITY_ORDER, RARITY_INFO } from '../game/upgrades/present';
 import type { UpgradeDef } from '../game/upgrades/types';
@@ -70,6 +71,7 @@ export class TrainingPanel {
   private readonly diffRow: HTMLElement = el('div', { class: 'diff-row', role: 'group' });
   private readonly diffDetail: HTMLElement = el('p', { class: 'diff-detail' });
   private readonly starterRow: HTMLElement = el('div', { class: 'sort-row training-starter-row', role: 'group' });
+  private readonly partyRow: HTMLElement = el('div', { class: 'sort-row training-starter-row', role: 'group' });
   private readonly buildList: HTMLElement = el('div', { class: 'training-list' });
   private readonly buildHint: HTMLElement = el('p', { class: 'diff-detail' });
   private readonly buildCount: HTMLElement = el('span', { class: 'training-count' });
@@ -104,6 +106,7 @@ export class TrainingPanel {
         this.labeled(tr('boss'), this.bossRow, this.bossHint),
         this.labeled(tr('difficulty'), this.diffRow, this.diffDetail),
         this.labeled(tr('starter'), this.starterRow),
+        this.labeled(tr('party'), this.partyRow, el('p', { class: 'diff-detail', text: tr('partyHint') })),
         this.labeled(
           tr('build'),
           this.buildHint,
@@ -166,6 +169,7 @@ export class TrainingPanel {
     this.renderBosses();
     this.renderDifficulty();
     this.renderStarters();
+    this.renderParty();
     this.renderBuild();
   }
 
@@ -285,6 +289,61 @@ export class TrainingPanel {
         return chip;
       }),
     );
+  }
+
+  /**
+   * The companions' chips: click one to carry her — in click order, three at the most — and
+   * again to take her out. A carried one is followed by the pill saying whether she throws on
+   * her own or waits for the player, which flips it.
+   */
+  private renderParty(): void {
+    const chips: HTMLElement[] = [];
+    for (const companion of COMPANIONS) {
+      const at = this.config.companions.findIndex((pick) => pick.id === companion.id);
+      const carried = at >= 0;
+      const name = bossLabel(companion.id);
+      const chip = el(
+        'button',
+        {
+          class: `sort-chip${carried ? ' on' : ''}`,
+          type: 'button',
+          style: `--c:${hexCss(companion.def.color)}`,
+          title: `${name} · ${t(`companion.${companion.id}.desc`)}`,
+          'aria-pressed': String(carried),
+        },
+        el('span', { text: carried ? `${at + 1} ${name}` : name }),
+      );
+      chip.addEventListener('click', () => {
+        const picks = [...this.config.companions];
+        if (carried) picks.splice(at, 1);
+        else {
+          if (picks.length >= 3) return;
+          picks.push({ id: companion.id, auto: true });
+        }
+        this.config = { ...this.config, companions: picks };
+        this.render();
+      });
+      chips.push(chip);
+      if (!carried) continue;
+      const auto = this.config.companions[at]?.auto ?? true;
+      const mode = el(
+        'button',
+        {
+          class: `sort-chip training-party-mode${auto ? '' : ' manual'}`,
+          type: 'button',
+          'aria-pressed': String(auto),
+          title: t(auto ? 'shop.companion.autoTip' : 'shop.companion.manualTip'),
+          text: tr(auto ? 'partyAuto' : 'partyManual'),
+        },
+      );
+      mode.addEventListener('click', () => {
+        const picks = this.config.companions.map((pick, i) => (i === at ? { ...pick, auto: !auto } : pick));
+        this.config = { ...this.config, companions: picks };
+        this.render();
+      });
+      chips.push(mode);
+    }
+    this.partyRow.replaceChildren(...chips);
   }
 
   private renderBuild(): void {

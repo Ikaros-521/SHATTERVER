@@ -52,6 +52,7 @@ import { THEMES } from '../render/themes';
 import { themePart } from '../render/themes/catalog';
 import { ThemeLayer, themeDt } from '../render/themes/layer';
 import type { ThemeConfig, ThemeSlots } from '../render/themes/types';
+import { partyPicks } from '../game/companions';
 
 export interface WorldCallbacks {
   /**
@@ -106,6 +107,9 @@ export class WorldBinding {
       starter,
       difficulty: difficultyOf(difficultyId),
       supplies: options.supplies ?? save.economy.loadout,
+      // The party rides along as the DOM app carries it. The shell has no screen to pick one yet,
+      // so on this platform the list is whatever the save already holds — empty until it does.
+      companions: partyPicks(save.economy.party, save.economy.partyManual),
       bot: options.bot ?? false,
       level: options.level,
       // The character bosses are part of the game now: their art rides in this package and

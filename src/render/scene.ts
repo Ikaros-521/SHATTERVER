@@ -12,6 +12,7 @@ import {
   WALL,
 } from '../game/config';
 import { chargeOf, flightLanding, isLive } from '../game/bulletFlight';
+import { BEAM_TICK, BEAM_WIDTH } from '../game/companionSkills';
 import type { Brick, Bullet } from '../game/entities';
 import { BUFF_MAP, type BuffId } from '../game/buffs/defs';
 import type { ChapterDef } from '../game/levels/definitions';
@@ -519,6 +520,32 @@ function drawHazards(pen: Pen, world: World, time: number): void {
     const painter =
       SHOT_PAINTERS[bullet.visual ?? (bullet.big ? 'orb' : 'standard')] ?? SHOT_PAINTERS.standard!;
     painter(pen, bullet, time);
+  }
+
+  // A companion's lights: on their way up the field in her colour, by the same painters as the
+  // shots they answer — ringed in white, so that what is hers among what is coming down is never
+  // read as what is coming down.
+  for (const shot of world.companionShots) {
+    const painter = SHOT_PAINTERS[shot.visual ?? 'standard'] ?? SHOT_PAINTERS.standard!;
+    painter(pen, shot, time);
+    pen.ring(shot.x, shot.y, shot.r + 4, 0.8, 0xffffff, 0.3);
+  }
+  // 诺瓦's column while it runs: a lane of her cold light standing on the paddle and following
+  // it, brightest just before it strikes down itself.
+  const column = world.companionBeam;
+  if (column) {
+    const far = clamp(1 - column.tick / BEAM_TICK, 0, 1);
+    const height = world.paddle.y - WALL;
+    pen.light(
+      world.paddle.x,
+      WALL + height / 2,
+      BEAM_WIDTH * (0.8 + 0.5 * far),
+      height,
+      column.cast.color,
+      0.14 + 0.3 * far,
+      0.35,
+    );
+    pen.light(world.paddle.x, WALL + height / 2, 1.8, height * 0.98, 0xffffff, 0.2 + 0.4 * far, 0.6);
   }
 }
 

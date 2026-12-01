@@ -146,6 +146,12 @@ export interface EconomyState {
   skinBg: string | null;
   /** Supplies carried into the next run; bounded by the earned slot count. */
   loadout: string[];
+  /** Companions bought with stardust (`game/companions.ts`). One cleared on her own level needs no purchase. */
+  companions: string[];
+  /** Companions carried into the next run, in the order they take their turns; bounded by the earned seats. */
+  party: string[];
+  /** Carried companions set to wait for the player's word rather than throwing on their own. */
+  partyManual: string[];
   /** The one catalog item the menu and results screens nudge towards; null clears it. */
   wishlist: string | null;
   /** The unowned supply riding along free for the next run; spent the moment that run opens. */
@@ -230,6 +236,9 @@ export const DEFAULT_ECONOMY: EconomyState = {
   skinPaddle: null,
   skinBg: null,
   loadout: [],
+  companions: [],
+  party: [],
+  partyManual: [],
   wishlist: null,
   trialSupply: null,
   milestones: [],
@@ -253,6 +262,9 @@ export function defaultEconomy(): EconomyState {
     supplies: [],
     skins: [],
     loadout: [],
+    companions: [],
+    party: [],
+    partyManual: [],
     milestones: [],
     firstUsed: {},
     winsByDifficulty: {},
@@ -323,6 +335,21 @@ export function parseEconomyState(raw: unknown): EconomyState | null {
     isPaddleSkinId(e.skinPaddle) && economy.skins.includes(e.skinPaddle) ? e.skinPaddle : null;
   economy.skinBg = isBgSkinId(e.skinBg) && economy.skins.includes(e.skinBg) ? e.skinBg : null;
   economy.loadout = Array.isArray(e.loadout) ? e.loadout.filter(isSupplyId) : [];
+  // Companions: ids are checked against the roster where they are used (`game/companions.ts`), so
+  // that a save from a build with a longer roster keeps names this one does not know rather than
+  // losing them. Here they need only be strings, once each, in the order saved.
+  const ids = (value: unknown, cap: number): string[] => {
+    if (!Array.isArray(value)) return [];
+    const out: string[] = [];
+    for (const id of value) {
+      if (typeof id === 'string' && id.length <= 32 && !out.includes(id)) out.push(id);
+      if (out.length >= cap) break;
+    }
+    return out;
+  };
+  economy.companions = ids(e.companions, 64);
+  economy.party = ids(e.party, 16);
+  economy.partyManual = ids(e.partyManual, 16).filter((id) => economy.party.includes(id));
   economy.wishlist = typeof e.wishlist === 'string' ? e.wishlist : null;
   // A trial only ever names a real supply; anything else reads as no trial at all.
   economy.trialSupply = typeof e.trialSupply === 'string' && isSupplyId(e.trialSupply) ? e.trialSupply : null;

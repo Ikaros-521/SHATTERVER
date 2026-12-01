@@ -95,6 +95,15 @@ import {
   type CharacterBoss,
 } from './characterBoss';
 import { fireAttack, type BeamSpec, type ShotContext } from './bossShots';
+import {
+  castCompanionSkill,
+  companionMayCast,
+  stepCompanionBeam,
+  stepCompanionShots,
+  type CompanionBeam,
+  type CompanionShot,
+} from './companionSkills';
+import { AUTO_HOLD, COMPANION_COST, MOMENTUM_WINDOW, isCompanionId, type CompanionPick } from './companions';
 import { isLive, isSpent, offWalls, stepFlight, WALL_HIT, type FlightDrift } from './bulletFlight';
 import { latticeAttack } from './latticeBoss';
 import type { BossDisc, CharacterDef } from './character';
@@ -229,7 +238,8 @@ export interface WorldEvents {
   pickup: { x: number; y: number; kind: PickupKind; value: number };
   explode: { x: number; y: number; radius: number; color: number; kind: ExplosionKind };
   bolt: { x0: number; y0: number; x1: number; y1: number; color: number };
-  laser: { x0: number; y0: number; x1: number; y1: number };
+  /** A beam drawn from one point to another: a laser's lance, or a strike of a companion's column. */
+  laser: { x0: number; y0: number; x1: number; y1: number; color?: number };
   beam: { x: number; color: number; width: number };
   hole: { hole: Hole; phase: 'spawn' | 'end' };
   freeze: { x: number; y: number };
@@ -289,6 +299,10 @@ export interface WorldEvents {
   floorBounce: { x: number };
   /** 「弹反协议」: a blocked shot was batted back from here. */
   parry: { x: number; y: number };
+  /** A companion threw her cast from over the paddle: `boosted` when it rode a momentum window. */
+  companion: { id: string; x: number; y: number; color: number; boosted: boolean };
+  /** The party's clock filled: a cast is waiting, and `id` is whose turn it is. */
+  companionReady: { id: string };
 }
 
 export function comboTierOf(combo: number): number {
@@ -437,6 +451,20 @@ export class World {
   private markCd = 0;
   /** The column of the brick shattered most recently: where the next Pinpoint pin goes. */
   private lastBreakCol = -1;
+  // ── 伙伴 (Companions) ──
+  /** The party carried into this level, in the order they take their turns. */
+  readonly party: readonly CompanionPick[];
+  /** The lights of a cast on their way (`companionSkills.ts`). Drawn by the scene; hit nothing a ball does. */
+  companionShots: CompanionShot[] = [];
+  /** 诺瓦's column, while it runs. */
+  companionBeam: CompanionBeam | null = null;
+  /** Casts made and hits landed this level. Public: the HUD may say so, tests read them. */
+  companionCasts = 0;
+  companionHits = 0;
+  /** Seconds left of the momentum window a perfect catch or a parry opened. */
+  private momentumT = 0;
+  /** How long an automatic cast has waited for a window. */
+  private companionHold = 0;
 
   constructor(
     readonly run: Run,
@@ -452,8 +480,11 @@ export class World {
       character?: boolean;
       /** Forces this cast instead of the loop's own. Training ground only. */
       characterDef?: CharacterDef;
+      /** The companions carried into the level (`companions.ts`). Unknown ids are dropped. */
+      party?: readonly CompanionPick[];
     } = {},
   ) {
+    this.party = (opts.party ?? []).filter((pick) => isCompanionId(pick.id));
     this.stats = run.stats;
     this.liveStats = run.stats;
     this.buffRng = rng.fork();
@@ -661,6 +692,7 @@ export class World {
     this.tickPurge(dt);
     this.tickParry(dt);
     this.tickMark(dt);
+    this.tickCompanions(dt);
 
     const dying = this.state === 'dying';
     if (!dying) {
@@ -1420,6 +1452,16 @@ export class World {
   }
 
   /**
+   * Tells of something gathering at a place for `seconds`, in a colour, and runs `fire` when it
+   * comes due — in play, as any attack's wave is. A companion's bloom mark: drawn as a gathering
+   * of light by the same hand that draws a boss's wind-up, read as "something will open here".
+   */
+  tell(x: number, y: number, seconds: number, color: number, fire: () => void = () => {}): void {
+    this.shotQueue.push({ in: seconds, fire, tell: { x, y, whole: seconds, color } });
+    this.events.emit('charge', { x, y, seconds });
+  }
+
+  /**
    * Bricks poured into a row of the field: where a cell is free. They come down like any the
    * lattice summons, and count towards the level's bricks like any other.
    */
@@ -1588,6 +1630,109 @@ export class World {
       });
       i++;
     }
+  }
+
+  // ───────────────────────────── companions ─────────────────────────────
+
+  /** Whether the party's clock holds a cast. */
+  get companionReady(): boolean {
+    return this.party.length > 0 && this.run.companionT >= COMPANION_COST;
+  }
+
+  /** How far the party's clock has come, 0..1. */
+  get companionCharge(): number {
+    return this.party.length > 0 ? this.run.companionT / COMPANION_COST : 0;
+  }
+
+  /** Seconds left of the momentum window: a cast inside it lands a quarter harder. */
+  get companionMomentum(): number {
+    return this.momentumT;
+  }
+
+  /** Whose turn it is in the party's rotation: an index into `party`, 0 without one. */
+  get companionTurn(): number {
+    return this.party.length > 0 ? this.run.companionNext % this.party.length : 0;
+  }
+
+  /**
+   * The companion an automatic cast would throw next: the first from the rotation's turn round
+   * who throws on her own. −1 when none of them does, or nothing is there to hit.
+   */
+  companionAuto(): number {
+    const party = this.party;
+    for (let step = 0; step < party.length; step++) {
+      const at = (this.companionTurn + step) % party.length;
+      if (party[at]?.auto) return at;
+    }
+    return -1;
+  }
+
+  /** What a cast of hers is worth right now: half, when it is herself she would be landing on. */
+  companionFactor(id: string): number {
+    return this.character?.def.id === id ? 0.5 : 1;
+  }
+
+  /**
+   * Throws a companion's cast: `index` names her, left out it is whoever's turn it is. The clock
+   * must hold a cast and there must be something to hit; a cast inside the momentum window lands
+   * a quarter harder. Pays the clock whatever it held over the cast's cost and moves the rotation
+   * past her. False, and nothing thrown, when any of that fails.
+   */
+  castCompanion(index?: number): boolean {
+    const party = this.party;
+    if (party.length === 0 || this.state !== 'playing' || !this.companionReady) return false;
+    if (!companionMayCast(this)) return false;
+    const at =
+      index === undefined ? this.companionTurn : Math.max(0, Math.min(party.length - 1, Math.floor(index)));
+    const pick = party[at];
+    if (!pick) return false;
+    const run = this.run;
+    run.companionT = Math.max(0, run.companionT - COMPANION_COST);
+    run.companionNext = (at + 1) % party.length;
+    const boosted = this.momentumT > 0;
+    const cast = castCompanionSkill(this, pick.id, boosted);
+    this.companionCasts++;
+    this.companionHold = 0;
+    this.events.emit('companion', {
+      id: pick.id,
+      x: this.paddle.x,
+      y: this.paddle.y - PADDLE_H / 2,
+      color: cast.color,
+      boosted,
+    });
+    return true;
+  }
+
+  /**
+   * The party's clock, the momentum window and whatever a cast left in the air. The clock runs
+   * only while the level plays, and holds still once it is full: a cast is never banked on top of
+   * another. A companion set to throw on her own does so when the clock is full — at once inside
+   * a momentum window, and after a short wait without one, so she follows a perfect catch when
+   * there is one to follow.
+   */
+  private tickCompanions(dt: number): void {
+    if (this.party.length === 0) return;
+    if (this.momentumT > 0) this.momentumT = Math.max(0, this.momentumT - dt);
+    if (this.state !== 'playing') {
+      this.companionShots.length = 0;
+      this.companionBeam = null;
+      return;
+    }
+    const run = this.run;
+    if (!this.companionReady) {
+      run.companionT = Math.min(COMPANION_COST, run.companionT + dt);
+      this.companionHold = 0;
+      if (this.companionReady) {
+        const next = this.party[this.companionTurn];
+        if (next) this.events.emit('companionReady', { id: next.id });
+      }
+    }
+    stepCompanionShots(this, dt);
+    stepCompanionBeam(this, dt);
+    const auto = this.companionAuto();
+    if (!this.companionReady || auto < 0) return;
+    if (this.momentumT > 0 || this.companionHold >= AUTO_HOLD) this.castCompanion(auto);
+    else this.companionHold += dt;
   }
 
   // ───────────────────────────── player-owned systems ─────────────────────────────
@@ -1887,7 +2032,11 @@ export class World {
     // Judged on where the ball landed, before the anti-stall nudge bent its return angle.
     const perfect = Math.abs(landed) < PERFECT_WINDOW + s.perfectWindow;
     this.gainEnergy(perfect ? PERFECT_ENERGY * (1 + s.perfectEnergy) : CATCH_ENERGY);
-    if (perfect) this.perfects++;
+    if (perfect) {
+      this.perfects++;
+      // A perfect catch opens the momentum window a companion's cast lands harder inside.
+      this.momentumT = MOMENTUM_WINDOW;
+    }
     this.events.emit('paddle', { x: ball.x, off, perfect });
   }
 
@@ -1991,6 +2140,7 @@ export class World {
     ball.guided = 1;
     this.balls.push(ball);
     if (s.riposteEnergy > 0) this.gainEnergy(100 * s.riposteEnergy);
+    this.momentumT = MOMENTUM_WINDOW;
     this.events.emit('parry', { x: bullet.x, y: bullet.y });
   }
 

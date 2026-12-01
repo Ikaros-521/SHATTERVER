@@ -150,6 +150,10 @@ export const ja: UiDict & { content: ContentOverrides } = {
     buildEmpty: '1ステージクリアで3択。',
     keySpace: 'Space',
     odReady: 'オーバードライブ可能 · クリック',
+
+    keyCompanion: 'E',
+    companionReady: '仲間の番 · E か徽章をクリック',
+    companionSelf: '本人相手は半減',
     phase: 'PHASE {n}',
     enraged: '激怒 ENRAGED',
     statDamage: '総ダメージ',
@@ -167,8 +171,30 @@ export const ja: UiDict & { content: ContentOverrides } = {
   },
   // A character boss, each by the name her fight knows her by (`game/character.ts`).
   characterBoss: characterBossCopy,
+  // What each companion throws on the player's side (`game/companions.ts`), by boss id. She
+  // herself keeps the name her fight knows her by (`characterBoss.<id>.name`).
+  companion: {
+    fox: { name: '焔', desc: '焔を6つ放ち、それぞれが場でいちばん低いブロックか部位へ飛びます。' },
+    vesper: { name: '星灯', desc: 'パドルの上から扇状に星灯を8つ。パドルの位置が狙いです。' },
+    hiyou: {
+      name: '花弁の迸り',
+      desc: '芯の光がパドルの列を昇り、当たった場所で8枚の花弁に散ります。それぞれが近くの対象を探します。',
+    },
+    knight: {
+      name: '誓約の光帯',
+      desc: '2.5秒間、パドルについて回る光の帯。0.5秒ごとに列でいちばん低い対象へ一撃し、通った光点を消します。',
+    },
+    flore: {
+      name: '開花',
+      desc: '場のいちばん密な場所に光点を5つ置き、順に開花。それぞれが範囲内の対象へ一撃します。',
+    },
+    boost: '勢い',
+    boostNote: 'パーフェクトキャッチか受け返しの2秒以内に放つと、効果 +25%。',
+  },
   starter: {
     title: '初期プロトコルを選択',
+
+    partyTitle: '仲間',
     sub: 'プロトコルはビルドの起点。その後の3択はすべて、あなたが決めます。',
     campaignEyebrow: 'CAMPAIGN · 30 SECTORS · 6 BOSSES',
     endlessEyebrow: 'ENDLESS · 終わりのない階層',
@@ -506,6 +532,17 @@ export const ja: UiDict & { content: ContentOverrides } = {
     menuLabel: '更新履歴',
     menuAria: '更新履歴を見る',
     versions: [
+      {
+        version: '0.9.0',
+        date: '2026-12-01',
+        title: '仲間システム',
+        notes: [
+          '<b>新機能</b>：仲間。ボスの階層をクリアすると連れて行けます。ショップでスターダストとの交換もできます。',
+          '<b>持ち込み</b>：1局に最大3人。枠は仲間の人数とキャンペーンクリアで解放されます。',
+          '<b>放つ</b>：パーティーで約30秒に1回の冷却を共有。自動で放つか、キーか徽章のクリックで手動で放ちます。',
+          '<b>勢い</b>：パーフェクトキャッチか受け返しの2秒以内に放つと、効果 +25%。',
+        ],
+      },
       {
         version: '0.8.0',
         date: '2026-11-30',
@@ -1405,6 +1442,8 @@ export const ja: UiDict & { content: ContentOverrides } = {
     wishLine: 'ウィッシュリスト · {name}：あと {n}',
     tabProtocols: 'プロトコル',
     tabSupplies: '補給',
+
+    tabCompanions: '仲間',
     tabSkins: 'スキン',
     tabProgress: '進捗',
     buy: '交換',
@@ -1424,6 +1463,21 @@ export const ja: UiDict & { content: ContentOverrides } = {
     gateRuns: '累計 {n} 戦で解放',
     gateClear: 'キャンペーンクリアで解放',
     loadoutTitle: '持ち込み補給',
+
+    companion: {
+      seats: '仲間の枠 {used}/{limit}',
+      gateCompanions: '仲間が3人で第2枠が解放',
+      unlockNote: '第 {n} 階層をクリアすれば連れて行けます。ここで交換もできます。',
+      cleared: 'クリアで仲間に',
+      auto: '自動',
+      manual: '手動',
+      autoTip: '溜まると自動で放ちます。パーフェクトキャッチや受け返しの瞬間を少し待ちます。',
+      manualTip: '溜まるとあなたの番：E キーかプレイ中の徽章をクリック。パドルの位置が狙いです。',
+      moveLeft: '一つ前へ',
+      moveRight: '一つ後ろへ',
+      rule: 'パーティーで冷却をひとつ共有。人数が増えると毎回の選択肢が増えるだけで、放つ頻度は変わりません。',
+      self: '本人相手は効果半減',
+    },
     headstartEyebrow: 'HEAD START · 開幕補給',
     wildcardEyebrow: 'WILDCARD · 自分の始まり',
     secondWindSub: 'セカンドウィンド · シールドを 2 回復',

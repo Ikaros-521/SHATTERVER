@@ -1,0 +1,477 @@
+import { describe, expect, it } from 'vitest';
+import { RNG } from '../src/core/rng';
+import { BOSS_LOOP } from '../src/game/characterBoss';
+import {
+  AUTO_HOLD,
+  COMPANION_COST,
+  COMPANIONS,
+  COMPANION_MAP,
+  MOMENTUM_WINDOW,
+  castHits,
+  clearedCompanion,
+  companionSeats,
+  companionsAvailable,
+  isCompanionId,
+  mayBuyCompanion,
+  partyPicks,
+  partySeats,
+  type CompanionPick,
+} from '../src/game/companions';
+import { normalizeTrainingConfig, trainingSessionOptions } from '../src/game/training';
+import { parseEconomyState } from '../src/core/storage';
+import { BEAM_TICK, companionMayCast } from '../src/game/companionSkills';
+import { basePower } from '../src/game/combat';
+import { allocId } from '../src/game/entities';
+import { buildLevel } from '../src/game/levels/generator';
+import { createRun } from '../src/game/run';
+import { Session } from '../src/game/session';
+import { World } from '../src/game/world';
+
+/**
+ * Companions, as rules: the roster read off the boss loop, the party's one clock, what a cast
+ * may land and what it may never touch. Every world here is a plain level with bricks too tough
+ * to break under a stray ball, so that what changes the field is the cast and nothing else.
+ */
+
+const DT = 1 / 60;
+const FOX = { id: 'fox', auto: false } as CompanionPick;
+
+function makeWorld(
+  party: readonly CompanionPick[],
+  options: { level?: number; character?: boolean; seed?: number; durable?: boolean } = {},
+): World {
+  const seed = options.seed ?? 7;
+  const level = options.level ?? 1;
+  const run = createRun('endless', seed);
+  const rng = new RNG(seed * 31 + level);
+  const world = new World(run, buildLevel(level, rng), rng.fork(), {
+    party,
+    character: options.character ?? false,
+  });
+  if (options.durable ?? true) {
+    for (const brick of world.bricks) {
+      brick.hp = 1e9;
+      brick.maxHp = 1e9;
+    }
+  }
+  return world;
+}
+
+function startPlaying(world: World): void {
+  let t = 0;
+  while (world.state !== 'playing' && t < 3) {
+    world.update(DT);
+    t += DT;
+  }
+  expect(world.state).toBe('playing');
+}
+
+function step(world: World, seconds: number): void {
+  for (let t = 0; t < seconds; t += DT) world.update(DT);
+}
+
+/** Fills the party's clock, as some seconds of play would. */
+const wind = (world: World): void => {
+  world.run.companionT = COMPANION_COST;
+};
+
+/** Puts the paddle under the lowest brick still standing, and gives it time to get there. */
+const parkUnderLowest = (world: World): void => {
+  let lowest = world.bricks[0];
+  for (const brick of world.bricks) if (!brick.dead && brick.y > (lowest?.y ?? -Infinity)) lowest = brick;
+  if (!lowest) return;
+  world.input.x = lowest.x;
+  step(world, 0.6);
+};
+
+/** A shot dropping straight towards the paddle, from `above` it. */
+function dropShot(world: World, above: number): void {
+  world.bullets.push({
+    id: allocId(),
+    x: world.paddle.x,
+    y: world.paddle.y - above,
+    vx: 0,
+    vy: 300,
+    r: 7,
+    dead: false,
+  });
+}
+
+describe('companions: the roster', () => {
+  it('is the boss loop, one companion to a boss, each with a skill and a price', () => {
+    expect(COMPANIONS.map((one) => one.id)).toEqual(BOSS_LOOP.map((one) => one.def.id));
+    expect(COMPANIONS.length).toBeGreaterThan(0);
+    for (const companion of COMPANIONS) {
+      expect(companion.skill.hits, companion.id).toBeGreaterThan(0);
+      expect(companion.home).toBeGreaterThan(0);
+      expect(companion.price).toBeGreaterThan(0);
+      expect(COMPANION_MAP[companion.id]).toBe(companion);
+    }
+    expect(isCompanionId('nobody')).toBe(false);
+    expect(isCompanionId(COMPANIONS[0]!.id)).toBe(true);
+  });
+
+  it('prices them up the loop, so the deepest is the dearest', () => {
+    const prices = COMPANIONS.map((one) => one.price);
+    expect([...prices].sort((a, b) => a - b)).toEqual(prices);
+  });
+
+  it('gives a boosted cast a quarter more hits, rounded to a whole one', () => {
+    expect(castHits({ kind: 'seek', hits: 6 }, false)).toBe(6);
+    expect(castHits({ kind: 'seek', hits: 6 }, true)).toBe(8);
+    expect(castHits({ kind: 'beam', hits: 5 }, true)).toBe(6);
+    expect(castHits({ kind: 'burst', hits: 9 }, true)).toBe(11);
+  });
+});
+
+describe('companions: seats and clears', () => {
+  it('opens one seat to anyone, the second with the third companion, the third with a campaign clear', () => {
+    expect(companionSeats(1, 0)).toBe(1);
+    expect(companionSeats(2, 0)).toBe(1);
+    expect(companionSeats(3, 0)).toBe(2);
+    expect(companionSeats(5, 0)).toBe(2);
+    expect(companionSeats(1, 1)).toBe(3);
+  });
+
+  it('counts a boss cleared once the record stands past her level — not merely reached it', () => {
+    expect(clearedCompanion(10, 10, 0)).toBe(false);
+    expect(clearedCompanion(10, 11, 0)).toBe(true);
+    expect(clearedCompanion(30, 30, 0)).toBe(false);
+    expect(clearedCompanion(30, 30, 1)).toBe(true);
+  });
+});
+
+describe("the party's one clock", () => {
+  it('holds nothing without a party', () => {
+    const world = makeWorld([]);
+    startPlaying(world);
+    step(world, COMPANION_COST * 2);
+    expect(world.companionCharge).toBe(0);
+    expect(world.companionReady).toBe(false);
+    expect(world.castCompanion()).toBe(false);
+  });
+
+  it('fills only while the level plays, and holds still once full', () => {
+    const world = makeWorld([FOX]);
+    // The launch countdown is not play: the clock does not run.
+    world.update(DT);
+    expect(world.run.companionT).toBe(COMPANION_COST * 0.5);
+    startPlaying(world);
+    expect(world.companionCharge).toBeLessThan(1);
+    step(world, COMPANION_COST);
+    expect(world.companionReady).toBe(true);
+    expect(world.run.companionT).toBe(COMPANION_COST);
+    step(world, 20);
+    expect(world.run.companionT).toBe(COMPANION_COST);
+    // Nobody was set to throw on her own, so nothing was thrown.
+    expect(world.companionCasts).toBe(0);
+  });
+
+  it('is spent by a cast, which moves the rotation on and names the next in turn', () => {
+    const world = makeWorld([FOX, { id: 'vesper', auto: false }]);
+    startPlaying(world);
+    parkUnderLowest(world);
+    expect(world.castCompanion()).toBe(false);
+    wind(world);
+    const told: string[] = [];
+    world.events.on('companion', (event) => told.push(event.id));
+    expect(world.castCompanion()).toBe(true);
+    expect(told).toEqual(['fox']);
+    expect(world.companionCharge).toBe(0);
+    expect(world.companionTurn).toBe(1);
+    wind(world);
+    expect(world.castCompanion(0)).toBe(true);
+    expect(told).toEqual(['fox', 'fox']);
+    expect(world.companionTurn).toBe(1);
+    wind(world);
+    expect(world.castCompanion()).toBe(true);
+    expect(told).toEqual(['fox', 'fox', 'vesper']);
+    expect(world.companionTurn).toBe(0);
+  });
+
+  it('will not cast out of play, or with nothing to hit', () => {
+    const world = makeWorld([FOX]);
+    wind(world);
+    expect(world.state).toBe('intro');
+    expect(world.castCompanion()).toBe(false);
+    startPlaying(world);
+    for (const brick of world.bricks) brick.dead = true;
+    expect(companionMayCast(world)).toBe(false);
+    expect(world.castCompanion()).toBe(false);
+    expect(world.companionCasts).toBe(0);
+  });
+
+  it('rides the run: a level opens where the last one left the clock', () => {
+    const session = new Session('campaign', 3, {
+      companions: [FOX, { id: 'vesper', auto: false }],
+      bot: true,
+    });
+    startPlaying(session.world);
+    step(session.world, 4);
+    const carried = session.run.companionT;
+    expect(carried).toBeGreaterThan(COMPANION_COST * 0.5);
+    // The next level's world reads the same clock, and starts part-way rather than empty.
+    const next = new World(session.run, buildLevel(2, new RNG(99)), new RNG(5), {
+      party: session.world.party,
+    });
+    expect(next.companionCharge).toBe(carried / COMPANION_COST);
+  });
+
+  it('carries each companion once, and drops names it does not know', () => {
+    const session = new Session('campaign', 3, {
+      companions: [FOX, FOX, { id: 'nobody', auto: true }, { id: 'knight', auto: true }],
+    });
+    expect(session.world.party).toEqual([FOX, { id: 'knight', auto: true }]);
+  });
+
+  it('a companion set to throw on her own goes at once inside a momentum window, and after a short wait without one', () => {
+    const waiting = makeWorld([{ id: 'fox', auto: true }]);
+    startPlaying(waiting);
+    wind(waiting);
+    step(waiting, AUTO_HOLD - 0.2);
+    expect(waiting.companionCasts).toBe(0);
+    step(waiting, 0.5);
+    expect(waiting.companionCasts).toBe(1);
+
+    const eager = makeWorld([{ id: 'fox', auto: true }]);
+    startPlaying(eager);
+    wind(eager);
+    const ball = eager.balls.find((one) => one.alive)!;
+    ball.x = eager.paddle.x;
+    eager.paddleBounce(ball);
+    expect(eager.companionMomentum).toBe(MOMENTUM_WINDOW);
+    eager.update(DT);
+    expect(eager.companionCasts).toBe(1);
+    expect(eager.companionMomentum).toBeLessThan(MOMENTUM_WINDOW);
+  });
+
+  it('keeps a companion who waits for the player out of the automatic turn, round and round', () => {
+    const world = makeWorld([FOX, { id: 'vesper', auto: true }]);
+    startPlaying(world);
+    expect(world.companionAuto()).toBe(1);
+    world.run.companionNext = 1;
+    expect(world.companionAuto()).toBe(1);
+    world.run.companionNext = 2;
+    expect(world.companionAuto()).toBe(1);
+    // Asked by hand, it is whoever's turn it is — she who waits included — and the turn moves past her.
+    world.run.companionNext = 0;
+    wind(world);
+    expect(world.castCompanion()).toBe(true);
+    expect(world.companionTurn).toBe(1);
+    const quiet = makeWorld([FOX, { id: 'vesper', auto: false }]);
+    startPlaying(quiet);
+    expect(quiet.companionAuto()).toBe(-1);
+  });
+
+  it('a cast inside the momentum window lands harder, and says so', () => {
+    const world = makeWorld([FOX]);
+    startPlaying(world);
+    parkUnderLowest(world);
+    wind(world);
+    const boosts: boolean[] = [];
+    world.events.on('companion', (event) => boosts.push(event.boosted));
+    const ball = world.balls.find((one) => one.alive)!;
+    ball.x = world.paddle.x;
+    world.paddleBounce(ball);
+    expect(world.castCompanion()).toBe(true);
+    expect(boosts).toEqual([true]);
+    step(world, 2.5);
+    expect(world.companionHits).toBeGreaterThan(0);
+    expect(world.companionHits).toBeLessThanOrEqual(castHits(COMPANION_MAP.fox!.skill, true));
+  });
+});
+
+describe('the casts', () => {
+  it('each lands no more than its cap, on bricks too tough to break', () => {
+    for (const [id, settle] of [
+      ['fox', 2.5],
+      ['vesper', 2],
+      ['hiyou', 3],
+    ] as const) {
+      const world = makeWorld([{ id, auto: false }]);
+      startPlaying(world);
+      parkUnderLowest(world);
+      wind(world);
+      expect(world.castCompanion(), id).toBe(true);
+      step(world, settle);
+      expect(world.companionHits, id).toBeGreaterThan(0);
+      expect(world.companionHits, `${id} within cap`).toBeLessThanOrEqual(COMPANION_MAP[id]!.skill.hits);
+      expect(world.companionShots.length, `${id} nothing left in the air`).toBe(0);
+    }
+  });
+
+  it("ノワ's column follows the paddle, takes the shots it crosses, and strikes no more than its cap", () => {
+    const world = makeWorld([{ id: 'knight', auto: false }]);
+    startPlaying(world);
+    parkUnderLowest(world);
+    wind(world);
+    expect(world.castCompanion()).toBe(true);
+    expect(world.companionBeam).not.toBeNull();
+    dropShot(world, 240);
+    const shot = world.bullets.find((one) => !one.dead)!;
+    world.update(DT);
+    expect(shot.dead).toBe(true);
+    const whole = world.companionBeam!.whole;
+    expect(whole).toBe(COMPANION_MAP.knight!.skill.hits * BEAM_TICK);
+    step(world, whole + 1);
+    expect(world.companionBeam).toBeNull();
+    expect(world.companionHits).toBeGreaterThan(0);
+    expect(world.companionHits).toBeLessThanOrEqual(COMPANION_MAP.knight!.skill.hits);
+  });
+
+  it("蘇棠's garden is told of first, opens a beat apart, and stays within its cap", () => {
+    const world = makeWorld([{ id: 'flore', auto: false }]);
+    startPlaying(world);
+    wind(world);
+    expect(world.castCompanion()).toBe(true);
+    const told = world.charges().length;
+    expect(told).toBeGreaterThan(0);
+    expect(told).toBeLessThanOrEqual(Math.ceil(COMPANION_MAP.flore!.skill.hits / 2));
+    expect(world.companionHits).toBe(0);
+    step(world, 2);
+    expect(world.companionHits).toBeGreaterThan(0);
+    expect(world.companionHits).toBeLessThanOrEqual(COMPANION_MAP.flore!.skill.hits);
+  });
+
+  it('against herself, half of what she throws is turned away', () => {
+    const world = makeWorld([FOX], { level: 10, character: true, durable: false });
+    startPlaying(world);
+    world.balls.length = 0;
+    wind(world);
+    expect(world.companionFactor('fox')).toBe(0.5);
+    expect(world.companionFactor('vesper')).toBe(1);
+    expect(world.castCompanion()).toBe(true);
+    const thrown = world.companionShots.length;
+    expect(thrown).toBeGreaterThan(1);
+    step(world, 2.5);
+    // Every other ember is turned away: of six that reach her, three count.
+    expect(world.companionHits).toBe(Math.ceil(thrown / 2));
+  });
+
+  it('counts each hit on her as one blow, whoever it comes from', () => {
+    const world = makeWorld([FOX], { level: 10, character: true, durable: false });
+    startPlaying(world);
+    world.balls.length = 0;
+    wind(world);
+    const wear = totalWear(world);
+    expect(world.castCompanion()).toBe(true);
+    step(world, 2.5);
+    expect(totalWear(world) - wear).toBe(world.companionHits);
+  });
+
+  it('hits a brick as one standard hit: the power a plain ball carries, once per light', () => {
+    const world = makeWorld([FOX]);
+    startPlaying(world);
+    parkUnderLowest(world);
+    world.balls.length = 0;
+    wind(world);
+    const before = world.bricks.map((brick) => brick.hp);
+    const power = basePower(world);
+    expect(world.castCompanion()).toBe(true);
+    step(world, 2.5);
+    const lost = world.bricks.reduce((sum, brick, at) => sum + (before[at]! - brick.hp), 0);
+    expect(world.companionHits).toBeGreaterThan(0);
+    expect(lost).toBeCloseTo(world.companionHits * power, 6);
+  });
+
+  it('never touches the shots the paddle meets', () => {
+    const world = makeWorld([FOX]);
+    startPlaying(world);
+    parkUnderLowest(world);
+    wind(world);
+    dropShot(world, 120);
+    const before = world.bullets.map((one) => one.x);
+    expect(world.castCompanion()).toBe(true);
+    step(world, 0.1);
+    // The one shot put there is still the one shot on the field, still falling straight, unmoved by the lights.
+    expect(world.bullets.map((one) => one.x)).toEqual(before);
+  });
+
+  it('is the same cast every time: the same field, the same clock, the same result', () => {
+    const play = (): { hp: number[]; score: number; hits: number } => {
+      const world = makeWorld([{ id: 'vesper', auto: false }], { seed: 11 });
+      startPlaying(world);
+      step(world, 0.5);
+      wind(world);
+      expect(world.castCompanion()).toBe(true);
+      step(world, 3);
+      return { hp: world.bricks.map((brick) => brick.hp), score: world.run.score, hits: world.companionHits };
+    };
+    expect(play()).toEqual(play());
+  });
+});
+
+/** Every blow every part of hers has taken, counted together. */
+function totalWear(world: World): number {
+  const wear = world.character?.wear;
+  if (!wear) return 0;
+  return Object.values(wear).reduce((sum, blows) => sum + blows, 0);
+}
+
+describe('companions: the shelf and the party', () => {
+  it('makes a companion available once bought, or once her own level is cleared in any campaign', () => {
+    const ids = (bought: string[], best: number, clears = 0): string[] =>
+      companionsAvailable(bought, best, clears).map((one) => one.id);
+    expect(ids([], 0)).toEqual([]);
+    expect(ids([], 10)).toEqual([]);
+    expect(ids([], 11)).toEqual(['fox']);
+    expect(ids(['knight'], 11)).toEqual(['fox', 'knight']);
+    expect(ids([], 30, 1)).toEqual(COMPANIONS.map((one) => one.id));
+  });
+
+  it('sells only what is still to be had, and only for the stardust to cover it', () => {
+    const price = COMPANION_MAP.fox!.price;
+    expect(mayBuyCompanion(price, [], 'fox')).toBe(true);
+    expect(mayBuyCompanion(price - 1, [], 'fox')).toBe(false);
+    expect(mayBuyCompanion(1e9, ['fox'], 'fox')).toBe(false);
+    expect(mayBuyCompanion(1e9, [], 'nobody')).toBe(false);
+  });
+
+  it('opens the seats with the companions met and a campaign clear', () => {
+    expect(partySeats([], 0)).toBe(1);
+    expect(partySeats(['knight', 'vesper'], 0)).toBe(1);
+    expect(partySeats(['knight', 'vesper', 'flore'], 0)).toBe(2);
+    expect(partySeats(['knight'], 0, 1)).toBe(3);
+  });
+
+  it('carries the party in the order saved, each on her own unless set to wait, and drops names it does not know', () => {
+    expect(partyPicks(['fox', 'nobody', 'knight'], ['knight'])).toEqual([
+      { id: 'fox', auto: true },
+      { id: 'knight', auto: false },
+    ]);
+  });
+
+  it("keeps the save's companion fields through a load: strings once each, the waiters among the carried only", () => {
+    const loaded = parseEconomyState({
+      stardust: 50,
+      companions: ['knight', 'knight', 7, 'flore'],
+      party: ['knight', 'x'.repeat(40), 'flore', 'flore'],
+      partyManual: ['flore', 'fox'],
+    })!;
+    expect(loaded.companions).toEqual(['knight', 'flore']);
+    expect(loaded.party).toEqual(['knight', 'flore']);
+    expect(loaded.partyManual).toEqual(['flore']);
+    const bare = parseEconomyState({ stardust: 50 })!;
+    expect([bare.companions, bare.party, bare.partyManual]).toEqual([[], [], []]);
+  });
+
+  it('lets the training ground carry anyone, three at the most, each throwing on her own by default', () => {
+    const config = normalizeTrainingConfig({
+      companions: [
+        { id: 'fox', auto: false },
+        { id: 'nobody', auto: true },
+        { id: 'fox', auto: true },
+        { id: 'knight', auto: true },
+        { id: 'flore', auto: true },
+        { id: 'vesper', auto: true },
+      ],
+    });
+    expect(config.companions).toEqual([
+      { id: 'fox', auto: false },
+      { id: 'knight', auto: true },
+      { id: 'flore', auto: true },
+    ]);
+    expect(trainingSessionOptions(config).companions).toBe(config.companions);
+    expect(normalizeTrainingConfig(null).companions).toEqual([]);
+  });
+});

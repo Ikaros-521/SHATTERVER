@@ -10,6 +10,7 @@ import {
 } from './config';
 import { isSupplyId, PRECHARGE_ENERGY, SUPPLY_CRYSTALS, type ShopProtocol } from './economy/catalog';
 import { difficultyOf, type Difficulty } from './difficulty';
+import { isCompanionId, type CompanionPick } from './companions';
 import type { CharacterDef } from './character';
 import { buildLevel, CAMPAIGN_LENGTH, isBossLevel, sectorStart, type LevelPlan } from './levels/generator';
 import { createRun, type Run, type RunMode } from './run';
@@ -87,6 +88,11 @@ export interface SessionOptions {
    * there. Training-ground only: normal play always casts from `BOSS_LOOP`.
    */
   bossDef?: CharacterDef;
+  /**
+   * The companions carried into the run (`companions.ts`), in the order they take their turns.
+   * Unknown ids are dropped, and a companion named twice is carried once, where she was first.
+   */
+  companions?: readonly CompanionPick[];
 }
 
 /**
@@ -124,6 +130,8 @@ export class Session {
   readonly bans: string[] = [];
   private readonly rng: RNG;
   private readonly supplies: ReadonlySet<string>;
+  /** The party, as carried: valid ids once each, in the order they were named. */
+  private readonly party: readonly CompanionPick[];
   /** Opening picks left before sector one opens; the head-start supply and protocols add to it. */
   introPicks = 0;
   /** Rarity band of the opening picks, when the protocol that granted them narrows the pool. */
@@ -145,6 +153,12 @@ export class Session {
     this.run.difficulty = this.difficulty.id;
     if (options.level) this.run.level = Math.max(1, Math.floor(options.level));
     this.supplies = new Set((options.supplies ?? []).filter(isSupplyId));
+    const seen = new Set<string>();
+    this.party = (options.companions ?? []).filter((pick) => {
+      if (!isCompanionId(pick.id) || seen.has(pick.id)) return false;
+      seen.add(pick.id);
+      return true;
+    });
     const starter = options.starter;
     if (starter) {
       Object.assign(this.run.upgrades, starter.grants);
@@ -323,6 +337,7 @@ export class Session {
       secondWind: this.supplies.has('secondwind'),
       character: this.characterBoss,
       characterDef: this.bossDef,
+      party: this.party,
     });
   }
 

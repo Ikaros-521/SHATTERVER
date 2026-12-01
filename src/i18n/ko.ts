@@ -150,6 +150,10 @@ export const ko: UiDict & { content: ContentOverrides } = {
     buildEmpty: '한 스테이지를 클리어하면 3택.',
     keySpace: 'Space',
     odReady: '오버드라이브 준비됨 · 클릭',
+
+    keyCompanion: 'E',
+    companionReady: '동료 준비됨 · E 또는 배지 탭',
+    companionSelf: '본인 상대로 절반',
     phase: 'PHASE {n}',
     enraged: '격노 ENRAGED',
     statDamage: '총 피해',
@@ -167,8 +171,30 @@ export const ko: UiDict & { content: ContentOverrides } = {
   },
   // A character boss, each by the name her fight knows her by (`game/character.ts`).
   characterBoss: characterBossCopy,
+  // What each companion throws on the player's side (`game/companions.ts`), by boss id. She
+  // herself keeps the name her fight knows her by (`characterBoss.<id>.name`).
+  companion: {
+    fox: { name: '불빛', desc: '불빛 6개를 쏘아 각각 장에서 가장 낮은 블록이나 부위로 날아갑니다.' },
+    vesper: { name: '별 등불', desc: '패들 위에서 부채꼴로 별 등불 8개. 패들 위치가 조준입니다.' },
+    hiyou: {
+      name: '꽃잎 폭발',
+      desc: '코어 빛이 패들 열을 따라 올라가 맞은 자리에서 꽃잎 8장으로 흩어지고, 각자 근처의 대상을 찾습니다.',
+    },
+    knight: {
+      name: '서약의 빛',
+      desc: '2.5초 동안 패들을 따라가는 빛 기둥. 0.5초마다 열에서 가장 낮은 대상을 한 번 치고, 지나간 광점을 지웁니다.',
+    },
+    flore: {
+      name: '개화',
+      desc: '장에서 가장 빽빽한 곳에 광점 5개를 찍어 차례로 피어나며, 각각 범위 안의 대상을 칩니다.',
+    },
+    boost: '기세',
+    boostNote: '퍼펙트 캐치나 받아치기 후 2초 안에 쓰면 효과 +25%.',
+  },
   starter: {
     title: '초기 프로토콜 선택',
+
+    partyTitle: '동료',
     sub: '프로토콜은 빌드의 출발점입니다. 이후의 모든 3택은 당신이 결정합니다.',
     campaignEyebrow: 'CAMPAIGN · 30 SECTORS · 6 BOSSES',
     endlessEyebrow: 'ENDLESS · 끝이 없는 층',
@@ -506,6 +532,17 @@ export const ko: UiDict & { content: ContentOverrides } = {
     menuLabel: '업데이트 내역',
     menuAria: '업데이트 내역 보기',
     versions: [
+      {
+        version: '0.9.0',
+        date: '2026-12-01',
+        title: '동료 시스템',
+        notes: [
+          '<b>새 기능</b>: 동료. 보스 레벨을 클리어하면 데려갈 수 있고, 상점에서 스타더스트로 교환할 수도 있습니다.',
+          '<b>동행</b>: 한 판에 최대 3명. 자리는 만난 동료 수와 캠페인 클리어로 해금됩니다.',
+          '<b>사용</b>: 파티가 약 30초의 쿨다운 하나를 공유합니다. 자동으로 쓰거나, 키나 배지 탭으로 직접 쓸 수 있습니다.',
+          '<b>기세</b>: 퍼펙트 캐치나 받아치기 후 2초 안에 쓰면 효과 +25%.',
+        ],
+      },
       {
         version: '0.8.0',
         date: '2026-11-30',
@@ -1391,6 +1428,8 @@ export const ko: UiDict & { content: ContentOverrides } = {
     wishLine: '위시리스트 · {name}: {n} 남음',
     tabProtocols: '프로토콜',
     tabSupplies: '보급',
+
+    tabCompanions: '동료',
     tabSkins: '스킨',
     tabProgress: '진행도',
     buy: '교환',
@@ -1410,6 +1449,21 @@ export const ko: UiDict & { content: ContentOverrides } = {
     gateRuns: '누적 {n}판 달성 시 해금',
     gateClear: '캠페인 클리어 시 해금',
     loadoutTitle: '보유 보급',
+
+    companion: {
+      seats: '동료 자리 {used}/{limit}',
+      gateCompanions: '동료 3명을 만나면 두 번째 자리 해금',
+      unlockNote: '레벨 {n}을 클리어하면 데려갈 수 있습니다. 여기서 교환할 수도 있습니다.',
+      cleared: '클리어로 합류',
+      auto: '자동',
+      manual: '수동',
+      autoTip: '차면 스스로 쏩니다. 퍼펙트 캐치나 받아치기 순간을 잠시 기다립니다.',
+      manualTip: '차면 당신 차례: E 키 또는 플레이 중 배지를 탭하세요. 패들 위치가 조준입니다.',
+      moveLeft: '한 칸 앞으로',
+      moveRight: '한 칸 뒤로',
+      rule: '파티가 쿨다운 하나를 공유합니다. 동료가 많을수록 매번 선택지가 늘 뿐, 쓰는 빈도는 늘지 않습니다.',
+      self: '본인 상대로는 효과 절반',
+    },
     headstartEyebrow: 'HEAD START · 개막 보급',
     wildcardEyebrow: 'WILDCARD · 나의 시작',
     secondWindSub: '세컨드 윈드 · 보호막 2 회복',

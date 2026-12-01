@@ -22,6 +22,7 @@ import { PROTOCOLS } from './economy/catalog';
 import { BOSSES } from './levels/definitions';
 import { BOSS_EVERY, CAMPAIGN_LENGTH, isBossLevel } from './levels/generator';
 import { STARTERS, type Starter } from './starters';
+import { isCompanionId, type CompanionPick } from './companions';
 import type { Session, SessionOptions } from './session';
 import { UPGRADE_MAP } from './upgrades/defs';
 
@@ -84,6 +85,8 @@ export interface TrainingConfig {
   starter: string;
   /** The build brought in: upgrade id → level, clamped to each card's `maxLevel`. */
   upgrades: Record<string, number>;
+  /** The companions carried, in turn order, each throwing on her own or at the player's word. Ownership is waived here. */
+  companions: CompanionPick[];
 }
 
 /** Who stands on a level in normal play — what `'native'` resolves to. */
@@ -117,7 +120,16 @@ export function normalizeTrainingConfig(raw: Partial<TrainingConfig> | null | un
     if (!def || cardLevel <= 0) continue;
     upgrades[id] = Math.min(def.maxLevel, Math.floor(cardLevel));
   }
-  return { level, boss, difficulty, starter, upgrades };
+  // Any companion may be carried here, three at the most, once each; unknown ids drop.
+  const seen = new Set<string>();
+  const companions: CompanionPick[] = [];
+  for (const pick of given.companions ?? []) {
+    if (!pick || !isCompanionId(pick.id) || seen.has(pick.id)) continue;
+    seen.add(pick.id);
+    companions.push({ id: pick.id, auto: pick.auto !== false });
+    if (companions.length >= 3) break;
+  }
+  return { level, boss, difficulty, starter, upgrades, companions };
 }
 
 /** The roster a training run may open with: the free protocols and the shop's, ownership waived —
@@ -151,6 +163,7 @@ export function trainingSessionOptions(config: TrainingConfig): SessionOptions {
     // The lattice stands wherever the level puts it; a named character stands wherever she was asked.
     characterBoss: bossDef !== null,
     ...(bossDef !== null ? { bossDef } : {}),
+    companions: config.companions,
   };
 }
 

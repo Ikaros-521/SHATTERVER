@@ -1,0 +1,178 @@
+import type { CharacterDef } from './character';
+import { BOSS_LOOP } from './characterBoss';
+
+/**
+ * Companions: the character bosses, fighting on the player's side for a change.
+ *
+ * Whoever the loop casts as a boss (`characterBoss.ts`) is a companion here as well — the roster
+ * is read off `BOSS_LOOP`, so a new boss brings a companion with her and nothing in this file
+ * grows but her one line. What a companion *does* is her own signature barrage turned round
+ * (`companionSkills.ts`): the fox's embers that find their own way, the stargazer's lamp volley,
+ * the knight's cold light, the garden's blooms — thrown up the field from the paddle instead of
+ * down it at the paddle.
+ *
+ * The whole party shares one clock (`World`): a cast costs the same whoever casts it, the clock
+ * holds one cast at most, and carrying more companions gives more to choose from per cast, never
+ * more casts. That one rule is what keeps "bring three" a matter of variety and not of power.
+ */
+
+/** What a companion's cast does, in one word — which routine in `companionSkills.ts` throws it. */
+export type CompanionSkillKind = 'seek' | 'fan' | 'burst' | 'beam' | 'bloom';
+
+export interface CompanionSkill {
+  kind: CompanionSkillKind;
+  /** The most hits one cast lands before the momentum bonus. A hard cap: never an estimate. */
+  hits: number;
+}
+
+export interface CompanionDef {
+  /** Her id as the fight, the dictionary and the save all know her: `CharacterDef.id`. */
+  id: string;
+  def: CharacterDef;
+  /** The campaign level she stands on: clearing it makes her a companion, for no stardust. */
+  home: number;
+  /** What the shop asks for her, for the player who cannot reach her chapter. */
+  price: number;
+  skill: CompanionSkill;
+}
+
+/** What each of them throws on the player's side, by boss id. A boss with no line here throws the default. */
+const SKILLS: Readonly<Record<string, CompanionSkill>> = {
+  // 焰狐·灼华: her embers never flew straight — six of them, each finding the target in most
+  // danger. Nothing to aim: the companion for a player who is busy keeping the shield up.
+  fox: { kind: 'seek', hits: 6 },
+  // 星炉占星师·薇斯珀: the lamp emptied in one wide burst — a fan of eight from where the paddle
+  // stands. Aimed by standing somewhere.
+  vesper: { kind: 'fan', hits: 8 },
+  // 樱之誓约·绯樱: her core's orb — one heavy light up the paddle's column, bursting where it
+  // lands into petals that each find a neighbour.
+  hiyou: { kind: 'burst', hits: 9 },
+  // 白银骑士·诺瓦: the chain that re-aims every wave — a column of cold light that follows the
+  // paddle for a moment, taking what it meets and clearing the shots it crosses.
+  knight: { kind: 'beam', hits: 5 },
+  // 繁花·苏棠: her blooms, told of where they will open — five marks across the field, opening
+  // one after another where the field is densest.
+  flore: { kind: 'bloom', hits: 10 },
+};
+
+/** What a boss throws for the player who has not been given a line of her own above. */
+const DEFAULT_SKILL: CompanionSkill = { kind: 'seek', hits: 6 };
+
+/** Stardust the shop asks for them, down the loop; whoever stands past the priced ones asks this much more each. */
+const PRICES = [500, 800, 1200, 1800, 2400];
+const PRICE_STEP = 600;
+
+export const COMPANIONS: readonly CompanionDef[] = BOSS_LOOP.map(({ level, def }, at) => ({
+  id: def.id,
+  def,
+  home: level,
+  price: PRICES[at] ?? (PRICES[PRICES.length - 1] ?? 500) + PRICE_STEP * (at - PRICES.length + 1),
+  skill: SKILLS[def.id] ?? DEFAULT_SKILL,
+}));
+
+export const COMPANION_MAP: Readonly<Record<string, CompanionDef>> = Object.fromEntries(
+  COMPANIONS.map((companion) => [companion.id, companion]),
+);
+
+export function isCompanionId(value: unknown): value is string {
+  return typeof value === 'string' && Object.hasOwn(COMPANION_MAP, value);
+}
+
+/** One companion as carried into a run: who, and whether she throws on her own or waits to be asked. */
+export interface CompanionPick {
+  id: string;
+  auto: boolean;
+}
+
+// ───────────────────────────── the party's one clock ─────────────────────────────
+
+/** Seconds of the party's clock one cast costs, whoever casts it. */
+export const COMPANION_COST = 30;
+/** How much of a cast the clock holds when a run opens: the first one comes part-way into play. */
+export const COMPANION_START = 0.5;
+/** Seconds after a perfect catch or a parry during which a cast lands a quarter harder. */
+export const MOMENTUM_WINDOW = 2;
+/** The quarter: how much harder, as a share of the cast's hits. */
+export const MOMENTUM_BONUS = 0.25;
+/** How long a companion set to throw on her own waits for a momentum window before going without. */
+export const AUTO_HOLD = 3;
+/** What a cast is worth against herself: she will not hit herself with the whole of it. */
+export const SELF_FACTOR = 0.5;
+
+/** The hits one cast of `skill` may land: its own, or with the momentum bonus — rounded, so a small cast gains a whole hit and never a phantom. */
+export function castHits(skill: CompanionSkill, boosted: boolean): number {
+  return boosted ? Math.round(skill.hits * (1 + MOMENTUM_BONUS)) : skill.hits;
+}
+
+// ───────────────────────────── seats ─────────────────────────────
+
+export interface CompanionSeatGate {
+  /** 2-based seat the gate unlocks. Seat 1 is always open to anyone with a companion. */
+  slot: number;
+  kind: 'companions' | 'campaign-clear';
+  count: number;
+}
+
+/**
+ * Seat 2 opens with the third companion, seat 3 with the first campaign clear: carrying a whole
+ * party belongs to a player who has met most of them.
+ */
+export const COMPANION_SEATS: readonly CompanionSeatGate[] = [
+  { slot: 2, kind: 'companions', count: 3 },
+  { slot: 3, kind: 'campaign-clear', count: 1 },
+];
+
+/** How many seats this player has earned: one, and one more per gate met. */
+export function companionSeats(companions: number, campaignClears: number): number {
+  let seats = 1;
+  for (const gate of COMPANION_SEATS) {
+    const value = gate.kind === 'companions' ? companions : campaignClears;
+    if (value >= gate.count) seats = Math.max(seats, gate.slot);
+  }
+  return seats;
+}
+
+/**
+ * Whether a boss has been beaten on her own level, in any run ever: the record stands one past
+ * her level once her sector has fallen (a loss on her level leaves it at her level), and a won
+ * campaign clears every level there is — hers whether or not it is the last.
+ */
+export function clearedCompanion(home: number, bestCampaign: number, campaignClears: number): boolean {
+  return bestCampaign > home || campaignClears > 0;
+}
+
+/**
+ * Every companion this save may carry: the ones bought, and the ones cleared on their own level.
+ * `campaignClears` is 1 once any campaign has been won.
+ */
+export function companionsAvailable(
+  bought: readonly string[],
+  bestCampaign: number,
+  campaignClears: number,
+): CompanionDef[] {
+  return COMPANIONS.filter(
+    (one) => bought.includes(one.id) || clearedCompanion(one.home, bestCampaign, campaignClears),
+  );
+}
+
+/** Whether `stardust` buys her: she must be one still to be had, and the stardust must cover her price. */
+export function mayBuyCompanion(stardust: number, available: readonly string[], id: string): boolean {
+  return isCompanionId(id) && !available.includes(id) && stardust >= COMPANION_MAP[id]!.price;
+}
+
+/** The seats this save has earned for its party: one to start, more with more companions and a campaign clear. */
+export function partySeats(
+  bought: readonly string[],
+  bestCampaign: number,
+  campaignClears = 0,
+): number {
+  return companionSeats(companionsAvailable(bought, bestCampaign, campaignClears).length, campaignClears);
+}
+
+/**
+ * The party as a run carries it: every carried id that is still a companion, in the order saved,
+ * each throwing on her own unless she was set to wait. Ids the roster does not know are dropped.
+ */
+export function partyPicks(party: readonly string[], manual: readonly string[]): CompanionPick[] {
+  return party.filter(isCompanionId).map((id) => ({ id, auto: !manual.includes(id) }));
+}

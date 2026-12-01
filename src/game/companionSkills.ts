@@ -1,0 +1,567 @@
+import { PADDLE_H, WALL } from './config';
+import { applyDamage, basePower, makeCtx } from './combat';
+import type { BossDisc } from './character';
+import { COMPANION_MAP, SELF_FACTOR, castHits } from './companions';
+import { allocId, type Brick, type Bullet } from './entities';
+import type { World } from './world';
+
+/**
+ * What a companion throws, and how it gets there.
+ *
+ * A cast is resolved the moment it is made — which bricks, which discs of hers, where each light
+ * will land — and then *delivered* over the next second or two: lights fly to marks found at the
+ * cast, a column follows the paddle for a while, blooms open where they were told of. Nothing
+ * here is a second physics: a companion's light is never a ball (it bounces off nothing, the
+ * paddle never meets it) and never a shot (it is not in `world.bullets`, so the paddle, the bot's
+ * lookahead and the floor never see it). It is a light going to a place it was already promised.
+ *
+ * Every hit goes through `landCompanionHit`, which is the whole of the strength rule: a cast
+ * lands no more than its cap, and against herself every other one is turned away.
+ */
+
+/** A companion's light on its way: where it is, what it flies to, and the cast it belongs to. */
+export interface CompanionShot extends Bullet {
+  /** World units a second, towards its mark. */
+  speed: number;
+  /** Seconds it may fly before it comes apart where it is. */
+  ttl: number;
+  brick: Brick | null;
+  /** A disc of hers by its sweep key: never the same object two steps running, so the key it is. */
+  disc: number | null;
+  /** A place on the field, for a light thrown along a course rather than at a thing. */
+  place: { x: number; y: number } | null;
+  /** True when it strikes what it reaches; false, it is only a light going somewhere. */
+  armed: boolean;
+  /** Called once, when it arrives: a bursting light opens here. */
+  onArrive?: () => void;
+  cast: CompanionCast;
+}
+
+/** One cast's bookkeeping: whose it is, how hard, and how much of it has landed. */
+export interface CompanionCast {
+  id: string;
+  color: number;
+  boosted: boolean;
+  /** Against herself: every other hit is turned away. */
+  self: boolean;
+  /** The most hits the cast may land. */
+  cap: number;
+  landed: number;
+}
+
+/** 诺瓦's column of cold light: live while it lasts, following the paddle. */
+export interface CompanionBeam {
+  left: number;
+  whole: number;
+  /** Seconds until it strikes down its column again. */
+  tick: number;
+  cast: CompanionCast;
+}
+
+/** Seconds between two strikes of the beam: its hit count is how long it runs. */
+export const BEAM_TICK = 0.5;
+/** How wide the beam's column is: narrower than the paddle, so a shot aimed at its edge is not taken. */
+export const BEAM_WIDTH = 36;
+
+/** How fast a companion's light flies, and how long it may look for its mark. */
+const SHOT_SPEED = 600;
+const SHOT_TTL = 2.2;
+/** The fan's whole width, in radians about straight up. */
+const FAN_SPREAD = 0.6;
+/** How far a burst's petals look for a neighbour, and how far a light whose mark is gone looks for another. */
+const PETAL_REACH = 240;
+const RETARGET_REACH = 220;
+/** A bloom: how near a mark's neighbours are counted, how far apart two marks are laid, and what one bloom touches. */
+const BLOOM_NEIGHBOURS = 64;
+const BLOOM_SPACING = 96;
+const BLOOM_RADIUS = 52;
+/** How long the first bloom waits to open, and the beat between it and the next. */
+const BLOOM_WAIT = 0.45;
+const BLOOM_STEP = 0.14;
+
+/** Something a companion may hit: a brick, or a disc of hers standing. */
+interface Mark {
+  brick: Brick | null;
+  disc: BossDisc | null;
+  x: number;
+  y: number;
+}
+
+/** Everything on the field a companion may hit right now. The discs are this step's objects: read them now. */
+function marks(world: World): Mark[] {
+  const out: Mark[] = [];
+  for (const brick of world.bricks) if (!brick.dead) out.push({ brick, disc: null, x: brick.x, y: brick.y });
+  for (const disc of world.strikableDiscs()) out.push({ brick: null, disc, x: disc.x, y: disc.y });
+  return out;
+}
+
+/** Whether there is anything for a companion to hit: nothing to hit, nothing is cast. */
+export function companionMayCast(world: World): boolean {
+  if (world.bricks.some((brick) => !brick.dead)) return true;
+  return world.strikableDiscs().length > 0;
+}
+
+// ───────────────────────────── courses ─────────────────────────────
+
+/** Where a course from a point meets an axis-aligned box, as a distance along it; null when it misses. */
+function rayBox(
+  ox: number,
+  oy: number,
+  dx: number,
+  dy: number,
+  length: number,
+  left: number,
+  top: number,
+  right: number,
+  bottom: number,
+): number | null {
+  let near = 0;
+  let far = length;
+  const axes: [number, number, number, number][] = [
+    [ox, dx, left, right],
+    [oy, dy, top, bottom],
+  ];
+  for (const [at, along, lo, hi] of axes) {
+    if (Math.abs(along) < 1e-9) {
+      if (at < lo || at > hi) return null;
+      continue;
+    }
+    let a = (lo - at) / along;
+    let b = (hi - at) / along;
+    if (a > b) [a, b] = [b, a];
+    near = Math.max(near, a);
+    far = Math.min(far, b);
+    if (near > far) return null;
+  }
+  return near;
+}
+
+/** Where a course from a point meets a circle, as a distance along it; null when it misses. */
+function rayCircle(
+  ox: number,
+  oy: number,
+  dx: number,
+  dy: number,
+  length: number,
+  cx: number,
+  cy: number,
+  r: number,
+): number | null {
+  const fx = ox - cx;
+  const fy = oy - cy;
+  const half = fx * dx + fy * dy;
+  const c = fx * fx + fy * fy - r * r;
+  const root = half * half - c;
+  if (root < 0) return null;
+  const t = -half - Math.sqrt(root);
+  return t >= 0 && t <= length ? t : null;
+}
+
+/** The first thing a course meets: a brick's edge or a disc of hers, whichever is nearer. */
+function firstAlong(
+  world: World,
+  discs: readonly BossDisc[],
+  ox: number,
+  oy: number,
+  dx: number,
+  dy: number,
+  length: number,
+): { t: number; mark: Mark } | null {
+  let best = length;
+  let found: Mark | null = null;
+  for (const brick of world.bricks) {
+    if (brick.dead) continue;
+    const t = rayBox(
+      ox,
+      oy,
+      dx,
+      dy,
+      best,
+      brick.x - brick.w / 2,
+      brick.y - brick.h / 2,
+      brick.x + brick.w / 2,
+      brick.y + brick.h / 2,
+    );
+    if (t !== null && t < best) {
+      best = t;
+      found = { brick, disc: null, x: brick.x, y: brick.y };
+    }
+  }
+  for (const disc of discs) {
+    const t = rayCircle(ox, oy, dx, dy, best, disc.x, disc.y, disc.radius);
+    if (t !== null && t < best) {
+      best = t;
+      found = { brick: null, disc, x: disc.x, y: disc.y };
+    }
+  }
+  return found ? { t: best, mark: found } : null;
+}
+
+/** The lowest thing in a column — the brick or disc whose underside hangs nearest the paddle — and where. */
+function lowestInColumn(
+  world: World,
+  discs: readonly BossDisc[],
+  x: number,
+): { reach: number; mark: Mark } | null {
+  let reach = WALL;
+  let found: Mark | null = null;
+  for (const brick of world.bricks) {
+    if (brick.dead || Math.abs(brick.x - x) > brick.w / 2) continue;
+    const bottom = brick.y + brick.h / 2;
+    if (bottom > reach) {
+      reach = bottom;
+      found = { brick, disc: null, x: brick.x, y: brick.y };
+    }
+  }
+  for (const disc of discs) {
+    if (Math.abs(disc.x - x) > disc.radius) continue;
+    const bottom = disc.y + disc.radius;
+    if (bottom > reach) {
+      reach = bottom;
+      found = { brick: null, disc, x: disc.x, y: disc.y };
+    }
+  }
+  return found ? { reach, mark: found } : null;
+}
+
+/** The mark nearest to a point, within `reach`. */
+function nearestMark(all: readonly Mark[], x: number, y: number, reach: number): Mark | null {
+  let best = reach;
+  let found: Mark | null = null;
+  for (const mark of all) {
+    const d = Math.hypot(mark.x - x, mark.y - y);
+    if (d <= best) {
+      best = d;
+      found = mark;
+    }
+  }
+  return found;
+}
+
+const distanceFrom =
+  (x: number, y: number) =>
+  (mark: Mark): number =>
+    Math.hypot(mark.x - x, mark.y - y);
+
+// ───────────────────────────── landing ─────────────────────────────
+
+/**
+ * One hit of a cast lands on a brick or a disc of hers. Returns whether it struck: past the
+ * cast's cap, or as one of the hits she turns away on herself, it is only a light going out.
+ */
+export function landCompanionHit(
+  world: World,
+  cast: CompanionCast,
+  mark: Mark,
+  x: number,
+  y: number,
+): boolean {
+  if (cast.landed >= cast.cap) return false;
+  cast.landed++;
+  const { brick, disc } = mark;
+  const standing = disc !== null || (brick !== null && !brick.dead);
+  if ((cast.self && SELF_FACTOR < 1 && cast.landed % 2 === 0) || !standing) {
+    world.events.emit('bulletPop', { x, y, blocked: false });
+    return false;
+  }
+  const power = basePower(world);
+  if (brick) applyDamage(world, brick, power, makeCtx(x, y, power, 'secondary'));
+  else if (disc) world.strikeCharacterDisc(disc, power, 0, 1, x, y);
+  world.companionHits++;
+  return true;
+}
+
+/** The bookkeeping a cast opens with: whose, how hard, and whether it is her it will be landing on. */
+function openCast(world: World, id: string, boosted: boolean): CompanionCast {
+  const companion = COMPANION_MAP[id];
+  return {
+    id,
+    color: companion?.def.color ?? 0xffffff,
+    boosted,
+    self: world.character?.def.id === id,
+    cap: castHits(companion?.skill ?? { kind: 'seek', hits: 0 }, boosted),
+    landed: 0,
+  };
+}
+
+/** Where a companion's lights leave from: just over the middle of the paddle. */
+function muzzle(world: World): { x: number; y: number } {
+  return { x: world.paddle.x, y: world.paddle.y - PADDLE_H / 2 - 10 };
+}
+
+/** A light's look: its painter's key, its colour and its size. */
+interface Look {
+  visual: string;
+  tint: number;
+  r: number;
+}
+
+/** Puts one light on its way from `from` towards a mark, or towards a place. */
+function launch(
+  world: World,
+  cast: CompanionCast,
+  from: { x: number; y: number },
+  target: { brick: Brick | null; disc: BossDisc | null; place: { x: number; y: number } | null },
+  look: Look,
+  armed: boolean,
+): CompanionShot {
+  const shot: CompanionShot = {
+    id: allocId(),
+    x: from.x,
+    y: from.y,
+    vx: 0,
+    vy: -SHOT_SPEED,
+    r: look.r,
+    dead: false,
+    visual: look.visual,
+    tint: look.tint,
+    speed: SHOT_SPEED,
+    ttl: SHOT_TTL,
+    brick: target.brick,
+    disc: target.disc?.key ?? null,
+    place: target.place,
+    armed,
+    cast,
+  };
+  world.companionShots.push(shot);
+  return shot;
+}
+
+// ───────────────────────────── the five ─────────────────────────────
+
+/** 灼华's embers: each finds the target in most danger — what hangs nearest the paddle's line. */
+function castSeek(world: World, cast: CompanionCast): void {
+  const all = marks(world);
+  // The lowest first: what is about to reach the danger line is what needs taking.
+  all.sort((a, b) => b.y - a.y || a.x - b.x);
+  const chosen = all.slice(0, cast.cap);
+  const { y } = muzzle(world);
+  chosen.forEach((mark, at) => {
+    const spread = chosen.length === 1 ? 0 : (at / (chosen.length - 1) - 0.5) * 70;
+    launch(
+      world,
+      cast,
+      { x: world.paddle.x + spread, y },
+      { brick: mark.brick, disc: mark.disc, place: null },
+      { visual: 'foxfire', tint: cast.color, r: 6 },
+      true,
+    );
+  });
+}
+
+/** 薇斯珀's lamp in one burst: a fan of lights up from where the paddle stands, each stopping at what it meets. */
+function castFan(world: World, cast: CompanionCast): void {
+  const discs = world.strikableDiscs();
+  const from = muzzle(world);
+  for (let at = 0; at < cast.cap; at++) {
+    const off = cast.cap === 1 ? 0 : (at / (cast.cap - 1) - 0.5) * FAN_SPREAD;
+    const dx = Math.sin(off);
+    const dy = -Math.cos(off);
+    const length = (from.y - WALL - 4) / Math.cos(off);
+    const met = firstAlong(world, discs, from.x, from.y, dx, dy, length);
+    const t = met?.t ?? length;
+    launch(
+      world,
+      cast,
+      from,
+      {
+        brick: met?.mark.brick ?? null,
+        disc: met?.mark.disc ?? null,
+        place: { x: from.x + dx * t, y: from.y + dy * t },
+      },
+      { visual: 'star', tint: cast.color, r: 6 },
+      met != null,
+    );
+  }
+}
+
+/** 绯樱's core light: one heavy light up the paddle's column, bursting where it lands into petals that each find a neighbour. */
+function castBurst(world: World, cast: CompanionCast): void {
+  const discs = world.strikableDiscs();
+  const from = muzzle(world);
+  const length = from.y - WALL - 4;
+  const met = firstAlong(world, discs, from.x, from.y, 0, -1, length);
+  const place = { x: from.x, y: from.y - (met?.t ?? length) };
+  const orb = launch(
+    world,
+    cast,
+    from,
+    { brick: null, disc: null, place },
+    { visual: 'orb', tint: cast.color, r: 12 },
+    false,
+  );
+  orb.onArrive = () => {
+    world.events.emit('explode', { x: place.x, y: place.y, radius: 70, color: cast.color, kind: 'normal' });
+    if (met) landCompanionHit(world, cast, met.mark, place.x, place.y);
+    // The petals: neighbours of the burst, nearest first, the thing just struck left out.
+    const near = marks(world)
+      .filter((mark) => mark !== met?.mark && distanceFrom(place.x, place.y)(mark) <= PETAL_REACH)
+      .sort((a, b) => distanceFrom(place.x, place.y)(a) - distanceFrom(place.x, place.y)(b));
+    for (const mark of near.slice(0, cast.cap - 1)) {
+      launch(
+        world,
+        cast,
+        place,
+        { brick: mark.brick, disc: mark.disc, place: null },
+        { visual: 'mote', tint: cast.color, r: 5 },
+        true,
+      );
+    }
+  };
+}
+
+/** 诺瓦's chain: a column of cold light that follows the paddle, striking down itself every beat and taking the shots it crosses. */
+function castBeam(world: World, cast: CompanionCast): void {
+  world.companionBeam = { left: cast.cap * BEAM_TICK, whole: cast.cap * BEAM_TICK, tick: 0, cast };
+}
+
+/** 苏棠's garden: marks told of across the field where it is densest, each opening a beat after the one before. */
+function castBloom(world: World, cast: CompanionCast): void {
+  const all = marks(world);
+  // Densest first: how much stands within a bloom's reach of a mark, and lower before higher.
+  const density = (mark: Mark): number => {
+    let around = 0;
+    for (const other of all)
+      if (other !== mark && distanceFrom(mark.x, mark.y)(other) <= BLOOM_NEIGHBOURS) around++;
+    return around * 10_000 + mark.y;
+  };
+  // Each mark a stride from the last, so the garden spreads and never heaps.
+  const laid: Mark[] = [];
+  for (const mark of [...all].sort((a, b) => density(b) - density(a))) {
+    if (laid.length >= Math.ceil(cast.cap / 2)) break;
+    if (laid.some((one) => distanceFrom(one.x, one.y)(mark) < BLOOM_SPACING)) continue;
+    laid.push(mark);
+  }
+  laid.forEach((mark, at) => {
+    const wait = BLOOM_WAIT + at * BLOOM_STEP;
+    const where = { x: mark.x, y: mark.y };
+    world.tell(where.x, where.y, wait, cast.color, () => {
+      if (world.state !== 'playing') return;
+      world.events.emit('explode', {
+        x: where.x,
+        y: where.y,
+        radius: BLOOM_RADIUS,
+        color: cast.color,
+        kind: 'normal',
+      });
+      // What was marked, if it still stands; then one brick beside it.
+      landCompanionHit(world, cast, mark, where.x, where.y);
+      const beside = all.find(
+        (other) =>
+          other.brick &&
+          !other.brick.dead &&
+          other !== mark &&
+          distanceFrom(where.x, where.y)(other) <= BLOOM_RADIUS,
+      );
+      if (beside) landCompanionHit(world, cast, beside, beside.x, beside.y);
+    });
+  });
+}
+
+/** Throws the companion's cast. The clock has been paid and the rotation moved on; this is only what flies. */
+export function castCompanionSkill(world: World, id: string, boosted: boolean): CompanionCast {
+  const cast = openCast(world, id, boosted);
+  const kind = COMPANION_MAP[id]?.skill.kind ?? 'seek';
+  if (kind === 'fan') castFan(world, cast);
+  else if (kind === 'burst') castBurst(world, cast);
+  else if (kind === 'beam') castBeam(world, cast);
+  else if (kind === 'bloom') castBloom(world, cast);
+  else castSeek(world, cast);
+  return cast;
+}
+
+// ───────────────────────────── in flight ─────────────────────────────
+
+/**
+ * Flies every light one step nearer its mark and lands it there. A light whose brick has been
+ * broken or whose disc torn off under it looks for another near by; with none, it goes out.
+ */
+export function stepCompanionShots(world: World, dt: number): void {
+  const shots = world.companionShots;
+  if (shots.length === 0) return;
+  const discs = world.strikableDiscs();
+  let keep = 0;
+  for (const shot of shots) {
+    if (shot.dead) continue;
+    shot.ttl -= dt;
+    let brick = shot.brick && !shot.brick.dead ? shot.brick : null;
+    let disc = shot.disc === null ? null : (discs.find((each) => each.key === shot.disc) ?? null);
+    if ((shot.brick !== null && brick === null) || (shot.disc !== null && disc === null)) {
+      // The mark is gone: the nearest other thing within reach takes it, or the light goes out.
+      const next = nearestMark(marks(world), shot.x, shot.y, RETARGET_REACH);
+      if (!next) {
+        shot.dead = true;
+        world.events.emit('bulletPop', { x: shot.x, y: shot.y, blocked: false });
+        continue;
+      }
+      shot.brick = brick = next.brick;
+      disc = next.disc;
+      shot.disc = disc?.key ?? null;
+      shot.place = null;
+    }
+    const tx = shot.place?.x ?? brick?.x ?? disc?.x;
+    const ty = shot.place?.y ?? brick?.y ?? disc?.y;
+    if (tx === undefined || ty === undefined) continue;
+    const dx = tx - shot.x;
+    const dy = ty - shot.y;
+    const dist = Math.hypot(dx, dy);
+    const step = shot.speed * dt;
+    // It lands on the near face of what it meets, not its middle.
+    const touch = brick
+      ? Math.max(4, Math.min(brick.w, brick.h) / 2 - 2)
+      : disc
+        ? Math.max(4, disc.radius - 4)
+        : 2;
+    if (dist <= step + touch) {
+      shot.x = tx;
+      shot.y = ty;
+      shot.dead = true;
+      if (shot.armed && (brick || disc))
+        landCompanionHit(world, shot.cast, { brick, disc, x: tx, y: ty }, tx, ty);
+      if (shot.onArrive) shot.onArrive();
+      continue;
+    }
+    shot.vx = (dx / dist) * shot.speed;
+    shot.vy = (dy / dist) * shot.speed;
+    shot.x += shot.vx * dt;
+    shot.y += shot.vy * dt;
+    if (shot.ttl <= 0) {
+      shot.dead = true;
+      world.events.emit('bulletPop', { x: shot.x, y: shot.y, blocked: false });
+      continue;
+    }
+    shots[keep++] = shot;
+  }
+  shots.length = keep;
+}
+
+/** The beam's step: it follows the paddle, takes the shots it crosses, and strikes down itself a beat at a time. */
+export function stepCompanionBeam(world: World, dt: number): void {
+  const beam = world.companionBeam;
+  if (!beam) return;
+  const paddle = world.paddle;
+  const x = paddle.x;
+  for (const bullet of world.bullets) {
+    if (bullet.dead || bullet.vy <= 0) continue;
+    if (bullet.y < paddle.y - PADDLE_H && Math.abs(bullet.x - x) < BEAM_WIDTH / 2 + bullet.r) {
+      bullet.dead = true;
+      world.events.emit('bulletPop', { x: bullet.x, y: bullet.y, blocked: false });
+    }
+  }
+  beam.tick -= dt;
+  if (beam.tick <= 0) {
+    beam.tick += BEAM_TICK;
+    const discs = world.strikableDiscs();
+    const low = lowestInColumn(world, discs, x);
+    world.events.emit('laser', {
+      x0: x,
+      y0: paddle.y - PADDLE_H / 2,
+      x1: x,
+      y1: low?.reach ?? WALL,
+      color: beam.cast.color,
+    });
+    if (low) landCompanionHit(world, beam.cast, low.mark, x, low.reach);
+  }
+  beam.left -= dt;
+  if (beam.left <= 0) world.companionBeam = null;
+}

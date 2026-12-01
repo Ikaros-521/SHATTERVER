@@ -186,6 +186,10 @@ export const zh = {
     buildEmpty: '每通过一关，三选一。',
     keySpace: '空格',
     odReady: '超载就绪 · 点击',
+
+    keyCompanion: 'E',
+    companionReady: '伙伴就绪 · E 或点击徽记',
+    companionSelf: '对本人减半',
     phase: '阶段 {n} · PHASE {n}',
     enraged: '狂暴 ENRAGED',
     statDamage: '总伤害',
@@ -203,8 +207,27 @@ export const zh = {
   },
   // A character boss, each by the name her fight knows her by (`game/character.ts`).
   characterBoss: characterBossCopy,
+  // What each companion throws on the player's side (`game/companions.ts`), by boss id. She
+  // herself keeps the name her fight knows her by (`characterBoss.<id>.name`).
+  companion: {
+    fox: { name: '焰光', desc: '放出 6 枚焰光，各自飞向场上最低的砖块或部位。' },
+    vesper: { name: '星灯', desc: '从挡板上方呈扇形放出 8 点星灯，挡板所在的位置就是瞄准的方向。' },
+    hiyou: {
+      name: '花瓣迸发',
+      desc: '核心光球沿挡板所在的列上升，命中处迸散出 8 片花瓣，各自再找一个邻近目标。',
+    },
+    knight: {
+      name: '誓约光带',
+      desc: '2.5 秒内一道跟随挡板的光柱，每 0.5 秒对列内最低的目标出手一次，并清掉穿过的光点。',
+    },
+    flore: { name: '花影绽放', desc: '在场上最密集处标下 5 个光点，依次绽放，每朵对范围内的目标出手。' },
+    boost: '趁势',
+    boostNote: '完美接球或弹反后 2 秒内出手，效果 +25%。',
+  },
   starter: {
     title: '选择初始协议',
+
+    partyTitle: '伙伴',
     sub: '协议决定这局构筑的起点。之后的每一次三选一，都由你决定。',
     campaignEyebrow: 'CAMPAIGN · 30 SECTORS · 6 BOSSES',
     endlessEyebrow: 'ENDLESS · 没有终点',
@@ -540,6 +563,17 @@ export const zh = {
     // (no combat-flavoured terms, no inflated numbers, nothing that points off-platform).
     versions: [
       {
+        version: '0.9.0',
+        date: '2026-12-01',
+        title: '伙伴系统',
+        notes: [
+          '<b>新功能</b>：伙伴。通关对应关卡后可携带该角色出战，也可在星尘商店兑换。',
+          '<b>携带</b>：战前最多携带 3 位，席位随结识数量与通关进度开启。',
+          '<b>出手</b>：全队共用一条冷却，约 30 秒一次；可设为自动出手，或按键、点击徽记手动出手。',
+          '<b>趁势</b>：完美接球或弹反后 2 秒内出手，效果 +25%。',
+        ],
+      },
+      {
         version: '0.8.0',
         date: '2026-11-30',
         title: '第六章「花影庭园」与新的关卡对手',
@@ -721,6 +755,8 @@ export const zh = {
     wishLine: '心愿 {name} · 还差 {n}',
     tabProtocols: '协议',
     tabSupplies: '补给',
+
+    tabCompanions: '伙伴',
     tabSkins: '涂装',
     tabProgress: '进度',
     buy: '兑换',
@@ -740,6 +776,21 @@ export const zh = {
     gateRuns: '累计出击 {n} 局解锁',
     gateClear: '通关闯关模式解锁',
     loadoutTitle: '携带补给',
+
+    companion: {
+      seats: '伙伴席位 {used}/{limit}',
+      gateCompanions: '结识 3 位开启第 2 席',
+      unlockNote: '通关第 {n} 关即可携带，也可在此兑换。',
+      cleared: '已通关结识',
+      auto: '自动',
+      manual: '手动',
+      autoTip: '蓄满后自动出手；会等一等完美接球或弹反的时机。',
+      manualTip: '蓄满后等你出手：按 E 或点击局内徽记，用挡板位置瞄准。',
+      moveLeft: '前移一位',
+      moveRight: '后移一位',
+      rule: '全队共用一条冷却：带得越多，每次可选的招越多，出手不会更频繁。',
+      self: '对本人效果减半',
+    },
     headstartEyebrow: 'HEAD START · 开局补给',
     wildcardEyebrow: 'WILDCARD · 自选协议',
     secondWindSub: '续战核心 · 护盾补回 2 格',

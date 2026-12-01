@@ -64,7 +64,8 @@ export const HOLE_TICK = 0.12;
 export const POOL_TICK = 0.25;
 export const SOLAR_PERIOD = 0.15;
 
-const makeCtx = (
+/** A damage context for a strike that is no ball's: a proc, a protocol's, a companion's light. */
+export const makeCtx = (
   x: number,
   y: number,
   power: number,

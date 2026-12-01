@@ -2,6 +2,7 @@ import { t } from '../core/i18n';
 import { bossName, comboTierLabel, levelName, reactionName, tagName, upgradeName } from '../i18n/content';
 import { formatNumber, formatScore } from '../core/math';
 import { COMBO_TIME } from '../game/config';
+import { COMPANION_MAP } from '../game/companions';
 import { COMBO_TIERS, REACTIONS } from '../game/levels/definitions';
 import type { Session } from '../game/session';
 import { UPGRADE_MAP } from '../game/upgrades/defs';
@@ -50,6 +51,14 @@ export class HUD {
   private readonly comboBlock = byId('combo');
   private readonly statsList = byId('stats-list');
   private readonly odHint = byId('od-hint');
+  /** The companions' badges under the arena's bottom edge: one per companion carried. */
+  private readonly companionDock = byId('companion-dock');
+  private companionChips: HTMLElement[] = [];
+  /** The clock's last drawn share, per badge: a ring is redrawn only when its percent moves. */
+  private chargeDrawn: number[] = [];
+  private partySignature = '';
+  /** Fires a companion's cast by her place in the party; the app sets it, the badges call it. */
+  castCompanion: ((index: number) => void) | null = null;
   private readonly statsPanel = byId('panel-stats');
   /** Portrait's collapsed pill: one tap opens the full list, its value reads the live DPS. */
   private readonly statsToggle = byId('stats-toggle');
@@ -249,8 +258,75 @@ export class HUD {
     if (this.odHint.hidden === ready) this.odHint.hidden = !ready;
     this.buffs.setShared(ready);
 
+    // ── companions ──
+    this.updateCompanions(world);
+
     // ── temporary buffs ──
     this.buffs.update(world);
+  }
+
+  /**
+   * The companions' badges. Rebuilt when the party changes; after that only state is touched —
+   * the ring of the shared clock on each, whether the clock holds a cast, whose turn it is, and
+   * whether a momentum window is open to cast inside. The ring is drawn to the percent, so a
+   * frame's worth of charge costs no style write at all.
+   */
+  private updateCompanions(world: Session['world']): void {
+    const party = world.party;
+    if (party.length === 0) {
+      if (!this.companionDock.hidden) this.companionDock.hidden = true;
+      document.body.classList.remove('has-party');
+      return;
+    }
+    const signature = party.map((pick) => `${pick.id}:${pick.auto}`).join('|');
+    if (signature !== this.partySignature) {
+      this.partySignature = signature;
+      this.buildCompanionDock(party);
+    }
+    if (this.companionDock.hidden) this.companionDock.hidden = false;
+    // While a party is carried the strip under the paddle keeps clear of the badges (`--dock-room`).
+    document.body.classList.add('has-party');
+    const percent = Math.round(world.companionCharge * 100);
+    const ready = world.companionReady && world.state === 'playing';
+    const turn = world.companionTurn;
+    const momentum = ready && world.companionMomentum > 0;
+    this.companionChips.forEach((chip, at) => {
+      const pick = party[at];
+      if (!pick) return;
+      if (this.chargeDrawn[at] !== percent) {
+        this.chargeDrawn[at] = percent;
+        chip.style.setProperty('--charge', String(percent));
+      }
+      chip.classList.toggle('ready', ready);
+      chip.classList.toggle('turn', ready && at === turn);
+      chip.classList.toggle('boost', momentum);
+      chip.classList.toggle('self', world.companionFactor(pick.id) < 1);
+    });
+  }
+
+  private buildCompanionDock(party: Session['world']['party']): void {
+    this.companionChips = party.map((pick, at) => {
+      const color = COMPANION_MAP[pick.id]?.def.color ?? 0xffffff;
+      const chip = el(
+        'button',
+        {
+          class: `companion-chip${pick.auto ? '' : ' manual'}`,
+          type: 'button',
+          style: `--c:${hexCss(color)}`,
+          'aria-label': `${t(`characterBoss.${pick.id}.name`)} · ${t(`companion.${pick.id}.name`)}`,
+        },
+        el('span', { class: 'chip-ring' }),
+        el('img', { src: sigil(`companion:${pick.id}`, color), alt: '', draggable: 'false' }),
+        // Her place in the turn order: the key that casts her by hand on a keyboard.
+        el('b', { class: 'chip-key', text: String(at + 1) }),
+        // Facing herself, half of what she throws is turned away: the badge says so.
+        el('i', { class: 'chip-self', text: '½' }),
+      );
+      chip.addEventListener('click', () => this.castCompanion?.(at));
+      return chip;
+    });
+    this.chargeDrawn = this.companionChips.map(() => -1);
+    this.companionDock.replaceChildren(...this.companionChips);
   }
 
   reset(): void {
@@ -264,6 +340,9 @@ export class HUD {
     this.owned = new Set();
     this.maxLivesDrawn = -1;
     this.odHint.hidden = true;
+    this.companionDock.hidden = true;
+    this.companionChips = [];
+    this.partySignature = '';
     this.characterBox.hidden = true;
     this.lastCharacterLine = '';
     this.characterLineUntil = 0;

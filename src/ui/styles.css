@@ -763,7 +763,8 @@ button.sigil-tile:hover {
   top: calc(var(--ay) + var(--ah) - 42px);
   flex-direction: row;
   gap: 5px;
-  width: calc(var(--aw) * 0.7);
+  /* `--dock-room` is set while a companion party is carried: the badges sit at the row's right end. */
+  width: calc(var(--aw) * 0.7 - var(--dock-room, 0px));
   overflow: hidden;
 }
 
@@ -4470,4 +4471,274 @@ button.shop-theme-art:focus-visible {
 
 .training-foot {
   align-items: center;
+}
+/* ─────────────────────────  companions: the party row and the in-play badges  ─────────────────────────
+   A carried companion is a badge: her sigil in her colour, ringed by the party's shared clock.
+   The ring fills as the clock charges, the badge lights when a cast is held, the one whose turn
+   it is swells, and all of them pulse while a momentum window is open to cast inside. */
+.companion-dock {
+  position: fixed;
+  /* Bottom-right of the arena, on the band under the paddle line where nothing flies. */
+  left: calc(var(--ax) + var(--aw) - 16px);
+  top: calc(var(--ay) + var(--ah) - 36px);
+  transform: translate(-100%, -50%);
+  display: flex;
+  gap: 8px;
+}
+
+.companion-dock[hidden] {
+  display: none;
+}
+
+.companion-chip {
+  --charge: 0;
+  position: relative;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  filter: saturate(0.45) brightness(0.8);
+  transition:
+    filter 0.2s,
+    transform 0.16s;
+  touch-action: manipulation;
+}
+
+.companion-chip .chip-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--c) calc(var(--charge) * 1%), rgb(255 255 255 / 0.16) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+}
+
+.companion-chip img {
+  position: absolute;
+  inset: 5px;
+  display: block;
+  width: calc(100% - 10px);
+  height: calc(100% - 10px);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+/* Her number in the turn order — the key that casts her by hand. Outlined on the ones who wait
+   for the player, quiet on the ones who throw on their own. */
+.companion-chip .chip-key {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  min-width: 14px;
+  height: 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #05060f;
+  color: var(--ink-dim);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 12px;
+  text-align: center;
+}
+
+.companion-chip.manual .chip-key {
+  border-color: var(--c);
+  color: var(--ink);
+}
+
+/* Facing herself: half of what she throws is turned away, and the badge says so. */
+.companion-chip .chip-self {
+  display: none;
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  min-width: 14px;
+  height: 14px;
+  border-radius: 8px;
+  background: #05060f;
+  color: var(--ink-dim);
+  font-size: 9px;
+  font-weight: 800;
+  font-style: normal;
+  line-height: 14px;
+  text-align: center;
+}
+
+.companion-chip.self .chip-self {
+  display: block;
+}
+
+/* The clock holds a cast. */
+.companion-chip.ready {
+  filter: none;
+}
+
+/* Hers to throw next. */
+.companion-chip.turn {
+  transform: scale(1.18);
+  filter: drop-shadow(0 0 8px var(--c));
+}
+
+/* A momentum window is open: cast now and it lands harder. */
+.companion-chip.boost {
+  animation: companion-boost 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes companion-boost {
+  from {
+    filter: drop-shadow(0 0 3px #fff);
+  }
+  to {
+    filter: drop-shadow(0 0 11px #fff);
+  }
+}
+
+/* While a party is carried the strip under the paddle keeps clear of the badges. */
+.has-party {
+  --dock-room: 132px;
+}
+
+/* The party row on the starter screen rides the loadout row's layout; a chip is the companion
+   herself, and once carried it grows her place in the turn order, a step either way, and the
+   pill that says whether she throws on her own or waits. */
+.party-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-dim);
+  transition:
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.party-chip.on {
+  border-color: var(--c);
+  color: var(--ink);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--c) 35%, transparent);
+}
+
+.party-name {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.party-chip:not(.on) .party-name {
+  color: var(--ink-dim);
+}
+
+.party-order {
+  min-width: 16px;
+  color: var(--c);
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.party-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-faint);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.party-arrow:hover {
+  color: var(--ink);
+  background: rgb(255 255 255 / 0.08);
+}
+
+.party-mode {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.party-mode.manual {
+  border-color: var(--c);
+  color: var(--ink);
+}
+
+/* The training ground's companion chips: a carried one's auto/manual pill, outlined when she waits. */
+.training-party-mode {
+  padding: 3px 9px;
+  font-size: 11.5px;
+}
+
+.training-party-mode.manual {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+/* One line under the companions' shelf saying how the shared clock works. */
+.shop-rule {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .companion-chip.boost {
+    animation: none;
+    filter: drop-shadow(0 0 8px #fff);
+  }
+}
+
+/* Narrow windows: the arena is short, and its band under the paddle line is too thin to hold the
+   badges clear of the paddle. They go below the arena instead, at its right edge — the overdrive
+   pill sits centred in that strip, a little higher. */
+@media (max-width: 760px) {
+  .companion-dock {
+    top: auto;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+    left: calc(var(--ax) + var(--aw) - 12px);
+    transform: translate(-100%, 0);
+  }
+}
+
+/* Touch: the band under the paddle is the steering finger's, so the badges go up to the arena's
+   top-left corner, under the overdrive pill, and grow to a thumb's reach. The key hints go. */
+@media (pointer: coarse) {
+  .companion-dock {
+    left: calc(var(--ax) + 10px);
+    top: calc(var(--ay) + 66px);
+    bottom: auto;
+    transform: none;
+    gap: 10px;
+  }
+
+  .companion-chip {
+    width: 44px;
+    height: 44px;
+  }
+
+  .companion-chip .chip-key {
+    display: none;
+  }
+
 }

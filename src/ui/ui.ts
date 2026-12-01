@@ -52,6 +52,7 @@ import {
   slotLimit,
   supplyCost,
 } from '../game/economy/catalog';
+import { COMPANIONS, companionsAvailable, partySeats, type CompanionDef } from '../game/companions';
 import { MILESTONES } from '../game/economy/milestones';
 import { DAILY_MISSION_REWARD, dailyMissionsFor } from '../game/economy/dailies';
 import { dayKey } from '../game/economy/coins';
@@ -132,6 +133,16 @@ export interface UiActions {
   toggleLoadout(id: string): boolean;
   /** Points the one-run free trial at an unowned supply; the same id again clears it. */
   setTrialSupply?(id: string): void;
+  /** Spends 星尘 on a companion. False when unknown, already available, or unaffordable. */
+  buyCompanion?(id: string): boolean;
+  /** Carries a companion into the next run, or takes her out. False when unavailable or the seats are full. */
+  toggleParty?(id: string): boolean;
+  /** Sets whether a carried companion throws on her own or waits for the player. */
+  setCompanionAuto?(id: string, auto: boolean): void;
+  /** Moves a carried companion to `to` in the turn order. */
+  moveParty?(id: string, to: number): void;
+  /** Every companion this save may carry, in loop order. */
+  companionsOwned?(): CompanionDef[];
   /** Composes and downloads the run's score-card PNG. Resolves false when it could not be made. */
   downloadScorecard(): Promise<boolean>;
   /** Frame-rate figures for the performance readout in settings. */
@@ -229,7 +240,7 @@ export class UI implements HudHost {
   private starterSort: StarterSortId;
   private codexTab: 'upgrades' | 'reactions' | 'buffs' | 'bosses' | 'rules' = 'upgrades';
   private historyTab: 'campaign' | 'endless' = 'campaign';
-  private shopTab: 'protocols' | 'supplies' | 'skins' | 'progress' = 'protocols';
+  private shopTab: 'protocols' | 'supplies' | 'companions' | 'skins' | 'progress' = 'protocols';
   private accent = DEFAULT_ACCENT;
   /** Levels of the run currently on screen, for tooltips. */
   private levels: Record<string, number> = {};
@@ -381,11 +392,13 @@ export class UI implements HudHost {
       this.shopTab =
         tab.dataset.tab === 'supplies'
           ? 'supplies'
-          : tab.dataset.tab === 'skins'
-            ? 'skins'
-            : tab.dataset.tab === 'progress'
-              ? 'progress'
-              : 'protocols';
+          : tab.dataset.tab === 'companions'
+            ? 'companions'
+            : tab.dataset.tab === 'skins'
+              ? 'skins'
+              : tab.dataset.tab === 'progress'
+                ? 'progress'
+                : 'protocols';
       this.renderShop();
     });
 
@@ -621,7 +634,100 @@ export class UI implements HudHost {
       }),
     );
     this.renderLoadout();
+    this.renderParty();
     this.show('starter');
+  }
+
+  /**
+   * The companions' row on the starter screen. A chip is one companion: her name carries her
+   * into the party or takes her out; once carried, arrows move her in the turn order and the
+   * small pill says whether she throws on her own or waits for the player's word.
+   */
+  private renderParty(): void {
+    const row = byId('party-row');
+    const econ = this.save.economy;
+    const clears = this.campaignClears();
+    const available =
+      this.actions.companionsOwned?.() ??
+      companionsAvailable(econ.companions, this.save.records.bestCampaign, clears);
+    row.hidden = available.length === 0;
+    if (row.hidden) return;
+    const limit = partySeats(econ.companions, this.save.records.bestCampaign, clears);
+    const chips = available.map((companion) => {
+      const at = econ.party.indexOf(companion.id);
+      const carried = at >= 0;
+      const manual = econ.partyManual.includes(companion.id);
+      const chip = el('div', {
+        class: `party-chip${carried ? ' on' : ''}`,
+        style: `--c:${hexCss(companion.def.color)}`,
+        title: `${t(`companion.${companion.id}.name`)} · ${t(`companion.${companion.id}.desc`)}`,
+      });
+      if (carried) {
+        chip.append(
+          this.partyArrow('‹', t('shop.companion.moveLeft'), () =>
+            this.actions.moveParty?.(companion.id, at - 1),
+          ),
+          el('b', { class: 'party-order', text: String(at + 1) }),
+        );
+      }
+      const name = el(
+        'button',
+        { class: 'party-name', type: 'button', 'aria-pressed': String(carried) },
+        el('span', { text: t(`characterBoss.${companion.id}.name`) }),
+      );
+      name.addEventListener('click', () => {
+        if (!this.actions.toggleParty?.(companion.id)) this.audio.ui('deny');
+        else this.audio.ui('uiClick');
+        this.renderParty();
+      });
+      chip.append(name);
+      if (carried) {
+        chip.append(
+          this.partyArrow('›', t('shop.companion.moveRight'), () =>
+            this.actions.moveParty?.(companion.id, at + 1),
+          ),
+        );
+        const mode = el(
+          'button',
+          {
+            class: `party-mode${manual ? ' manual' : ''}`,
+            type: 'button',
+            title: t(manual ? 'shop.companion.manualTip' : 'shop.companion.autoTip'),
+          },
+          el('span', { text: t(manual ? 'shop.companion.manual' : 'shop.companion.auto') }),
+        );
+        mode.addEventListener('click', () => {
+          this.actions.setCompanionAuto?.(companion.id, manual);
+          this.audio.ui('uiClick');
+          this.renderParty();
+        });
+        chip.append(mode);
+      }
+      return chip;
+    });
+    row.replaceChildren(
+      el('span', { class: 'loadout-title', text: t('starter.partyTitle') }),
+      ...chips,
+      el('span', {
+        class: 'loadout-slots',
+        text: t('shop.companion.seats', { used: econ.party.length, limit }),
+      }),
+    );
+  }
+
+  /** One of a carried chip's arrows: a step in the turn order. */
+  private partyArrow(glyph: string, label: string, step: () => void): HTMLElement {
+    const arrow = el(
+      'button',
+      { class: 'party-arrow', type: 'button', 'aria-label': label, title: label },
+      el('span', { text: glyph }),
+    );
+    arrow.addEventListener('click', () => {
+      step();
+      this.audio.ui('uiClick');
+      this.renderParty();
+    });
+    return arrow;
   }
 
   /** The roster's sort chips: shown once any shop protocol joins the four free starters. */
@@ -1203,6 +1309,7 @@ export class UI implements HudHost {
     body.scrollTop = 0;
     if (this.shopTab === 'protocols') body.append(...this.protocolCards());
     else if (this.shopTab === 'supplies') body.append(...this.supplyCards());
+    else if (this.shopTab === 'companions') body.append(...this.companionCards());
     else if (this.shopTab === 'skins') body.append(...this.skinCards());
     else body.append(...this.progressRows());
   }
@@ -1273,6 +1380,66 @@ export class UI implements HudHost {
         // An unowned supply can be tried free for one run; the mark rides on the trialed card.
         onTrial: owned ? undefined : () => this.actions.setTrialSupply?.(supply.id),
         trialed: econ.trialSupply === supply.id,
+      });
+    });
+    return [header, ...cards];
+  }
+
+  /**
+   * The companions' shelf. A companion is the player's once her own level has been cleared in any
+   * run, or bought here by someone who cannot reach it — the card says which. Those carried
+   * toggle in and out of the party, bounded by the earned seats.
+   */
+  private companionCards(): HTMLElement[] {
+    const econ = this.save.economy;
+    const clears = this.campaignClears();
+    const available =
+      this.actions.companionsOwned?.() ??
+      companionsAvailable(econ.companions, this.save.records.bestCampaign, clears);
+    const owned = new Set(available.map((one) => one.id));
+    const limit = partySeats(econ.companions, this.save.records.bestCampaign, clears);
+    const header = el(
+      'div',
+      { class: 'shop-slots' },
+      el('span', { text: t('shop.companion.seats', { used: econ.party.length, limit }) }),
+      el('span', {
+        class: `shop-gate${available.length >= 3 ? ' met' : ''}`,
+        text: t('shop.companion.gateCompanions'),
+      }),
+      el('span', { class: `shop-gate${clears >= 1 ? ' met' : ''}`, text: t('shop.gateClear') }),
+      el('p', { class: 'shop-rule', text: t('shop.companion.rule') }),
+    );
+    const cards = COMPANIONS.map((companion) => {
+      const has = owned.has(companion.id);
+      const carried = econ.party.includes(companion.id);
+      const skill = t(`companion.${companion.id}.name`);
+      return this.shopItem({
+        id: companion.id,
+        color: companion.def.color,
+        glyph: `companion:${companion.id}`,
+        name: t(`characterBoss.${companion.id}.name`),
+        en: t(`characterBoss.${companion.id}.code`),
+        desc: `${skill} · ${t(`companion.${companion.id}.desc`)}`,
+        slotNote: has ? undefined : t('shop.companion.unlockNote', { n: companion.home }),
+        price: companion.price,
+        owned: has,
+        ownedLabel: carried
+          ? t('shop.carried')
+          : econ.companions.includes(companion.id)
+            ? t('shop.owned')
+            : t('shop.companion.cleared'),
+        onBuy: () => this.actions.buyCompanion?.(companion.id) ?? false,
+        onCarry: has
+          ? () => {
+              if (!this.actions.toggleParty?.(companion.id)) {
+                this.audio.ui('deny');
+                return false;
+              }
+              this.audio.ui('uiClick');
+              return true;
+            }
+          : undefined,
+        carried,
       });
     });
     return [header, ...cards];

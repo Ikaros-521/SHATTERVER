@@ -539,10 +539,9 @@ function drawHazards(pen: Pen, world: World, time: number): void {
 
     // ── The patch, told first: the ground the cone will strike, lit ahead of it. ──
     const told = landed ? 1 : 0.35 + 0.65 * grown;
+    // One patch, one frame: a lit band of the paddle's own ground, its width the paddle's width.
     pen.surface(song.x, centreY, half, song.depth / 2, green, { radius: 14, alpha: 0.14 * told * fade });
-    pen.surface(song.x, centreY, half * 0.55, song.depth / 2, pale, { radius: 10, alpha: 0.1 * told * fade });
     pen.stroke(song.x, centreY, half, song.depth / 2, green, 2.2, (0.35 + 0.45 * told + 0.2 * strike) * fade, 14);
-    pen.stroke(song.x, centreY, half * 0.6, song.depth / 2, pale, 1.4, (0.25 + 0.3 * told + 0.25 * strike) * fade, 9);
 
     if (!landed || spent < song.span) {
       // ── The cone: the mouth to the patch's top edge, one face. ──

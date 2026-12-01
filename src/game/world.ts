@@ -1058,6 +1058,14 @@ export class World {
         this.state = 'dying';
         this.deathT = 1.5;
         if (this.odActive) this.endOverdrive();
+        // Her world stops with the paddle: the song still striking, the fields standing and the
+        // lanes lit are all cleared here — the enemy's step no longer runs to expire them, and
+        // a patch of song left burning over a fallen paddle is a picture nobody meant to draw.
+        this.songList.length = 0;
+        this.jamList.length = 0;
+        this.beamList.length = 0;
+        this.shotQueue.length = 0;
+        for (const ball of this.balls) ball.mark = 0;
       }
     }
   }
@@ -1587,8 +1595,16 @@ export class World {
         const paddle = this.paddle;
         const onPatch =
           paddle.y + PADDLE_H / 2 >= song.y && paddle.y - PADDLE_H / 2 <= song.y + song.depth;
-        if (onPatch && Math.abs(paddle.x - song.x) <= song.width / 2 + paddle.halfW * 0.4)
+        if (onPatch && Math.abs(paddle.x - song.x) <= song.width / 2 + paddle.halfW * 0.4) {
+          // Every beat of the song costs, on its own rhythm: the hit's grace window is spent
+          // first, so a shot that landed the moment before is not paid for twice, but the next
+          // beat is not swallowed by it either — standing on the patch is a count, not a haze.
+          if (this.invuln > 0) this.invuln = 0;
           this.damagePlayer(song.damage);
+          // A beat that was the paddle's last ends the song with it: the world is cleared where
+          // the paddle fell, and this loop must not write the patch back into the list.
+          if (this.state !== 'playing') return;
+        }
       }
       // Spent once its span is sung: the patch goes dark, and her next attack waits for that.
       if (song.age < song.travel + song.span) this.songList[keep++] = song;

@@ -1,7 +1,7 @@
 import type { RNG } from '../core/rng';
 import { clamp } from '../core/math';
 import { hasFlight, startFlight } from './bulletFlight';
-import { ARENA_H, ARENA_W, WALL } from './config';
+import { ARENA_W, PADDLE_Y, WALL } from './config';
 import type { Bullet, FlightSpec } from './entities';
 import type { BossDisc } from './character';
 import type { BossPartId } from '../render/boss/types';
@@ -723,10 +723,10 @@ const lanterns: Pattern = (ctx, parts, attack) => inWaves(ctx, parts, attack, la
 
 /** Seconds between two beats of the song once it has landed: the rhythm the paddle holds against. */
 const SONG_STEP = 0.4;
-/** How wide the song's patch is, against the paddle's own width: a paddle and a little room. */
-const SONG_WIDTH = 150;
-/** How tall the patch is, down the field: a stretch of the paddle's ground, not a line. */
-const SONG_DEPTH = 150;
+/** How wide the song's patch is: the paddle's own width, so the patch is no wider than what it strikes. */
+const SONG_WIDTH = 124;
+/** How tall the patch is, down the field: a band of the paddle's ground, centred on its line. */
+const SONG_DEPTH = 90;
 /** How long the song takes to pour from her mouth to the ground. */
 const SONG_TRAVEL = 0.55;
 /** How long the patch strikes for once the song has landed. */
@@ -758,7 +758,8 @@ const song: Pattern = (ctx, parts, attack) => {
         x,
         width: SONG_WIDTH,
         fromY: mouth,
-        y: ARENA_H - SONG_DEPTH - 40,
+        // Centred on the paddle's line: the cone lands where the paddle stands, not above it.
+        y: PADDLE_Y - SONG_DEPTH / 2,
         depth: SONG_DEPTH,
         travel: SONG_TRAVEL,
         span: SONG_SPAN,

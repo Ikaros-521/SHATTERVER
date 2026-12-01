@@ -7,6 +7,7 @@ import { UPGRADES } from '../src/game/upgrades/defs';
 import { upgradeName } from '../src/i18n/content';
 import { codexTree, type CodexActions, type CodexState } from '../src/wechat/screens/codex';
 import { uniformMeasurer } from '../src/ui/canvas/text';
+import { RELIC_LINES, RELICS, relicBody, relicTitle } from '../src/game/economy/relics';
 import { layoutWidget, type Widget } from '../src/ui/canvas/widgets';
 
 const m = uniformMeasurer(0.5);
@@ -17,7 +18,7 @@ const ACTIONS: CodexActions = {
 };
 
 function tree(over: Partial<CodexState> = {}): Widget {
-  return codexTree({ tab: 'upgrades', discovered: new Set(), ...over }, ACTIONS, 400, 800, m);
+  return codexTree({ tab: 'upgrades', discovered: new Set(), relics: new Set(), ...over }, ACTIONS, 400, 800, m);
 }
 
 function texts(root: Widget): string[] {
@@ -64,6 +65,25 @@ describe('codexTree', () => {
     const out = texts(tree({ tab: 'buffs' }));
     expect(out).toContain(t('codex.progressBuffs'));
     expect(out.some((line) => line.startsWith('POWER-UPS'))).toBe(true);
+  });
+
+  it('shows the relics tab grouped by line, locked ones unreadable', () => {
+    const locked = texts(tree({ tab: 'relics', relics: new Set() }));
+    expect(locked).toContain(t('codex.progressRelics', { n: 0, total: RELICS.length }));
+    expect(locked.some((line) => line.includes('？？？'))).toBe(true);
+    expect(locked).toContain(t('codex.relicLocked'));
+    expect(locked.some((line) => line.includes(t(`codex.relicLine.${RELIC_LINES[0]}`)))).toBe(true);
+
+    // One owned fragment names herself and sheds the lock line.
+    const first = RELICS[0]!;
+    const owned = texts(tree({ tab: 'relics', relics: new Set([first.id]) }));
+    expect(owned).toContain(t('codex.progressRelics', { n: 1, total: RELICS.length }));
+    expect(owned).toContain(relicTitle(first.id));
+    expect(owned).toContain(relicBody(first.id));
+    // Everyone but her stays locked: one ？？？ row fewer than the full shelf.
+    const masked = owned.filter((line) => line.includes('？？？')).length;
+    expect(masked).toBe(RELICS.length - 1);
+    expect(owned.some((line) => line.includes(t('codex.relicLocked')))).toBe(true);
   });
 
   it('shows the rules tab with all seven sections', () => {

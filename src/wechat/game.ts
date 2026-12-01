@@ -19,7 +19,7 @@ import { CanvasSurface } from '../ui/canvas/surface';
 import { DEFAULT_THEME } from '../ui/canvas/theme';
 import { GL } from '../render/gl';
 import { loadSave, storeSave, type SaveData, type Settings } from '../core/storage';
-import { setLang, type Lang } from '../core/i18n';
+import { setLang, t, type Lang } from '../core/i18n';
 import { AudioDirector } from '../audio/director';
 
 import { SUPPLY_MAP, isSupplyId, slotLimit, supplyCost } from '../game/economy/catalog';
@@ -27,6 +27,8 @@ import type { Starter, StarterSortId } from '../game/starters';
 import { RNG, randomSeed } from '../core/rng';
 import { UPGRADES } from '../game/upgrades/defs';
 import { settleFinishedRun } from '../game/finish';
+import { advanceSeason } from '../game/season';
+import { APP_VERSION } from '../core/version';
 import type { DifficultyId } from '../game/difficulty';
 import type { RunMode } from '../game/run';
 import { WeChatChannel } from '../net/wechatchannel';
@@ -35,16 +37,21 @@ import { FANOUT_BOARDS } from '../net/cloud';
 import { buildMenuModel } from './menumodel';
 import { cloudBoardTree, type CloudBoardState } from './screens/cloudboard';
 import { codexTree, type CodexTab } from './screens/codex';
+import { changelogTree, changelogUnseen } from './screens/changelog';
 import { shopTree, type ShopTab } from './screens/shop';
 import {
+  buyCompanion,
   buyProtocol,
   buySkin,
   buySupply,
   buyTheme,
   equipSkin,
   equipTheme,
+  moveParty,
+  setCompanionAuto,
   setTrialSupply,
   toggleLoadout,
+  toggleParty,
   toggleWishlist,
 } from './shopactions';
 import { tutorialTree } from './screens/tutorial';
@@ -56,7 +63,7 @@ import { settingsTree } from './screens/settings';
 import { starterTree } from './screens/starter';
 import { WorldBinding } from './world';
 import { ensureImageShim } from './image';
-import { drawHud, hudSignature, pauseButtonRect } from './hud';
+import { companionDockRects, drawHud, hudSignature, pauseButtonRect, statsPillRect, type HudExtras } from './hud';
 import { UITextureLayer } from './uitexture';
 
 const DPR_CAP = 2;
@@ -74,6 +81,7 @@ type ShellScreen =
   | { kind: 'codex'; tab: CodexTab }
   | { kind: 'shop'; tab: ShopTab }
   | { kind: 'tutorial'; page: number }
+  | { kind: 'changelog' }
   | ({ kind: 'cloud' } & CloudBoardState);
 
 function boot(): void {
@@ -88,6 +96,9 @@ function boot(): void {
   const safeTop = Math.max(0, Math.min(120, Math.round(safe?.top ?? 0)));
   const uiH = height - safeTop;
   const save: SaveData = loadSave();
+  // A season that ended while the game was closed settles before anything reads the wallet —
+  // the menu banner quotes the payout the first time the menu shows (the DOM boot's same rule).
+  if (advanceSeason(save.economy, new Date())) storeSave(save);
 
   // First createCanvas = the on-screen canvas; second = offscreen, for the 2D UI.
   const screen = wx.createCanvas();
@@ -121,6 +132,13 @@ function boot(): void {
   let resultsModel: ResultsModel | null = null;
   /** True while a board is open on top of the results screen; its back button returns there. */
   let resultsReturn = false;
+  /** The HUD's fold state and cast banner — the shell's half of {@link HudExtras}. */
+  let statsOpen = false;
+  let banner: { title: string; sub: string; color: number } | null = null;
+  let bannerUntil = 0;
+  /** The rename outcome's line on the cloud board, held until the next open. */
+  let cloudMessage: string | null = null;
+  let cloudMessageOk = false;
   // The WeChat cloud channel, this package's own leaderboard backend. In the browser harness
   // `wx.cloud` is absent and every submit resolves to the offline wording — which is exactly
   // the degradation a dead network gets on device.
@@ -178,7 +196,11 @@ function boot(): void {
     } else if (current.kind === 'codex') {
       ui.setTree(
         codexTree(
-          { tab: current.tab, discovered: new Set(save.records.discovered) },
+          {
+            tab: current.tab,
+            discovered: new Set(save.records.discovered),
+            relics: new Set(save.economy.relics),
+          },
           {
             back: (): void => {
               current = { kind: 'menu' };
@@ -217,6 +239,13 @@ function boot(): void {
             buySupply: (id: string): void => {
               buySupply(save, id);
               rebuild();
+            },
+            buyCompanion: (id: string): void => {
+              buyCompanion(save, id);
+              rebuild();
+            },
+            toggleParty: (id: string): void => {
+              if (toggleParty(save, id)) rebuild();
             },
             buySkin: (id: string): void => {
               buySkin(save, id);
@@ -275,10 +304,12 @@ function boot(): void {
           surface,
         ),
       );
+    } else if (current.kind === 'changelog') {
+      ui.setTree(changelogTree(changelogActions, width, uiH, surface));
     } else if (current.kind === 'cloud') {
       ui.setTree(
         cloudBoardTree(
-          { nickname: cloud.nickname, tabs: cloudTabs },
+          { nickname: cloud.nickname, tabs: cloudTabs, message: cloudMessage, messageOk: cloudMessageOk },
           { tab: current.tab, views: current.views, loaded: current.loaded },
           cloudActions,
           width,
@@ -333,6 +364,19 @@ function boot(): void {
       current = { kind: 'history', tab: 'campaign' };
       rebuild();
     },
+    changelog: (): void => {
+      current = { kind: 'changelog' };
+      rebuild();
+    },
+  };
+  /** Any exit from the notes marks this version read — the DOM overlay's one `onClose` rule. */
+  const changelogActions = {
+    back: (): void => {
+      save.settings.changelogSeen = APP_VERSION;
+      storeSave(save);
+      current = { kind: 'menu' };
+      rebuild();
+    },
   };
   const historyActions = {
     back: (): void => {
@@ -377,6 +421,18 @@ function boot(): void {
         econ.loadout.push(id);
       }
       storeSave(save);
+      rebuild();
+    },
+    toggleParty: (id: string): void => {
+      // Refusals (not available, seats full) leave the save alone; the rebuild just re-reads it.
+      if (toggleParty(save, id)) rebuild();
+    },
+    setCompanionAuto: (id: string, auto: boolean): void => {
+      setCompanionAuto(save, id, auto);
+      rebuild();
+    },
+    moveParty: (id: string, to: number): void => {
+      moveParty(save, id, to);
       rebuild();
     },
     start: (starter: Starter): void => {
@@ -477,6 +533,8 @@ function boot(): void {
     },
   };
   let cloudTabs: readonly BoardInfo[] = FANOUT_BOARDS;
+  /** The system keyboard's rename listeners, live only while a rename can still land. */
+  let keyboardDetach: (() => void) | null = null;
   const cloudActions = {
     back: (): void => {
       leaveBoard();
@@ -487,6 +545,43 @@ function boot(): void {
       rebuild();
       loadCurrentTab();
     },
+    rename: (): void => {
+      openRename();
+    },
+  };
+  /** Shows the system keyboard and submits whatever is confirmed through the channel. */
+  const openRename = (): void => {
+    if (typeof wx.showKeyboard !== 'function') return; // a host shim without the API stays read-only
+    keyboardDetach?.();
+    let submitted = false;
+    const onConfirm = (res: { value?: string }): void => {
+      if (submitted) return;
+      submitted = true;
+      wx.hideKeyboard();
+      const outcome = cloud.rename(typeof res.value === 'string' ? res.value : '');
+      void Promise.resolve(outcome).then((renamed) => {
+        cloudMessage = renamed.message;
+        cloudMessageOk = renamed.ok;
+        if (current.kind === 'cloud') rebuild();
+      });
+    };
+    const onComplete = (): void => {
+      keyboardDetach?.();
+      keyboardDetach = null;
+    };
+    keyboardDetach = (): void => {
+      wx.offKeyboardConfirm?.(onConfirm);
+      wx.offKeyboardComplete?.(onComplete);
+    };
+    wx.onKeyboardConfirm(onConfirm);
+    wx.onKeyboardComplete(onComplete);
+    wx.showKeyboard({ defaultValue: cloud.nickname, maxLength: 12 });
+  };
+  /** Closes a rename keyboard left hanging when the board itself goes away. */
+  const closeRename = (): void => {
+    keyboardDetach?.();
+    keyboardDetach = null;
+    if (typeof wx.hideKeyboard === 'function') wx.hideKeyboard();
   };
   /** Opens the cloud board on its first tab and starts its reads (from the menu or the results). */
   const openCloud = (): void => {
@@ -504,6 +599,7 @@ function boot(): void {
    * The results model is kept until a new run starts, so returning needs no re-settling.
    */
   const leaveBoard = (): void => {
+    closeRename(); // a rename keyboard left open would hang over whatever screen follows
     if (resultsReturn && resultsModel) {
       resultsReturn = false;
       current = { kind: 'results' };
@@ -538,6 +634,16 @@ function boot(): void {
     onDraft: (): void => {
       current = { kind: 'draft' };
       rebuild();
+    },
+    onCompanionCast: (event: { id: string; color: number; boosted: boolean }): void => {
+      // The canvas answer to the DOM's cut-in: one tinted banner line, held 1.1s on real time —
+      // the frame loop only reads it, so a draft screen up at that moment loses nothing.
+      banner = {
+        title: t(`companion.${event.id}.name`),
+        sub: `${t(`characterBoss.${event.id}.name`)}${event.boosted ? ` · ${t('companion.boost')} +25%` : ''}`,
+        color: event.color,
+      };
+      bannerUntil = Date.now() + 1100;
     },
     onEnding: (won: boolean): void => {
       // The beat before settlement runs on real time: the shell may be showing any screen
@@ -587,6 +693,8 @@ function boot(): void {
     }
     lastRun = { mode, starter, difficulty };
     resultsModel = null;
+    statsOpen = false;
+    banner = null;
     // The DOM startRun's opening bookkeeping (app.ts): the trial supply rides along as a
     // one-run gift — de-duplicated by the session — and is spent the moment a scoring run
     // opens; the run count feeds the loadout's slot gates, so it must move too.
@@ -621,12 +729,21 @@ function boot(): void {
   };
 
   rebuild();
+  // After an update the release notes come first — the DOM boot's same rule (fresh saves carry
+  // the running version in `changelogSeen`, so only a real upgrade opens them). Closing marks
+  // the version read; this shell stacks nothing behind the notes.
+  if (changelogUnseen(save.settings)) {
+    current = { kind: 'changelog' };
+    rebuild();
+  }
   // Debug/automation handle, same spirit as the DOM build's `__shatterverse`.
   const makeWorld = (bot: boolean, level: number, mode: RunMode = 'endless'): void => {
     if (world) {
       world.dispose();
       world = null;
     }
+    statsOpen = false;
+    banner = null;
     // A demo-style random build, so the debug run can actually clear sectors and reach drafts.
     const rng = new RNG(randomSeed());
     const grants: Record<string, number> = {};
@@ -677,6 +794,8 @@ function boot(): void {
   let hudSig = '';
   let lastDamage = 0;
   let dps = 0;
+  /** The extras the HUD draws from the shell's own state (the fold, the cast banner). */
+  const hudExtras = (): HudExtras => ({ statsOpen, banner });
 
   const resumeRun = (): void => {
     paused = false;
@@ -703,13 +822,21 @@ function boot(): void {
     },
   };
 
+  /** True when a touch lands inside `rect` (the HUD hit zones work in CSS px). */
+  const inRect = (
+    x: number,
+    y: number,
+    rect: { x: number; y: number; w: number; h: number },
+  ): boolean => x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
+
   wx.onTouchStart((event) => {
     const touch = event.touches[0];
     if (!touch) return;
     // The user gesture that unlocks audio: any first touch, on any screen.
     audio.unlock();
-    if (current.kind === 'run' && !paused) {
-      // The pause button is the only tap target; everything else steers the paddle.
+    if (current.kind === 'run' && world && !paused) {
+      // The pause button is the only tap target; everything else steers the paddle — except
+      // the stats pill and the companions' dock, which are the HUD's own buttons.
       const rect = pauseButtonRect(width, safeTop);
       if (
         touch.clientX >= rect.x &&
@@ -719,6 +846,23 @@ function boot(): void {
       ) {
         tapDragged = true; // a press on the button is never an overdrive tap
         pauseRun();
+        return;
+      }
+      if (inRect(touch.clientX, touch.clientY, statsPillRect(safeTop))) {
+        tapDragged = true;
+        statsOpen = !statsOpen;
+        hudSig = ''; // force the overlay repaint; the fold state is in the signature
+        ui.markDirty();
+        return;
+      }
+      const dock = companionDockRects(world.session.world, width, height);
+      for (let at = 0; at < dock.length; at++) {
+        if (!inRect(touch.clientX, touch.clientY, dock[at]!)) continue;
+        // A press on a badge is her cast and nothing else: not steering, never overdrive.
+        tapDragged = true;
+        if (world.session.world.castCompanion(at)) audio.ui('uiClick');
+        else audio.ui('deny');
+        hudSig = ''; // her charge ring and ready state just moved
         return;
       }
       tapDownX = touch.clientX;
@@ -808,10 +952,12 @@ function boot(): void {
       const dealt = Math.max(0, session.world.totalDamage - lastDamage);
       lastDamage = session.world.totalDamage;
       dps += (dealt / Math.max(dt, 1e-4) - dps) * (1 - Math.exp(-dt / 0.5));
-      const sig = hudSignature(session, dps);
+      // The cast banner times out on real time; its expiry flips the signature, which repaints.
+      if (banner && Date.now() > bannerUntil) banner = null;
+      const sig = hudSignature(session, dps, hudExtras());
       if (sig !== hudSig) {
         hudSig = sig;
-        drawHud(hudCtx, width, height, session, dps, DEFAULT_THEME.font, safeTop);
+        drawHud(hudCtx, width, height, session, dps, DEFAULT_THEME.font, safeTop, hudExtras());
         layer.upload();
       }
       wrap.bind(null);

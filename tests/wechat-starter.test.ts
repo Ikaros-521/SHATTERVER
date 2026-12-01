@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { t } from '../src/core/i18n';
 import { defaultSave, type SaveData } from '../src/core/storage';
 import { STARTERS, type StarterSortId } from '../src/game/starters';
+import { COMPANIONS, partySeats } from '../src/game/companions';
 import { PROTOCOLS } from '../src/game/economy/catalog';
 import { starterTree, type StarterActions } from '../src/wechat/screens/starter';
 import { uniformMeasurer } from '../src/ui/canvas/text';
@@ -69,6 +70,9 @@ function actions(seed: Partial<StarterActions> = {}): StarterActions {
     setDifficulty(): void {},
     setSort(): void {},
     toggleLoadout(): void {},
+    toggleParty(): void {},
+    setCompanionAuto(): void {},
+    moveParty(): void {},
     start(): void {},
     ...seed,
   };
@@ -160,6 +164,39 @@ describe('starterTree', () => {
     expect(texts.some((line) => line.includes(t('shop.loadoutTitle')))).toBe(true);
     const carried = chips.find((b) => b.text === t('shop.supply.cache.name'));
     expect(carried?.variant).toBe('primary');
+  });
+
+  it('hides the party row until the save may carry a companion, then shows her controls', () => {
+    const plain = defaultSave();
+    const texts: string[] = [];
+    const walk = (w: Widget): void => {
+      if (w.kind === 'label') texts.push(w.text);
+      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+      if (w.kind === 'scroll') walk(w.child);
+    };
+    walk(tree(plain));
+    expect(texts.some((line) => line.includes(t('starter.partyTitle')))).toBe(false);
+
+    // A bought companion opens the row at once; carry her and mark her manual.
+    const save = defaultSave();
+    save.economy.companions = [COMPANIONS[0]!.id];
+    save.economy.party = [COMPANIONS[0]!.id];
+    save.economy.partyManual = [COMPANIONS[0]!.id];
+    texts.length = 0;
+    const chips: ButtonWidget[] = [];
+    const walk2 = (w: Widget): void => {
+      if (w.kind === 'label') texts.push(w.text);
+      if (w.kind === 'button') chips.push(w);
+      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk2);
+      if (w.kind === 'scroll') walk2(w.child);
+    };
+    walk2(tree(save));
+    const seats = partySeats(save.economy.companions, save.records.bestCampaign, 0);
+    expect(texts.some((line) => line.includes(t('shop.companion.seats', { used: 1, limit: seats })))).toBe(true);
+    const name = chips.find((b) => b.text === t(`characterBoss.${COMPANIONS[0]!.id}.name`));
+    expect(name?.variant).toBe('primary'); // carried
+    expect(chips.some((b) => b.text === t('shop.companion.manual'))).toBe(true);
+    expect(chips.some((b) => b.text === '‹' || b.text === '›')).toBe(true);
   });
 
   it('hides the sort chips until a shop protocol is owned, then marks the active one', () => {

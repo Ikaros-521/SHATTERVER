@@ -34,6 +34,7 @@ const menuActions: MenuActions = {
   history(): void {},
   cloud(): void {},
   settings(): void {},
+  changelog(): void {},
 };
 
 const save: SaveData = defaultSave();
@@ -73,6 +74,7 @@ function screens(width: number, height: number): [string, Widget][] {
           stardustText: '✦ 420',
           wishText: '心愿 轨道打击 · 还差 60',
           badgeText: '可兑换',
+          seasonText: '赛季2026-12 · 余30天',
         },
         width,
         height,
@@ -88,6 +90,9 @@ function screens(width: number, height: number): [string, Widget][] {
           setDifficulty(): void {},
           setSort(): void {},
           toggleLoadout(): void {},
+          toggleParty(): void {},
+          setCompanionAuto(): void {},
+          moveParty(): void {},
           start(): void {},
         },
         width,
@@ -180,6 +185,8 @@ function screens(width: number, height: number): [string, Widget][] {
           setTab(): void {},
           buyProtocol(): void {},
           buySupply(): void {},
+          buyCompanion(): void {},
+          toggleParty(): void {},
           buySkin(): void {},
           buyTheme(): void {},
           equipSkin(): void {},
@@ -199,6 +206,8 @@ function screens(width: number, height: number): [string, Widget][] {
       cloudBoardTree(
         {
           nickname: '碎界玩家',
+          message: null,
+          messageOk: true,
           tabs: [
             { scoreboardId: 'all-time', name: '总榜' },
             { scoreboardId: 'weekly', name: '本周' },
@@ -218,7 +227,7 @@ function screens(width: number, height: number): [string, Widget][] {
             ],
           },
         },
-        { back(): void {}, setTab(): void {} },
+        { back(): void {}, setTab(): void {}, rename(): void {} },
         width,
         height,
         m,

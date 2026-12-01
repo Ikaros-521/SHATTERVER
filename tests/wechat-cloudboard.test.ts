@@ -11,14 +11,14 @@ import { layoutWidget, type ButtonWidget, type Widget } from '../src/ui/canvas/w
 
 const m = uniformMeasurer(0.5);
 
-const MODEL = { nickname: '碎界玩家', tabs: FANOUT_BOARDS };
+const MODEL = { nickname: '碎界玩家', tabs: FANOUT_BOARDS, message: null, messageOk: true };
 
 function state(over: Partial<CloudBoardState> = {}): CloudBoardState {
   return { tab: 'all-time', views: {}, loaded: {}, ...over };
 }
 
 function tree(over: Partial<CloudBoardState> = {}): Widget {
-  return cloudBoardTree(MODEL, state(over), { back(): void {}, setTab(): void {} }, 400, 800, m);
+  return cloudBoardTree(MODEL, state(over), { back(): void {}, setTab(): void {}, rename(): void {} }, 400, 800, m);
 }
 
 function texts(root: Widget): string[] {

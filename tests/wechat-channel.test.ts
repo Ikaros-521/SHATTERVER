@@ -6,6 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../src/core/i18n';
 import type { RunRecord } from '../src/core/storage';
+import { SEASON_TAB } from '../src/net/cloud';
+import { seasonIndexAt, seasonStartMs } from '../src/game/season';
 import {
   WX_NICKNAME_MAX,
   WeChatChannel,
@@ -295,5 +297,53 @@ describe('coerceBoardView', () => {
       scoreboardId: 'all-time',
       entries: [{ nickname: 'x', score: 1 }],
     });
+  });
+});
+
+describe('season board', () => {
+  it('rides right after the fan-out trio in knownBoards', async () => {
+    const { channel } = make();
+    const tabs = await channel.knownBoards();
+    expect(tabs[3]).toBe(SEASON_TAB);
+    expect(tabs[4]).toMatchObject({ scoreboardId: 'mode-endless' });
+  });
+
+  it('filters the all-time board down to this month, ranks recomputed over the slice', async () => {
+    const startMs = seasonStartMs(seasonIndexAt(new Date()));
+    const { fake, channel } = make();
+    fake.list = {
+      ok: true,
+      entries: [
+        { rank: 1, nickname: '旧岁', score: 9000, streak: 1, at: startMs - 86_400_000 },
+        { rank: 2, nickname: '今月', score: 6000, streak: 2, at: startMs + 1000 },
+        { rank: 3, nickname: '次月前', score: 4000, streak: 0, at: startMs + 2000 },
+      ],
+      total: 3,
+    };
+    const view = await channel.board('season');
+    expect(view?.entries.map((entry) => entry.nickname)).toEqual(['今月', '次月前']);
+    expect(view?.entries[0]).toMatchObject({ rank: 1, score: 6000 });
+    expect(view?.totalEntries).toBe(2);
+  });
+
+  it('reads nothing but the all-time board to derive the slice', async () => {
+    const { fake, channel } = make();
+    await channel.board('season');
+    expect(fake.asked('list')?.data).toMatchObject({ board: 'overall', window: 'all' });
+  });
+
+  it('degrades to an empty view when the server predates the at field', async () => {
+    // The stock fake's entries carry no `at` — exactly a stale cloud function's answer.
+    const { fake, channel } = make();
+    const view = await channel.board('season');
+    expect(view).not.toBeNull();
+    expect(view?.entries).toEqual([]);
+    expect(fake.asked('list')).toBeDefined();
+  });
+
+  it('stays null when even the all-time read fails', async () => {
+    const { fake, channel } = make();
+    fake.dead = true;
+    expect(await channel.board('season')).toBeNull();
   });
 });

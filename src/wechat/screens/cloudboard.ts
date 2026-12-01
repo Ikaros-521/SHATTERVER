@@ -5,8 +5,8 @@
  * cache: `views[tab] === undefined` is the loading skeleton, `null` the offline wording, an
  * array the ranked rows. Tab ids are the shared Chedda-style ones (`all-time`, `mode-endless`,
  * …) so this screen and the channel's `knownBoards()` stay in the same vocabulary. Nickname
- * editing needs a text keyboard (`wx.showKeyboard`) and is a later slice — the current nickname
- * is shown read-only.
+ * editing rides the system keyboard (`wx.showKeyboard`): the 保存昵称 button opens it and the
+ * shell submits on confirm, quoting the channel's outcome line here.
  */
 
 import { t } from '../../core/i18n';
@@ -45,11 +45,16 @@ export interface CloudBoardState {
 export interface CloudBoardModel {
   nickname: string;
   tabs: readonly BoardInfo[];
+  /** The rename outcome's line while it is worth showing, then null. */
+  message: string | null;
+  messageOk: boolean;
 }
 
 export interface CloudBoardActions {
   back(): void;
   setTab(id: string): void;
+  /** Opens the system keyboard; the shell submits on confirm and refreshes the message line. */
+  rename(): void;
 }
 
 export function cloudBoardTree(
@@ -65,10 +70,24 @@ export function cloudBoardTree(
   const children: Widget[] = [
     label('CLOUD · RANKING', { size: 11, color: 'accent', weight: '700', alpha: 0.85 }),
     label(t('cloud.title'), { size: 24, weight: '900' }),
-    label(model.nickname ? t('cloud.currentNickname', { name: model.nickname }) : t('cloud.nicknameLabel'), {
-      size: 12,
-      color: 'inkDim',
-    }),
+    row(
+      [
+        panel(
+          [
+            label(
+              model.nickname ? t('cloud.currentNickname', { name: model.nickname }) : t('cloud.nicknameLabel'),
+              { size: 12, color: 'inkDim' },
+            ),
+          ],
+          { padding: 0, gap: 0, bg: false, stroke: false, stretch: true },
+        ),
+        button(t('cloud.saveName'), actions.rename, { variant: 'tab', size: 12, paddingH: 10 }),
+      ],
+      { gap: 10, align: 'center' },
+    ),
+    ...(model.message !== null
+      ? [paragraph(model.message, { size: 11, color: model.messageOk ? 'inkFaint' : 'gold', align: 'center' })]
+      : []),
     spacer(6),
   ];
 

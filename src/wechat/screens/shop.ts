@@ -1,14 +1,17 @@
 /**
- * The 星尘商店 as a widget tree: four tabs over one scroll body.
+ * The 星尘商店 as a widget tree: five tabs over one scroll body.
  *
- * Covers the DOM shop's four shelves — protocols, supplies (with carry + the one-run free
- * trial), skins (grouped, with the free stock cards and equip toggles) and progress (today's
- * missions with progress bars, then milestones) — at canvas fidelity. One generic row builder
- * plays every role the DOM's `shopItem` does; the verdicts come from the caller. Pure view: all
- * mutations live in `shopactions.ts`, the shell wires them.
+ * Covers the DOM shop's shelves — protocols, supplies (with carry + the one-run free trial),
+ * companions (buy + carry into the party), skins (grouped, with the free stock cards and equip
+ * toggles) and progress (today's missions, then milestones, then the achievement ladders) — at
+ * canvas fidelity. One generic row builder plays every role the DOM's `shopItem` does; the
+ * verdicts come from the caller. Pure view: all mutations live in `shopactions.ts`, the shell
+ * wires them.
  */
 
 import { t } from '../../core/i18n';
+import { ACHIEVEMENTS } from '../../game/economy/achievements';
+import { COMPANIONS, companionsAvailable, partySeats } from '../../game/companions';
 import { dayKey } from '../../game/economy/coins';
 import { DAILY_MISSION_REWARD, dailyMissionsFor } from '../../game/economy/dailies';
 import { MILESTONES } from '../../game/economy/milestones';
@@ -36,7 +39,7 @@ import {
   type Widget,
 } from '../../ui/canvas/widgets';
 
-export type ShopTab = 'protocols' | 'supplies' | 'skins' | 'progress';
+export type ShopTab = 'protocols' | 'supplies' | 'companions' | 'skins' | 'progress';
 
 export interface ShopState {
   tab: ShopTab;
@@ -47,6 +50,10 @@ export interface ShopCallbacks {
   setTab(tab: ShopTab): void;
   buyProtocol(id: string): void;
   buySupply(id: string): void;
+  /** Spends 星尘 on a companion still to be had (the DOM's `buyCompanion`). */
+  buyCompanion(id: string): void;
+  /** Carries a companion into the party, or takes her out (the DOM's `toggleParty`). */
+  toggleParty(id: string): void;
   buySkin(id: string): void;
   /** Spends 星尘 on every part of a theme the wallet lacks (the DOM's `buyTheme`). */
   buyTheme(id: string): void;
@@ -61,6 +68,7 @@ export interface ShopCallbacks {
 const TABS: { id: ShopTab; label: string }[] = [
   { id: 'protocols', label: t('shop.tabProtocols') },
   { id: 'supplies', label: t('shop.tabSupplies') },
+  { id: 'companions', label: t('shop.tabCompanions') },
   { id: 'skins', label: t('shop.tabSkins') },
   { id: 'progress', label: t('shop.tabProgress') },
 ];
@@ -137,11 +145,67 @@ function tabBody(save: SaveData, state: ShopState, cb: ShopCallbacks): Widget[] 
       );
     case 'supplies':
       return suppliesBody(save, cb);
+    case 'companions':
+      return companionsBody(save, cb);
     case 'skins':
       return skinsBody(save, cb);
     default:
       return progressBody(save);
   }
+}
+
+/** 1 once any campaign has been won on any tier; the seat and unlock gates read it. */
+function campaignClears(save: SaveData): number {
+  return Object.values(save.economy.winsByDifficulty).some((n) => (n ?? 0) > 0) ? 1 : 0;
+}
+
+/**
+ * The companions' shelf: a companion is the player's once her own level has been cleared in any
+ * run, or bought here by someone who cannot reach it — the card says which. Those carried toggle
+ * in and out of the party, bounded by the earned seats (the DOM shelf, verdict-for-verdict).
+ */
+function companionsBody(save: SaveData, cb: ShopCallbacks): Widget[] {
+  const econ = save.economy;
+  const clears = campaignClears(save);
+  const available = companionsAvailable(econ.companions, save.records.bestCampaign, clears);
+  const owned = new Set(available.map((one) => one.id));
+  const limit = partySeats(econ.companions, save.records.bestCampaign, clears);
+  const out: Widget[] = [
+    label(t('shop.companion.seats', { used: econ.party.length, limit }), { size: 12, color: 'inkFaint' }),
+    label(
+      `${available.length >= 3 ? '✓ ' : ''}${t('shop.companion.gateCompanions')} · ${clears >= 1 ? '✓ ' : ''}${t('shop.gateClear')}`,
+      { size: 11, color: available.length >= 3 && clears >= 1 ? 'accent' : 'inkFaint' },
+    ),
+    label(t('shop.companion.rule'), { size: 11, color: 'inkFaint' }),
+    spacer(4),
+  ];
+  for (const companion of COMPANIONS) {
+    const has = owned.has(companion.id);
+    const carried = econ.party.includes(companion.id);
+    const skill = t(`companion.${companion.id}.name`);
+    out.push(
+      shopRow(save, {
+        id: companion.id,
+        tint: companion.def.color,
+        glyph: `companion:${companion.id}`,
+        name: t(`characterBoss.${companion.id}.name`),
+        en: t(`characterBoss.${companion.id}.code`),
+        desc: `${skill} · ${t(`companion.${companion.id}.desc`)}`,
+        slotNote: has ? undefined : t('shop.companion.unlockNote', { n: companion.home }),
+        price: companion.price,
+        owned: has,
+        ownedNote: carried
+          ? t('shop.carried')
+          : econ.companions.includes(companion.id)
+            ? t('shop.owned')
+            : t('shop.companion.cleared'),
+        onBuy: () => cb.buyCompanion(companion.id),
+        onCarry: has ? () => cb.toggleParty(companion.id) : undefined,
+        carried,
+      }),
+    );
+  }
+  return out;
 }
 
 function suppliesBody(save: SaveData, cb: ShopCallbacks): Widget[] {
@@ -176,6 +240,9 @@ function suppliesBody(save: SaveData, cb: ShopCallbacks): Widget[] {
         name: t(`shop.supply.${supply.id}.name`),
         en: supply.en,
         desc: t(`shop.supply.${supply.id}.desc`),
+        // Anything heavier than one slot states its weight on the card: the counter alone only
+        // jumps after carrying, which reads as a bug rather than a price.
+        slotNote: supply.slots > 1 ? t('shop.slotCost', { n: supply.slots }) : undefined,
         price: supply.price,
         owned,
         ownedNote: carried ? t('shop.carried') : t('shop.owned'),
@@ -410,6 +477,59 @@ function progressBody(save: SaveData): Widget[] {
       ),
     );
   }
+  return [...out, ...achievementRows(save)];
+}
+
+/**
+ * The achievement ladders, below the milestones — the DOM progress tab's tail. A row shows where
+ * the ladder stands and the next tier's line; tier numbers render from the def tables, so the
+ * panel can never promise a payout the settlement would not make.
+ */
+function achievementRows(save: SaveData): Widget[] {
+  const econ = save.economy;
+  const records = save.records;
+  const completeCount = ACHIEVEMENTS.filter(
+    (def) => (econ.achievements[def.id] ?? 0) >= def.tiers.length,
+  ).length;
+  const out: Widget[] = [
+    spacer(6),
+    label(t('shop.achTitle'), { size: 14, color: 'accent', weight: '700' }),
+    label(t('shop.progressLine', { n: completeCount, total: ACHIEVEMENTS.length }), {
+      size: 11,
+      color: 'inkFaint',
+    }),
+  ];
+  for (const def of ACHIEVEMENTS) {
+    const reached = econ.achievements[def.id] ?? 0;
+    const complete = reached >= def.tiers.length;
+    const [name, desc] = t(`shop.ach.${def.id}`).split('｜');
+    const next = complete ? null : def.tiers[reached];
+    out.push(
+      panel(
+        [
+          row(
+            [
+              label(complete ? '✓' : '', { size: 16, color: 'accent', weight: '900' }),
+              label(name ?? def.id, { size: 14, weight: '700' }),
+              label(complete ? '' : `✦ ${next!.reward}`, { size: 12, color: 'gold', align: 'right' }),
+            ],
+            { gap: 10, align: 'start' },
+          ),
+          paragraph(desc ?? '', { size: 12, color: 'inkFaint' }),
+          paragraph(
+            complete
+              ? t('shop.achMaxed')
+              : t('shop.achNext', {
+                  v: formatNumber(def.value(records, econ)),
+                  at: formatNumber(next!.at),
+                }),
+            { size: 11, color: 'inkFaint' },
+          ),
+        ],
+        { padding: 10, gap: 2, bg: complete, stroke: false },
+      ),
+    );
+  }
   return out;
 }
 
@@ -425,6 +545,8 @@ function shopRow(
     price: number;
     owned: boolean;
     ownedNote?: string;
+    /** Slot-cost line under the code; supplies and companions heavier than one seat say so up front. */
+    slotNote?: string;
     onBuy: () => void;
     onWish?: () => void;
     onTrial?: () => void;
@@ -439,10 +561,18 @@ function shopRow(
 ): Widget {
   const affordable = save.economy.stardust >= opts.price;
   const wished = save.economy.wishlist === opts.id;
-  // The DOM's bare text links under the buy button (wish / carry / trial / equip).
+  // The DOM's bare text links under the buy button (wish / carry / trial / equip). Carry and
+  // equip are the DOM's gold buttons now: a gold outline until on, gold fill once it is.
   const links: Widget[] = [];
   const link = (text: string, onTap: () => void, on = false): Widget =>
     button(text, onTap, { variant: 'tab', selected: on, size: 12, paddingH: 8 });
+  const gold = (text: string, onTap: () => void, on: boolean): Widget =>
+    button(text, onTap, {
+      variant: on ? 'primary' : 'ghost',
+      size: 12,
+      paddingH: 10,
+      strokeOverride: '#ffd24a',
+    });
   if (opts.owned) {
     links.push(link(opts.ownedNote ?? t('shop.owned'), () => undefined, true));
   } else if (opts.onWish) {
@@ -452,14 +582,15 @@ function shopRow(
     links.push(link(t(opts.trialed ? 'shop.supply.trialOn' : 'shop.supply.trial'), opts.onTrial, !!opts.trialed));
   }
   if (opts.onCarry) {
-    links.push(link(t(opts.carried ? 'shop.carried' : 'shop.carry'), opts.onCarry, !!opts.carried));
+    links.push(gold(t(opts.carried ? 'shop.carried' : 'shop.carry'), opts.onCarry, !!opts.carried));
   }
   if (opts.onEquip) {
-    links.push(link(opts.equipped ? t('shop.equipped') : t('shop.equip'), opts.onEquip, !!opts.equipped));
+    links.push(gold(t(opts.equipped ? 'shop.equipped' : 'shop.equip'), opts.onEquip, !!opts.equipped));
   }
   const body: Widget[] = [
     label(opts.name, { size: 16, weight: '700' }),
     label(opts.en, { size: 11, color: 'inkFaint', weight: '700', spacing: 1.5 }),
+    ...(opts.slotNote ? [label(opts.slotNote, { size: 11, color: 'gold', weight: '700' })] : []),
     paragraph(opts.desc, { size: 13, color: 'inkDim', lineHeight: 1.5 }),
   ];
   // The DOM row: a 40px glyph, the text block, and the buy button at the far right — the glyph

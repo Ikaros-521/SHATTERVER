@@ -15,6 +15,7 @@ const model: MenuModel = {
   stardustText: '星尘 420',
   wishText: '心愿:轨道打击 · 还差 60',
   badgeText: '首礼',
+  seasonText: '赛季2026-12 · 余30天 · 上届参与 · 发放✦200',
 };
 
 const seen: string[] = [];

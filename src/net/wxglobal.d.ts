@@ -40,6 +40,14 @@ interface WxSystemInfo {
   windowWidth: number;
   windowHeight: number;
   pixelRatio: number;
+  /** 刘海/状态栏高度（px，无刘海为 0）— the shell's top inset reads it. */
+  safeArea?: { top?: number };
+}
+
+/** The system keyboard's input events; the rename flow reads the value on confirm. */
+interface WxKeyboardInput {
+  value: string;
+  cursor?: number;
 }
 
 interface WxMinGame {
@@ -57,6 +65,17 @@ interface WxMinGame {
   onTouchStart(callback: (event: WxTouchEvent) => void): void;
   onTouchMove(callback: (event: WxTouchEvent) => void): void;
   onTouchEnd(callback: (event: WxTouchEvent) => void): void;
+  /** The system keyboard (the minigame's only text input); the leaderboard rename rides it. */
+  showKeyboard(options?: { defaultValue?: string; maxLength?: number; multiple?: boolean }): void;
+  hideKeyboard(): void;
+  onKeyboardInput(callback: (res: WxKeyboardInput) => void): void;
+  offKeyboardInput(callback?: (res: WxKeyboardInput) => void): void;
+  /** 按下确认键 — the rename submits here, then hides the keyboard. */
+  onKeyboardConfirm(callback: (res: WxKeyboardInput) => void): void;
+  offKeyboardConfirm(callback?: (res: WxKeyboardInput) => void): void;
+  /** The keyboard closed for any reason; the rename listener detaches here. */
+  onKeyboardComplete(callback: (res: WxKeyboardInput) => void): void;
+  offKeyboardComplete(callback?: (res: WxKeyboardInput) => void): void;
   /** The minigame's WebAudio shim (base library 2.19+); the audio engine probes for it. */
   createWebAudioContext?(): AudioContext;
   /** App foreground/background transitions — the minigame's visibilitychange. */

@@ -126,14 +126,15 @@ async function list(data, now) {
     .limit(limit)
     .get();
   const total = await boards.where({ board, window: windowKey }).count();
-  // 名次按查询序推导;并列分同名次。
+  // 名次按查询序推导;并列分同名次。at=该最好成绩的落库时间戳(keep-best 不回退,即首达时间),
+  // 客户端的赛季榜用它把总榜过滤成本月窗(纯展示,发放不读它);旧文档缺 at 时按 0 处理。
   let rank = 0;
   let prev = -1;
   const entries = [];
   for (const doc of found.data) {
     if (prev !== doc.score) rank += 1;
     prev = doc.score;
-    entries.push({ rank, nickname: doc.nick || '', score: doc.score, streak: doc.streak || 0 });
+    entries.push({ rank, nickname: doc.nick || '', score: doc.score, streak: doc.streak || 0, at: doc.at || 0 });
   }
   return { ok: true, entries, total: total.total };
 }

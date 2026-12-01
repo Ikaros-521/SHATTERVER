@@ -74,6 +74,11 @@ export interface WorldCallbacks {
   onEnding(won: boolean): void;
   /** A draft came up; the shell shows its draft screen and drives `pick`/`reroll`/`skip`. */
   onDraft(): void;
+  /**
+   * A carried companion threw her cast while playing (`boosted` rode a momentum window). The
+   * shell banners it; skipped otherwise so a cast landing on a dying world stays quiet.
+   */
+  onCompanionCast?(event: { id: string; color: number; boosted: boolean }): void;
 }
 
 export class WorldBinding {
@@ -189,6 +194,14 @@ export class WorldBinding {
     this.worldWires.push(
       this.fx.attach(world),
       ...(this.audio ? [this.audio.attach(world)] : []),
+      // The companion cast's banner rides the same per-level re-wiring as effects and sound.
+      ...(this.cb.onCompanionCast
+        ? [
+            world.events.on('companion', (event) => {
+              if (world.state === 'playing') this.cb.onCompanionCast!(event);
+            }),
+          ]
+        : []),
     );
   }
 

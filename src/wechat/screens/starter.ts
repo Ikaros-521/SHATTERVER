@@ -13,6 +13,7 @@
 
 import { t } from '../../core/i18n';
 import type { SaveData } from '../../core/storage';
+import { companionsAvailable, partySeats } from '../../game/companions';
 import { PROTOCOLS, supplyCost, slotLimit } from '../../game/economy/catalog';
 import {
   STARTERS,
@@ -59,6 +60,10 @@ export interface StarterActions {
   setSort(id: StarterSortId): void;
   /** Toggling is validated and persisted by the shell; the screen just rebuilds. */
   toggleLoadout(id: string): void;
+  /** The party's three controls; all validated and persisted by the shell. */
+  toggleParty(id: string): void;
+  setCompanionAuto(id: string, auto: boolean): void;
+  moveParty(id: string, to: number): void;
   start(starter: Starter): void;
 }
 
@@ -137,6 +142,49 @@ export function starterTree(
       label(t('shop.slots', { used: supplyCost(save.economy.loadout), limit }), {
         size: 11,
         color: 'inkFaint',
+      }),
+      spacer(4),
+    );
+  }
+
+  // The companions' row, only once this save may carry anyone (the DOM's `renderParty`): one
+  // line per companion — her name toggles the carry; carried, arrows move her in the turn order
+  // and the pill says whether she throws on her own or waits for the player's word.
+  const clears = Object.values(save.economy.winsByDifficulty).some((n) => (n ?? 0) > 0) ? 1 : 0;
+  const available = companionsAvailable(save.economy.companions, save.records.bestCampaign, clears);
+  if (available.length > 0) {
+    const seats = partySeats(save.economy.companions, save.records.bestCampaign, clears);
+    children.push(
+      label(`${t('starter.partyTitle')} · ${t('shop.companion.seats', { used: save.economy.party.length, limit: seats })}`, {
+        size: 13,
+        color: 'inkDim',
+        weight: '700',
+      }),
+      ...available.map((companion) => {
+        const at = save.economy.party.indexOf(companion.id);
+        const carried = at >= 0;
+        const manual = save.economy.partyManual.includes(companion.id);
+        const parts: Widget[] = [
+          button(t(`characterBoss.${companion.id}.name`), () => actions.toggleParty(companion.id), {
+            variant: carried ? 'primary' : 'ghost',
+            size: 13,
+            paddingH: 12,
+            strokeOverride: rgba(companion.def.color, 1),
+          }),
+        ];
+        if (carried) {
+          parts.push(
+            button('‹', () => actions.moveParty(companion.id, at - 1), { variant: 'ghost', size: 12, paddingH: 8 }),
+            label(String(at + 1), { size: 13, weight: '800', color: 'gold' }),
+            button('›', () => actions.moveParty(companion.id, at + 1), { variant: 'ghost', size: 12, paddingH: 8 }),
+            button(t(manual ? 'shop.companion.manual' : 'shop.companion.auto'), () => actions.setCompanionAuto(companion.id, manual), {
+              variant: manual ? 'ghost' : 'primary',
+              size: 12,
+              paddingH: 10,
+            }),
+          );
+        }
+        return row(parts, { gap: 8, align: 'start', wrap: true });
       }),
       spacer(4),
     );

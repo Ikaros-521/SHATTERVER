@@ -140,12 +140,11 @@ export const NYMPH: CharacterDef = {
     // The closing weave: a fan thrown wide that curls back on its course into a cross —
     // fifteenth-level stuff, hers by the ladder the moment she stands.
     { kind: 'arc', from: ['skirt', ANY_PART], shot: BIT },
-    // Her third is the Paradise Song: the whole width told of at once — a row of notes lit
-    // across the field, each standing until its turn — and then the song itself, played one
-    // note after another from the left, each falling as a tight chord where it was lit. She
-    // sings and cannot help it; the paddle that travels with the playing meets every chord, and
-    // the playing lasts longer than anything else she throws.
-    { kind: 'song', from: ['body', ANY_PART], phase: 3, every: 0.34, windup: 0.9, cd: 3.4, shot: BIT },
+    // Her third is the Paradise Song: light poured from her mouth to a patch of the paddle's
+    // ground, standing there and striking it on the beat until it is spent. It is no shot — no
+    // ball shreds it, no parry bats it back — so every build meets it the same way: step off
+    // the patch, or stand on it and pay the beats. She sings and cannot help it.
+    { kind: 'song', from: ['head', ANY_PART], phase: 3, windup: 0.9, cd: 4.5 },
     // Her drones come two waves at a time from her third, the second from wherever she stands,
     // and she waits a breath after them: at the garden's pace this round of hers was the one the
     // bots fell to most (five of thirteen), and the breath after the drones hands most of them

@@ -253,15 +253,14 @@ export function botTarget(world: World): number {
     if (Math.abs(chosen - beam.x) <= reach)
       chosen = beam.x + (beam.x < ARENA_W / 2 ? 1 : -1) * (reach + 10);
   }
-  // A shockwave of song rolling over the paddle's ground is met by holding inside it — but the
-  // holding is a cost paid on the beat, and a paddle with somewhere else to be steps out of the
-  // band first. Only a wave whose crest is on the paddle's ground counts: one still high above
-  // has its beats to come and room to read, and one past is done. Out by the wave's own side.
-  for (const wave of world.songWaves()) {
-    if (wave.y < paddle.y - wave.depth || wave.y > paddle.y + wave.depth * 0.7) continue;
-    const reach = paddle.halfW * 0.4 + wave.width / 2;
-    if (Math.abs(chosen - wave.x) <= reach)
-      chosen = wave.x + (wave.x < ARENA_W / 2 ? 1 : -1) * (reach + 14);
+  // A song striking its patch of the paddle's ground is no shot to block: the ground is lit and
+  // the paddle on it pays on the beat. So whatever the paddle chose, it chooses off the patch —
+  // out by the patch's own side, as with a lane — from the moment the pour begins, since the
+  // patch is told of the whole while the light travels and there is time to leave it.
+  for (const song of world.songFields()) {
+    const reach = paddle.halfW * 0.4 + song.width / 2;
+    if (Math.abs(chosen - song.x) <= reach)
+      chosen = song.x + (song.x < ARENA_W / 2 ? 1 : -1) * (reach + 14);
   }
   return clamp(chosen, minX, maxX);
 }

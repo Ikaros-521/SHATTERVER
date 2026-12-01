@@ -138,6 +138,13 @@ const levelOf = (def: CharacterDef): number =>
   BOSS_LOOP.find((one) => one.def === def)?.level ?? Infinity;
 
 /**
+ * The level a character's attacks are read at when she fights away from the loop's say — the
+ * training ground's: her own home level, so that every rung she was given is hers there. A
+ * character the loop does not know has every attack there is (nowhere: every rung is met).
+ */
+export const homeLevelOf = (def: CharacterDef): number => levelOf(def);
+
+/**
  * Starts her, whole, at the top of the arena. 绯樱 if nobody is named; and at the level of the
  * sector she stands on if none is given — so that she has just what she has there. A character
  * the loop does not know has every attack there is.

@@ -469,27 +469,33 @@ describe('what the ladder brings', () => {
     expect(deep.queued).toHaveLength(6);
   });
 
-  it('a song: a shockwave told of over the paddle\u2019s ground, then rolling — a band one paddle wide plus a little, beating as it goes', () => {
+  it('a song: poured from her mouth to a patch one paddle wide plus a little, standing there and striking it — and no shot thrown', () => {
     const record = field(240, 2);
     const span = fireAttack(record.ctx, parts(), { kind: 'song', from: ['head'] });
-    // Nothing flies: the wave is the world's to roll, told of first where the paddle stood.
+    // Nothing flies: the song is the world's to pour, told of first at her mouth.
     expect(record.spawned).toHaveLength(0);
     expect(record.waves).toHaveLength(0);
     expect(record.queued).toHaveLength(1);
-    expect(record.queued[0]!.windup!.x).toBe(240);
-    expect(span).toBeGreaterThan(1);
+    // Told of where it leaves her: the lowest disc of the part the entry names — her head's
+    // discs sit over her eyes, and the song leaves from under them, at her lips.
+    expect(record.queued[0]!.windup!.y).toBeCloseTo(130 + 24, 6);
+    expect(span).toBeGreaterThan(2);
     runQueue(record);
     expect(record.waves).toHaveLength(1);
-    const wave = record.waves[0]!;
-    // A band one paddle's width plus a little room to step: never the whole field, never a slit.
-    expect(wave.width).toBeGreaterThanOrEqual(120);
-    expect(wave.width).toBeLessThanOrEqual(180);
-    // It beats slow enough to count, and each beat costs what a shot past the paddle costs.
-    expect(wave.every).toBeGreaterThanOrEqual(0.28);
-    expect(wave.damage).toBe(1);
-    // It rolls at a walking pace: the crest crosses the field in seconds, not frames.
-    expect(wave.speed).toBeGreaterThanOrEqual(90);
-    expect(wave.speed).toBeLessThanOrEqual(180);
+    const song = record.waves[0]!;
+    // From her mouth to a patch one paddle's width plus a little room to step: never the whole
+    // field, never a slit.
+    expect(song.fromY).toBeCloseTo(130 + 24, 6);
+    expect(song.width).toBeGreaterThanOrEqual(120);
+    expect(song.width).toBeLessThanOrEqual(180);
+    // The patch is a stretch of the paddle's ground, told of before it strikes, and it strikes
+    // slow enough to count — each beat costing what a shot past the paddle costs.
+    expect(song.y).toBeGreaterThan(500);
+    expect(song.depth).toBeGreaterThanOrEqual(80);
+    expect(song.travel).toBeGreaterThan(0.3);
+    expect(song.span).toBeGreaterThanOrEqual(1.5);
+    expect(song.every).toBeGreaterThanOrEqual(0.28);
+    expect(song.damage).toBe(1);
     // Clamped inside the walls where the paddle stood near one.
     const cornered = field(30, 1);
     fireAttack(cornered.ctx, parts(), { kind: 'song', from: ['head'] });

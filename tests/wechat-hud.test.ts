@@ -8,9 +8,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { MAX_HP_BASE } from '../src/game/config';
+import { partyPicks } from '../src/game/companions';
 import { SUPPLY_CRYSTALS } from '../src/game/economy/catalog';
 import { Session } from '../src/game/session';
-import { hudSignature } from '../src/wechat/hud';
+import { companionDockRects, hudSignature, statsPillRect } from '../src/wechat/hud';
 
 describe('gain systems (shared core, WeChat parity)', () => {
   it('carried supplies touch the run at construction: cache crystals, spare shield', () => {
@@ -71,6 +72,46 @@ describe('gain systems (shared core, WeChat parity)', () => {
     for (let i = 0; i < 180 && session.world.level.wave === 1; i++) session.update(1 / 60);
     expect(session.world.level.wave, 'the next wave opened').toBe(2);
     expect(hudSignature(session, 0)).not.toBe(first);
+  });
+});
+
+describe('companion dock and shell extras', () => {
+  it('lays one dock rect per carried companion, right to left along the bottom edge', () => {
+    const session = new Session('endless', 777, {
+      companions: partyPicks(['fox', 'vesper'], []),
+    });
+    const rects = companionDockRects(session.world, 400, 800);
+    expect(rects).toHaveLength(2);
+    expect(rects[0]!.x).toBeGreaterThan(rects[1]!.x); // the first turn sits rightmost
+    for (const rect of rects) expect(rect.y).toBe(800 - 60);
+    // No party, no dock.
+    const plain = new Session('endless', 777, {});
+    expect(companionDockRects(plain.world, 400, 800)).toHaveLength(0);
+  });
+
+  it('hudSignature folds the party, the banner and the stats card into the hash', () => {
+    const carried = new Session('endless', 777, {
+      companions: partyPicks(['fox'], []),
+    });
+    const plain = new Session('endless', 777, {});
+    expect(hudSignature(carried, 0)).not.toBe(hudSignature(plain, 0));
+
+    // The shell-owned extras move the hash without touching the world.
+    const bare = hudSignature(carried, 0);
+    expect(hudSignature(carried, 0, { statsOpen: true, banner: null })).not.toBe(bare);
+    expect(
+      hudSignature(carried, 0, { statsOpen: false, banner: { title: 'T', sub: 'S', color: 1 } }),
+    ).not.toBe(bare);
+    // And the same extras hash the same, so the repaint stays quiet between frames.
+    expect(hudSignature(carried, 0, { statsOpen: true, banner: null })).toBe(
+      hudSignature(carried, 0, { statsOpen: true, banner: null }),
+    );
+  });
+
+  it('keeps the stats pill clear of the top glass strip', () => {
+    const pill = statsPillRect(40);
+    expect(pill.y).toBe(142 + 40);
+    expect(pill.x).toBe(16);
   });
 });
 

@@ -7,16 +7,22 @@ import { t } from '../src/core/i18n';
 import { defaultSave } from '../src/core/storage';
 import { PROTOCOLS, SUPPLY_MAP, SUPPLIES } from '../src/game/economy/catalog';
 import {
+  buyCompanion,
   buyProtocol,
   buySkin,
   buySupply,
   buyTheme,
   equipSkin,
   equipTheme,
+  moveParty,
+  setCompanionAuto,
   setTrialSupply,
   toggleLoadout,
+  toggleParty,
   toggleWishlist,
 } from '../src/wechat/shopactions';
+import { COMPANIONS } from '../src/game/companions';
+import { ACHIEVEMENTS } from '../src/game/economy/achievements';
 import { themeFacts, themePartId, themeRemainder } from '../src/render/themes/catalog';
 import { shopTree, type ShopCallbacks } from '../src/wechat/screens/shop';
 import { uniformMeasurer } from '../src/ui/canvas/text';
@@ -130,6 +136,39 @@ describe('shop mutations', () => {
   });
 });
 
+describe('companion mutations', () => {
+  it('buys a companion still to be had; one already available is never for sale', () => {
+    const save = funded(COMPANIONS[0]!.price);
+    expect(buyCompanion(save, COMPANIONS[0]!.id)).toBe(true);
+    expect(save.economy.companions).toContain(COMPANIONS[0]!.id);
+    expect(buyCompanion(save, COMPANIONS[0]!.id)).toBe(false); // available now: not for sale
+    const broke = funded(1);
+    expect(buyCompanion(broke, COMPANIONS[0]!.id)).toBe(false);
+    expect(broke.economy.companions).toHaveLength(0);
+  });
+
+  it('carries into the party behind the earned seats, and dropping clears the manual flag', () => {
+    const save = funded(0);
+    save.economy.companions = [COMPANIONS[0]!.id, COMPANIONS[1]!.id];
+    save.records.bestCampaign = 0;
+    expect(toggleParty(save, COMPANIONS[0]!.id)).toBe(true);
+    expect(save.economy.party).toEqual([COMPANIONS[0]!.id]);
+    // An unavailable companion is refused; seats: 1 to start.
+    expect(toggleParty(save, 'not-a-boss')).toBe(false);
+    expect(toggleParty(save, COMPANIONS[1]!.id)).toBe(false); // seats full
+    setCompanionAuto(save, COMPANIONS[0]!.id, false);
+    expect(save.economy.partyManual).toContain(COMPANIONS[0]!.id);
+    expect(toggleParty(save, COMPANIONS[0]!.id)).toBe(true); // drop
+    expect(save.economy.partyManual).not.toContain(COMPANIONS[0]!.id);
+    // The campaign-clear gate widens the table past seat 2; fill it and reorder.
+    save.economy.winsByDifficulty.standard = 1;
+    expect(toggleParty(save, COMPANIONS[1]!.id)).toBe(true);
+    expect(toggleParty(save, COMPANIONS[0]!.id)).toBe(true);
+    moveParty(save, COMPANIONS[0]!.id, 0);
+    expect(save.economy.party).toEqual([COMPANIONS[0]!.id, COMPANIONS[1]!.id]);
+  });
+});
+
 describe('shopTree', () => {
   const save = funded(500);
   save.economy.stardust = 500;
@@ -139,6 +178,8 @@ describe('shopTree', () => {
     setTab(): void {},
     buyProtocol(): void {},
     buySupply(): void {},
+    buyCompanion(): void {},
+    toggleParty(): void {},
     buySkin(): void {},
     buyTheme(): void {},
     equipSkin(): void {},
@@ -258,8 +299,55 @@ describe('shopTree', () => {
     ).toBe(true);
   });
 
+  it('companions tab shows the seats header and every companion with her door', () => {
+    const texts: string[] = [];
+    const walk = (w: Widget): void => {
+      if (w.kind === 'label' || w.kind === 'paragraph') texts.push(w.text);
+      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+      if (w.kind === 'scroll') walk(w.child);
+    };
+    walk(tree('companions'));
+    expect(texts).toContain(t('shop.companion.seats', { used: 0, limit: 1 }));
+    expect(texts).toContain(t('shop.companion.rule'));
+    // Every companion of the roster shows her unlock note while unowned.
+    for (const companion of COMPANIONS) {
+      expect(texts).toContain(t('shop.companion.unlockNote', { n: companion.home }));
+      // The card's line wraps at layout, so the skill name is matched per rendered line.
+      expect(texts.some((line) => line.includes(t(`companion.${companion.id}.name`)))).toBe(true);
+    }
+  });
+
+  it('progress tab ladders the achievements below the milestones', () => {
+    const texts: string[] = [];
+    const walk = (w: Widget): void => {
+      if (w.kind === 'label' || w.kind === 'paragraph') texts.push(w.text);
+      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+      if (w.kind === 'scroll') walk(w.child);
+    };
+    walk(tree('progress'));
+    expect(texts).toContain(t('shop.achTitle'));
+    const def = ACHIEVEMENTS[0]!;
+    const [name] = t(`shop.ach.${def.id}`).split('｜');
+    expect(texts).toContain(name ?? def.id);
+    const tier = def.tiers[0]!;
+    expect(texts).toContain(t('shop.achNext', { v: '0', at: tier.at.toString() }));
+  });
+
+  it('marks supplies heavier than one slot on the card itself', () => {
+    const heavy = SUPPLIES.find((supply) => supply.slots > 1);
+    if (!heavy) return; // the roster's weights are a balance matter; the rule holds whenever one exists
+    const texts: string[] = [];
+    const walk = (w: Widget): void => {
+      if (w.kind === 'label' || w.kind === 'paragraph') texts.push(w.text);
+      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+      if (w.kind === 'scroll') walk(w.child);
+    };
+    walk(tree('supplies'));
+    expect(texts).toContain(t('shop.slotCost', { n: heavy.slots }));
+  });
+
   it('lays out at phone width without overflow on every tab', () => {
-    for (const tab of ['protocols', 'supplies', 'skins', 'progress'] as const) {
+    for (const tab of ['protocols', 'supplies', 'companions', 'skins', 'progress'] as const) {
       const root = tree(tab);
       const height = layoutWidget(root, 0, 0, 400, m);
       expect(height, tab).toBeGreaterThan(200);

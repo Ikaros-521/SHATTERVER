@@ -1323,8 +1323,8 @@ export const ko: UiDict & { content: ContentOverrides } = {
       abyss: {
         name: '심연',
         detail: [
-          '블록 내구도 +60%',
-          '침하 속도 +75%',
+          '블록 내구도 +50%',
+          '침하 속도 +60%',
           '추가 4줄',
           '패들 −15%',
           '공 속도 −8%',

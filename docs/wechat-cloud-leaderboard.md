@@ -52,9 +52,13 @@ wxstorage 适配器被 tree-shake 掉,包里无 `wx.` 引用;微信构建里为 
 ### `list`
 
 请求:`{action:'list', board:'overall'|'endless'|'campaign'|'abyss', window:'all'|'week'|'day', limit:number}`
-响应:`{ok:true, entries:[{nickname,score,streak,rank}], total}`
+响应:`{ok:true, entries:[{nickname,score,streak,rank,at}], total}`
 
 `window` 由服务端时钟推导周/日边界(客户端钟不可信)。`limit` 服务端钳到 `1..50`。
+`at` = 该最好成绩的落库时间戳(keep-best 不回退,即首达该分数的时间);客户端用它把总榜
+过滤成本月窗,派生「赛季榜」页签(纯展示,发放不读它)。2026-12 前部署的旧函数不返回
+`at`,旧文档也可能缺字段——客户端按缺省处理,赛季榜退化为空列表,属预期降级。改动后
+需在开发者工具重新部署云函数才在真机生效。
 
 ### `myRank`
 

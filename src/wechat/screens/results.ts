@@ -11,6 +11,7 @@ import { t } from '../../core/i18n';
 import { formatNumber, formatScore, formatTime } from '../../core/math';
 import type { EconomyPayout, RunRecord } from '../../core/storage';
 import { difficultyOf } from '../../game/difficulty';
+import { relicTitle } from '../../game/economy/relics';
 import { UPGRADE_MAP } from '../../game/upgrades/defs';
 import { upgradeColor } from '../../game/upgrades/present';
 import { difficultyName } from '../../i18n/content';
@@ -125,6 +126,10 @@ export function resultsTree(
         parts.push(t('shop.earnedMilestone', { n: model.payout.milestones }));
       }
       if (model.payout.missions > 0) parts.push(t('shop.earnedDaily', { n: model.payout.missions }));
+      if (model.payout.achievements > 0) {
+        parts.push(t('shop.earnedAchievements', { n: model.payout.achievements }));
+      }
+      if (model.payout.relic) parts.push(t('shop.relicFound', { name: relicTitle(model.payout.relic) }));
       children.push(
         spacer(4),
         label(t('shop.earnedLine', { n: model.payout.total }), {

@@ -1338,8 +1338,8 @@ export const ja: UiDict & { content: ContentOverrides } = {
       abyss: {
         name: 'アビス',
         detail: [
-          'ブロック耐久 +60%',
-          '沈降速度 +75%',
+          'ブロック耐久 +50%',
+          '沈降速度 +60%',
           '追加4列',
           'パドル −15%',
           'ボール速度 −8%',

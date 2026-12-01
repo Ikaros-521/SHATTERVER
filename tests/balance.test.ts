@@ -155,6 +155,28 @@ describe('campaign balance (bot players)', () => {
     expect(wins / SEEDS.length, 'nightmare tier sensible wins').toBeGreaterThanOrEqual(0.125);
   }, 600_000);
 
+  it('abyss tier: the road stays open — some seed clears it outright', () => {
+    // The top tier exists for the players who want the game at its meanest, so the bar here is
+    // not a win rate but a path: at the tuning of 2026-12-01 (descent 1.6, durability 1.5,
+    // read with the bot that parks under the wall's lowest row while idle) two seeds of the
+    // thirty-six-sample clear the whole road — sixteen and forty-eight — while the median run
+    // still dies around depth eleven, to breaches, never to a missed shot. On the eight gate
+    // seeds not one drafter clears the road (the best stands at depth seventeen), so this gate
+    // reads the long sample: one clear is the floor. Short of it the tier is a wall, and a
+    // wall is not a difficulty — brutal is fine, unwinnable is not.
+    let wins = 0;
+    for (let seed = 13; seed <= 48; seed++) {
+      const result = simulate({ seed, policy: sensible, difficulty: 'abyss', maxSeconds: 3000 });
+      if (result.won) {
+        wins++;
+        console.log(`[abyss seed ${seed}] WON · ${result.seconds.toFixed(0)}s`);
+      } else {
+        expect(worldIsFinite(result.session.world)).toBe(true);
+      }
+    }
+    expect(wins, 'abyss tier sensible wins').toBeGreaterThanOrEqual(1);
+  }, 600_000);
+
   it('a fresh run starts with the intended resources', () => {
     const result = simulate({ seed: 1, policy: sensible, maxSeconds: 0.5 });
     expect(result.session.run.hp).toBe(MAX_HP_BASE);

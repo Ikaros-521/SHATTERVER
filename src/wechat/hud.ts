@@ -8,16 +8,18 @@
  * the CJK labels ride the 2D canvas for free.
  *
  * Visible content, top to bottom: shield pips, the sector code and its clear/boss progress, the
- * crystal count, the big score, the combo readout, the build strip (one procedural sigil icon per
- * owned upgrade with its level), the buff chips (sigil + countdown + drain bar), the overdrive
- * prompt, and the pause button.
+ * crystal count, the big score, the stats pill (taps open the attribute card), the combo readout,
+ * the build strip (one procedural sigil icon per owned upgrade with its level), the buff chips
+ * (sigil + countdown + drain bar), the overdrive prompt, the companions' cast badges (tap to
+ * cast, her ring is her charge), the cast banner, and the pause button.
  */
 
 import { t } from '../core/i18n';
-import { formatNumber, formatScore } from '../core/math';
+import { cssHex, formatNumber, formatScore } from '../core/math';
 import { COMBO_TIME } from '../game/config';
 import { COMBO_TIERS } from '../game/levels/definitions';
 import { BUFF_MAP } from '../game/buffs/defs';
+import { COMPANION_MAP } from '../game/companions';
 import { UPGRADE_MAP } from '../game/upgrades/defs';
 import { RARITY_INFO, upgradeColor } from '../game/upgrades/present';
 import { bossName, comboTierLabel, levelName } from '../i18n/content';
@@ -27,12 +29,33 @@ import type { Session } from '../game/session';
 import type { Run } from '../game/run';
 import type { World } from '../game/world';
 
+/** Run-state the shell owns but the HUD draws: the attribute card's fold, the cast banner. */
+export interface HudExtras {
+  /** True while the attribute card stands open under its pill. */
+  statsOpen: boolean;
+  /** The companion cast's banner line, or null; the shell times it out on real time. */
+  banner: { title: string; sub: string; color: number } | null;
+}
+
+const NO_EXTRAS: HudExtras = { statsOpen: false, banner: null };
+
 /** Everything the overlay draws, hashed into one comparable string. */
-export function hudSignature(session: Session, dps: number): string {
+export function hudSignature(session: Session, dps: number, extras: HudExtras = NO_EXTRAS): string {
   const world = session.world;
   const run = session.run;
   const boss = world.boss && !world.boss.dead ? world.boss : null;
   const tier = world.comboTier >= 0 ? COMBO_TIERS[world.comboTier] : null;
+  // The dock: per carried companion her charge percent (a repaint ~1/s while she charges), her
+  // ready flag and the momentum window that lights a cast gold.
+  const dock = world.party
+    .map((pick, at) => {
+      const charge = Math.round(world.companionChargeAt(at) * 50);
+      const ready = world.companionReadyAt(at) && world.state === 'playing' ? 1 : 0;
+      const boost = ready && world.companionMomentum > 0 ? 1 : 0;
+      const self = world.companionFactor(pick.id) < 1 ? 1 : 0;
+      return `${pick.id}:${charge}:${ready}:${boost}:${self}`;
+    })
+    .join(',');
   return [
     world.hp,
     run.maxHp,
@@ -53,12 +76,40 @@ export function hudSignature(session: Session, dps: number): string {
       .map(([id, lv]) => `${id}${lv}`)
       .join(','),
     world.buffs.map((buff) => `${buff.id}${Math.ceil(buff.t)}`).join(','),
+    // The shell-owned extras: the attribute card's fold state and the cast banner's text.
+    extras.statsOpen ? 'stats' : '-',
+    extras.banner ? `${extras.banner.title}|${extras.banner.sub}` : '-',
+    dock,
   ].join('|');
 }
 
 /** The pause button's hit rectangle, in the overlay's CSS px space. */
 export function pauseButtonRect(width: number, safeTop = 0): { x: number; y: number; w: number; h: number } {
   return { x: width - 56, y: 10 + safeTop, w: 46, h: 46 };
+}
+
+/** The stats pill's hit rectangle (the attribute card hangs below it when open). */
+export function statsPillRect(safeTop = 0): { x: number; y: number; w: number; h: number } {
+  return { x: 16, y: 142 + safeTop, w: 118, h: 28 };
+}
+
+/**
+ * The companions' dock: one hit rectangle per carried companion, bottom-right of the field. A
+ * press inside one is her cast and nothing else — never paddle steering, never overdrive.
+ */
+export function companionDockRects(
+  world: World,
+  width: number,
+  height: number,
+): { x: number; y: number; w: number; h: number }[] {
+  const size = 44;
+  const gap = 8;
+  return world.party.map((_pick, at) => ({
+    x: width - 16 - size - at * (size + gap),
+    y: height - 60,
+    w: size,
+    h: size,
+  }));
 }
 
 /** The sector's code, counting its waves off on a wave sector (`4-1 · 2/3`). */
@@ -86,6 +137,7 @@ export function drawHud(
   dps: number,
   font: string,
   safeTop = 0,
+  extras: HudExtras = NO_EXTRAS,
 ): void {
   const world = session.world;
   const run = session.run;
@@ -153,9 +205,8 @@ export function drawHud(
   ctx.textAlign = 'left';
   ctx.fillStyle = '#eaf2ff';
   ctx.fillText(formatScore(run.score), 16, 108 + safeTop);
-  ctx.font = `400 12px ${font}`;
-  ctx.fillStyle = '#66779c';
-  ctx.fillText(`DPS ${formatNumber(dps)}`, 18, 148 + safeTop);
+  // The stats pill folds the attribute card away; its headline number stays readable either way.
+  drawStatsPill(ctx, width, height, session, dps, font, safeTop, extras);
 
   const tier = world.comboTier >= 0 ? COMBO_TIERS[world.comboTier] : null;
   if (world.combo > 0) {
@@ -176,8 +227,11 @@ export function drawHud(
   }
 
   // ── build strip + buff chips (below the score, wrapping left to right) ──
-  const chipsY = drawBuildStrip(ctx, width, run, font, safeTop);
+  const chipsY = drawBuildStrip(ctx, width, run, font, safeTop, extras.statsOpen);
   drawBuffChips(ctx, width, world, chipsY, font);
+
+  // ── companions' dock: one badge per carried companion, tap to cast ──
+  drawCompanionDock(ctx, world, width, height, font);
 
   // ── overdrive prompt ──
   const ready = world.energy >= 100 && !world.odActive && world.state === 'playing';
@@ -199,6 +253,109 @@ export function drawHud(
     ctx.fillStyle = '#eaf2ff';
     ctx.fillText(text, width / 2, y + 13);
   }
+
+  // ── the cast banner: one tinted band, gone when the shell times it out ──
+  if (extras.banner) {
+    const { title, sub, color } = extras.banner;
+    ctx.textAlign = 'left';
+    ctx.font = `800 15px ${font}`;
+    const titleW = ctx.measureText(title).width;
+    ctx.font = `400 12px ${font}`;
+    const subW = ctx.measureText(sub).width;
+    const w = Math.max(titleW, subW) + 40;
+    const x = width / 2 - w / 2;
+    const y = 196 + safeTop;
+    ctx.fillStyle = 'rgba(9, 13, 30, 0.82)';
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, w, 42, 10);
+    else ctx.rect(x, y, w, 42);
+    ctx.fill();
+    ctx.fillStyle = cssHex(color);
+    ctx.fillRect(x, y, 3, 42);
+    ctx.font = `800 15px ${font}`;
+    ctx.fillStyle = '#eaf2ff';
+    ctx.fillText(title, x + 20, y + 7);
+    ctx.font = `400 12px ${font}`;
+    ctx.fillStyle = 'rgba(234, 242, 255, 0.72)';
+    ctx.fillText(sub, x + 20, y + 25);
+  }
+}
+
+/**
+ * The stats pill and, when open, the attribute card under it — the canvas answer to the DOM's
+ * `#panel-stats` fold. Two columns of translucent rows over the field; opening it is the
+ * player's own trade of field view for numbers.
+ */
+function drawStatsPill(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  session: Session,
+  dps: number,
+  font: string,
+  safeTop: number,
+  extras: HudExtras,
+): void {
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(9, 13, 30, 0.82)';
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(16, 142 + safeTop, 118, 28, 8);
+  else ctx.rect(16, 142 + safeTop, 118, 28);
+  ctx.fill();
+  ctx.strokeStyle = extras.statsOpen ? 'rgba(39, 224, 255, 0.9)' : 'rgba(39, 224, 255, 0.5)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.font = `700 12px ${font}`;
+  ctx.fillStyle = '#eaf2ff';
+  ctx.fillText(t('hud.statsToggle'), 26, 148 + safeTop);
+  ctx.fillStyle = '#9fb0cf';
+  ctx.fillText(`DPS ${formatNumber(dps)}`, 66, 148 + safeTop);
+  if (!extras.statsOpen) return;
+
+  const world = session.world;
+  const s = session.run.stats;
+  const mult = (value: number) => `×${value >= 100 ? Math.round(value) : value.toFixed(2)}`;
+  const rows: [string, string][] = [
+    ['DPS', formatNumber(dps)],
+    [t('hud.statAttack'), mult(s.damageMult)],
+    [t('hud.statCrit'), `${Math.round(Math.min(1, s.critChance) * 100)}%`],
+    [t('hud.statCritMult'), mult(s.critMult)],
+    [t('hud.statLuck'), s.luck > 0 ? `+${formatNumber(s.luck)}` : '0'],
+    [t('hud.statCrystal'), mult(s.crystalMult)],
+    [t('hud.statBalls'), String(world.balls.filter((ball) => ball.alive && !ball.child).length)],
+    [
+      t('hud.statComboBonus'),
+      s.comboDamagePer10 > 0
+        ? `+${Math.round(Math.floor(world.combo / 10) * s.comboDamagePer10 * 100)}%`
+        : '—',
+    ],
+    [t('hud.statDamage'), formatNumber(session.run.totalDamage + world.totalDamage)],
+  ];
+  const colW = 128;
+  const cardW = colW * 2 + 32;
+  const rowH = 24;
+  const cardH = Math.ceil(rows.length / 2) * rowH + 16;
+  const x = 16;
+  const y = 174 + safeTop;
+  ctx.fillStyle = 'rgba(9, 13, 30, 0.72)';
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, cardW, cardH, 10);
+  else ctx.rect(x, y, cardW, cardH);
+  ctx.fill();
+  ctx.font = `400 11px ${font}`;
+  rows.forEach(([label, value], i) => {
+    const cx = x + 16 + (i % 2) * colW;
+    const cy = y + 12 + Math.floor(i / 2) * rowH;
+    ctx.fillStyle = 'rgba(159, 176, 207, 0.85)';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, cx, cy);
+    ctx.fillStyle = '#eaf2ff';
+    ctx.textAlign = 'right';
+    ctx.fillText(value, cx + colW - 14, cy);
+  });
+  ctx.textAlign = 'left';
+  void height;
+  void width;
 }
 
 function drawPauseButton(ctx: CanvasRenderingContext2D, width: number, font: string, safeTop: number): void {
@@ -224,7 +381,8 @@ const STRIP_X = 16;
 
 /**
  * One rarity-tinted tile per owned upgrade — the canvas answer to the DOM build panel's icon
- * row. Tiles wrap like the DOM panel does; returns the y the next strip starts at.
+ * row. Tiles wrap like the DOM panel does; returns the y the next strip starts at. With the
+ * attribute card open the strip starts below it, so the two never draw over each other.
  */
 function drawBuildStrip(
   ctx: CanvasRenderingContext2D,
@@ -232,10 +390,11 @@ function drawBuildStrip(
   run: Run,
   font: string,
   safeTop: number,
+  statsOpen = false,
 ): number {
   const owned = Object.entries(run.upgrades).filter(([, lv]) => (lv ?? 0) > 0);
   let x = STRIP_X;
-  let y = 168 + safeTop;
+  let y = (statsOpen ? 318 : 168) + safeTop;
   ctx.textAlign = 'left';
   if (owned.length === 0) {
     ctx.font = `400 11px ${font}`;
@@ -300,6 +459,70 @@ function drawBuffChips(
     ctx.fillRect(x + 1, y + CHIP_H - 3, (w - 2) * frac, 2);
     x += w + 6;
   }
+}
+
+const DOCK_SIZE = 44;
+
+/**
+ * The companions' badges, bottom-right: her sigil in a dark glass circle, her charge as a ring
+ * filling clockwise (the DOM dock's `--charge`), her place in the turn order at the corner. The
+ * ring lights up ready and turns gold while a momentum window is open; a carried companion
+ * facing herself wears the ½ mark (half of what she throws is turned away).
+ */
+function drawCompanionDock(
+  ctx: CanvasRenderingContext2D,
+  world: World,
+  width: number,
+  height: number,
+  font: string,
+): void {
+  if (world.party.length === 0) return;
+  const playing = world.state === 'playing';
+  const momentum = playing && world.companionMomentum > 0;
+  const rects = companionDockRects(world, width, height);
+  world.party.forEach((pick, at) => {
+    const rect = rects[at]!;
+    const color = COMPANION_MAP[pick.id]?.def.color ?? 0xffffff;
+    const cx = rect.x + rect.w / 2;
+    const cy = rect.y + rect.h / 2;
+    const r = DOCK_SIZE / 2;
+    const charge = Math.max(0, Math.min(1, world.companionChargeAt(at)));
+    const ready = playing && world.companionReadyAt(at);
+    const boost = ready && momentum;
+
+    // Glass circle + the ring: track under, charge over, brighter when her cast is in hand.
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 1, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(9, 13, 30, 0.78)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(charge, 0.02));
+    ctx.strokeStyle = boost ? 'rgba(255, 210, 74, 0.95)' : ready ? 'rgba(39, 224, 255, 0.95)' : rgba(color, 0.7);
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    // Her sigil, dimmed while she charges and full-strength once ready.
+    const sig = sigilCanvas(`companion:${pick.id}`, color);
+    const size = sig.size * (26 / sig.size);
+    ctx.globalAlpha = ready ? 1 : 0.62;
+    ctx.drawImage(sig.canvas, cx - size / 2, cy - size / 2, size, size);
+    ctx.globalAlpha = 1;
+    // Turn order at the top-right corner; the ½ mark at the bottom-right when she faces herself.
+    ctx.font = `800 10px ${font}`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffd24a';
+    ctx.fillText(String(at + 1), rect.x + rect.w - 8, rect.y + 2);
+    if (world.companionFactor(pick.id) < 1) {
+      ctx.fillStyle = 'rgba(234, 242, 255, 0.8)';
+      ctx.fillText('½', rect.x + rect.w - 8, rect.y + rect.h - 14);
+    }
+    if (!pick.auto) {
+      // A manual companion waits for the word: a small dot marks her badge.
+      ctx.beginPath();
+      ctx.arc(rect.x + 8, rect.y + rect.h - 8, 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#eaf2ff';
+      ctx.fill();
+    }
+  });
 }
 
 /** Shared chip backing: dark glass with a tinted stroke, so tiles read over the world. */

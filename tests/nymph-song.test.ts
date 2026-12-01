@@ -33,11 +33,9 @@ function fightWith(attack: (typeof NYMPH)['attacks'][number]): World {
 describe('her song, through the world', () => {
   it('rolls as a band one paddle wide plus a little, beats while the paddle holds inside it, and is gone past the floor', () => {
     const world = fightWith({ kind: 'song', cd: 99, windup: 0.4, every: 0.3 });
-    let beats = 0;
     const hurts: number[] = [];
     const hp0 = world.hp;
     world.events.on('song', (e) => {
-      beats++;
       expect(e.width).toBeGreaterThanOrEqual(120);
       expect(e.width).toBeLessThanOrEqual(180);
     });

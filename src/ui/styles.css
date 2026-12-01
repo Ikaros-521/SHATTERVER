@@ -4575,14 +4575,8 @@ button.shop-theme-art:focus-visible {
   filter: none;
 }
 
-/* Hers to throw next. */
-.companion-chip.turn {
-  transform: scale(1.18);
-  filter: drop-shadow(0 0 8px var(--c));
-}
-
-/* A momentum window is open: cast now and it lands harder. */
-.companion-chip.boost {
+/* A momentum window is open on a cast she holds: throw it now and it lands harder. */
+.companion-chip.ready.boost {
   animation: companion-boost 0.45s ease-in-out infinite alternate;
 }
 
@@ -4706,6 +4700,69 @@ button.shop-theme-art:focus-visible {
   .companion-chip.boost {
     animation: none;
     filter: drop-shadow(0 0 8px #fff);
+  }
+
+  .companion-flash.run {
+    animation: none;
+  }
+}
+
+/* The cast ceremony: her portrait slides in from the arena's right edge, holds a breath, and is
+   gone. Invisible at rest — everything the eye sees is the `run` animation's own opacity. The
+   glow behind her (`i`) is her colour; the rim on the picture keeps her legible over the field. */
+.companion-flash {
+  --c: #fff;
+  position: fixed;
+  right: calc(100vw - var(--ax) - var(--aw) + 18px);
+  top: calc(var(--ay) + var(--ah) * 0.14);
+  height: calc(var(--ah) * 0.5);
+  width: calc(var(--ah) * 0.38);
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 2;
+}
+
+.companion-flash i {
+  position: absolute;
+  inset: -12% -20%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 38%, transparent), transparent 78%);
+}
+
+.companion-flash img {
+  position: relative;
+  max-height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: top right;
+  filter: drop-shadow(0 0 18px var(--c)) drop-shadow(0 2px 10px rgb(0 0 0 / 0.55));
+}
+
+.companion-flash.run {
+  animation: companion-flash 0.85s ease-out both;
+}
+
+@keyframes companion-flash {
+  0% {
+    opacity: 0;
+    transform: translateX(46px);
+  }
+
+  20% {
+    opacity: 0.92;
+    transform: none;
+  }
+
+  64% {
+    opacity: 0.85;
+    transform: none;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateX(-18px);
   }
 }
 

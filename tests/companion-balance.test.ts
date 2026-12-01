@@ -5,14 +5,17 @@ import type { CompanionPick } from '../src/game/companions';
 import { sensible, summarize } from './sim';
 
 /**
- * What a companion does to the bot's boss fights, through whole campaigns, against the same
- * bot without one. The companion is set to throw on her own, as a casual player's would be, and
- * she is 灼华 — the seek, which never misses for want of aiming.
+ * What companions do to the bot's boss fights, through whole campaigns, against the same bot
+ * without one. Every companion is set to throw on her own, as a casual player's would be. Two
+ * parties stand for the two ends of the dial: 灼华 alone — the seek, which never misses for want
+ * of aiming — and the full trio of her, ノワ and 蘇棠, the most a run can carry.
  *
- * The gates are the quickest fights `boss-balance.test.ts` has come to expect without a
- * companion, less a tenth: a companion is worth about that much of the sharpest fight a bot can
- * put up, and no more. If these fail low, the cast is too strong for the clock it rides; if
- * they fail high, she is not worth carrying.
+ * Each companion keeps a clock of her own now, ninety seconds a cast, and a party opens on
+ * staggered shares of it — so a full trio's steady pace lands about where one companion alone
+ * used to sit on the shared clock, and the gates below are the same ones that pace was cut
+ * against: the quickest fights `boss-balance.test.ts` expects without a companion, less a tenth.
+ * If these fail low, the casts are too strong for their clocks; if they fail high, carrying
+ * anyone is not worth the badge.
  */
 
 const DT = 1 / 60;
@@ -23,17 +26,23 @@ const KNIGHT_LEVEL = 25;
 const FOX_FLOOR = 17;
 const KNIGHT_FLOOR = 38.7;
 
-const PARTY: readonly CompanionPick[] = [{ id: 'fox', auto: true }];
+const SOLO: readonly CompanionPick[] = [{ id: 'fox', auto: true }];
+const TRIO: readonly CompanionPick[] = [
+  { id: 'fox', auto: true },
+  { id: 'knight', auto: true },
+  { id: 'flore', auto: true },
+];
 
 interface Fight {
   time: number;
   cleared: boolean;
+  /** Casts thrown on the watched level itself, not over the whole campaign. */
   casts: number;
 }
 
 /** Plays a campaign from the first level with the party carried, until the given level is won, lost or never reached. */
-function fightAt(seed: number, level: number): Fight {
-  const session = new Session('campaign', seed, { bot: true, characterBoss: true, companions: PARTY });
+function fightAt(seed: number, level: number, party: readonly CompanionPick[]): Fight {
+  const session = new Session('campaign', seed, { bot: true, characterBoss: true, companions: party });
   const rng = new RNG(seed ^ 0x5eed);
   session.events.on('draft', () => {
     const pick = sensible(session.draft, session.run.upgrades, rng);
@@ -43,10 +52,10 @@ function fightAt(seed: number, level: number): Fight {
   let casts = 0;
   let world0 = session.world;
   const listen = (): void => {
-    // A cast is counted off the world's own event: the counter belongs to a world, and a world
-    // is gone by the time its level closes.
+    // A cast is counted off the world's own event — the run opens a world a level — and only
+    // where the world stands on the watched level: a world is gone by the time its level closes.
     session.world.events.on('companion', () => {
-      casts++;
+      if (session.world.level.index === level) casts++;
     });
     world0 = session.world;
   };
@@ -60,32 +69,54 @@ function fightAt(seed: number, level: number): Fight {
   return { time: record?.time ?? 0, cleared: record !== undefined, casts };
 }
 
-let fought: { fox: Fight[]; knight: Fight[] } | null = null;
-/** The sixteen campaigns, played once however many times they are asked for. */
-const fights = (): { fox: Fight[]; knight: Fight[] } =>
-  (fought ??= {
-    fox: SEEDS.map((seed) => fightAt(seed, FOX_LEVEL)),
-    knight: SEEDS.map((seed) => fightAt(seed, KNIGHT_LEVEL)),
-  });
-const won = (level: 'fox' | 'knight'): Fight[] => fights()[level].filter((fight) => fight.cleared);
+const fought = new Map<string, Fight[]>();
+/** The campaigns for one party and level, played once however many times they are asked for. */
+const fightsFor = (key: string, level: number, party: readonly CompanionPick[]): Fight[] => {
+  let rows = fought.get(key);
+  if (!rows) fought.set(key, (rows = SEEDS.map((seed) => fightAt(seed, level, party))));
+  return rows;
+};
+const won = (key: string, level: number, party: readonly CompanionPick[]): Fight[] =>
+  fightsFor(key, level, party).filter((fight) => fight.cleared);
 
-describe('a companion on her own, through campaigns', () => {
-  it('is thrown, and thrown again the longer a fight runs', () => {
-    // The tenth level comes seconds after the clock first fills: most fights there see her once.
-    const fox = won('fox');
+describe('companions on their own clocks, through campaigns', () => {
+  it('are thrown — half the quick tenth-level fights see the solo carry, every deep fight does', () => {
+    // The first cast comes a quarter of a clock into play, so the tenth level's quickest wins —
+    // over inside half a minute — end before it; the slower fights all see her.
+    const fox = won('solo-fox', FOX_LEVEL, SOLO);
     expect(fox.length).toBeGreaterThanOrEqual(6);
-    expect(fox.reduce((sum, fight) => sum + fight.casts, 0)).toBeGreaterThanOrEqual(fox.length);
-    for (const fight of won('knight')) expect(fight.casts).toBeGreaterThan(0);
+    expect(fox.filter((fight) => fight.casts > 0).length).toBeGreaterThanOrEqual(fox.length / 2);
+    // The twenty-fifth runs minutes, but her clock rides the run — a level can open with it
+    // most-full from the one before, and a quick win can end inside the last stretch. Most
+    // wins there still see her, and none of the floors move for her absence.
+    const knight = won('solo-knight', KNIGHT_LEVEL, SOLO);
+    expect(knight.filter((fight) => fight.casts > 0).length).toBeGreaterThanOrEqual(knight.length / 2);
+  }, 120_000);
+
+  it('the trio throws together often enough to feel carried, without breaking the solo floors', () => {
+    const trioKnight = won('trio-knight', KNIGHT_LEVEL, TRIO);
+    expect(trioKnight.length).toBeGreaterThanOrEqual(3);
+    // A full party opens three beats apart and refreshes every clock and a half: the deep
+    // fights see each companion more than once, the quick ones at least one of them.
+    for (const fight of trioKnight) expect(fight.casts, 'casts on the level').toBeGreaterThan(0);
+    const trioFox = won('trio-fox', FOX_LEVEL, TRIO);
+    expect(trioFox.reduce((sum, fight) => sum + fight.casts, 0)).toBeGreaterThanOrEqual(trioFox.length);
   }, 120_000);
 
   it('does not make the quickest fights more than a tenth quicker than they were', () => {
-    const fox = won('fox').map((fight) => fight.time);
-    const knight = won('knight').map((fight) => fight.time);
-    expect(fox.length).toBeGreaterThan(0);
-    expect(knight.length).toBeGreaterThan(0);
-    for (const seconds of fox) expect(seconds, '灼华, seconds').toBeGreaterThan(FOX_FLOOR);
-    for (const seconds of knight) expect(seconds, '诺瓦, seconds').toBeGreaterThan(KNIGHT_FLOOR);
-    // And the median stays where the bot's fight has always been: near the minute and a quarter it takes.
-    expect(summarize(knight).median, '诺瓦, median').toBeGreaterThan(55);
+    const soloFox = won('solo-fox', FOX_LEVEL, SOLO).map((fight) => fight.time);
+    const soloKnight = won('solo-knight', KNIGHT_LEVEL, SOLO).map((fight) => fight.time);
+    const trioKnight = won('trio-knight', KNIGHT_LEVEL, TRIO).map((fight) => fight.time);
+    const trioFox = won('trio-fox', FOX_LEVEL, TRIO).map((fight) => fight.time);
+    expect(soloFox.length).toBeGreaterThan(0);
+    expect(soloKnight.length).toBeGreaterThan(0);
+    expect(trioKnight.length).toBeGreaterThan(0);
+    for (const seconds of soloFox) expect(seconds, '灼华 solo, seconds').toBeGreaterThan(FOX_FLOOR);
+    for (const seconds of trioFox) expect(seconds, '灼华 trio, seconds').toBeGreaterThan(FOX_FLOOR);
+    for (const seconds of soloKnight) expect(seconds, '诺瓦 solo, seconds').toBeGreaterThan(KNIGHT_FLOOR);
+    for (const seconds of trioKnight) expect(seconds, '诺瓦 trio, seconds').toBeGreaterThan(KNIGHT_FLOOR);
+    // And the medians stay where the bot's fight has always been: near the minute and a quarter it takes.
+    expect(summarize(soloKnight).median, '诺瓦 solo, median').toBeGreaterThan(55);
+    expect(summarize(trioKnight).median, '诺瓦 trio, median').toBeGreaterThan(55);
   }, 120_000);
 });

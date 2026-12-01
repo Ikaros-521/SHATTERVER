@@ -7,6 +7,7 @@ import {
   COMPANIONS,
   COMPANION_MAP,
   MOMENTUM_WINDOW,
+  START_CHARGE,
   castHits,
   clearedCompanion,
   companionSeats,
@@ -70,9 +71,9 @@ function step(world: World, seconds: number): void {
   for (let t = 0; t < seconds; t += DT) world.update(DT);
 }
 
-/** Fills the party's clock, as some seconds of play would. */
+/** Fills every carried companion's clock, as some seconds of play would. */
 const wind = (world: World): void => {
-  world.run.companionT = COMPANION_COST;
+  for (const pick of world.party) world.run.companionT[pick.id] = COMPANION_COST;
 };
 
 /** Puts the paddle under the lowest brick still standing, and gives it time to get there. */
@@ -141,33 +142,57 @@ describe('companions: seats and clears', () => {
   });
 });
 
-describe("the party's one clock", () => {
+describe('each companion her own clock', () => {
   it('holds nothing without a party', () => {
     const world = makeWorld([]);
     startPlaying(world);
-    step(world, COMPANION_COST * 2);
-    expect(world.companionCharge).toBe(0);
-    expect(world.companionReady).toBe(false);
+    step(world, COMPANION_COST);
+    expect(world.companionReadyAt(0)).toBe(false);
     expect(world.castCompanion()).toBe(false);
   });
 
   it('fills only while the level plays, and holds still once full', () => {
     const world = makeWorld([FOX]);
-    // The launch countdown is not play: the clock does not run.
+    // The launch countdown is not play: the clock holds her opening share and does not fill.
     world.update(DT);
-    expect(world.run.companionT).toBe(COMPANION_COST * 0.5);
+    expect(world.companionChargeAt(0)).toBe(START_CHARGE[0]);
     startPlaying(world);
-    expect(world.companionCharge).toBeLessThan(1);
+    // A first companion opens seven tenths charged: under a third of a clock to her first cast.
+    // The first playing frame has already charged her a breath past her opening share.
+    expect(world.companionChargeAt(0)).toBeCloseTo(START_CHARGE[0]!, 2);
     step(world, COMPANION_COST);
-    expect(world.companionReady).toBe(true);
-    expect(world.run.companionT).toBe(COMPANION_COST);
+    expect(world.companionReadyAt(0)).toBe(true);
+    expect(world.run.companionT.fox).toBe(COMPANION_COST);
     step(world, 20);
-    expect(world.run.companionT).toBe(COMPANION_COST);
+    expect(world.run.companionT.fox).toBe(COMPANION_COST);
     // Nobody was set to throw on her own, so nothing was thrown.
     expect(world.companionCasts).toBe(0);
   });
 
-  it('is spent by a cast, which moves the rotation on and names the next in turn', () => {
+  it('opens a party in a rhythm: each place a beat behind the one before her', () => {
+    const world = makeWorld([FOX, { id: 'knight', auto: false }, { id: 'flore', auto: false }]);
+    startPlaying(world);
+    const first = COMPANION_COST * (1 - START_CHARGE[0]!);
+    const second = COMPANION_COST * (1 - START_CHARGE[1]!);
+    const third = COMPANION_COST * (1 - START_CHARGE[2]!);
+    step(world, first - DT);
+    expect(world.companionReadyAt(0)).toBe(false);
+    step(world, DT);
+    expect(world.companionReadyAt(0)).toBe(true);
+    expect(world.companionReadyAt(1)).toBe(false);
+    expect(world.companionReadyAt(2)).toBe(false);
+    step(world, second - first - DT);
+    expect(world.companionReadyAt(1)).toBe(false);
+    step(world, DT);
+    expect(world.companionReadyAt(1)).toBe(true);
+    step(world, third - second - DT);
+    expect(world.companionReadyAt(2)).toBe(false);
+    step(world, DT);
+    expect(world.companionReadyAt(2)).toBe(true);
+    expect(world.companionCasts).toBe(0);
+  });
+
+  it('is spent by a cast, on her clock alone', () => {
     const world = makeWorld([FOX, { id: 'vesper', auto: false }]);
     startPlaying(world);
     parkUnderLowest(world);
@@ -175,18 +200,17 @@ describe("the party's one clock", () => {
     wind(world);
     const told: string[] = [];
     world.events.on('companion', (event) => told.push(event.id));
+    // With both holding, left out it is the first of them.
     expect(world.castCompanion()).toBe(true);
     expect(told).toEqual(['fox']);
-    expect(world.companionCharge).toBe(0);
-    expect(world.companionTurn).toBe(1);
-    wind(world);
-    expect(world.castCompanion(0)).toBe(true);
-    expect(told).toEqual(['fox', 'fox']);
-    expect(world.companionTurn).toBe(1);
-    wind(world);
-    expect(world.castCompanion()).toBe(true);
-    expect(told).toEqual(['fox', 'fox', 'vesper']);
-    expect(world.companionTurn).toBe(0);
+    expect(world.companionChargeAt(0)).toBe(0);
+    // Her neighbour's clock is untouched by the cast.
+    expect(world.companionChargeAt(1)).toBe(1);
+    // A spent clock refuses, by hand as much as on its own.
+    expect(world.castCompanion(0)).toBe(false);
+    expect(world.castCompanion(1)).toBe(true);
+    expect(told).toEqual(['fox', 'vesper']);
+    expect(world.castCompanion()).toBe(false);
   });
 
   it('will not cast out of play, or with nothing to hit', () => {
@@ -201,20 +225,25 @@ describe("the party's one clock", () => {
     expect(world.companionCasts).toBe(0);
   });
 
-  it('rides the run: a level opens where the last one left the clock', () => {
+  it('rides the run: a level opens where the last one left each clock', () => {
     const session = new Session('campaign', 3, {
       companions: [FOX, { id: 'vesper', auto: false }],
       bot: true,
     });
     startPlaying(session.world);
     step(session.world, 4);
-    const carried = session.run.companionT;
-    expect(carried).toBeGreaterThan(COMPANION_COST * 0.5);
-    // The next level's world reads the same clock, and starts part-way rather than empty.
+    const carriedFox = session.run.companionT.fox!;
+    expect(carriedFox).toBeGreaterThan(COMPANION_COST * (START_CHARGE[0] ?? 0));
+    // The next level's world reads the same clocks, part-way rather than empty.
     const next = new World(session.run, buildLevel(2, new RNG(99)), new RNG(5), {
       party: session.world.party,
     });
-    expect(next.companionCharge).toBe(carried / COMPANION_COST);
+    expect(next.companionChargeAt(0)).toBeCloseTo(carriedFox / COMPANION_COST, 6);
+    // A face the run has never carried starts at her place's share, not empty.
+    const later = new World(session.run, buildLevel(3, new RNG(98)), new RNG(7), {
+      party: [{ id: 'flore', auto: false }],
+    });
+    expect(later.companionChargeAt(0)).toBe(START_CHARGE[0]);
   });
 
   it('carries each companion once, and drops names it does not know', () => {
@@ -245,22 +274,27 @@ describe("the party's one clock", () => {
     expect(eager.companionMomentum).toBeLessThan(MOMENTUM_WINDOW);
   });
 
-  it('keeps a companion who waits for the player out of the automatic turn, round and round', () => {
-    const world = makeWorld([FOX, { id: 'vesper', auto: true }]);
-    startPlaying(world);
-    expect(world.companionAuto()).toBe(1);
-    world.run.companionNext = 1;
-    expect(world.companionAuto()).toBe(1);
-    world.run.companionNext = 2;
-    expect(world.companionAuto()).toBe(1);
-    // Asked by hand, it is whoever's turn it is — she who waits included — and the turn moves past her.
-    world.run.companionNext = 0;
-    wind(world);
-    expect(world.castCompanion()).toBe(true);
-    expect(world.companionTurn).toBe(1);
+  it('two of them filling together both go, and one who waits for the player never goes without him', () => {
+    const both = makeWorld([
+      { id: 'fox', auto: true },
+      { id: 'vesper', auto: true },
+    ]);
+    startPlaying(both);
+    wind(both);
+    step(both, AUTO_HOLD + 0.5);
+    // Their beats are their own: both had waited out the hold, so both went.
+    expect(both.companionCasts).toBe(2);
+    expect(both.companionChargeAt(0)).toBeLessThan(1);
+    expect(both.companionChargeAt(1)).toBeLessThan(1);
+
     const quiet = makeWorld([FOX, { id: 'vesper', auto: false }]);
     startPlaying(quiet);
-    expect(quiet.companionAuto()).toBe(-1);
+    wind(quiet);
+    step(quiet, AUTO_HOLD + 0.5);
+    // She waits for the player: her held cast sits until he asks.
+    expect(quiet.companionCasts).toBe(0);
+    expect(quiet.companionReadyAt(0)).toBe(true);
+    expect(quiet.companionReadyAt(1)).toBe(true);
   });
 
   it('a cast inside the momentum window lands harder, and says so', () => {

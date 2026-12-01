@@ -111,6 +111,7 @@ import { mergeWallet } from './net/toywallet';
 import { composeScorecard, saveScorecardPng, type BuildIcon, type ScorecardData } from './ui/scorecard';
 import type { SkinOutfit } from './ui/themePreview';
 import { UI, type PerfInfo, type UiActions } from './ui/ui';
+import { bossPortraitSrc } from './ui/bossPortrait';
 
 /** Minimum spacing between redraws of a screen where nothing moves (paused, drafting, over). */
 const IDLE_FRAME_MS = 66;
@@ -603,6 +604,8 @@ export class App implements UiActions {
 
   private listen(session: Session, demo: boolean): void {
     this.wireWorld(session.world, demo);
+    // The cast ceremony needs her picture ready the first time she casts: warm the cache.
+    for (const pick of session.world.party) new Image().src = bossPortraitSrc(pick.id);
     this.sessionWires.push(
       session.events.on('level', () => {
         // A training run ends at the next draft: arm it the moment its boss level has opened.
@@ -820,7 +823,9 @@ export class App implements UiActions {
           }),
         ),
       ),
-      world.events.on('companion', ({ id, color, boosted }) =>
+      world.events.on('companion', ({ id, color, boosted }) => {
+        // The ceremony first: her portrait, flashed once, whoever asked for the cast.
+        this.ui.hud.flashPortrait(id, color);
         whenPlaying(() =>
           this.ui.banner({
             title: t(`companion.${id}.name`),
@@ -830,8 +835,8 @@ export class App implements UiActions {
             duration: 1.1,
             key: 'companion',
           }),
-        ),
-      ),
+        );
+      }),
       world.events.on('clear', () =>
         whenPlaying(() => {
           const { wave, waves } = world.level;
@@ -1995,12 +2000,11 @@ export class App implements UiActions {
       balls: world.balls.length,
       combo: world.combo,
       paddleX: Math.round(world.paddle.x),
-      /** The party's clock, whose turn it is, what a cast left in the air, and how much has landed. */
+      /** Each companion's own clock, what a cast left in the air, and how much has landed. */
       companion: {
         party: world.party.map((pick) => pick.id),
-        charge: +world.companionCharge.toFixed(3),
-        ready: world.companionReady,
-        turn: world.companionTurn,
+        charges: world.party.map((_, at) => +world.companionChargeAt(at).toFixed(3)),
+        ready: world.party.map((_, at) => world.companionReadyAt(at)),
         momentum: +world.companionMomentum.toFixed(2),
         casts: world.companionCasts,
         hits: world.companionHits,

@@ -1,5 +1,4 @@
 import { MAX_HP_BASE } from './config';
-import { COMPANION_COST, COMPANION_START } from './companions';
 import type { DifficultyId } from './difficulty';
 import type { ReactionId } from './levels/definitions';
 import { defaultStats, type BuildStats } from './upgrades/stats';
@@ -50,13 +49,11 @@ export interface Run {
   reactionTriggers: number;
   bosses: number;
   /**
-   * The companions' one clock (`companions.ts`): seconds towards the next cast, never more than
-   * a cast costs. It rides the run because the party is the run's — a clock part-way through a
-   * level is part-way through the next one too.
+   * Each carried companion's own clock (`companions.ts`): seconds she has charged, keyed by her
+   * id, never more than one cast costs. Clocks ride the run — part-charged is part-charged on
+   * the next level too — and a companion joins with whatever share her place in the party opens.
    */
-  companionT: number;
-  /** Whose turn it is in the party's rotation. */
-  companionNext: number;
+  companionT: Record<string, number>;
 }
 
 export function createRun(mode: RunMode, seed: number): Run {
@@ -86,7 +83,6 @@ export function createRun(mode: RunMode, seed: number): Run {
     overdrives: 0,
     reactionTriggers: 0,
     bosses: 0,
-    companionT: COMPANION_COST * COMPANION_START,
-    companionNext: 0,
+    companionT: {},
   };
 }

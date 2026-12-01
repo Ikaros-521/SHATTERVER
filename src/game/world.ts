@@ -103,7 +103,14 @@ import {
   type CompanionBeam,
   type CompanionShot,
 } from './companionSkills';
-import { AUTO_HOLD, COMPANION_COST, MOMENTUM_WINDOW, isCompanionId, type CompanionPick } from './companions';
+import {
+  AUTO_HOLD,
+  COMPANION_COST,
+  MOMENTUM_WINDOW,
+  START_CHARGE,
+  isCompanionId,
+  type CompanionPick,
+} from './companions';
 import { isLive, isSpent, offWalls, stepFlight, WALL_HIT, type FlightDrift } from './bulletFlight';
 import { latticeAttack } from './latticeBoss';
 import type { BossDisc, CharacterDef } from './character';
@@ -463,8 +470,8 @@ export class World {
   companionHits = 0;
   /** Seconds left of the momentum window a perfect catch or a parry opened. */
   private momentumT = 0;
-  /** How long an automatic cast has waited for a window. */
-  private companionHold = 0;
+  /** How long each automatic companion has waited for a window, by her place in the party. */
+  private autoHold: number[] = [];
 
   constructor(
     readonly run: Run,
@@ -485,6 +492,12 @@ export class World {
     } = {},
   ) {
     this.party = (opts.party ?? []).filter((pick) => isCompanionId(pick.id));
+    // A companion the run has not charged yet opens at her place's share of a clock
+    // (`START_CHARGE`): part-charged is part-charged on the very first frame of play.
+    this.party.forEach((pick, at) => {
+      if (!(pick.id in run.companionT))
+        run.companionT[pick.id] = COMPANION_COST * (START_CHARGE[Math.min(at, START_CHARGE.length - 1)] ?? 0.5);
+    });
     this.stats = run.stats;
     this.liveStats = run.stats;
     this.buffRng = rng.fork();
@@ -1634,37 +1647,21 @@ export class World {
 
   // ───────────────────────────── companions ─────────────────────────────
 
-  /** Whether the party's clock holds a cast. */
-  get companionReady(): boolean {
-    return this.party.length > 0 && this.run.companionT >= COMPANION_COST;
+  /** Whether the companion at `index` holds a cast on her own clock. */
+  companionReadyAt(index: number): boolean {
+    const pick = this.party[index];
+    return pick !== undefined && (this.run.companionT[pick.id] ?? 0) >= COMPANION_COST;
   }
 
-  /** How far the party's clock has come, 0..1. */
-  get companionCharge(): number {
-    return this.party.length > 0 ? this.run.companionT / COMPANION_COST : 0;
+  /** How far her own clock has come, 0..1. */
+  companionChargeAt(index: number): number {
+    const pick = this.party[index];
+    return pick ? Math.min(1, (this.run.companionT[pick.id] ?? 0) / COMPANION_COST) : 0;
   }
 
   /** Seconds left of the momentum window: a cast inside it lands a quarter harder. */
   get companionMomentum(): number {
     return this.momentumT;
-  }
-
-  /** Whose turn it is in the party's rotation: an index into `party`, 0 without one. */
-  get companionTurn(): number {
-    return this.party.length > 0 ? this.run.companionNext % this.party.length : 0;
-  }
-
-  /**
-   * The companion an automatic cast would throw next: the first from the rotation's turn round
-   * who throws on her own. −1 when none of them does, or nothing is there to hit.
-   */
-  companionAuto(): number {
-    const party = this.party;
-    for (let step = 0; step < party.length; step++) {
-      const at = (this.companionTurn + step) % party.length;
-      if (party[at]?.auto) return at;
-    }
-    return -1;
   }
 
   /** What a cast of hers is worth right now: half, when it is herself she would be landing on. */
@@ -1673,26 +1670,27 @@ export class World {
   }
 
   /**
-   * Throws a companion's cast: `index` names her, left out it is whoever's turn it is. The clock
-   * must hold a cast and there must be something to hit; a cast inside the momentum window lands
-   * a quarter harder. Pays the clock whatever it held over the cast's cost and moves the rotation
-   * past her. False, and nothing thrown, when any of that fails.
+   * Throws a companion's cast: `index` names her, left out it is the first of them holding one.
+   * Her own clock must hold a cast and there must be something to hit; a cast inside the
+   * momentum window lands a quarter harder, and the cast costs her clock alone. False, and
+   * nothing thrown, when any of that fails.
    */
   castCompanion(index?: number): boolean {
     const party = this.party;
-    if (party.length === 0 || this.state !== 'playing' || !this.companionReady) return false;
+    if (party.length === 0 || this.state !== 'playing') return false;
     if (!companionMayCast(this)) return false;
     const at =
-      index === undefined ? this.companionTurn : Math.max(0, Math.min(party.length - 1, Math.floor(index)));
+      index === undefined
+        ? party.findIndex((_, each) => this.companionReadyAt(each))
+        : Math.max(0, Math.min(party.length - 1, Math.floor(index)));
+    if (at < 0 || at >= party.length || !this.companionReadyAt(at)) return false;
     const pick = party[at];
-    if (!pick) return false;
     const run = this.run;
-    run.companionT = Math.max(0, run.companionT - COMPANION_COST);
-    run.companionNext = (at + 1) % party.length;
+    run.companionT[pick.id] = Math.max(0, (run.companionT[pick.id] ?? 0) - COMPANION_COST);
     const boosted = this.momentumT > 0;
     const cast = castCompanionSkill(this, pick.id, boosted);
     this.companionCasts++;
-    this.companionHold = 0;
+    this.autoHold[at] = 0;
     this.events.emit('companion', {
       id: pick.id,
       x: this.paddle.x,
@@ -1704,11 +1702,12 @@ export class World {
   }
 
   /**
-   * The party's clock, the momentum window and whatever a cast left in the air. The clock runs
-   * only while the level plays, and holds still once it is full: a cast is never banked on top of
-   * another. A companion set to throw on her own does so when the clock is full — at once inside
-   * a momentum window, and after a short wait without one, so she follows a perfect catch when
-   * there is one to follow.
+   * Each companion's own clock, the momentum window and whatever a cast left in the air. A clock
+   * runs only while the level plays, and holds still once it is full: a cast is never banked on
+   * top of another. A companion set to throw on her own does so when *her* clock is full — at
+   * once inside a momentum window, and after a short wait without one, so she follows a perfect
+   * catch when there is one to follow. Two of them filling together both go: their beats are
+   * their own.
    */
   private tickCompanions(dt: number): void {
     if (this.party.length === 0) return;
@@ -1719,20 +1718,20 @@ export class World {
       return;
     }
     const run = this.run;
-    if (!this.companionReady) {
-      run.companionT = Math.min(COMPANION_COST, run.companionT + dt);
-      this.companionHold = 0;
-      if (this.companionReady) {
-        const next = this.party[this.companionTurn];
-        if (next) this.events.emit('companionReady', { id: next.id });
+    this.party.forEach((pick) => {
+      const before = run.companionT[pick.id]!;
+      if (before < COMPANION_COST) {
+        run.companionT[pick.id] = Math.min(COMPANION_COST, before + dt);
+        if (run.companionT[pick.id]! >= COMPANION_COST) this.events.emit('companionReady', { id: pick.id });
       }
-    }
+    });
     stepCompanionShots(this, dt);
     stepCompanionBeam(this, dt);
-    const auto = this.companionAuto();
-    if (!this.companionReady || auto < 0) return;
-    if (this.momentumT > 0 || this.companionHold >= AUTO_HOLD) this.castCompanion(auto);
-    else this.companionHold += dt;
+    this.party.forEach((pick, at) => {
+      if (!pick.auto || !this.companionReadyAt(at)) return;
+      if (this.momentumT > 0 || (this.autoHold[at] ?? 0) >= AUTO_HOLD) this.castCompanion(at);
+      else this.autoHold[at] = (this.autoHold[at] ?? 0) + dt;
+    });
   }
 
   // ───────────────────────────── player-owned systems ─────────────────────────────

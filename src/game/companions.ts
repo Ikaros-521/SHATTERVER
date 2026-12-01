@@ -11,9 +11,11 @@ import { BOSS_LOOP } from './characterBoss';
  * the knight's cold light, the garden's blooms — thrown up the field from the paddle instead of
  * down it at the paddle.
  *
- * The whole party shares one clock (`World`): a cast costs the same whoever casts it, the clock
- * holds one cast at most, and carrying more companions gives more to choose from per cast, never
- * more casts. That one rule is what keeps "bring three" a matter of variety and not of power.
+ * Each companion keeps a clock of her own (`World`): a cast costs her the same every time, she
+ * holds it until it is spent, and no one's readiness holds anyone else back — three carried
+ * companions open on their own beats, never fighting over one charge. What keeps "bring three"
+ * a matter of variety and not of power is the length of the clock: long enough that a full
+ * party's casts add up to about the pace one companion alone used to keep.
  */
 
 /** What a companion's cast does, in one word — which routine in `companionSkills.ts` throws it. */
@@ -84,12 +86,16 @@ export interface CompanionPick {
   auto: boolean;
 }
 
-// ───────────────────────────── the party's one clock ─────────────────────────────
+// ───────────────────────────── each companion's own clock ─────────────────────────────
 
-/** Seconds of the party's clock one cast costs, whoever casts it. */
-export const COMPANION_COST = 30;
-/** How much of a cast the clock holds when a run opens: the first one comes part-way into play. */
-export const COMPANION_START = 0.5;
+/** Seconds of one companion's own clock a cast costs, whoever she is. */
+export const COMPANION_COST = 90;
+/**
+ * How much of her clock each carried companion opens with, by her place in the party: the first
+ * comes part-way into play, each after her a beat further behind — a party opens in a rhythm,
+ * not all at once.
+ */
+export const START_CHARGE: readonly number[] = [0.7, 0.55, 0.4];
 /** Seconds after a perfect catch or a parry during which a cast lands a quarter harder. */
 export const MOMENTUM_WINDOW = 2;
 /** The quarter: how much harder, as a share of the cast's hits. */
@@ -161,11 +167,7 @@ export function mayBuyCompanion(stardust: number, available: readonly string[], 
 }
 
 /** The seats this save has earned for its party: one to start, more with more companions and a campaign clear. */
-export function partySeats(
-  bought: readonly string[],
-  bestCampaign: number,
-  campaignClears = 0,
-): number {
+export function partySeats(bought: readonly string[], bestCampaign: number, campaignClears = 0): number {
   return companionSeats(companionsAvailable(bought, bestCampaign, campaignClears).length, campaignClears);
 }
 

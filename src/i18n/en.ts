@@ -236,6 +236,18 @@ export const en: UiDict & { content: ContentOverrides } = {
       name: 'Bloom',
       desc: 'Five marks are laid across the densest parts of the field and bloom one after another, each striking what lies within.',
     },
+    ikaros: {
+      name: 'Starfall',
+      desc: 'Six lights, each flying to the lowest brick or part on the field.',
+    },
+    nymph: {
+      name: 'Pulse',
+      desc: 'Six lights, each flying to the lowest brick or part on the field.',
+    },
+    astraea: {
+      name: 'Radiance',
+      desc: 'Six lights, each flying to the lowest brick or part on the field.',
+    },
     boost: 'Momentum',
     boostNote: 'Throw within 2 seconds of a perfect catch or a parry for +25% effect.',
   },
@@ -524,7 +536,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       <p>SHATTERVERSE is a <b>roguelite brick-breaker that gets more absurd the longer you play</b>: shatter every level's bricks and grow the paddle and the balls into your own ridiculous school of thought.</p>
       <p>The campaign runs 45 sectors and 9 bosses; Endless has no final sector — the deeper you go, the harder it gets.</p>
       <p>The next few pages take a minute. In a hurry? <b>Skip</b> at any time — you can always come back via "How to play" in the main menu.</p>`,
-    },
+      },
       {
         eyebrow: 'TUTORIAL · 02',
         title: 'The paddle and the balls',
@@ -588,6 +600,16 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuLabel: 'Release notes',
     menuAria: 'Release notes',
     versions: [
+      {
+        version: '0.13.0',
+        date: '2026-12-01',
+        title: 'Companions charge independently, with a cast portrait',
+        notes: [
+          '<b>Companions</b>: every companion charges on her own clock and casts the moment she is ready — no more waiting for a shared meter.',
+          '<b>Presentation</b>: a companion’s portrait flashes as she casts.',
+          '<b>Tuning</b>: each charge now takes longer; a full party’s overall pace stays close to before.',
+        ],
+      },
       {
         version: '0.12.0',
         date: '2026-12-01',
@@ -1614,7 +1636,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         'Waits for you once charged: press E or tap her badge in play, and aim with where the paddle stands.',
       moveLeft: 'One turn earlier',
       moveRight: 'One turn later',
-      rule: 'The party shares one cooldown: more companions means more to choose from each time, never more casts.',
+      rule: 'Each companion charges on her own, about 90 seconds to a cast; one ready never holds the others back.',
       self: 'Half effect against herself',
     },
     headstartEyebrow: 'HEAD START · OPENING SUPPLY',

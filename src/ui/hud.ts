@@ -11,6 +11,7 @@ import type { UpgradeDef } from '../game/upgrades/types';
 import { byId, el, hexCss, keep, pop, setText, setWidth } from './dom';
 import { BuffBar } from './buffs';
 import { sigil } from './sigil';
+import { bossPortraitSrc } from './bossPortrait';
 
 /** What the HUD needs from its host: showing and hiding the upgrade tooltip. */
 export interface HudHost {
@@ -53,12 +54,41 @@ export class HUD {
   private readonly odHint = byId('od-hint');
   /** The companions' badges under the arena's bottom edge: one per companion carried. */
   private readonly companionDock = byId('companion-dock');
+  /** The cast ceremony's cut-in: her portrait, flashed once per cast. */
+  private readonly companionFlash = byId('companion-flash');
   private companionChips: HTMLElement[] = [];
   /** The clock's last drawn share, per badge: a ring is redrawn only when its percent moves. */
   private chargeDrawn: number[] = [];
   private partySignature = '';
   /** Fires a companion's cast by her place in the party; the app sets it, the badges call it. */
   castCompanion: ((index: number) => void) | null = null;
+  /** The cast ceremony: her portrait, flashed once and gone. Null where motion is reduced. */
+  private flashTimer: number | null = null;
+  private flashReduced =
+    typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /**
+   * Flashes a companion's portrait once: the ceremony of her cast. Her cut-in slides in from the
+   * arena's right edge in her own colour, holds a breath, and is gone — long enough to read,
+   * far too short to steer by. Skipped where the player asked for reduced motion.
+   */
+  flashPortrait(id: string, color: number): void {
+    if (this.flashReduced) return;
+    const host = this.companionFlash;
+    const img = host.querySelector('img');
+    if (!img) return;
+    img.setAttribute('src', bossPortraitSrc(id));
+    host.style.setProperty('--c', hexCss(color));
+    host.classList.remove('run');
+    // Force a reflow so a cast that follows the last one restarts the animation from its head.
+    void host.offsetWidth;
+    host.classList.add('run');
+    if (this.flashTimer !== null) clearTimeout(this.flashTimer);
+    this.flashTimer = window.setTimeout(() => {
+      host.classList.remove('run');
+      this.flashTimer = null;
+    }, 900);
+  }
   private readonly statsPanel = byId('panel-stats');
   /** Portrait's collapsed pill: one tap opens the full list, its value reads the live DPS. */
   private readonly statsToggle = byId('stats-toggle');
@@ -267,9 +297,9 @@ export class HUD {
 
   /**
    * The companions' badges. Rebuilt when the party changes; after that only state is touched —
-   * the ring of the shared clock on each, whether the clock holds a cast, whose turn it is, and
-   * whether a momentum window is open to cast inside. The ring is drawn to the percent, so a
-   * frame's worth of charge costs no style write at all.
+   * each badge carries the ring of her own clock (`companions.ts`: one clock a companion, never
+   * shared), lit when she holds a cast, pulsing while a momentum window is open to cast inside.
+   * Rings draw to the percent, so a frame's worth of charge costs no style write at all.
    */
   private updateCompanions(world: Session['world']): void {
     const party = world.party;
@@ -286,20 +316,19 @@ export class HUD {
     if (this.companionDock.hidden) this.companionDock.hidden = false;
     // While a party is carried the strip under the paddle keeps clear of the badges (`--dock-room`).
     document.body.classList.add('has-party');
-    const percent = Math.round(world.companionCharge * 100);
-    const ready = world.companionReady && world.state === 'playing';
-    const turn = world.companionTurn;
-    const momentum = ready && world.companionMomentum > 0;
+    const playing = world.state === 'playing';
+    const momentum = playing && world.companionMomentum > 0;
     this.companionChips.forEach((chip, at) => {
       const pick = party[at];
       if (!pick) return;
+      const percent = Math.round(world.companionChargeAt(at) * 100);
       if (this.chargeDrawn[at] !== percent) {
         this.chargeDrawn[at] = percent;
         chip.style.setProperty('--charge', String(percent));
       }
+      const ready = world.companionReadyAt(at) && playing;
       chip.classList.toggle('ready', ready);
-      chip.classList.toggle('turn', ready && at === turn);
-      chip.classList.toggle('boost', momentum);
+      chip.classList.toggle('boost', ready && momentum);
       chip.classList.toggle('self', world.companionFactor(pick.id) < 1);
     });
   }

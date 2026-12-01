@@ -157,6 +157,9 @@
         <button id="od-hint" class="od-hint" type="button" hidden>
           <kbd data-i18n="hud.keySpace">空格</kbd><span data-i18n="hud.odReady">超载就绪 · 点击</span>
         </button>
+        <!-- The cast ceremony: a companion's portrait, flashed once as she casts. Painted only by
+             the animation (opacity 0 at rest); pointer-events off, so it never eats an input. -->
+        <div id="companion-flash" class="companion-flash" aria-hidden="true"><img alt="" draggable="false" /><i></i></div>
         <!-- The companions' badges: one per companion carried, the shared clock drawn as a ring. A
              badge is a button, so touch players cast by hand with it (app.ts keeps the paddle from
              following a tap that lands here). -->

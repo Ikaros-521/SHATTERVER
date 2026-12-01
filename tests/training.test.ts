@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultSave } from '../src/core/storage';
 import { settleFinishedRun } from '../src/game/finish';
 import { BOSS_LOOP } from '../src/game/characterBoss';
+import { hasAtLevel } from '../src/game/latticeBoss';
 import { BOSSES } from '../src/game/levels/definitions';
 import { Session } from '../src/game/session';
 import {
@@ -132,6 +133,23 @@ describe('a training session', () => {
     expect(session.difficulty.id).toBe('hard');
     // Ball count reads the build: the base four plus two multiball levels.
     expect(session.world.balls).toHaveLength(4 + 2);
+  });
+
+  it('gives the named boss her whole kit, whatever level she was lent to', () => {
+    // The ground exists to try a boss against her every move: 妮姆芙 lent to the tenth level —
+    // the default — still sings (the song is a 25th-level rung), jams (30) and steals (35). Her
+    // attacks are read at her home level, not the level she stands on; her durability was always
+    // cut at home. (Found the hard way: the song never came in the ground, 2026-12-01.)
+    const config = normalizeTrainingConfig({ level: 10, boss: 'nymph' });
+    const session = new Session('campaign', 4242, trainingSessionOptions(config));
+    expect(session.world.level.index).toBe(10);
+    const boss = session.world.character!;
+    expect(boss.def.id).toBe('nymph');
+    expect(boss.level).toBe(40);
+    for (const attack of boss.def.attacks) expect(hasAtLevel(attack, boss.level)).toBe(true);
+    // The campaign's own cast, met where the loop puts her, is read at that level as ever.
+    const home = new Session('campaign', 4242, { characterBoss: true });
+    expect(home.world.character).toBeNull();
   });
 
   it('stands a lattice boss where a lattice boss was asked', () => {

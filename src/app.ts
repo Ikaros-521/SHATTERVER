@@ -14,7 +14,12 @@ import { UPGRADE_MAP } from './game/upgrades/defs';
 import { CHAPTERS, COMBO_TIERS, REACTIONS } from './game/levels/definitions';
 import type { RunMode } from './game/run';
 import { Session, type SessionPhase } from './game/session';
-import { summarizeTraining, trainingSessionOptions, type TrainingConfig } from './game/training';
+import {
+  normalizeTrainingConfig,
+  summarizeTraining,
+  trainingSessionOptions,
+  type TrainingConfig,
+} from './game/training';
 import { TrainingPanel } from './ui/training';
 import { STARTERS, type Starter } from './game/starters';
 import { PROTOCOL_MAP, SUPPLY_MAP, isSupplyId, slotLimit, supplyCost } from './game/economy/catalog';
@@ -334,6 +339,12 @@ export class App implements UiActions {
       this.startRun(mode, withBuild, undefined, Math.max(1, Math.floor(level)));
     },
     toMenu: (): void => this.quitToMenu(),
+    /**
+     * Opens the training ground as its panel would: the boss, the level, the build, unrecorded.
+     * The level a boss is lent to does not clip her kit (`training.ts` reads her at home).
+     */
+    train: (boss: string, level = 10, upgrades: Record<string, number> = {}): void =>
+      this.startTraining(normalizeTrainingConfig({ boss, level, upgrades })),
     /** Level of the final audio mix right now, or null before audio has been unlocked by a gesture. */
     audio: (): { status: string; peak: number; rms: number } | null => {
       const level = this.audio.probe();

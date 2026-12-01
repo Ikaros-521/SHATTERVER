@@ -5,6 +5,7 @@ import { ko } from '../src/i18n/ko';
 import { zh } from '../src/i18n/zh';
 import { RNG } from '../src/core/rng';
 import { bossDurabilityAt, stageOf } from '../src/game/character';
+import { ANY_PART } from '../src/game/bossShots';
 import {
   characterDiscsOf,
   characterFor,
@@ -140,11 +141,11 @@ describe('妮姆芙 as a fight', () => {
   });
 
   it('throws nothing but bits: every bullet of hers weaves, none of them pursues, and nothing is plain', () => {
-    // The laser, the jamming dome and the theft name no shot — they are the world's lane, field
-    // and marks, not projectiles. Everything else carries her bit look, whichever pattern throws
-    // it, and every one of them weaves: nothing of hers flies straight. The pursuit is
-    // 伊卡洛斯's and not hers — she interferes.
-    const worldJudged = new Set(['laser', 'jam', 'steal']);
+    // The laser, the jamming dome, the theft and the song name no shot — they are the world's
+    // lane, field, marks and lit ground, not projectiles. Everything else carries her bit look,
+    // whichever pattern throws it, and every one of them weaves: nothing of hers flies straight.
+    // The pursuit is 伊卡洛斯's and not hers — she interferes.
+    const worldJudged = new Set(['laser', 'jam', 'steal', 'song']);
     for (const attack of NYMPH.attacks) {
       const shot = attack.shot;
       if (!worldJudged.has(attack.kind)) {
@@ -167,14 +168,20 @@ describe('妮姆芙 as a fight', () => {
     expect(steal.windup ?? 0).toBeGreaterThanOrEqual(0.5);
   });
 
-  it('sings one song: a shockwave one paddle wide plus a little, told of then rolling and beating, from her third phase', () => {
+  it('sings one song from her mouth: a patch one paddle wide plus a little, told of, standing and striking, from her third phase', () => {
     const songs = NYMPH.attacks.filter((attack) => attack.kind === 'song');
     expect(songs).toHaveLength(1);
     expect(songs[0]!.phase).toBe(3);
-    // The wave is told of before it rolls: a breath to read where it will come down.
+    // It leaves her mouth: the head is the part she sings from — with a fallback, since a head
+    // torn off early must not take the song with it.
+    expect(songs[0]!.from?.[0]).toBe('head');
+    expect(songs[0]!.from?.at(-1)).toBe(ANY_PART);
+    // No shot of its own: nothing of it flies to be blocked or shredded, so no build unmakes it.
+    expect(songs[0]!.shot).toBeUndefined();
+    // The song is told of before it pours: a breath to read the patch by.
     expect(songs[0]!.windup ?? 0).toBeGreaterThanOrEqual(0.8);
-    // Its beats come slow enough to count: holding inside the band is a rhythm, not a drain.
-    expect(songs[0]!.every).toBeGreaterThanOrEqual(0.28);
+    // Its beats come slow enough to count: standing on the patch is a rhythm, not a drain.
+    expect(songs[0]!.every ?? 0.4).toBeGreaterThanOrEqual(0.28);
   });
 
   it('throws her last stand once: the full intrusion, and nothing else she has is spent', () => {

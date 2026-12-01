@@ -381,7 +381,10 @@ describe("the thirty-fifth level's boss, through campaigns", () => {
  * hold: the hardiest reach her, most of those beat her, no win is a walk-over, she is no war of
  * attrition, and everything of hers flies as bits.
  */
-const NYMPH_FLOOR = 70;
+// 2026-12-01, the song remade (nymph.ts): a patch standing on the paddle's ground rather than a
+// wave rolling through it leaves the paddle a beat more to be elsewhere, and the bots' quickest
+// win came in two seconds sooner (68.3 against the 70 it sat at). The floor follows the kit.
+const NYMPH_FLOOR = 68;
 const NYMPH_SEEDS = FLORE_SEEDS;
 
 /**

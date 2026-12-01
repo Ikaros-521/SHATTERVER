@@ -1,7 +1,7 @@
 import type { RNG } from '../core/rng';
 import { clamp } from '../core/math';
 import { hasFlight, startFlight } from './bulletFlight';
-import { ARENA_W, WALL } from './config';
+import { ARENA_H, ARENA_W, WALL } from './config';
 import type { Bullet, FlightSpec } from './entities';
 import type { BossDisc } from './character';
 import type { BossPartId } from '../render/boss/types';
@@ -240,19 +240,29 @@ export interface StealSpec {
   seconds: number;
 }
 
-/** A shockwave of song: a paddle-wide band of green light rolling down the field, beating as it goes. */
+/**
+ * The Paradise Song: green light poured from her mouth to a patch of ground, standing there and
+ * striking it. Not a shot — nothing flies to be blocked or shredded; the ground is lit and the
+ * paddle on it pays on the beat.
+ */
 export interface WaveSpec {
-  /** The band's centre column, in world units. */
+  /** The patch's centre column, in world units. */
   x: number;
-  /** How wide the band is across, in world units. */
+  /** How wide the patch is across, in world units. */
   width: number;
-  /** How fast the crest travels down, in world units a second. */
-  speed: number;
-  /** How tall the band is, crest to tail, in world units. */
+  /** Where the song left her: the mouth's height, in world units. */
+  fromY: number;
+  /** The patch's top edge, in world units down the field. */
+  y: number;
+  /** How tall the patch is, in world units down the field. */
   depth: number;
-  /** Seconds between the band's beats. */
+  /** Seconds the song takes to reach the ground from her mouth. */
+  travel: number;
+  /** Seconds the patch strikes for once the song has landed. */
+  span: number;
+  /** Seconds between its beats. */
   every: number;
-  /** Shields lost by the paddle standing in the band when it beats. */
+  /** Shields lost by the paddle standing on the patch when it strikes. */
   damage: number;
 }
 
@@ -711,46 +721,57 @@ const lanternWave: Wave = (ctx, parts, attack, at) => {
 
 const lanterns: Pattern = (ctx, parts, attack) => inWaves(ctx, parts, attack, lanternWave);
 
-/** Seconds between two beats of a rolling shockwave: the rhythm the paddle holds against. */
-const SONG_STEP = 0.34;
-/** How wide a shockwave's band is, against the paddle's own width: a paddle and a little room. */
+/** Seconds between two beats of the song once it has landed: the rhythm the paddle holds against. */
+const SONG_STEP = 0.4;
+/** How wide the song's patch is, against the paddle's own width: a paddle and a little room. */
 const SONG_WIDTH = 150;
-/** How tall the band is, crest to tail. */
-const SONG_DEPTH = 190;
-/** How fast the crest travels down the field. */
-const SONG_SPEED = 120;
+/** How tall the patch is, down the field: a stretch of the paddle's ground, not a line. */
+const SONG_DEPTH = 150;
+/** How long the song takes to pour from her mouth to the ground. */
+const SONG_TRAVEL = 0.55;
+/** How long the patch strikes for once the song has landed. */
+const SONG_SPAN = 2.4;
 
 /**
- * A song: a shockwave of green light told of over the paddle's ground, then rolling down the
- * field — a band as wide as a paddle stands in, crest foremost, and while it rolls it beats:
- * each beat costs a shield where the paddle stands inside the band. It is met by holding, not
- * by dodging: the band is one paddle's width plus a little room to step either way, and the
- * beats come slow enough to count. The world rolls it and strikes its beats (`WaveSpec`), the
- * way it stands a field of interference — nothing flies out of it.
+ * The Paradise Song: green light poured from her mouth to a patch of the paddle's ground. The
+ * pour is the tell — a breath of light from her lips to where it will land — and where it lands
+ * it stays: a patch one paddle's width and a little more, striking that ground on a beat for as
+ * long as it is sung. It is not a shot: nothing flies down the field to be blocked, batted back
+ * or shredded, so no build takes it away — the ground is lit, and the paddle on it pays on the
+ * beat, or steps out and pays nothing. The world pours it and strikes its beats (`WaveSpec`),
+ * the way it stands a field of interference. It comes from her mouth: the part the entry names
+ * first, her head, is where the light leaves her.
  */
 const song: Pattern = (ctx, parts, attack) => {
   const windup = attack.windup ?? 0.9;
-  // Where the paddle stood is where she sings: the wave answers a place, as her interference does.
+  // Where the paddle stood is where she sings: the song answers a place, as her interference does.
   const x = clamp(ctx.paddle.x, WALL + SONG_WIDTH / 2, ARENA_W - WALL - SONG_WIDTH / 2);
   const spec = attack.shot ?? {};
+  // Her mouth, where the song leaves her: the part she sings from, and not some fixed height.
+  // The lowest disc of the part she names is her mouth — the head's discs sit over her eyes and
+  // brow, and the song leaves from under them, at her lips.
+  const mouth = parts.length > 0 ? Math.max(...parts.map((part) => part.y + part.radius)) : 150;
   ctx.later(
     windup,
     (later) => {
       later.wave({
         x,
         width: SONG_WIDTH,
-        speed: spec.speed ?? SONG_SPEED,
+        fromY: mouth,
+        y: ARENA_H - SONG_DEPTH - 40,
         depth: SONG_DEPTH,
+        travel: SONG_TRAVEL,
+        span: SONG_SPAN,
         every: attack.every ?? SONG_STEP,
         damage: spec.damage ?? 1,
       });
-      later.announce(x, parts[0]?.y ?? 150);
+      later.announce(x, mouth);
     },
-    { x, y: Math.min(300, parts[0]?.y ?? 150) },
+    // Told of at her mouth, where the light gathers before it pours.
+    { x, y: mouth },
   );
-  // The whole of the attack is the wave rolling through and past the paddle's ground: the
-  // crest's ride down the field plus a beat's worth of tail.
-  return windup + SONG_DEPTH / (spec.speed ?? SONG_SPEED) + (attack.every ?? SONG_STEP);
+  // The whole of the attack is the pour and the patch's life: her next is due after it is spent.
+  return windup + SONG_TRAVEL + SONG_SPAN;
 };
 
 /** Where a field of hers hangs: low over the middle of the open field, and how wide it stands. */

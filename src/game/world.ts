@@ -86,6 +86,7 @@ import {
   characterAttack,
   characterDefeated,
   characterFor,
+  homeLevelOf,
   startCharacterBoss,
   characterDiscsOf,
   characterMuzzlesOf,
@@ -232,29 +233,37 @@ export interface JamZone {
 }
 
 /**
- * A shockwave of song, told of and now rolling: a band of green light as wide as a paddle
- * stands in, crest foremost, sweeping down the field — and while it rolls, it beats: each beat
- * costs a shield where the paddle stands inside the band. It is met by standing in it and
- * holding: the band is one paddle's width plus a little, so there is room to step either way,
- * and the beats come slow enough to count. Plain state, for the renderer to draw the wave and
- * for the driver to hold its ground (`bossShots.ts`).
+ * The Paradise Song, sung and standing: a lane of green light poured from her mouth to a patch
+ * of ground, told of as it travels, then standing where it landed and striking that ground
+ * over and over until it is spent. It is not a shot — nothing flies down the field to be
+ * blocked, batted back or shredded by a ball: it is the ground itself lit, and the paddle that
+ * stands on it when it strikes pays. Met by leaving the patch and holding off it, or by standing
+ * in it and paying the beats; the patch is one paddle's width and a little more, so there is
+ * room to step out either way. Plain state, for the renderer to draw the pour and the patch,
+ * and for the driver to leave it (`bossShots.ts`).
  */
-export interface SongWave {
-  /** The band's centre column, in world units. */
+export interface SongField {
+  /** The patch's centre column, in world units. */
   x: number;
-  /** How wide the band is, in world units across. */
+  /** How wide the patch is, in world units across. */
   width: number;
-  /** Where the crest has got to, in world units down the field. */
+  /** Where the song left her: the mouth, in world units. */
+  fromY: number;
+  /** Where the patch lies, in world units: the band of ground it strikes, top edge. */
   y: number;
-  /** How fast the crest travels, in world units a second. */
-  speed: number;
-  /** How tall the band is, crest to tail, in world units. */
+  /** How tall the patch is, in world units down the field. */
   depth: number;
+  /** Seconds the song takes to reach the ground from her mouth. */
+  travel: number;
+  /** Seconds it has been sung for. */
+  age: number;
+  /** Seconds the patch strikes for once the song has landed. */
+  span: number;
   /** Seconds between its beats. */
   every: number;
-  /** Seconds until its next beat. */
+  /** Seconds until its next beat (counted once the song has landed). */
   next: number;
-  /** Shields lost by the paddle standing in the band when it beats. */
+  /** Shields lost by the paddle standing on the patch when it strikes. */
   damage: number;
   /** 0xRRGGBB: the colour of whoever sang it. */
   color: number;
@@ -447,7 +456,7 @@ export class World {
   /** The interference fields standing, each counted down to its expiry (`bossShots.ts`). */
   private jamList: JamZone[] = [];
   /** The shockwaves of song rolling down the field, each beating as it goes (`bossShots.ts`). */
-  private songList: SongWave[] = [];
+  private songList: SongField[] = [];
   /** Scratch for the flight modules: how far a step moved a shot beyond its own velocity. */
   private readonly drift: FlightDrift = { dx: 0, dy: 0 };
   holes: Hole[] = [];
@@ -615,8 +624,15 @@ export class World {
     // instead of its bricks. `opts.character` is the build's hand raised: only a build that can
     // show her offers her. `opts.characterDef` is the training ground's say on *who* stands there.
     const cast = opts.characterDef ?? characterFor(this.level.index);
+    // A character the training ground named fights at her own home level, wherever she was put:
+    // her attacks are kept for rungs (`hasAtLevel`), and a boss lent to the tenth level would
+    // lose everything her later rungs bring — the ground exists to see her whole kit, not the
+    // slice a lower level allows. Her durability was always cut at home (`startCharacterBoss`).
+    const fightLevel = opts.characterDef ? homeLevelOf(opts.characterDef) : this.level.index;
     this.character =
-      opts.character && this.level.boss !== null && cast ? startCharacterBoss(cast, this.level.index) : null;
+      opts.character && this.level.boss !== null && cast
+        ? startCharacterBoss(cast, fightLevel)
+        : null;
     this.buildBricks();
     this.spawnBalls();
     this.dockBalls();
@@ -1522,9 +1538,12 @@ export class World {
         this.songList.push({
           x: spec.x,
           width: spec.width,
-          y: this.character?.state.y ?? 200,
-          speed: spec.speed,
+          fromY: spec.fromY,
+          y: spec.y,
           depth: spec.depth,
+          travel: spec.travel,
+          age: 0,
+          span: spec.span,
           every: spec.every,
           next: spec.every,
           damage: spec.damage,
@@ -1534,16 +1553,19 @@ export class World {
     };
   }
 
-  /** The shockwaves of song rolling — where their crests have got to — for the renderer and the driver. */
-  songWaves(): readonly SongWave[] {
+  /** The songs standing — poured and striking, or still on their way — for the renderer and the driver. */
+  songFields(): readonly SongField[] {
     return this.songList;
   }
 
   /**
-   * Rolls the shockwaves of song down the field, and strikes their beats: each beat costs a
-   * shield where the paddle stands inside the band — crest to tail, either edge of the band's
-   * width. A wave whose tail has passed the floor is done; a wave the level outlived (its
-   * singer fell, the fight ended) is dropped with the rest of her world.
+   * Pours the songs to the ground and strikes their beats: a song takes `travel` seconds to
+   * reach its patch from her mouth (the pour — nothing to be blocked in it), and from then on
+   * the patch strikes every `every` seconds for `span` seconds. Each beat costs a shield where
+   * the paddle stands on the patch — inside its width, and on its stretch of ground. Not a shot:
+   * no ball shreds it, no parry bats it back, no Aegis line takes it; the only answer is the
+   * paddle's own feet. A song the level outlived (its singer fell, the fight ended) is dropped
+   * with the rest of her world.
    */
   private stepSong(dt: number): void {
     if (this.songList.length === 0) return;
@@ -1552,24 +1574,24 @@ export class World {
       return;
     }
     let keep = 0;
-    for (const wave of this.songList) {
-      wave.y += wave.speed * dt;
-      wave.next -= dt;
-      if (wave.next <= 0) {
-        wave.next = wave.every;
-        // The beat sounds wherever the wave has got to; it costs the paddle only where the
-        // band's body — crest to tail — is on the paddle's line, and the paddle stands inside
-        // its width. The wave is met by holding inside it; stepping out is the other half.
-        this.events.emit('song', { x: wave.x, y: wave.y, width: wave.width, depth: wave.depth });
-        const crestOn =
-          wave.y >= this.paddle.y - PADDLE_H && wave.y - wave.depth <= this.paddle.y;
-        if (
-          crestOn &&
-          Math.abs(this.paddle.x - wave.x) <= wave.width / 2 + this.paddle.halfW * 0.4
-        )
-          this.damagePlayer(wave.damage);
+    for (const song of this.songList) {
+      song.age += dt;
+      if (song.age < song.travel) {
+        this.songList[keep++] = song;
+        continue;
       }
-      if (wave.y - wave.depth < ARENA_H + 60) this.songList[keep++] = wave;
+      song.next -= dt;
+      if (song.next <= 0) {
+        song.next = song.every;
+        this.events.emit('song', { x: song.x, y: song.y, width: song.width, depth: song.depth });
+        const paddle = this.paddle;
+        const onPatch =
+          paddle.y + PADDLE_H / 2 >= song.y && paddle.y - PADDLE_H / 2 <= song.y + song.depth;
+        if (onPatch && Math.abs(paddle.x - song.x) <= song.width / 2 + paddle.halfW * 0.4)
+          this.damagePlayer(song.damage);
+      }
+      // Spent once its span is sung: the patch goes dark, and her next attack waits for that.
+      if (song.age < song.travel + song.span) this.songList[keep++] = song;
     }
     this.songList.length = keep;
   }

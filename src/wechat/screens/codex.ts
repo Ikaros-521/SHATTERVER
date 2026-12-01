@@ -10,6 +10,7 @@
  */
 
 import { t } from '../../core/i18n';
+import type { Portrait } from '../portrait';
 import {
   bossCodexCode,
   bossCodexDesc,
@@ -44,6 +45,7 @@ import {
   layoutWidget,
   panel,
   paragraph,
+  portrait,
   row,
   scroll,
   sigil,
@@ -60,6 +62,8 @@ export interface CodexState {
   discovered: ReadonlySet<string>;
   /** 拾遗 fragment ids owned so far (the save's `economy.relics`). */
   relics: ReadonlySet<string>;
+  /** Loaded Boss portraits, by roster id; absent = still loading, null = failed (sigil stands in). */
+  portraits: Readonly<Record<string, Portrait | null>>;
 }
 
 export interface CodexActions {
@@ -152,7 +156,7 @@ function tabBody(state: CodexState): Widget[] {
       return upgradeGroups(state);
     case 'reactions':
       return REACTIONS.map((reaction) =>
-        codexRow(`reaction:${reaction.id}`, reaction.color, reaction.color, [
+        codexRow(sigil(`reaction:${reaction.id}`, reaction.color, 56), reaction.color, [
           entryHead(reactionName(reaction), reaction.en, null, rgba(reaction.color, 1)),
           // The recipe reads as one big tinted line (the DOM `.recipe`).
           label(reactionRecipe(reaction), {
@@ -172,7 +176,7 @@ function tabBody(state: CodexState): Widget[] {
           spacing: 3,
         }),
         ...BUFFS.map((def) =>
-          codexRow(`buff:${def.id}`, buffColor(def.id), 0x9fb0cf, [
+          codexRow(sigil(`buff:${def.id}`, buffColor(def.id), 56), 0x9fb0cf, [
             entryHead(
               buffName(def),
               def.code,
@@ -184,7 +188,7 @@ function tabBody(state: CodexState): Widget[] {
         ),
       ];
     case 'bosses':
-      return bossGroups();
+      return bossGroups(state);
     case 'relics':
       return relicGroups(state);
     default:
@@ -219,7 +223,7 @@ function relicGroups(state: CodexState): Widget[] {
     for (const relic of relics) {
       const has = state.relics.has(relic.id);
       widgets.push(
-        codexRow(`relic:${relic.id}`, 0xffd24a, 0xffd24a, [
+        codexRow(sigil(`relic:${relic.id}`, 0xffd24a, 56), 0xffd24a, [
           entryHead(
             has ? relicTitle(relic.id) : '？？？',
             'RELIC',
@@ -240,11 +244,13 @@ function relicGroups(state: CodexState): Widget[] {
 
 /**
  * The Boss roster: character bosses by their campaign sector, then the lattice bosses the
- * endless mode cycles through. The same rows as the DOM: sigil, name plate, where they stand,
- * and how their barrage plays. The roster derives itself from the registries
- * (`tests/boss-codex.test.ts` guards it), so a new boss needs only its `codex.bossDesc` copy.
+ * endless mode cycles through. A Boss's row carries her own art in the leading column — the DOM
+ * codex's `.codex-portrait` at canvas fidelity: her stage picture, 绯樱 laid out whole, a brick
+ * body for the lattice bosses — until it loads, the procedural sigil stands in. The roster
+ * derives itself from the registries (`tests/boss-codex.test.ts` guards it), so a new boss
+ * needs only its `codex.bossDesc` copy.
  */
-function bossGroups(): Widget[] {
+function bossGroups(state: CodexState): Widget[] {
   const widgets: Widget[] = [];
   let group: 'character' | 'lattice' | null = null;
   for (const entry of bossCodexEntries()) {
@@ -265,32 +271,45 @@ function bossGroups(): Widget[] {
     ]
       .filter(Boolean)
       .join(t('common.listSep'));
+    const loaded = state.portraits[entry.id];
+    const art =
+      loaded && loaded.source
+        ? portrait(loaded.source, loaded.width, loaded.height, 96, 128, rgba(entry.color, 0.4))
+        : sigil(`boss:${entry.id}`, entry.color, 56);
     widgets.push(
-      codexRow(`boss:${entry.id}`, entry.color, entry.color, [
-        entryHead(bossCodexName(entry), bossCodexCode(entry), where, rgba(entry.color, 1)),
-        label(bossCodexTitle(entry), { size: 12, color: 'inkFaint' }),
-        paragraph(bossCodexDesc(entry), { size: 14, color: 'inkDim', lineHeight: 1.6 }),
-      ]),
+      codexRow(
+        art,
+        entry.color,
+        [
+          entryHead(bossCodexName(entry), bossCodexCode(entry), where, rgba(entry.color, 1)),
+          label(bossCodexTitle(entry), { size: 12, color: 'inkFaint' }),
+          paragraph(bossCodexDesc(entry), { size: 14, color: 'inkDim', lineHeight: 1.6 }),
+        ],
+        true,
+      ),
     );
   }
   return widgets;
 }
 
 /**
- * The DOM `.codex-row`: a 56px sigil in a leading column, the text block beside it, and a
- * 3px bar down the left edge in the row's rarity (group) colour over a faintly lit panel.
+ * The DOM `.codex-row`: a leading art column (a sigil, or a Boss's own portrait), the text
+ * block beside it, and a 3px bar down the left edge in the row's rarity (group) colour over a
+ * faintly lit panel. The column centres against the text, the way the DOM row does.
  */
-function codexRow(glyph: string, color: number, bar: number, text: Widget[]): Widget {
+function codexRow(art: Widget, bar: number, text: Widget[], center = false): Widget {
   return panel(
     [
       row(
         [
-          sigil(glyph, color, 56),
+          art,
           panel(text, { padding: 0, gap: 3, bg: false, stroke: false, stretch: true }),
         ],
         {
           gap: 14,
-          align: 'start',
+          // The Boss rows centre their tall portrait against the text (the DOM override);
+          // the sigil rows keep the art at the top like the base grid.
+          align: center ? 'center' : 'start',
         },
       ),
     ],
@@ -323,7 +342,7 @@ function upgradeGroups(state: CodexState): Widget[] {
         : '';
       const undiscovered = !state.discovered.has(def.id);
       groups.push(
-        codexRow(def.id, color, info.color, [
+        codexRow(sigil(def.id, color, 56), info.color, [
           entryHead(
             upgradeName(def),
             def.code,

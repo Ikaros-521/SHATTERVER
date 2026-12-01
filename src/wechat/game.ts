@@ -63,7 +63,9 @@ import { settingsTree } from './screens/settings';
 import { starterTree } from './screens/starter';
 import { WorldBinding } from './world';
 import { ensureImageShim } from './image';
-import { companionDockRects, drawHud, hudSignature, pauseButtonRect, statsPillRect, type HudExtras } from './hud';
+import { companionDockRects, drawHud, FLASH_MS, hudSignature, pauseButtonRect, statsPillRect, type HudExtras } from './hud';
+import { loadBossPortrait, type Portrait } from './portrait';
+import { bossCodexEntries } from '../game/bossCodex';
 import { UITextureLayer } from './uitexture';
 
 const DPR_CAP = 2;
@@ -139,6 +141,11 @@ function boot(): void {
   /** The rename outcome's line on the cloud board, held until the next open. */
   let cloudMessage: string | null = null;
   let cloudMessageOk = false;
+  /** Boss portraits, rendered once per session: absent = loading, null = failed. */
+  const art: Record<string, Portrait | null> = {};
+  /** The cast ceremony's cut-in; the shell times it on real time like the banner. */
+  let flash: { id: string; color: number } | null = null;
+  let flashUntil = 0;
   // The WeChat cloud channel, this package's own leaderboard backend. In the browser harness
   // `wx.cloud` is absent and every submit resolves to the offline wording — which is exactly
   // the degradation a dead network gets on device.
@@ -194,12 +201,14 @@ function boot(): void {
     } else if (current.kind === 'settings') {
       ui.setTree(settingsTree(save, settingsActions, width, uiH, surface));
     } else if (current.kind === 'codex') {
+      if (current.tab === 'bosses') for (const entry of bossCodexEntries()) ensureArt(entry.id);
       ui.setTree(
         codexTree(
           {
             tab: current.tab,
             discovered: new Set(save.records.discovered),
             relics: new Set(save.economy.relics),
+            portraits: art,
           },
           {
             back: (): void => {
@@ -636,14 +645,18 @@ function boot(): void {
       rebuild();
     },
     onCompanionCast: (event: { id: string; color: number; boosted: boolean }): void => {
-      // The canvas answer to the DOM's cut-in: one tinted banner line, held 1.1s on real time —
-      // the frame loop only reads it, so a draft screen up at that moment loses nothing.
+      // The canvas answer to the DOM's cast ceremony: her portrait cut-in at the arena's right
+      // edge, plus one tinted banner line — both timed on real time, which the frame loop only
+      // reads, so a draft screen up at that moment loses nothing.
       banner = {
         title: t(`companion.${event.id}.name`),
         sub: `${t(`characterBoss.${event.id}.name`)}${event.boosted ? ` · ${t('companion.boost')} +25%` : ''}`,
         color: event.color,
       };
       bannerUntil = Date.now() + 1100;
+      flash = { id: event.id, color: event.color };
+      flashUntil = Date.now() + FLASH_MS;
+      ensureArt(event.id); // a party portrait missed at preload still lands mid-flash
     },
     onEnding: (won: boolean): void => {
       // The beat before settlement runs on real time: the shell may be showing any screen
@@ -695,6 +708,7 @@ function boot(): void {
     resultsModel = null;
     statsOpen = false;
     banner = null;
+    flash = null;
     // The DOM startRun's opening bookkeeping (app.ts): the trial supply rides along as a
     // one-run gift — de-duplicated by the session — and is spent the moment a scoring run
     // opens; the run count feeds the loadout's slot gates, so it must move too.
@@ -723,6 +737,7 @@ function boot(): void {
     // Same habit counter the DOM records at run start: the 「常用」 sort reads it.
     econ.picksByStarter[starter.id] = (econ.picksByStarter[starter.id] ?? 0) + 1;
     storeSave(save);
+    preloadPartyArt(); // her cut-in must not wait on a download at cast time
     if ((current as ShellScreen).kind === 'draft') rebuild();
     // The previous screen's tree stays installed but is not composited during a run.
     ui.markDirty();
@@ -744,6 +759,7 @@ function boot(): void {
     }
     statsOpen = false;
     banner = null;
+    flash = null;
     // A demo-style random build, so the debug run can actually clear sectors and reach drafts.
     const rng = new RNG(randomSeed());
     const grants: Record<string, number> = {};
@@ -764,6 +780,7 @@ function boot(): void {
       { bot, level },
       audio,
     );
+    preloadPartyArt();
     current = { kind: 'run' };
     ui.markDirty();
   };
@@ -794,8 +811,38 @@ function boot(): void {
   let hudSig = '';
   let lastDamage = 0;
   let dps = 0;
-  /** The extras the HUD draws from the shell's own state (the fold, the cast banner). */
-  const hudExtras = (): HudExtras => ({ statsOpen, banner });
+  /** Renders a Boss portrait once and remembers it; codex and cut-ins read the same cache. */
+  const ensureArt = (id: string): void => {
+    if (art[id] !== undefined) return;
+    art[id] = null; // reserve: a failed load stands down, an in-flight one is never re-kicked
+    void loadBossPortrait(id).then((p) => {
+      art[id] = p;
+      // A portrait landing under an open Boss tab repaints the shelf; a cut-in reads it live.
+      if (current.kind === 'codex' && current.tab === 'bosses') rebuild();
+    });
+  };
+  /** Preloads the carried companions' art, so a cast finds her picture already in hand. */
+  const preloadPartyArt = (): void => {
+    for (const pick of world?.session.world.party ?? []) ensureArt(pick.id);
+  };
+
+  /** The extras the HUD draws from the shell's own state (the fold, banner, cut-in). */
+  const hudExtras = (): HudExtras => {
+    const now = Date.now();
+    const live = flash !== null && now <= flashUntil;
+    return {
+      statsOpen,
+      banner,
+      flash: live
+        ? {
+            portrait: art[flash!.id] ?? null,
+            color: flash!.color,
+            phase: Math.min(1, (now - (flashUntil - FLASH_MS)) / FLASH_MS),
+          }
+        : null,
+      arena: world?.arenaRect() ?? null,
+    };
+  };
 
   const resumeRun = (): void => {
     paused = false;
@@ -952,8 +999,9 @@ function boot(): void {
       const dealt = Math.max(0, session.world.totalDamage - lastDamage);
       lastDamage = session.world.totalDamage;
       dps += (dealt / Math.max(dt, 1e-4) - dps) * (1 - Math.exp(-dt / 0.5));
-      // The cast banner times out on real time; its expiry flips the signature, which repaints.
+      // The banner and the cut-in time out on real time; an expiry flips the signature, which repaints.
       if (banner && Date.now() > bannerUntil) banner = null;
+      if (flash && Date.now() > flashUntil) flash = null;
       const sig = hudSignature(session, dps, hudExtras());
       if (sig !== hudSig) {
         hudSig = sig;

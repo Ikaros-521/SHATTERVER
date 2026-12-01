@@ -7,11 +7,12 @@
  * hits (~10 Hz), not on frames, so the texture upload stays far below the continuous rate and
  * the CJK labels ride the 2D canvas for free.
  *
- * Visible content, top to bottom: shield pips, the sector code and its clear/boss progress, the
- * crystal count, the big score, the stats pill (taps open the attribute card), the combo readout,
- * the build strip (one procedural sigil icon per owned upgrade with its level), the buff chips
- * (sigil + countdown + drain bar), the overdrive prompt, the companions' cast badges (tap to
- * cast, her ring is her charge), the cast banner, and the pause button.
+ * Visible content: the top glass strip (shield pips, the sector code and its clear/boss
+ * progress, the crystal count, the big score, the stats pill, the combo readout) and the
+ * portrait layout's reserved bottom band (the build strip's sigil tiles, the buff chips, the
+ * companions' cast badges) — the same band discipline as the DOM phone layout, so neither
+ * covers the play field. The overdrive prompt floats just above the band. The build strip and
+ * buff chips fall back to the old placement under the score on a wide (unbanded) shape.
  */
 
 import { t } from '../core/i18n';
@@ -29,22 +30,50 @@ import type { Session } from '../game/session';
 import type { Run } from '../game/run';
 import type { World } from '../game/world';
 
-/** Run-state the shell owns but the HUD draws: the attribute card's fold, the cast banner. */
+/** The arena's CSS-px rect, so overlay art can anchor to the field (the cast cut-in does). */
+export interface HudArena {
+  ax: number;
+  ay: number;
+  aw: number;
+  ah: number;
+}
+
+/** The cast ceremony's cut-in: her portrait at the arena's right edge, in and out over 0.85s. */
+export interface HudFlash {
+  /** Her art, when it has landed; the cut-in waits for it mid-flash otherwise. */
+  portrait: { source: CanvasImageSource; width: number; height: number } | null;
+  /** Her colour: the radial glow behind the picture (the DOM cut-in's `--c`). */
+  color: number;
+  /** 0..1 through the ceremony; the signature buckets it so the slide repaints ~10 times. */
+  phase: number;
+}
+
+/** Run-state the shell owns but the HUD draws: the attribute card, the cast banner, the cut-in. */
 export interface HudExtras {
   /** True while the attribute card stands open under its pill. */
   statsOpen: boolean;
   /** The companion cast's banner line, or null; the shell times it out on real time. */
   banner: { title: string; sub: string; color: number } | null;
+  /** The portrait cut-in, or null when no cast is in flight. */
+  flash: HudFlash | null;
+  /** The arena's rect; null off a run (the cut-in has nowhere to stand). */
+  arena: HudArena | null;
 }
 
-const NO_EXTRAS: HudExtras = { statsOpen: false, banner: null };
+const NO_EXTRAS: HudExtras = { statsOpen: false, banner: null, flash: null, arena: null };
 
 /** Everything the overlay draws, hashed into one comparable string. */
 export function hudSignature(session: Session, dps: number, extras: HudExtras = NO_EXTRAS): string {
   const world = session.world;
   const run = session.run;
   const boss = world.boss && !world.boss.dead ? world.boss : null;
+  const char = world.character ?? null;
   const tier = world.comboTier >= 0 ? COMBO_TIERS[world.comboTier] : null;
+  // A character boss's gauge: her standing integrity by parts' weights, plus the shield flag —
+  // the bar the lattice branch below cannot represent.
+  const gauge = char
+    ? `C${char.def.id}${Math.round(char.state.integrity * 60)}${char.state.shielded ? 'S' : ''}`
+    : null;
   // The dock: per carried companion her charge percent (a repaint ~1/s while she charges), her
   // ready flag and the momentum window that lights a cast gold.
   const dock = world.party
@@ -60,9 +89,10 @@ export function hudSignature(session: Session, dps: number, extras: HudExtras = 
     world.hp,
     run.maxHp,
     hudCode(world),
-    boss
-      ? `B${boss.def.id}${boss.phase}${Math.round((boss.hp / boss.maxHp) * 60)}`
-      : Math.round(hudProgress(world) * 100),
+    gauge ??
+      (boss
+        ? `B${boss.def.id}${boss.phase}${Math.round((boss.hp / boss.maxHp) * 60)}`
+        : Math.round(hudProgress(world) * 100)),
     formatNumber(run.crystals),
     formatScore(run.score),
     world.combo,
@@ -76,9 +106,11 @@ export function hudSignature(session: Session, dps: number, extras: HudExtras = 
       .map(([id, lv]) => `${id}${lv}`)
       .join(','),
     world.buffs.map((buff) => `${buff.id}${Math.ceil(buff.t)}`).join(','),
-    // The shell-owned extras: the attribute card's fold state and the cast banner's text.
+    // The shell-owned extras: the attribute card's fold state, the cast banner's text, and the
+    // cut-in's animation bucket (ten repaints across its 0.85s slide).
     extras.statsOpen ? 'stats' : '-',
     extras.banner ? `${extras.banner.title}|${extras.banner.sub}` : '-',
+    extras.flash ? `F${Math.floor(extras.flash.phase * 10)}` : '-',
     dock,
   ].join('|');
 }
@@ -172,8 +204,11 @@ export function drawHud(
   ctx.fillText(`◆ ${formatNumber(run.crystals)}`, width - 62, 14 + safeTop);
   drawPauseButton(ctx, width, font, safeTop);
 
-  // Row two: sector code + name, and the clear/boss progress line under them.
+  // Row two: sector code + name, and the clear/boss progress line under them. A character
+  // boss owns the slot too — her code and name, her shield/phase tag, and the gauge reading
+  // how much of her is standing (the DOM HUD's same three-way slot).
   const boss = world.boss && !world.boss.dead ? world.boss : null;
+  const char = world.character ?? null;
   ctx.textAlign = 'left';
   ctx.font = `700 14px ${font}`;
   ctx.fillStyle = '#eaf2ff';
@@ -184,6 +219,18 @@ export function drawHud(
     ctx.fillText(bossName(boss.def), 16, 62 + safeTop);
     ctx.fillStyle = boss.enraged ? '#ff3d5a' : '#ffd24a';
     ctx.fillText(boss.enraged ? t('hud.enraged') : t('hud.phase', { n: boss.phase }), 110, 62 + safeTop);
+  } else if (char) {
+    const who = `characterBoss.${char.def.id}`;
+    ctx.fillText(t(`${who}.code`), 16, 44 + safeTop);
+    ctx.font = `400 12px ${font}`;
+    ctx.fillStyle = '#9fb0cf';
+    ctx.fillText(t(`${who}.name`), 16, 62 + safeTop);
+    ctx.fillStyle = char.state.shielded ? '#27e0ff' : '#ffd24a';
+    ctx.fillText(
+      char.state.shielded ? t(`${who}.shieldUp`) : t('hud.phase', { n: char.state.phase }),
+      110,
+      62 + safeTop,
+    );
   } else {
     const code = hudCode(world);
     ctx.fillText(code, 16, 44);
@@ -193,11 +240,12 @@ export function drawHud(
     const after = world.level.waves > 1 ? 16 + ctx.measureText(code).width + 8 : 50;
     ctx.fillText(levelName(world.level.chapter, world.level.name), after, 46);
   }
-  // Progress: brick clearance (of the whole sector), or the boss's remaining health in the same slot.
-  const progress = boss ? boss.hp / boss.maxHp : hudProgress(world);
+  // Progress: brick clearance (of the whole sector), or the boss's remaining health / a
+  // character boss's standing integrity in the same slot.
+  const progress = char ? char.state.integrity : boss ? boss.hp / boss.maxHp : hudProgress(world);
   ctx.fillStyle = 'rgba(39, 224, 255, 0.18)';
   ctx.fillRect(16, 78 + safeTop, width - 32, 6);
-  ctx.fillStyle = boss ? '#ff9f2e' : '#27e0ff';
+  ctx.fillStyle = boss || char ? '#ff9f2e' : '#27e0ff';
   ctx.fillRect(16, 78 + safeTop, (width - 32) * Math.max(0, Math.min(1, progress)), 6);
 
   // ── score + combo band ──
@@ -226,12 +274,19 @@ export function drawHud(
     ctx.fillRect(width - 136, 158, 120 * Math.max(0, Math.min(1, world.comboTimer / COMBO_TIME)), 4);
   }
 
-  // ── build strip + buff chips (below the score, wrapping left to right) ──
-  const chipsY = drawBuildStrip(ctx, width, run, font, safeTop, extras.statsOpen);
-  drawBuffChips(ctx, width, world, chipsY, font);
-
   // ── companions' dock: one badge per carried companion, tap to cast ──
   drawCompanionDock(ctx, world, width, height, font);
+
+  // ── build strip + buff chips, in the portrait layout's reserved bottom band ──
+  // computeLayout insets the arena above `height - 122` when the shape is portrait (96px band
+  // + margin), mirroring the DOM phone bands — the strip lives there and never covers the
+  // field. On a wide shape (no band) it falls back to the old top placement under the score.
+  const banded = extras.arena !== null && extras.arena.ay + extras.arena.ah <= height - 90;
+  if (banded) drawBottomStrips(ctx, width, height, world, run, font);
+  else {
+    const chipsY = drawBuildStripTop(ctx, width, run, font, safeTop, extras.statsOpen);
+    drawBuffChips(ctx, width, world, chipsY, font);
+  }
 
   // ── overdrive prompt ──
   const ready = world.energy >= 100 && !world.odActive && world.state === 'playing';
@@ -241,7 +296,9 @@ export function drawHud(
     const text = t('hud.odReady');
     const w = ctx.measureText(text).width + 36;
     const x = width / 2 - w / 2;
-    const y = height - 96;
+    // In the banded shape the prompt floats just above the strip band (a transient callout
+    // over the field's bottom edge, like the DOM's), clear of the tiles and the dock.
+    const y = banded ? height - BAND_H - 54 : height - 96;
     ctx.fillStyle = 'rgba(39, 224, 255, 0.2)';
     ctx.beginPath();
     if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, w, 44, 22);
@@ -252,6 +309,11 @@ export function drawHud(
     ctx.stroke();
     ctx.fillStyle = '#eaf2ff';
     ctx.fillText(text, width / 2, y + 13);
+  }
+
+  // ── the cast cut-in: her portrait at the arena's right edge, in, held, gone ──
+  if (extras.flash && extras.flash.portrait && extras.arena) {
+    drawCompanionFlash(ctx, extras.flash, extras.arena);
   }
 
   // ── the cast banner: one tinted band, gone when the shell times it out ──
@@ -378,13 +440,110 @@ function drawPauseButton(ctx: CanvasRenderingContext2D, width: number, font: str
 const CHIP_H = 22;
 const CHIP_STEP = 28;
 const STRIP_X = 16;
+/** The portrait layout's reserved bottom region: computeLayout's 96px band + its margin. */
+const BAND_H = 122;
 
 /**
- * One rarity-tinted tile per owned upgrade — the canvas answer to the DOM build panel's icon
- * row. Tiles wrap like the DOM panel does; returns the y the next strip starts at. With the
- * attribute card open the strip starts below it, so the two never draw over each other.
+ * The strips' home on a banded (portrait) shape: buff chips on the band's first line, then up
+ * to three rows of build tiles, all inside the region the arena stays clear of — the same
+ * arrangement as the DOM phone layout's bottom build strip. The wrap width ends before the
+ * companions' dock, which lives in the band's right corner.
  */
-function drawBuildStrip(
+function drawBottomStrips(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  world: World,
+  run: Run,
+  font: string,
+): void {
+  const bandTop = height - BAND_H;
+  const dockCount = world.party.length;
+  const dockW = dockCount > 0 ? dockCount * 44 + (dockCount - 1) * 8 : 0;
+  const rightLimit = width - 16 - (dockW > 0 ? dockW + 10 : 0);
+  drawBuffChips(ctx, rightLimit, world, bandTop + 2, font);
+  drawBuildTiles(ctx, run, bandTop + 30, font, rightLimit, 3);
+}
+
+/** One owned upgrade as a compact chip: her sigil, its level at the right, rarity tint. */
+function drawBuildTile(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  def: (typeof UPGRADE_MAP)[string],
+  lv: number,
+  font: string,
+): number {
+  const tint = rgba(RARITY_INFO[def.rarity].color, 1);
+  const levelText = String(lv);
+  ctx.font = `700 10px ${font}`;
+  const levelW = ctx.measureText(levelText).width;
+  const w = 4 + 18 + 3 + levelW + 8;
+  drawChip(ctx, x, y, w, tint);
+  // The same procedural sigil the DOM build panel shows, drawn from an offscreen canvas.
+  const sig = sigilCanvas(def.id, upgradeColor(def.tags, def.rarity));
+  const size = sig.size * (18 / sig.size);
+  ctx.drawImage(sig.canvas, x + 4, y + 2, size, size);
+  ctx.fillStyle = '#ffd24a';
+  ctx.fillText(levelText, x + 4 + 18 + 3, y + 6);
+  return w;
+}
+
+/**
+ * The build tiles wrapped left to right from `y`, capped at `maxLines`; whatever does not fit
+ * folds into a trailing 「+N」 chip. Display only — the draft screen carries the interactive one.
+ */
+function drawBuildTiles(
+  ctx: CanvasRenderingContext2D,
+  run: Run,
+  y: number,
+  font: string,
+  rightLimit: number,
+  maxLines: number,
+): void {
+  const owned = Object.entries(run.upgrades).filter(([, lv]) => (lv ?? 0) > 0);
+  if (owned.length === 0) {
+    ctx.font = `400 11px ${font}`;
+    ctx.fillStyle = 'rgba(102, 119, 156, 0.6)';
+    ctx.fillText(t('hud.buildEmpty'), STRIP_X, y + 5);
+    return;
+  }
+  let x = STRIP_X;
+  let line = 0;
+  let shown = 0;
+  for (const [id, lv] of owned) {
+    const def = UPGRADE_MAP[id];
+    if (!def) continue;
+    const levelText = String(lv ?? 1);
+    ctx.font = `700 10px ${font}`;
+    const w = 4 + 18 + 3 + ctx.measureText(levelText).width + 8;
+    if (x + w > rightLimit) {
+      if (line + 1 >= maxLines) break;
+      line++;
+      x = STRIP_X;
+    }
+    drawBuildTile(ctx, x, y + line * CHIP_STEP, def, lv ?? 1, font);
+    x += w + 6;
+    shown++;
+  }
+  const rest = owned.length - shown;
+  if (rest > 0) {
+    const text = `+${rest}`;
+    ctx.font = `700 10px ${font}`;
+    const w = ctx.measureText(text).width + 16;
+    if (x + w <= rightLimit) {
+      drawChip(ctx, x, y + line * CHIP_STEP, w, 'rgba(159, 176, 207, 0.6)');
+      ctx.fillStyle = '#eaf2ff';
+      ctx.fillText(text, x + 8, y + line * CHIP_STEP + 6);
+    }
+  }
+}
+
+/**
+ * The wide-shape fallback: the strip under the score as before, wrapping downward — the arena
+ * there has no reserved band, so this is the historical placement.
+ */
+function drawBuildStripTop(
   ctx: CanvasRenderingContext2D,
   width: number,
   run: Run,
@@ -405,22 +564,14 @@ function drawBuildStrip(
   for (const [id, lv] of owned) {
     const def = UPGRADE_MAP[id];
     if (!def) continue;
-    const tint = rgba(RARITY_INFO[def.rarity].color, 1);
     const levelText = String(lv ?? 1);
     ctx.font = `700 10px ${font}`;
-    const levelW = ctx.measureText(levelText).width;
-    const w = 4 + 18 + 3 + levelW + 8;
+    const w = 4 + 18 + 3 + ctx.measureText(levelText).width + 8;
     if (x + w > width - STRIP_X) {
       x = STRIP_X;
       y += CHIP_STEP;
     }
-    drawChip(ctx, x, y, w, tint);
-    // The same procedural sigil the DOM build panel shows, drawn from an offscreen canvas.
-    const sig = sigilCanvas(def.id, upgradeColor(def.tags, def.rarity));
-    const size = sig.size * (18 / sig.size);
-    ctx.drawImage(sig.canvas, x + 4, y + 2, size, size);
-    ctx.fillStyle = '#ffd24a';
-    ctx.fillText(levelText, x + 4 + 18 + 3, y + 6);
+    drawBuildTile(ctx, x, y, def, lv ?? 1, font);
     x += w + 6;
   }
   return y + CHIP_STEP;
@@ -429,7 +580,7 @@ function drawBuildStrip(
 /** One chip per running temporary buff: codename, countdown in seconds, and a drain bar. */
 function drawBuffChips(
   ctx: CanvasRenderingContext2D,
-  width: number,
+  rightLimit: number,
   world: World,
   y: number,
   font: string,
@@ -444,7 +595,7 @@ function drawBuffChips(
     ctx.font = `700 10px ${font}`;
     const textW = ctx.measureText(text).width;
     const w = 3 + 16 + 3 + textW + 7;
-    if (x + w > width - STRIP_X) {
+    if (x + w > rightLimit) {
       x = STRIP_X;
       y += CHIP_STEP;
     }
@@ -543,4 +694,52 @@ function drawChip(
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.globalAlpha = 1;
+}
+
+/** How long a cut-in runs, in ms — the shell times it, the HUD animates it (the DOM's 0.85s). */
+export const FLASH_MS = 850;
+
+/**
+ * The DOM `.companion-flash` at canvas fidelity: a radial glow in her colour behind her
+ * picture, contain-fitted anchored top-right in a box half the arena tall at its right edge,
+ * sliding in from +46px, holding a breath, drifting out to -18px as it fades.
+ */
+function drawCompanionFlash(
+  ctx: CanvasRenderingContext2D,
+  flash: HudFlash,
+  arena: HudArena,
+): void {
+  const p = flash.portrait!;
+  const boxH = arena.ah * 0.5;
+  const boxW = arena.ah * 0.38;
+  // The keyframes' shape: in over the first fifth, hold to almost two thirds, then out.
+  const phase = Math.max(0, Math.min(1, flash.phase));
+  const alpha =
+    phase < 0.2 ? (phase / 0.2) * 0.92 : phase < 0.64 ? 0.85 : Math.max(0, 0.85 * (1 - (phase - 0.64) / 0.36));
+  const drift =
+    phase < 0.2 ? 46 * (1 - phase / 0.2) : phase < 0.64 ? 0 : -18 * ((phase - 0.64) / 0.36);
+  const right = arena.ax + arena.aw - 18 + drift;
+  const top = arena.ay + arena.ah * 0.14;
+  const scale = Math.min(boxW / p.width, boxH / p.height);
+  const dw = p.width * scale;
+  const dh = p.height * scale;
+  const css = cssHex(flash.color);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  // The glow: a radial wash in her colour behind the whole box (`color-mix 38%` on the DOM).
+  const gx = right - boxW / 2;
+  const gy = top + boxH / 2;
+  const grad = ctx.createRadialGradient(gx, gy, 0, gx, gy, boxW * 0.95);
+  const r = (flash.color >> 16) & 255;
+  const g = (flash.color >> 8) & 255;
+  const b = flash.color & 255;
+  grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.38)`);
+  grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(gx - boxW, gy - boxH, boxW * 2, boxH * 2);
+  // Her picture, rim-lit so it stays legible over the field (the DOM's drop-shadow pair).
+  ctx.shadowColor = css;
+  ctx.shadowBlur = 18;
+  ctx.drawImage(p.source, right - dw, top, dw, dh);
+  ctx.restore();
 }

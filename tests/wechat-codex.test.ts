@@ -8,6 +8,7 @@ import { upgradeName } from '../src/i18n/content';
 import { codexTree, type CodexActions, type CodexState } from '../src/wechat/screens/codex';
 import { uniformMeasurer } from '../src/ui/canvas/text';
 import { RELIC_LINES, RELICS, relicBody, relicTitle } from '../src/game/economy/relics';
+import { bossCodexEntries } from '../src/game/bossCodex';
 import { layoutWidget, type Widget } from '../src/ui/canvas/widgets';
 
 const m = uniformMeasurer(0.5);
@@ -18,7 +19,7 @@ const ACTIONS: CodexActions = {
 };
 
 function tree(over: Partial<CodexState> = {}): Widget {
-  return codexTree({ tab: 'upgrades', discovered: new Set(), relics: new Set(), ...over }, ACTIONS, 400, 800, m);
+  return codexTree({ tab: 'upgrades', discovered: new Set(), relics: new Set(), portraits: {}, ...over }, ACTIONS, 400, 800, m);
 }
 
 function texts(root: Widget): string[] {
@@ -84,6 +85,31 @@ describe('codexTree', () => {
     const masked = owned.filter((line) => line.includes('？？？')).length;
     expect(masked).toBe(RELICS.length - 1);
     expect(owned.some((line) => line.includes(t('codex.relicLocked')))).toBe(true);
+  });
+
+  it('draws each Boss row with her own art once loaded, the sigil standing in before', () => {
+    const kinds = (root: Widget): string[] => {
+      const out: string[] = [];
+      const walk = (w: Widget): void => {
+        out.push(w.kind);
+        if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+        if (w.kind === 'scroll') walk(w.child);
+      };
+      walk(root);
+      return out;
+    };
+    // Nothing loaded yet: every Boss row still shows her sigil.
+    expect(kinds(tree({ tab: 'bosses' })).filter((k) => k === 'portrait')).toHaveLength(0);
+    // One loaded portrait (a stand-in object; the tree is pure and draws elsewhere)...
+    const art = { source: {} as CanvasImageSource, width: 600, height: 800 };
+    const roster = bossCodexEntries();
+    const loaded = tree({ tab: 'bosses', portraits: { [roster[0]!.id]: art } });
+    const portraits = kinds(loaded).filter((k) => k === 'portrait');
+    expect(portraits).toHaveLength(1);
+    // ...and the loaded one keeps her sigil out of the row (one art column, not two).
+    const sigils = kinds(loaded).filter((k) => k === 'sigil').length;
+    const allSigils = kinds(tree({ tab: 'bosses' })).filter((k) => k === 'sigil').length;
+    expect(sigils).toBe(allSigils - roster.length + (roster.length - 1));
   });
 
   it('shows the rules tab with all seven sections', () => {

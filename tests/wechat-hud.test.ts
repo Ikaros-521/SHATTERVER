@@ -98,14 +98,31 @@ describe('companion dock and shell extras', () => {
 
     // The shell-owned extras move the hash without touching the world.
     const bare = hudSignature(carried, 0);
-    expect(hudSignature(carried, 0, { statsOpen: true, banner: null })).not.toBe(bare);
+    expect(hudSignature(carried, 0, { statsOpen: true, banner: null, flash: null, arena: null })).not.toBe(bare);
     expect(
-      hudSignature(carried, 0, { statsOpen: false, banner: { title: 'T', sub: 'S', color: 1 } }),
+      hudSignature(carried, 0, { statsOpen: false, banner: { title: 'T', sub: 'S', color: 1 }, flash: null, arena: null }),
     ).not.toBe(bare);
     // And the same extras hash the same, so the repaint stays quiet between frames.
-    expect(hudSignature(carried, 0, { statsOpen: true, banner: null })).toBe(
-      hudSignature(carried, 0, { statsOpen: true, banner: null }),
+    expect(hudSignature(carried, 0, { statsOpen: true, banner: null, flash: null, arena: null })).toBe(
+      hudSignature(carried, 0, { statsOpen: true, banner: null, flash: null, arena: null }),
     );
+  });
+
+  it('buckets the cut-in phase so the slide repaints, then settles', () => {
+    const carried = new Session('endless', 777, {
+      companions: partyPicks(['fox'], []),
+    });
+    const art = { source: {} as CanvasImageSource, width: 600, height: 800 };
+    const flash = (phase: number): Parameters<typeof hudSignature>[2] => ({
+      statsOpen: false,
+      banner: null,
+      flash: { portrait: art, color: 0xff9f2e, phase },
+      arena: { ax: 0, ay: 0, aw: 390, ah: 500 },
+    });
+    const at = (phase: number): string => hudSignature(carried, 0, flash(phase));
+    expect(at(0)).not.toBe(at(0.12)); // early slide moves the bucket
+    expect(at(0.05)).toBe(at(0.09)); // within one bucket the HUD stays quiet
+    expect(at(0.95)).not.toBe(at(0.5)); // the fade-out moves it again
   });
 
   it('keeps the stats pill clear of the top glass strip', () => {

@@ -29,15 +29,37 @@ import type { Session } from '../game/session';
 import type { Run } from '../game/run';
 import type { World } from '../game/world';
 
-/** Run-state the shell owns but the HUD draws: the attribute card's fold, the cast banner. */
+/** The arena's CSS-px rect, so overlay art can anchor to the field (the cast cut-in does). */
+export interface HudArena {
+  ax: number;
+  ay: number;
+  aw: number;
+  ah: number;
+}
+
+/** The cast ceremony's cut-in: her portrait at the arena's right edge, in and out over 0.85s. */
+export interface HudFlash {
+  /** Her art, when it has landed; the cut-in waits for it mid-flash otherwise. */
+  portrait: { source: CanvasImageSource; width: number; height: number } | null;
+  /** Her colour: the radial glow behind the picture (the DOM cut-in's `--c`). */
+  color: number;
+  /** 0..1 through the ceremony; the signature buckets it so the slide repaints ~10 times. */
+  phase: number;
+}
+
+/** Run-state the shell owns but the HUD draws: the attribute card, the cast banner, the cut-in. */
 export interface HudExtras {
   /** True while the attribute card stands open under its pill. */
   statsOpen: boolean;
   /** The companion cast's banner line, or null; the shell times it out on real time. */
   banner: { title: string; sub: string; color: number } | null;
+  /** The portrait cut-in, or null when no cast is in flight. */
+  flash: HudFlash | null;
+  /** The arena's rect; null off a run (the cut-in has nowhere to stand). */
+  arena: HudArena | null;
 }
 
-const NO_EXTRAS: HudExtras = { statsOpen: false, banner: null };
+const NO_EXTRAS: HudExtras = { statsOpen: false, banner: null, flash: null, arena: null };
 
 /** Everything the overlay draws, hashed into one comparable string. */
 export function hudSignature(session: Session, dps: number, extras: HudExtras = NO_EXTRAS): string {
@@ -76,9 +98,11 @@ export function hudSignature(session: Session, dps: number, extras: HudExtras = 
       .map(([id, lv]) => `${id}${lv}`)
       .join(','),
     world.buffs.map((buff) => `${buff.id}${Math.ceil(buff.t)}`).join(','),
-    // The shell-owned extras: the attribute card's fold state and the cast banner's text.
+    // The shell-owned extras: the attribute card's fold state, the cast banner's text, and the
+    // cut-in's animation bucket (ten repaints across its 0.85s slide).
     extras.statsOpen ? 'stats' : '-',
     extras.banner ? `${extras.banner.title}|${extras.banner.sub}` : '-',
+    extras.flash ? `F${Math.floor(extras.flash.phase * 10)}` : '-',
     dock,
   ].join('|');
 }
@@ -252,6 +276,11 @@ export function drawHud(
     ctx.stroke();
     ctx.fillStyle = '#eaf2ff';
     ctx.fillText(text, width / 2, y + 13);
+  }
+
+  // ── the cast cut-in: her portrait at the arena's right edge, in, held, gone ──
+  if (extras.flash && extras.flash.portrait && extras.arena) {
+    drawCompanionFlash(ctx, extras.flash, extras.arena);
   }
 
   // ── the cast banner: one tinted band, gone when the shell times it out ──
@@ -543,4 +572,52 @@ function drawChip(
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.globalAlpha = 1;
+}
+
+/** How long a cut-in runs, in ms — the shell times it, the HUD animates it (the DOM's 0.85s). */
+export const FLASH_MS = 850;
+
+/**
+ * The DOM `.companion-flash` at canvas fidelity: a radial glow in her colour behind her
+ * picture, contain-fitted anchored top-right in a box half the arena tall at its right edge,
+ * sliding in from +46px, holding a breath, drifting out to -18px as it fades.
+ */
+function drawCompanionFlash(
+  ctx: CanvasRenderingContext2D,
+  flash: HudFlash,
+  arena: HudArena,
+): void {
+  const p = flash.portrait!;
+  const boxH = arena.ah * 0.5;
+  const boxW = arena.ah * 0.38;
+  // The keyframes' shape: in over the first fifth, hold to almost two thirds, then out.
+  const phase = Math.max(0, Math.min(1, flash.phase));
+  const alpha =
+    phase < 0.2 ? (phase / 0.2) * 0.92 : phase < 0.64 ? 0.85 : Math.max(0, 0.85 * (1 - (phase - 0.64) / 0.36));
+  const drift =
+    phase < 0.2 ? 46 * (1 - phase / 0.2) : phase < 0.64 ? 0 : -18 * ((phase - 0.64) / 0.36);
+  const right = arena.ax + arena.aw - 18 + drift;
+  const top = arena.ay + arena.ah * 0.14;
+  const scale = Math.min(boxW / p.width, boxH / p.height);
+  const dw = p.width * scale;
+  const dh = p.height * scale;
+  const css = cssHex(flash.color);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  // The glow: a radial wash in her colour behind the whole box (`color-mix 38%` on the DOM).
+  const gx = right - boxW / 2;
+  const gy = top + boxH / 2;
+  const grad = ctx.createRadialGradient(gx, gy, 0, gx, gy, boxW * 0.95);
+  const r = (flash.color >> 16) & 255;
+  const g = (flash.color >> 8) & 255;
+  const b = flash.color & 255;
+  grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.38)`);
+  grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(gx - boxW, gy - boxH, boxW * 2, boxH * 2);
+  // Her picture, rim-lit so it stays legible over the field (the DOM's drop-shadow pair).
+  ctx.shadowColor = css;
+  ctx.shadowBlur = 18;
+  ctx.drawImage(p.source, right - dw, top, dw, dh);
+  ctx.restore();
 }

@@ -205,9 +205,13 @@ export class WorldBinding {
     );
   }
 
+  /** The arena's CSS-px rect, for overlay drawing that anchors to the field (the cast cut-in). */
+  arenaRect(): { ax: number; ay: number; aw: number; ah: number } {
+    return { ax: this.layout.ax, ay: this.layout.ay, aw: this.layout.aw, ah: this.layout.ah };
+  }
+
   /** Advances the simulation and renders one frame. `dt` in seconds, clamped by the caller. */
-  frame(dt: number, timeSeconds: number): void {
-    const world = this.session.world;
+  frame(dt: number, timeSeconds: number): void {    const world = this.session.world;
     const timeScale = this.fx.update(dt, world);
     if (this.session.phase !== 'draft') this.session.update(dt * timeScale);
     // The theme follows the same slowed clock as the gameplay FX, after the world has moved.

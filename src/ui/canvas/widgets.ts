@@ -77,6 +77,25 @@ export interface SigilWidget extends Base {
   size: number;
 }
 
+/**
+ * A drawn picture in a fixed box, contain-fitted — the canvas answer to the DOM codex's
+ * `.codex-portrait` column (a Boss's own art, or her brick body). `source` is whatever the
+ * platform's 2D context can `drawImage`; `natural` are its pixel dims for the fit. Null-safe:
+ * the draw is skipped when the caller has nothing loaded yet (the tree still reserves the box).
+ */
+export interface PortraitWidget extends Base {
+  kind: 'portrait';
+  source: CanvasImageSource | null;
+  /** The source's pixel dimensions, for the contain fit. */
+  naturalW: number;
+  naturalH: number;
+  /** Box size in CSS px; the picture is fitted inside, centred. */
+  boxW: number;
+  boxH: number;
+  /** Faint drop glow behind the picture, in the subject's colour. */
+  glow?: string;
+}
+
 export interface RowWidget extends Base {
   kind: 'row';
   children: Widget[];
@@ -191,6 +210,7 @@ export type Widget =
   | ParagraphWidget
   | ButtonWidget
   | SigilWidget
+  | PortraitWidget
   | SpacerWidget
   | RuleWidget
   | ScrollWidget;
@@ -241,6 +261,18 @@ export function panel(
 /** A procedural sigil mark (see `ui/sigil.ts`), centred in the space it is offered. */
 export function sigil(id: string, color: number, size: number): SigilWidget {
   return { kind: 'sigil', id, color, size, x: 0, y: 0, w: 0, h: 0 };
+}
+
+/** A drawn picture in a fixed box, contain-fitted (the codex Boss rows' portrait column). */
+export function portrait(
+  source: CanvasImageSource | null,
+  naturalW: number,
+  naturalH: number,
+  boxW: number,
+  boxH: number,
+  glow?: string,
+): PortraitWidget {
+  return { kind: 'portrait', source, naturalW, naturalH, boxW, boxH, glow, x: 0, y: 0, w: 0, h: 0 };
 }
 
 export function row(
@@ -407,6 +439,7 @@ function autoWidth(w: Widget, width: number, m: TextMeasurer): number {
     return w.spacing ? base + w.spacing * Math.max(0, Array.from(w.text).length - 1) : base;
   }
   if (w.kind === 'sigil') return w.size;
+  if (w.kind === 'portrait') return w.boxW;
   if (w.kind === 'button') {
     // A stretched button in a row shares the space instead of sizing to content.
     if (w.stretch) return -1; // stretch marker: resolved in the second pass
@@ -596,6 +629,11 @@ export function layoutWidget(w: Widget, x: number, y: number, width: number, m: 
       w.h = w.size;
       return w.h;
     }
+    case 'portrait': {
+      w.w = w.boxW;
+      w.h = w.boxH;
+      return w.h;
+    }
     case 'scroll': {
       w.h = w.viewportH;
       w.contentH = layoutWidget(w.child, x, y - w.offset, width, m);
@@ -720,6 +758,15 @@ export function drawWidget(w: Widget, s: Surface, theme: Theme): void {
       // The mark and its tinted drop light, centred in the laid-out square. `image` is optional
       // on the interface: a test double without it simply draws no mark.
       s.image?.(sigilCanvas(w.id, w.color).canvas, w.x, w.y, w.w, w.h, rgba(w.color, 0.8));
+      return;
+    }
+    case 'portrait': {
+      if (!w.source || w.naturalW <= 0 || w.naturalH <= 0) return;
+      // Contain fit, centred in the box (the DOM `object-fit: contain; object-position: center`).
+      const scale = Math.min(w.w / w.naturalW, w.h / w.naturalH);
+      const dw = w.naturalW * scale;
+      const dh = w.naturalH * scale;
+      s.image?.(w.source, w.x + (w.w - dw) / 2, w.y + (w.h - dh) / 2, dw, dh, w.glow);
       return;
     }
     case 'row':

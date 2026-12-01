@@ -111,8 +111,14 @@ export function fitScale(sheet: Sheet, size = ATLAS_SIZE, most = ATLAS_SCALE): n
     if (packRows(shotSizes(sheet, mid), size)) low = mid;
     else high = mid;
   }
-  // A density is only kept if it fits beyond doubt: rounded down, and a hundredth under.
-  return Math.max(LEAST_SCALE, Math.floor(low * 100) / 100 - 0.01);
+  // A density is only kept if it fits beyond doubt: rounded down, and a hundredth under. The
+  // rounding itself reshuffles the pack — a picture's ceil size drops a step, the tallest-first
+  // row order turns over — so the floored density is re-checked and stepped down until one fits:
+  // the heuristic is not monotone in the scale, and a density that fails here leaves the cast
+  // standing invisible (a whole cast is cut at the same pipeline; only some of them land on it).
+  let scale = Math.floor(low * 100) / 100 - 0.01;
+  while (scale >= LEAST_SCALE && !packRows(shotSizes(sheet, scale), size)) scale -= 0.01;
+  return Math.max(LEAST_SCALE, scale);
 }
 
 /**

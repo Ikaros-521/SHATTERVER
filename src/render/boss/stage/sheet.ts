@@ -38,6 +38,9 @@ export interface StageArt {
   changeFlash?: number;
 }
 
+/** Every picture decode that failed, most recent last: the app folds these into its debug errors. */
+export const loadFaults: unknown[] = [];
+
 /** Fetches and decodes every picture of hers; a picture that will not come is left out rather than failing the lot. */
 export async function loadStagePictures(
   pictures: readonly (readonly [string, string | null])[],
@@ -51,7 +54,10 @@ export async function loadStagePictures(
         image.src = url;
         image.decode().then(
           () => resolve(image),
-          () => resolve(null),
+          (error) => {
+            loadFaults.push({ picture: url, error: String(error) });
+            resolve(null);
+          },
         );
       });
       cache.set(url, pending);

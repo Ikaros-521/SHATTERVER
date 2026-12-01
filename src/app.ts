@@ -55,6 +55,7 @@ import { vesperMotion } from './render/boss/vesper/motion';
 import { loadKNIGHT } from './render/boss/knight/art';
 import { KNIGHT_STAGES } from './render/boss/knight/layout';
 import { knightMotion } from './render/boss/knight/motion';
+import { loadFaults } from './render/boss/stage/sheet';
 import { loadFLORE } from './render/boss/flore/art';
 import { FLORE_STAGES } from './render/boss/flore/layout';
 import { floreMotion } from './render/boss/flore/motion';
@@ -300,6 +301,10 @@ export class App implements UiActions {
   private lastRender = 0;
   /** How many of the renderer's shader faults have already reached `debug.errors`. */
   private faultsSeen = 0;
+  /** How many of the boss layer's failed bakes have already reached `debug.errors`. */
+  private bossFaultsSeen = 0;
+  /** How many of the boss pictures' failed decodes have already reached `debug.errors`. */
+  private loadFaultsSeen = 0;
 
   /** Handle for automated inspection and for setting up specific builds while tuning. Exposed on `window`. */
   readonly debug = {
@@ -1945,9 +1950,17 @@ export class App implements UiActions {
       theme: background,
     });
     // A theme scene that would not compile is swallowed by the renderer, for the player's sake;
-    // an automated run still has to see it.
-    for (const fault of this.renderer.faults.slice(this.faultsSeen)) this.debug.errors.push(fault);
+    // an automated run still has to see it. The boss layer's failed picture bakes fold in the
+    // same way — a cast standing invisible is exactly what an automated run has to catch.
+    for (const fault of this.renderer.faults.slice(this.faultsSeen))
+      this.debug.errors.push(fault instanceof Error ? fault.message : fault);
     this.faultsSeen = this.renderer.faults.length;
+    for (const fault of this.boss.faults.slice(this.bossFaultsSeen))
+      this.debug.errors.push(fault instanceof Error ? fault.message : fault);
+    this.bossFaultsSeen = this.boss.faults.length;
+    for (const fault of loadFaults.slice(this.loadFaultsSeen))
+      this.debug.errors.push(typeof fault === 'object' && fault && 'error' in fault ? fault.error : fault);
+    this.loadFaultsSeen = loadFaults.length;
   }
 
   // ───────────────────────────── debug hooks ─────────────────────────────

@@ -288,6 +288,13 @@ const JAM_SPIN = 1.5;
 const JAM_PULL = 1.1;
 /** Balls an interference boss keeps out of her reach: what she rewrites, she never rewrites whole. */
 const STEAL_CORE = 2;
+/**
+ * Balls the song leaves in flight however many fly into it: a cone that swallowed them all would
+ * leave the paddle with nothing to answer her with while the patch is still striking.
+ */
+const SONG_SPARE = 2;
+/** Seconds a ball the song took is gone before it is re-launched from the paddle. */
+const SONG_RESPAWN = 0.8;
 /** Seconds one marked ball's rewrite starts after the one before it. */
 const STEAL_STEP = 0.18;
 
@@ -1588,6 +1595,11 @@ export class World {
         this.songList[keep++] = song;
         continue;
       }
+      // A ball that flies into the cone is lost to it — the song is a thing no ball crosses —
+      // and comes back from the paddle the way any lost ball does. The cone is read whole, from
+      // her mouth to the patch's floor, as wide at each height as the trumpet drawn there.
+      this.songTakes(song);
+      if (this.state !== 'playing') return;
       song.next -= dt;
       if (song.next <= 0) {
         song.next = song.every;
@@ -1610,6 +1622,30 @@ export class World {
       if (song.age < song.travel + song.span) this.songList[keep++] = song;
     }
     this.songList.length = keep;
+  }
+
+  /**
+   * Loses to the song every ball of the player's inside its cone, sparing a core of them: the
+   * cone runs from her mouth to the patch's floor, a thread at the top and the patch's width at
+   * the paddle's line. A lost ball costs what a lost ball costs — tempo, a little meter, a beat
+   * before it is back from the paddle — and no more. Sparing the core is counted over the whole
+   * flight, step by step: once only the core is left in the air, the cone lets it be, so a
+   * player never has nothing to answer her with while the patch is still striking.
+   */
+  private songTakes(song: SongField): void {
+    const floor = song.y + song.depth;
+    for (const ball of this.balls) {
+      if (this.freeBallCount() <= SONG_SPARE) return;
+      if (!ball.alive || ball.docked || ball.child || ball.ghost || ball.voided) continue;
+      if (ball.y < song.fromY || ball.y > floor) continue;
+      // How wide the cone is at the ball's height: nothing at her lips, the patch's width at
+      // the patch's top, and the patch's width through the patch.
+      const down = clamp((ball.y - song.fromY) / Math.max(1, song.y - song.fromY), 0, 1);
+      const reach = 7 + (song.width - 7) * Math.pow(down, 0.42);
+      if (Math.abs(ball.x - song.x) > reach / 2 + ball.radius) continue;
+      this.loseBall(ball);
+      ball.respawnT = SONG_RESPAWN;
+    }
   }
 
   /** The beams told of and not yet struck — where, how wide, how far into their hanging — for the renderer and the driver. */

@@ -3,6 +3,7 @@ import { RNG } from '../src/core/rng';
 import { buildLevel } from '../src/game/levels/generator';
 import { ANY_PART } from '../src/game/bossShots';
 import { NYMPH } from '../src/game/nymph';
+import { makeBall, type Ball } from '../src/game/entities';
 import { createRun } from '../src/game/run';
 import { World } from '../src/game/world';
 
@@ -84,6 +85,41 @@ describe('her song, through the world', () => {
     expect(world.songFields()).toHaveLength(0);
   });
 
+  it('takes the balls that fly into its cone as lost — and leaves a core of them in the air', () => {
+    const world = fightWith({ kind: 'song', from: ['head', ANY_PART], cd: 99, windup: 0.4 });
+    // Five balls in the air: two of them dead in the cone's path (one high where it is narrow,
+    // on its centre line; one low in the patch), three well outside it.
+    const inCone = [flyingBall(world, 360, 500), flyingBall(world, 355, 880)];
+    flyingBall(world, 80, 500);
+    flyingBall(world, 640, 880);
+    flyingBall(world, 80, 880);
+    expect(world.freeBallCount()).toBe(5);
+    world.character!.attackCd = 0;
+    // The paddle stands off the patch, so nothing it counts was spent on shields.
+    for (let t = 0; t < 4; t += DT) {
+      world.input.x = 80;
+      world.update(DT);
+    }
+    // The two in the cone's way are gone for a beat — lost as any lost ball is, not voided —
+    // and come back from the paddle; the three outside it never stirred.
+    expect(inCone.every((ball) => !ball.voided)).toBe(true);
+    expect(world.freeBallCount()).toBeGreaterThanOrEqual(3);
+    expect(world.balls.filter((ball) => ball.alive && !ball.child)).toHaveLength(5);
+  });
+
+  it('never takes the last of them: a core of balls stays in the air however many fly into it', () => {
+    const world = fightWith({ kind: 'song', from: ['head', ANY_PART], cd: 99, windup: 0.4 });
+    // Two balls, both dead in the cone: the song may not leave the paddle with nothing.
+    const pair = [flyingBall(world, 360, 500), flyingBall(world, 360, 880)];
+    world.character!.attackCd = 0;
+    for (let t = 0; t < 2; t += DT) {
+      world.input.x = 80;
+      world.update(DT);
+    }
+    expect(world.songFields().length).toBe(1);
+    expect(pair.every((ball) => ball.alive)).toBe(true);
+  });
+
   it('costs the paddle nothing once it has stepped off the patch: the width told where its edges are', () => {
     const world = fightWith({ kind: 'song', from: ['head', ANY_PART], cd: 99, windup: 0.4, every: 0.3 });
     world.character!.attackCd = 0;
@@ -99,6 +135,13 @@ describe('her song, through the world', () => {
     expect(world.hp).toBe(world.maxHp);
   });
 });
+
+/** A ball of the player's, flying straight up from where it is put: one more in the air. */
+function flyingBall(world: World, x: number, y: number): Ball {
+  const ball = makeBall({ x, y, angle: -Math.PI / 2, speed: 400, radius: 9, mult: 1 });
+  world.balls.push(ball);
+  return ball;
+}
 
 /** A standing place plainly outside the patch, whichever wall is nearer. */
 function clampOut(x: number, width: number): number {

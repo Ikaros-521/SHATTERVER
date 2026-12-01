@@ -2083,6 +2083,18 @@ button.sigil-tile:hover {
   height: 56px;
   filter: drop-shadow(0 0 8px color-mix(in srgb, var(--c) 70%, transparent));
 }
+
+/* Relic rows carry no portrait: the text owns the whole width, the row grid included — otherwise
+   the story body lands in the icon column and breaks one character per line on phones. The
+   compound selector outranks the tightened mobile `.codex-row` grid later in this file. */
+.codex-row.codex-relic {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.codex-relic.locked {
+  opacity: 0.55;
+}
 .codex-row.codex-boss {
   grid-template-columns: 96px minmax(0, 1fr);
   align-items: center;
@@ -3194,6 +3206,16 @@ button.sigil-tile:hover {
   .codex-row {
     grid-template-columns: 44px minmax(0, 1fr);
     gap: 10px;
+  }
+
+  /* Six tabs do not share one line on a phone: wrap, exactly as the leaderboard's strip does. */
+  #codex-tabs {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  #codex-tabs .tab {
+    padding: 7px 13px;
   }
 
   .codex-row img {

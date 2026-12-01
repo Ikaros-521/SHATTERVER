@@ -67,22 +67,16 @@ async function main() {
   fs.writeFileSync(htmlPath, html, 'utf8');
 
   // The bundle is the package's ground truth: any image asset it does not reference is not
-  // shipped. (Vite still writes webps whose importer was tree-shaken away — the probe build drops
-  // the AI-generated boss art, and those files must not ride along unnoticed.)
+  // shipped. (Vite still writes webps whose importer was tree-shaken away — a gated-out module's
+  // pictures must not ride along unnoticed.) The character-boss stage/glow pictures are carried:
+  // the fights stand in the platform package too, and their art went through review with the
+  // copy (AGENTS.md §2.9, §三 — eyeball any NEW cast before submitting).
   const assetsDir = path.join(DIST, 'assets');
   const jsFile = fs.readdirSync(assetsDir).find((f) => /^index-.*\.js$/.test(f));
   if (jsFile) {
     const js = fs.readFileSync(path.join(assetsDir, jsFile), 'utf8');
     for (const file of fs.readdirSync(assetsDir)) {
       if (!/\.(webp|png|jpe?g)$/i.test(file)) continue;
-      // Character-boss art is out of the platform package by design (the roster is empty under
-      // __TOY__, so nothing ever fetches these files): drop them even though the bundle still
-      // carries their URL strings.
-      if (/^(stage|glow)-\d+-/.test(file)) {
-        fs.rmSync(path.join(assetsDir, file));
-        removed.push(`assets/${file} (character-boss art)`);
-        continue;
-      }
       if (!js.includes(file)) {
         fs.rmSync(path.join(assetsDir, file));
         removed.push(`assets/${file} (unreferenced by bundle)`);

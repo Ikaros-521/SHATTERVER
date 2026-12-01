@@ -121,7 +121,8 @@ export function draftTree(
         variant: armed ? 'danger' : 'ghost',
         paddingH: 8,
         sub: `Lv${entry.level}`,
-        stretch: true,
+        // No stretch: stretched cells never wrap (the row layout's rule), so a long build
+        // crushed every tile onto one line. Natural widths flow onto further lines instead.
       });
     });
     children.push(row(tiles, { gap: 6, align: 'start', wrap: true }));

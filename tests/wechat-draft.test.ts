@@ -210,4 +210,31 @@ describe('draftTree', () => {
     expect(intro).toContain(t('shop.headstartEyebrow'));
     expect(bonus(intro)).toBeUndefined();
   });
+
+describe('draft build strip', () => {
+  it('wraps a long build onto several lines instead of crushing every tile onto one', () => {
+    // Eighteen owned upgrades: the old stretch-in-wrap row forced them all onto one line,
+    // each tile crushed to ~16px (names unreadable, Lv numerals overlapping).
+    const roster = UPGRADES.slice(0, 18).map((def, i) => ({ id: def.id, level: (i % 3) + 1 }));
+    const acts = actions();
+    const root = draftTree(model({ build: roster }), acts.acts, 400, 800, m);
+    layoutWidget(root, 0, 0, 400, m);
+    const tiles: ButtonWidget[] = [];
+    const walk = (w: Widget): void => {
+      if (w.kind === 'button' && w.sub?.startsWith('Lv')) tiles.push(w);
+      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+      if (w.kind === 'scroll') walk(w.child);
+    };
+    walk(root);
+    expect(tiles).toHaveLength(18);
+    // The tiles flowed onto more than one line...
+    const ys = new Set(tiles.map((tile) => tile.y));
+    expect(ys.size).toBeGreaterThan(1);
+    // ...and each kept room for its own name: no tile narrower than its measured text.
+    for (const tile of tiles) {
+      const nameW = m.measure(tile.text, 11) + 16; // paddingH 8 both sides
+      expect(tile.w).toBeGreaterThanOrEqual(nameW);
+    }
+  });
+});
 });

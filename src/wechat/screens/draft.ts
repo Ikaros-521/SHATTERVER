@@ -108,63 +108,6 @@ export function draftTree(
   }
   children.push(spacer(8));
 
-  // The build strip: one small tile per owned upgrade (the DOM draft's build icons). A tap arms
-  // the discard confirm over that upgrade — a second tap on the same tile drops a level.
-  if (model.build.length > 0) {
-    const disc = model.armedDiscard;
-    const held = disc ? (model.build.find((entry) => entry.id === disc)?.level ?? 0) : 0;
-    const tiles = model.build.map((entry) => {
-      const def = UPGRADE_MAP[entry.id];
-      const armed = disc === entry.id;
-      return button(def ? upgradeName(def) : entry.id, () => actions.discardArm(armed ? null : entry.id), {
-        size: 11,
-        variant: armed ? 'danger' : 'ghost',
-        paddingH: 8,
-        sub: `Lv${entry.level}`,
-        // No stretch: stretched cells never wrap (the row layout's rule), so a long build
-        // crushed every tile onto one line. Natural widths flow onto further lines instead.
-      });
-    });
-    children.push(row(tiles, { gap: 6, align: 'start', wrap: true }));
-    if (disc) {
-      const next = held - 1;
-      const leaves = model.options.filter((option) => (option.requires?.[disc] ?? 0) > next);
-      const name = disc && UPGRADE_MAP[disc] ? upgradeName(UPGRADE_MAP[disc]) : disc;
-      const askText =
-        held <= 1 ? t('draft.discardAsk', { name }) : t('draft.discardAskLower', { name, lv: held, next });
-      const depsText =
-        leaves.length > 0
-          ? t('draft.discardAskDeps', { deps: leaves.map((option) => upgradeName(option)).join('、') })
-          : '';
-      children.push(
-        panel(
-          [
-            paragraph(`${askText}${depsText}`, { size: 12, color: 'inkDim' }),
-            row(
-              [
-                button(t('draft.discardConfirm'), () => actions.discard(disc), {
-                  size: 11,
-                  variant: 'danger',
-                  paddingH: 10,
-                  stretch: true,
-                }),
-                button(t('draft.discardCancel'), () => actions.discardArm(null), {
-                  size: 11,
-                  variant: 'ghost',
-                  paddingH: 10,
-                  stretch: true,
-                }),
-              ],
-              { gap: 8, align: 'start' },
-            ),
-          ],
-          { padding: 8, gap: 4, bg: false, stroke: false },
-        ),
-      );
-    }
-    children.push(spacer(4));
-  }
-
   model.options.forEach((def, index) => {
     const level = model.levels[index] ?? 0;
     const next = level + 1;
@@ -253,6 +196,66 @@ export function draftTree(
       ),
     );
   });
+
+  // The build strip: one small tile per owned upgrade (the DOM draft's build icons). A tap arms
+  // the discard confirm over that upgrade — a second tap on the same tile drops a level.
+  if (model.build.length > 0) {
+    const disc = model.armedDiscard;
+    const held = disc ? (model.build.find((entry) => entry.id === disc)?.level ?? 0) : 0;
+    const tiles = model.build.map((entry) => {
+      const def = UPGRADE_MAP[entry.id];
+      const armed = disc === entry.id;
+      return button(def ? upgradeName(def) : entry.id, () => actions.discardArm(armed ? null : entry.id), {
+        size: 11,
+        variant: armed ? 'danger' : 'ghost',
+        paddingH: 8,
+        sub: `Lv${entry.level}`,
+        // No stretch: stretched cells never wrap (the row layout's rule), so a long build
+        // crushed every tile onto one line. Natural widths flow onto further lines instead.
+      });
+    });
+    children.push(row(tiles, { gap: 6, align: 'start', wrap: true }));
+    if (disc) {
+      const next = held - 1;
+      const leaves = model.options.filter((option) => (option.requires?.[disc] ?? 0) > next);
+      const name = disc && UPGRADE_MAP[disc] ? upgradeName(UPGRADE_MAP[disc]) : disc;
+      const askText =
+        held <= 1 ? t('draft.discardAsk', { name }) : t('draft.discardAskLower', { name, lv: held, next });
+      const depsText =
+        leaves.length > 0
+          ? t('draft.discardAskDeps', { deps: leaves.map((option) => upgradeName(option)).join('、') })
+          : '';
+      children.push(
+        panel(
+          [
+            paragraph(`${askText}${depsText}`, { size: 12, color: 'inkDim' }),
+            row(
+              [
+                button(t('draft.discardConfirm'), () => actions.discard(disc), {
+                  size: 11,
+                  variant: 'danger',
+                  paddingH: 10,
+                  stretch: true,
+                }),
+                button(t('draft.discardCancel'), () => actions.discardArm(null), {
+                  size: 11,
+                  variant: 'ghost',
+                  paddingH: 10,
+                  stretch: true,
+                }),
+              ],
+              { gap: 8, align: 'start' },
+            ),
+          ],
+          { padding: 8, gap: 4, bg: false, stroke: false },
+        ),
+      );
+    }
+    children.push(spacer(4));
+  }
+  // A hairline under the cards separates the pick from the arsenal: the strip is the
+  // discard's door, and the discard is the rare operation — the choices read first.
+  if (model.build.length > 0) children.push(spacer(2));
 
   const build = (viewportH: number): Widget => {
     const list = panel(children, { padding: 0, gap: 7, bg: false, stroke: false });

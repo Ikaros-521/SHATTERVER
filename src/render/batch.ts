@@ -1,5 +1,5 @@
 import type { GlyphAtlas } from './textAtlas';
-import { SHAPE_BOX, SHAPE_GLOW, SHAPE_RING, SHAPE_STROKE } from './shaders/instances';
+import { FLAG_CONE, SHAPE_BOX, SHAPE_GLOW, SHAPE_RING, SHAPE_STROKE } from './shaders/instances';
 import { FLAG_MIRROR } from './shaders/sprites';
 import { FLAG_PART_MIRROR } from './shaders/boss';
 
@@ -182,6 +182,61 @@ export class Pen {
     d[i + 14] = o.flags ?? 0;
     d[i + 15] = o.flash ?? 0;
     d[i + 16] = o.halo ?? 0;
+    d[i + 17] = 0;
+    d[i + 18] = 0;
+    d[i + 19] = 0;
+  }
+
+  /**
+   * A cone of light: one solid face from a point to another — the song's trumpet, from her mouth
+   * to the patch it strikes. `x0, y0` the apex (the top, `w0` wide), `x1, y1` where it lands
+   * (the base, `w1` wide): the two points fix the face, so it follows a moving apex and a
+   * standing base without a seam, being one shape and not a stack of them. `core` is the
+   * strength of the white stripe down its middle (0 none, 1 hot), `flash` the strike.
+   */
+  cone(
+    x0: number,
+    y0: number,
+    w0: number,
+    x1: number,
+    y1: number,
+    w1: number,
+    color: Color,
+    alpha = 1,
+    core = 0,
+    flash = 0,
+  ): void {
+    const i = this.box.reserve();
+    if (i < 0) return;
+    split(color);
+    const d = this.box.data;
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    // The shape's own +y is its wide end, and local y already points down the screen: so the
+    // turn that carries +y onto the apex-to-base direction is the direction less a quarter turn
+    // of the clock — zero for a cone poured straight down.
+    const rot = Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2;
+    const hw = Math.max(w0, w1) / 2;
+    const hh = len / 2;
+    // The quad is turned with the shape, so its half extents are the shape's own; the padding
+    // is added below and covers the rim's antialiasing at any turn.
+    d[i] = (x0 + x1) / 2;
+    d[i + 1] = (y0 + y1) / 2;
+    d[i + 2] = hw + BOX_PAD;
+    d[i + 3] = hh + BOX_PAD;
+    d[i + 4] = rot;
+    d[i + 5] = cr;
+    d[i + 6] = cg;
+    d[i + 7] = cb;
+    d[i + 8] = alpha;
+    d[i + 9] = SHAPE_BOX;
+    d[i + 10] = hw;
+    d[i + 11] = hh;
+    // `radius` is the top's share of the base width here: a wedge if w0 is nothing.
+    d[i + 12] = w1 > 0 ? Math.min(1, w0 / w1) : 1;
+    d[i + 13] = core;
+    d[i + 14] = FLAG_CONE;
+    d[i + 15] = flash;
+    d[i + 16] = 0;
     d[i + 17] = 0;
     d[i + 18] = 0;
     d[i + 19] = 0;

@@ -27,6 +27,8 @@ export const FLAG_BOSS = 8;
 export const FLAG_CORE = 16;
 export const FLAG_METAL = 32;
 export const FLAG_ELITE = 64;
+/** A cone of light: the box drawn as a solid trapezoid, narrow at its top and wide at its base. */
+export const FLAG_CONE = 128;
 
 export const INSTANCE_VERT = `#version 300 es
 precision highp float;
@@ -84,6 +86,35 @@ uniform float uPixel;
 
 out vec4 outColor;
 
+// Distance from a point to a segment ab.
+float segDist(vec2 p, vec2 a, vec2 b) {
+  vec2 ab = b - a;
+  float t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
+  return length(p - a - ab * t);
+}
+
+// An isosceles trapezoid, written as the plain geometry it is: the distance to its four edges
+// taken as segments, made negative inside by a crossing count (a ray cast to the right). No
+// normals to get the sign of — the first versions of this had the wide end and the normals
+// backwards three times over. Local y is down: the TOP (narrow) end is at -y with half width
+// b.x * k, the BASE (wide) end at +y with half width b.x; k is 0 for a wedge, 1 for a box.
+float sdTrapezoid(vec2 p, vec2 b, float k) {
+  float wt = b.x * k;
+  vec2 tl = vec2(-wt, -b.y);
+  vec2 tr = vec2(wt, -b.y);
+  vec2 br = vec2(b.x, b.y);
+  vec2 bl = vec2(-b.x, b.y);
+  float d = min(min(segDist(p, tl, tr), segDist(p, tr, br)), min(segDist(p, br, bl), segDist(p, bl, tl)));
+  // Crossing count, edge by edge: an edge cuts the rightward ray from p if one end is above p
+  // and the other below, and the cut lands to the right of p. The flat edges never qualify.
+  bool inT = false;
+  vec2 e0 = tr; vec2 e1 = br;
+  if ((e0.y > p.y) != (e1.y > p.y)) inT = (p.x < (e1.x - e0.x) * (p.y - e0.y) / (e1.y - e0.y) + e0.x) != inT;
+  e0 = bl; e1 = tl;
+  if ((e0.y > p.y) != (e1.y > p.y)) inT = (p.x < (e1.x - e0.x) * (p.y - e0.y) / (e1.y - e0.y) + e0.x) != inT;
+  return inT ? -d : d;
+}
+
 float sdRoundBox(vec2 p, vec2 b, float r) {
   vec2 q = abs(p) - b + r;
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
@@ -130,6 +161,26 @@ void main() {
     bool isCore = mod(floor(fl / 16.0), 2.0) >= 1.0;
     bool metal = mod(floor(fl / 32.0), 2.0) >= 1.0;
     bool elite = mod(floor(fl / 64.0), 2.0) >= 1.0;
+    bool cone = mod(floor(fl / 128.0), 2.0) >= 1.0;
+
+    if (cone) {
+      // A cone of light: a solid trapezoid, lit evenly through its body and brightest in a
+      // stripe down its middle that widens with the cone. p0 is the top's share of the base
+      // width, p1 the strength of the white core (0 none, 1 a hot line), flash the strike.
+      float k = clamp(p0, 0.0, 1.0);
+      float dc = sdTrapezoid(vLocal, half_, k);
+      float aac = max(fwidth(dc), uPixel);
+      float body = 1.0 - smoothstep(-aac, aac, dc);
+      // The lit stripe: how far across the cone's local width this pixel is, 0 at the middle.
+      float wy = mix(half_.x * k, half_.x, clamp((vLocal.y + half_.y) / (2.0 * half_.y), 0.0, 1.0));
+      float across = wy > 0.001 ? abs(vLocal.x) / wy : 1.0;
+      float coreS = 1.0 - smoothstep(0.0, 0.55, across);
+      float rimS = smoothstep(0.78, 1.0, across) * 0.6;
+      vec3 col = rgb * (0.55 + 0.45 * coreS) + vec3(1.0) * coreS * p1 + rgb * rimS;
+      col += vec3(1.0) * clamp(flash, 0.0, 1.0) * coreS * 0.9;
+      outColor = vec4(col * alpha * body, alpha * body);
+      return;
+    }
 
     if (cloaked) {
       // A cloaked brick is a breath of an outline until something hits it.

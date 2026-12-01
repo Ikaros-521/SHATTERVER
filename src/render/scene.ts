@@ -512,63 +512,58 @@ function drawHazards(pen: Pen, world: World, time: number): void {
     pen.light(zone.x, zone.y, r * 0.8, 1.2, zone.color, 0.28 * alpha, 0.4, time * zone.spin * 2.2);
   }
 
-  // The songs she has sung, in their two moments. While the song travels it is a pour: a
-  // bright thread from her mouth to the ground it will strike, fanning wider as it goes, and the
-  // patch it will light told ahead on the ground — a lit rectangle, since that is what it is.
-  // Once it has landed it is a patch of ground standing in green light with a white core (the
-  // picture the anime draws: a wide green wave with a pale heart), beating — flaring on each
-  // strike, then settling — until it is spent. Nothing of it is a thing to be hit: it is the
-  // ground lit.
+  // The songs she has sung — one cone of light between two points, and the patch it strikes.
+  //
+  // Two points fix it: her mouth, which moves as she does, and the centre of the patch on the
+  // ground, which stands still. Between them is one solid face — a trumpet, narrow at her lips
+  // and the patch's full width where it lands — with a white stripe down its middle that widens
+  // with the cone. Being one shape it has no seams, and its sides are straight. The patch is
+  // told first, while the light gathers at her mouth; the cone grows from her lips down to it as
+  // the song travels; it stands whole while the patch strikes, flaring on each beat; and it goes
+  // out all at once when the song is spent. Nothing of it is a thing to be hit: it is light.
   for (const song of world.songFields()) {
-    const green = 0x8fe86a;
+    const green = 0x7fe05a;
     const pale = 0xeaffd0;
     const centreY = song.y + song.depth / 2;
     const half = song.width / 2;
-    if (song.age < song.travel) {
-      const far = clamp(song.age / song.travel, 0, 1);
-      const reach = song.fromY + (song.y - song.fromY) * far;
-      const fan = 5 + half * far;
-      // The patch it will strike, lit ahead: a green wash over the ground it is reaching for,
-      // brightening as the pour nears — the whole width and depth of it, read at a glance.
-      pen.surface(song.x, centreY, half, song.depth / 2, green, { radius: 14, alpha: 0.06 + 0.14 * far });
-      pen.surface(song.x, centreY, half * 0.55, song.depth / 2, pale, { radius: 10, alpha: 0.04 + 0.1 * far });
-      pen.stroke(song.x, centreY, half, song.depth / 2, green, 2, 0.25 + 0.5 * far, 14);
-      // The pour: a cone of light from her mouth — narrow at her lips, wide where it meets
-      // the ground — so it reads as sung from her and not as a thing that was always there. Two
-      // edges and a heart: green without, white within, brightening as it lands.
-      const head = song.fromY;
-      pen.beam(song.x, head, song.x - fan, reach, 10, green, 0.35 + 0.45 * far, 0.3);
-      pen.beam(song.x, head, song.x + fan, reach, 10, green, 0.35 + 0.45 * far, 0.3);
-      pen.beam(song.x, head, song.x, reach, 16, pale, 0.3 + 0.4 * far, 0.5);
-      pen.beam(song.x, head, song.x, reach, 7, 0xffffff, 0.5 + 0.5 * far, 0.9);
-      pen.beam(song.x - fan, reach, song.x + fan, reach, 8, green, 0.3 + 0.5 * far, 0.4);
-      // Her mouth, lit: the light gathers at her lips before it leaves.
-      pen.light(song.x, head, 30, 22, pale, 0.5 + 0.5 * far, 0.65);
-      pen.light(song.x, head, 12, 9, 0xffffff, 0.7 + 0.3 * far, 0.85);
-      continue;
-    }
-    // The patch: green light standing on the ground, a white core down its middle, and the
-    // beat told in both — flaring on the strike, settling between.
-    const beat = clamp(1 - song.next / song.every, 0, 1);
-    const strike = Math.pow(beat, 3);
+    const mouth = song.fromY;
+    const landed = song.age >= song.travel;
     const spent = song.age - song.travel;
-    const fade = clamp(Math.min(spent / 0.2, (song.span - spent) / 0.3), 0, 1);
-    // The wash: the whole patch lit green, pale at its heart — the reference's wide green wave.
-    pen.light(song.x, centreY, half * 1.05, song.depth / 2, green, (0.2 + 0.2 * strike) * fade, 0.2);
-    pen.light(song.x, centreY, half * 0.62, song.depth / 2, pale, (0.16 + 0.22 * strike) * fade, 0.35);
-    // The white core: a hot column up the patch's middle, burning brightest on the beat.
-    pen.light(song.x, centreY, 20 + 14 * strike, song.depth / 2 + 4, 0xffffff, (0.4 + 0.5 * strike) * fade, 0.55);
-    pen.light(song.x, centreY, 9, song.depth / 2, pale, (0.45 + 0.4 * strike) * fade, 0.7);
-    // Its edges: a bright lip at the top, and the two sides, so its width reads plainly.
-    pen.light(song.x, song.y, half, 5 + 6 * strike, green, (0.5 + 0.4 * strike) * fade, 0.5);
-    pen.stroke(song.x, centreY, half, song.depth / 2, green, 2.2, (0.45 + 0.35 * strike) * fade, 14);
-    pen.stroke(song.x, centreY, half * 0.6, song.depth / 2, pale, 1.4, (0.3 + 0.3 * strike) * fade, 9);
-    // Still fed from her mouth while it stands: the cone stays, fainter, so the patch reads as
-    // sung from her and not as a thing the ground grew on its own.
-    pen.beam(song.x, song.fromY, song.x - half, song.y, 8, green, 0.16 * fade, 0.3);
-    pen.beam(song.x, song.fromY, song.x + half, song.y, 8, green, 0.16 * fade, 0.3);
-    pen.beam(song.x, song.fromY, song.x, song.y, 5, pale, 0.22 * fade, 0.6);
-    pen.light(song.x, song.fromY, 20, 14, pale, 0.35 * fade, 0.65);
+    // How far down the cone has grown: nothing at her lips, the whole way once it has landed.
+    const grown = clamp(song.age / song.travel, 0, 1);
+    const reach = mouth + (song.y - mouth) * grown;
+    // Out all at once at the end: a short fade, so it reads as one thing leaving.
+    const fade = clamp((song.span - spent) / 0.25, 0, 1);
+    const beat = landed ? clamp(1 - song.next / song.every, 0, 1) : 0;
+    const strike = Math.pow(beat, 3);
+
+    // ── The patch, told first: the ground the cone will strike, lit ahead of it. ──
+    const told = landed ? 1 : 0.35 + 0.65 * grown;
+    pen.surface(song.x, centreY, half, song.depth / 2, green, { radius: 14, alpha: 0.14 * told * fade });
+    pen.surface(song.x, centreY, half * 0.55, song.depth / 2, pale, { radius: 10, alpha: 0.1 * told * fade });
+    pen.stroke(song.x, centreY, half, song.depth / 2, green, 2.2, (0.35 + 0.45 * told + 0.2 * strike) * fade, 14);
+    pen.stroke(song.x, centreY, half * 0.6, song.depth / 2, pale, 1.4, (0.25 + 0.3 * told + 0.25 * strike) * fade, 9);
+
+    if (!landed || spent < song.span) {
+      // ── The cone: the mouth to the patch's top edge, one face. ──
+      // Where it has got to on its way down, and how wide it is there: a thread at her lips,
+      // the patch's full width at the ground, opening early (a trumpet, not a needle).
+      const tipW = 7 + (song.width - 7) * Math.pow(grown, 0.42);
+      // The green face, with its bright edges; a pale inner cone; the white stripe, hot.
+      pen.cone(song.x, mouth, 8, song.x, reach, tipW, green, 0.72 * fade, 0.45, strike * 0.7);
+      pen.cone(song.x, mouth, 5, song.x, reach, tipW * 0.62, pale, 0.62 * fade, 0.6, strike * 0.6);
+      pen.cone(song.x, mouth, 3, song.x, reach, tipW * 0.26, 0xffffff, 0.7 * fade, 0.9, strike * 0.8);
+      // The bloom shed around it: one broad soft glow the length of the cone, and the lips it
+      // leaves from.
+      pen.light(song.x, (mouth + reach) / 2, tipW * 0.75, (reach - mouth) / 2, green, 0.2 * fade, 0.12);
+      pen.light(song.x, mouth, 36, 24, pale, 0.7 * fade, 0.35);
+      pen.light(song.x, mouth, 12, 9, 0xffffff, 0.9 * fade, 0.5);
+      // Where it meets the ground: a bright lip, flaring on the beat.
+      if (grown > 0.85) {
+        pen.light(song.x, song.y + 6, half * 1.05, 16, green, (0.45 + 0.45 * strike) * fade, 0.25);
+        pen.light(song.x, song.y + 6, half * 0.5, 10, 0xffffff, (0.4 + 0.5 * strike) * fade, 0.4);
+      }
+    }
   }
 
   for (const bullet of world.bullets) {

@@ -167,14 +167,14 @@ describe('妮姆芙 as a fight', () => {
     expect(steal.windup ?? 0).toBeGreaterThanOrEqual(0.5);
   });
 
-  it('sings one song: the whole width told of first, then played note by note, from her third phase', () => {
+  it('sings one song: a shockwave one paddle wide plus a little, told of then rolling and beating, from her third phase', () => {
     const songs = NYMPH.attacks.filter((attack) => attack.kind === 'song');
     expect(songs).toHaveLength(1);
     expect(songs[0]!.phase).toBe(3);
-    // The score lights before the first note: a breath to read the row by.
+    // The wave is told of before it rolls: a breath to read where it will come down.
     expect(songs[0]!.windup ?? 0).toBeGreaterThanOrEqual(0.8);
-    // Slower than any curtain the lattice drops: the playing has to be followed at a walking pace.
-    expect(songs[0]!.every).toBeGreaterThanOrEqual(0.3);
+    // Its beats come slow enough to count: holding inside the band is a rhythm, not a drain.
+    expect(songs[0]!.every).toBeGreaterThanOrEqual(0.28);
   });
 
   it('throws her last stand once: the full intrusion, and nothing else she has is spent', () => {

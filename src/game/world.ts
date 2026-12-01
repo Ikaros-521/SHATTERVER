@@ -94,7 +94,14 @@ import {
   stepCharacterBoss,
   type CharacterBoss,
 } from './characterBoss';
-import { fireAttack, type BeamSpec, type FieldSpec, type ShotContext, type StealSpec } from './bossShots';
+import {
+  fireAttack,
+  type BeamSpec,
+  type FieldSpec,
+  type ShotContext,
+  type StealSpec,
+  type WaveSpec,
+} from './bossShots';
 import {
   castCompanionSkill,
   companionMayCast,
@@ -221,6 +228,35 @@ export interface JamZone {
   /** −1 or 1: which way the zone spins what flies through it. */
   spin: number;
   /** 0xRRGGBB: the colour of whoever cast it. */
+  color: number;
+}
+
+/**
+ * A shockwave of song, told of and now rolling: a band of green light as wide as a paddle
+ * stands in, crest foremost, sweeping down the field — and while it rolls, it beats: each beat
+ * costs a shield where the paddle stands inside the band. It is met by standing in it and
+ * holding: the band is one paddle's width plus a little, so there is room to step either way,
+ * and the beats come slow enough to count. Plain state, for the renderer to draw the wave and
+ * for the driver to hold its ground (`bossShots.ts`).
+ */
+export interface SongWave {
+  /** The band's centre column, in world units. */
+  x: number;
+  /** How wide the band is, in world units across. */
+  width: number;
+  /** Where the crest has got to, in world units down the field. */
+  y: number;
+  /** How fast the crest travels, in world units a second. */
+  speed: number;
+  /** How tall the band is, crest to tail, in world units. */
+  depth: number;
+  /** Seconds between its beats. */
+  every: number;
+  /** Seconds until its next beat. */
+  next: number;
+  /** Shields lost by the paddle standing in the band when it beats. */
+  damage: number;
+  /** 0xRRGGBB: the colour of whoever sang it. */
   color: number;
 }
 
@@ -355,6 +391,8 @@ export interface WorldEvents {
   steal: { x: number; y: number };
   /** A stolen shot the paddle blocked: the ball it was made from is back. */
   reclaim: { x: number; y: number };
+  /** A shockwave of song struck its beat: where the band stood as it beat. */
+  song: { x: number; y: number; width: number; depth: number };
 }
 
 export function comboTierOf(combo: number): number {
@@ -408,6 +446,8 @@ export class World {
   private beamList: (BeamTell & { damage: number })[] = [];
   /** The interference fields standing, each counted down to its expiry (`bossShots.ts`). */
   private jamList: JamZone[] = [];
+  /** The shockwaves of song rolling down the field, each beating as it goes (`bossShots.ts`). */
+  private songList: SongWave[] = [];
   /** Scratch for the flight modules: how far a step moved a shot beyond its own velocity. */
   private readonly drift: FlightDrift = { dx: 0, dy: 0 };
   holes: Hole[] = [];
@@ -930,8 +970,9 @@ export class World {
     // stop like everything else that means the paddle harm, struck when their hanging is over.
     this.stepBeams(dt);
     // The interference fields she has cast keep standing with the rest of her world too, and go
-    // dark the same way.
+    // dark the same way — and her songs roll on with it all.
     this.stepJam(dt);
+    this.stepSong(dt);
     // Last, so that a wave thrown this step is not also a step nearer: what comes due leaves now.
     this.fireQueued(dt);
 
@@ -1353,11 +1394,13 @@ export class World {
       boss.state.face = 'defeated';
       boss.state.line = 'defeated';
       // Nothing more leaves her: the waves she had thrown are dropped with her, and the lanes she
-      // had lit go dark — a beam whose thrower has fallen is never struck. The fields she cast
-      // and the balls she had marked go with her too: her interference was hers, and she is done.
+      // had lit go dark — a beam whose thrower has fallen is never struck. The fields she cast,
+      // the songs she had sung and the balls she had marked go with her too: her interference
+      // was hers, and she is done.
       this.shotQueue.length = 0;
       this.beamList.length = 0;
       this.jamList.length = 0;
+      this.songList.length = 0;
       for (const ball of this.balls) ball.mark = 0;
       this.events.emit('character', {
         kind: 'line',
@@ -1475,7 +1518,60 @@ export class World {
         // A beat apart, so what she makes of them does not land as one wall.
         for (let i = 0; i < count; i++) flying[i]!.mark = spec.seconds + i * STEAL_STEP;
       },
+      wave: (spec: WaveSpec) => {
+        this.songList.push({
+          x: spec.x,
+          width: spec.width,
+          y: this.character?.state.y ?? 200,
+          speed: spec.speed,
+          depth: spec.depth,
+          every: spec.every,
+          next: spec.every,
+          damage: spec.damage,
+          color: this.character?.def.color ?? 0x7ec8ff,
+        });
+      },
     };
+  }
+
+  /** The shockwaves of song rolling — where their crests have got to — for the renderer and the driver. */
+  songWaves(): readonly SongWave[] {
+    return this.songList;
+  }
+
+  /**
+   * Rolls the shockwaves of song down the field, and strikes their beats: each beat costs a
+   * shield where the paddle stands inside the band — crest to tail, either edge of the band's
+   * width. A wave whose tail has passed the floor is done; a wave the level outlived (its
+   * singer fell, the fight ended) is dropped with the rest of her world.
+   */
+  private stepSong(dt: number): void {
+    if (this.songList.length === 0) return;
+    if (this.state !== 'playing') {
+      this.songList.length = 0;
+      return;
+    }
+    let keep = 0;
+    for (const wave of this.songList) {
+      wave.y += wave.speed * dt;
+      wave.next -= dt;
+      if (wave.next <= 0) {
+        wave.next = wave.every;
+        // The beat sounds wherever the wave has got to; it costs the paddle only where the
+        // band's body — crest to tail — is on the paddle's line, and the paddle stands inside
+        // its width. The wave is met by holding inside it; stepping out is the other half.
+        this.events.emit('song', { x: wave.x, y: wave.y, width: wave.width, depth: wave.depth });
+        const crestOn =
+          wave.y >= this.paddle.y - PADDLE_H && wave.y - wave.depth <= this.paddle.y;
+        if (
+          crestOn &&
+          Math.abs(this.paddle.x - wave.x) <= wave.width / 2 + this.paddle.halfW * 0.4
+        )
+          this.damagePlayer(wave.damage);
+      }
+      if (wave.y - wave.depth < ARENA_H + 60) this.songList[keep++] = wave;
+    }
+    this.songList.length = keep;
   }
 
   /** The beams told of and not yet struck — where, how wide, how far into their hanging — for the renderer and the driver. */
@@ -1737,6 +1833,7 @@ export class World {
     this.shotQueue.length = 0;
     this.beamList.length = 0;
     this.jamList.length = 0;
+    this.songList.length = 0;
     this.events.emit('boss', { phase: 'die' });
     let i = 0;
     for (const brick of this.bricks) {

@@ -196,6 +196,15 @@ export interface ShotContext {
    * catching, not by hiding.
    */
   steal(spec: StealSpec): void;
+  /**
+   * Sings a shockwave rolling down the field: a band of light as wide as a paddle stands in,
+   * crest foremost, told of before it rolls — and while the paddle stands inside the band, the
+   * wave beats, and each beat costs a shield. It is met by holding: the band is one paddle's
+   * width plus a little room to step, and the beats come slow enough to count. The world rolls
+   * it and strikes its beats, the way it stands a field of interference: nothing flies out
+   * of it.
+   */
+  wave(spec: WaveSpec): void;
 }
 
 /** A beam of light told of where it will fall: the column, its width, how long it hangs, and what standing in it costs. */
@@ -229,6 +238,22 @@ export interface StealSpec {
   count: number;
   /** Seconds each marked ball flies glitching before she makes her shot of it. */
   seconds: number;
+}
+
+/** A shockwave of song: a paddle-wide band of green light rolling down the field, beating as it goes. */
+export interface WaveSpec {
+  /** The band's centre column, in world units. */
+  x: number;
+  /** How wide the band is across, in world units. */
+  width: number;
+  /** How fast the crest travels down, in world units a second. */
+  speed: number;
+  /** How tall the band is, crest to tail, in world units. */
+  depth: number;
+  /** Seconds between the band's beats. */
+  every: number;
+  /** Shields lost by the paddle standing in the band when it beats. */
+  damage: number;
 }
 
 /** The standard pace of an aimed shot, as the lattice's turret shots fly. */
@@ -686,53 +711,46 @@ const lanternWave: Wave = (ctx, parts, attack, at) => {
 
 const lanterns: Pattern = (ctx, parts, attack) => inWaves(ctx, parts, attack, lanternWave);
 
-/** Seconds between two notes of a song: the beat the paddle rides the playing on. */
+/** Seconds between two beats of a rolling shockwave: the rhythm the paddle holds against. */
 const SONG_STEP = 0.34;
-/** How wide one note's chord is fanned about its column, in radians. */
-const SONG_SPREAD = 0.16;
-/** Shots in one note's chord. */
-const SONG_CHORD = 2;
+/** How wide a shockwave's band is, against the paddle's own width: a paddle and a little room. */
+const SONG_WIDTH = 150;
+/** How tall the band is, crest to tail. */
+const SONG_DEPTH = 190;
+/** How fast the crest travels down the field. */
+const SONG_SPEED = 120;
 
 /**
- * A song: the whole width told of at once — a row of notes lit across the open field — and then
- * the song itself, played note by note from one side to the other, each note falling as a tight
- * chord where it was lit. It is the sweep's curtain made of what a song is: the score on the
- * stand first, the notes in order after. The row is the tell — every place the song will touch,
- * lit together a breath before the first note, each note going out as it is played — and the
- * paddle that travels with the playing meets every chord the way a fan is met: standing under
- * it, then moving on to the next.
+ * A song: a shockwave of green light told of over the paddle's ground, then rolling down the
+ * field — a band as wide as a paddle stands in, crest foremost, and while it rolls it beats:
+ * each beat costs a shield where the paddle stands inside the band. It is met by holding, not
+ * by dodging: the band is one paddle's width plus a little room to step either way, and the
+ * beats come slow enough to count. The world rolls it and strikes its beats (`WaveSpec`), the
+ * way it stands a field of interference — nothing flies out of it.
  */
 const song: Pattern = (ctx, parts, attack) => {
-  const spec = attack.shot ?? {};
-  const notes = shotsOf(attack, ctx.rank, 8, 11);
   const windup = attack.windup ?? 0.9;
-  const every = attack.every ?? SONG_STEP;
-  const span = ARENA_W - SWEEP_MARGIN * 2;
-  // It falls from where she stands, but never from lower than the middle of the field, as a
-  // sweep's columns do.
-  const y = Math.min(300, parts[0]?.y ?? 150);
-  for (let at = 0; at < notes; at++) {
-    const x = SWEEP_MARGIN + ((at + 0.5) / notes) * span;
-    const delay = windup + at * every;
-    ctx.later(
-      delay,
-      (later) => {
-        // One chord: both notes fall together about the column, a fan's width apart, landing
-        // inside the paddle's reach of where the note was lit.
-        const speed = spec.speed ?? shotPace(later) * 0.85;
-        for (let i = 0; i < SONG_CHORD; i++) {
-          if (!later.capacity()) return;
-          const off = (i / (SONG_CHORD - 1) - 0.5) * SONG_SPREAD;
-          later.spawn(projectile(x, y, Math.PI / 2 + off, speed, spec, later.pace));
-        }
-        later.announce(x, y);
-      },
-      // The note is lit from the moment the score lights up until it is played: the whole row
-      // stands together, and goes out in the order of the song.
-      { x, y },
-    );
-  }
-  return windup + (notes - 1) * every;
+  // Where the paddle stood is where she sings: the wave answers a place, as her interference does.
+  const x = clamp(ctx.paddle.x, WALL + SONG_WIDTH / 2, ARENA_W - WALL - SONG_WIDTH / 2);
+  const spec = attack.shot ?? {};
+  ctx.later(
+    windup,
+    (later) => {
+      later.wave({
+        x,
+        width: SONG_WIDTH,
+        speed: spec.speed ?? SONG_SPEED,
+        depth: SONG_DEPTH,
+        every: attack.every ?? SONG_STEP,
+        damage: spec.damage ?? 1,
+      });
+      later.announce(x, parts[0]?.y ?? 150);
+    },
+    { x, y: Math.min(300, parts[0]?.y ?? 150) },
+  );
+  // The whole of the attack is the wave rolling through and past the paddle's ground: the
+  // crest's ride down the field plus a beat's worth of tail.
+  return windup + SONG_DEPTH / (spec.speed ?? SONG_SPEED) + (attack.every ?? SONG_STEP);
 };
 
 /** Where a field of hers hangs: low over the middle of the open field, and how wide it stands. */

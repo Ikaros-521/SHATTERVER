@@ -8,6 +8,7 @@ import {
   type FieldSpec,
   type ShotContext,
   type StealSpec,
+  type WaveSpec,
 } from '../src/game/bossShots';
 import type { BossDisc } from '../src/game/character';
 import { HIYOU } from '../src/game/hiyou';
@@ -50,9 +51,10 @@ interface Record {
   beams: BeamSpec[];
   fields: FieldSpec[];
   steals: StealSpec[];
+  waves: WaveSpec[];
 }
 
-/** A field that records what is spawned, where the standard shots would go, what is thrown later, what beams and fields are told of, and what balls are asked for. */
+/** A field that records what is spawned, where the standard shots would go, what is thrown later, what beams, fields and waves are told of, and what balls are asked for. */
 function field(paddleX = 360, rank = 1, pace = 1): Record {
   const spawned: Bullet[] = [];
   const standard = { n: 0 };
@@ -60,6 +62,7 @@ function field(paddleX = 360, rank = 1, pace = 1): Record {
   const beams: BeamSpec[] = [];
   const fields: FieldSpec[] = [];
   const steals: StealSpec[] = [];
+  const waves: WaveSpec[] = [];
   const ctx: ShotContext = {
     paddle: { x: paddleX, y: PADDLE_Y },
     level: 5 * (rank + 1),
@@ -78,8 +81,9 @@ function field(paddleX = 360, rank = 1, pace = 1): Record {
     beam: (spec) => beams.push(spec),
     field: (spec) => fields.push(spec),
     steal: (spec) => steals.push(spec),
+    wave: (spec) => waves.push(spec),
   };
-  return { ctx, spawned, standard, queued, beams, fields, steals };
+  return { ctx, spawned, standard, queued, beams, fields, steals, waves };
 }
 
 const part = (id: string, x: number, y: number, radius = 30): BossDisc => ({
@@ -465,39 +469,32 @@ describe('what the ladder brings', () => {
     expect(deep.queued).toHaveLength(6);
   });
 
-  it('a song: the whole width lit as a row of notes first, then played one after another, each falling as a chord where it was lit', () => {
-    const record = field(360, 2);
-    const span = fireAttack(record.ctx, parts(), { kind: 'song', from: ['head'], shot: { radius: 7, visual: 'bit' } });
-    // Nothing flies yet: the score lights first, every note of the row told of together.
+  it('a song: a shockwave told of over the paddle\u2019s ground, then rolling — a band one paddle wide plus a little, beating as it goes', () => {
+    const record = field(240, 2);
+    const span = fireAttack(record.ctx, parts(), { kind: 'song', from: ['head'] });
+    // Nothing flies: the wave is the world's to roll, told of first where the paddle stood.
     expect(record.spawned).toHaveLength(0);
-    expect(record.queued).toHaveLength(9);
-    // The row spans the width the way a sweep does — inside the margins — and each note stands
-    // lit from now until it is played: a breath before the first, the playing's length for the last.
-    const delays = record.queued.map((due) => due.in);
-    for (const [at, due] of record.queued.entries()) {
-      expect(due.windup!.x).toBeGreaterThan(54);
-      expect(due.windup!.x).toBeLessThan(720 - 54);
-      expect(due.in).toBeCloseTo(0.9 + at * 0.34, 6);
-    }
-    expect(span).toBeCloseTo(0.9 + 8 * 0.34, 6);
-    // The notes play left to right, and each is a tight chord: two shots about its column,
-    // landing together inside the paddle's reach of where the note was lit.
+    expect(record.waves).toHaveLength(0);
+    expect(record.queued).toHaveLength(1);
+    expect(record.queued[0]!.windup!.x).toBe(240);
+    expect(span).toBeGreaterThan(1);
     runQueue(record);
-    expect(record.spawned).toHaveLength(18);
-    const notes = [...new Set(record.spawned.map((shot) => shot.x))];
-    expect(notes).toHaveLength(9);
-    for (const note of notes)
-      expect(record.spawned.filter((shot) => shot.x === note)).toHaveLength(2);
-    // What comes down of it a paddle can meet: the chords arrive in the playing's order, a beat
-    // apart, each chord's pair close enough to straddle — travel with the song, meet every note.
-    const landings: Landing[] = [];
-    for (const [at, note] of notes.entries())
-      for (const shot of record.spawned.filter((each) => each.x === note)) {
-        const landing = lands(shot);
-        if (landing) landings.push({ t: landing.t + delays[at]!, x: landing.x });
-      }
-    expect(landings.length).toBeGreaterThan(15);
-    expect(coverable(landings)).toBeNull();
+    expect(record.waves).toHaveLength(1);
+    const wave = record.waves[0]!;
+    // A band one paddle's width plus a little room to step: never the whole field, never a slit.
+    expect(wave.width).toBeGreaterThanOrEqual(120);
+    expect(wave.width).toBeLessThanOrEqual(180);
+    // It beats slow enough to count, and each beat costs what a shot past the paddle costs.
+    expect(wave.every).toBeGreaterThanOrEqual(0.28);
+    expect(wave.damage).toBe(1);
+    // It rolls at a walking pace: the crest crosses the field in seconds, not frames.
+    expect(wave.speed).toBeGreaterThanOrEqual(90);
+    expect(wave.speed).toBeLessThanOrEqual(180);
+    // Clamped inside the walls where the paddle stood near one.
+    const cornered = field(30, 1);
+    fireAttack(cornered.ctx, parts(), { kind: 'song', from: ['head'] });
+    runQueue(cornered);
+    expect(cornered.waves[0]!.x).toBeGreaterThan(cornered.waves[0]!.width / 2 - 1);
   });
 
   it('a jam: a dome of interference told of over where the paddle stood, standing a while, throwing nothing', () => {

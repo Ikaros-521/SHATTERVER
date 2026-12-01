@@ -512,6 +512,40 @@ function drawHazards(pen: Pen, world: World, time: number): void {
     pen.light(zone.x, zone.y, r * 0.8, 1.2, zone.color, 0.28 * alpha, 0.4, time * zone.spin * 2.2);
   }
 
+  // The songs she has sung: shockwaves of green light rolling down the field, drawn the whole
+  // while they beat. Each band is a crescent — the crest arcs ahead of the tails, brightest at
+  // its leading edge, a white core burning down its middle (the picture the anime draws: a wide
+  // green wave with a pale heart) — and the beat is told in the band itself, flashing on its
+  // rhythm so the paddle holding inside it can count along.
+  for (const wave of world.songWaves()) {
+    const green = 0x8fe86a;
+    const pale = 0xeaffd0;
+    const tail = wave.y - wave.depth;
+    // The body of the band: a soft green glow the whole depth of it, brightest at the crest.
+    pen.light(wave.x, (wave.y + tail) / 2, wave.width * 0.62, wave.depth / 2 + 18, green, 0.16, 0.35);
+    // The crescent's face: three overlapping arcs, bowed forward, the crest's own edge.
+    for (let at = 0; at < 3; at++) {
+      pen.light(
+        wave.x,
+        wave.y - at * 10,
+        wave.width / 2 - at * 10,
+        14 - at * 3,
+        green,
+        0.5 - at * 0.12,
+        0.4,
+      );
+      pen.light(wave.x, wave.y - at * 10, wave.width / 2 - at * 14, 3.5, pale, 0.35 - at * 0.08, 0.7);
+    }
+    // The white core: a hot ribbon down the band's middle, beating brighter as the beat comes.
+    const beat = clamp(1 - wave.next / wave.every, 0, 1);
+    const flash = 0.35 + 0.4 * beat + 0.12 * Math.sin(time * 22);
+    pen.light(wave.x, (wave.y + tail) / 2, 9, wave.depth / 2 + 8, 0xffffff, flash * 0.6, 0.55);
+    pen.light(wave.x, wave.y - wave.depth * 0.3, 12, 20, pale, flash, 0.6);
+    // Side rims: the band's edges, so its width reads plainly on the floor.
+    pen.light(wave.x - wave.width / 2, (wave.y + tail) / 2, 2, wave.depth / 2, green, 0.4, 0.5);
+    pen.light(wave.x + wave.width / 2, (wave.y + tail) / 2, 2, wave.depth / 2, green, 0.4, 0.5);
+  }
+
   for (const bullet of world.bullets) {
     if (bullet.dead) continue;
     // Landing marker on the floor line: tells the player exactly where to be. A shot that flies —

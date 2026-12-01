@@ -53,6 +53,7 @@ function field(capacity = true, paddleX = PADDLE.x, rank = 1): Record {
     },
     field: () => {},
     steal: () => {},
+    wave: () => {},
   };
   return { ctx, spawned, standard, queued, beams };
 }

@@ -77,12 +77,12 @@ const BASE_PREFIXES: readonly string[] = [
 ];
 
 /**
- * The cloud service's own name is reserved only where that service exists. A Toy build has no
- * Chedda client, so the name must not appear in that package at all (see `AGENTS.md` §2.3).
+ * The cloud service's own name is reserved only where that service exists. The Toy and WeChat
+ * builds have no Chedda client, so the name must not appear in either package at all (see
+ * `AGENTS.md` §2.3/§2.5) — only the web build carries it.
  */
-export const RESERVED_PREFIXES: readonly string[] = __TOY__
-  ? BASE_PREFIXES
-  : [...BASE_PREFIXES, 'cheddaboards', 'chedda'];
+export const RESERVED_PREFIXES: readonly string[] =
+  __TOY__ || __WECHAT__ ? BASE_PREFIXES : [...BASE_PREFIXES, 'cheddaboards', 'chedda'];
 
 /**
  * Role words that must not appear as a `_`-separated segment, whatever comes before them. This is

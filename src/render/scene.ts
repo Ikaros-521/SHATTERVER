@@ -862,22 +862,59 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
     pen.surface(bullet.x, bullet.y, hw * 0.5, hh * 0.42, 0xeaffff, { rot: angle, radius: hh * 0.42 });
     if (dash < 0.35) pen.ring(bullet.x, bullet.y, bullet.r + 7, 1.2, 0xffffff, 0.5 - 0.3 * dash);
   },
-  // Apollo's arrow: a violet flame laid along its course, the tail of its own light trailing
-  // behind it and a white-hot head at the point. Near a paddle's own length — the one huge,
-  // named thing on the field — and it shakes as a flame does, so the eye reads it as the shot
-  // meant to be met, and the one whose meeting is worth something.
+  // Apollo's arrow: an arrow, drawn as one — a broad triangular head at the point, a slender
+  // shaft behind it, and two tongues of flame forked off its tail that flicker as a flame does.
+  // Near a paddle's own length, and the one huge, named thing on the field: the eye reads it as
+  // the shot meant to be met, and the one whose meeting is worth something.
   arrow(pen, bullet, time) {
     const color = bullet.tint ?? 0xb06bff;
     const angle = Math.atan2(bullet.vy, bullet.vx);
+    // Along its course: `ux, uy` forward (towards the head), `nx, ny` across.
+    const ux = Math.cos(angle);
+    const uy = Math.sin(angle);
+    const nx = -uy;
+    const ny = ux;
     // The flicker: two out-of-step wobbles, so no two arrows shake together.
-    const flicker = 1 + 0.1 * Math.sin(time * 15 + bullet.id * 1.3) + 0.05 * Math.sin(time * 31 + bullet.id);
-    const hw = 48 * flicker;
-    const hh = 10 / flicker;
-    pen.light(bullet.x - bullet.vx * 0.08, bullet.y - bullet.vy * 0.08, 84, 18, color, 0.55, 0.4, angle);
-    pen.light(bullet.x, bullet.y, 62, 26, color, 0.7, 0.5, angle);
-    rimmed(pen, bullet.x, bullet.y, hw, hh, angle, hh);
-    pen.surface(bullet.x, bullet.y, hw, hh, color, { rot: angle, radius: hh });
-    pen.surface(bullet.x, bullet.y, hw * 0.55, hh * 0.4, 0xffffff, { rot: angle, radius: hh * 0.4 });
+    const flicker = 1 + 0.12 * Math.sin(time * 15 + bullet.id * 1.3) + 0.06 * Math.sin(time * 31 + bullet.id);
+    const at = (along: number, across: number): [number, number] => [
+      bullet.x + ux * along + nx * across,
+      bullet.y + uy * along + ny * across,
+    ];
+    // The tail's light, trailing behind, and a low halo the whole arrow sits in — kept faint on
+    // purpose: light is additive, and over her own bright picture anything stronger washes the
+    // arrow out. The arrow itself is drawn in surfaces, which paint over what is behind them.
+    const [tx, ty] = at(-34, 0);
+    pen.light(tx, ty, 70, 18, color, 0.28, 0.4, angle);
+    pen.light(bullet.x, bullet.y, 64, 30, color, 0.32, 0.5, angle);
+    // The dark rim under everything, the way every shot of hers is edged: it is what keeps the
+    // arrow legible where it crosses her own bright picture.
+    const [hx, hy] = at(50, 0);
+    const [bx, by] = at(-4, 0);
+    pen.cone(hx + ux * 3, hy + uy * 3, 0, bx, by, 50, 0x180a22, 1);
+    pen.surface(bullet.x - ux * 20, bullet.y - uy * 20, 48, 9, 0x180a22, { rot: angle, radius: 4 });
+    // The head: a wedge, its point at the tip and its base 40 across — solid violet, a darker
+    // violet heart down its middle and only a thread of white at the very point, so the triangle
+    // reads as a filled triangle wherever it flies.
+    pen.cone(hx, hy, 0, bx, by, 40, color, 1);
+    pen.cone(hx - ux * 4, hy - uy * 4, 0, bx, by, 26, 0x7a3fd6, 0.9);
+    pen.cone(hx - ux * 1, hy - uy * 1, 0, at(-22, 0)[0], at(-22, 0)[1], 10, 0xf1e6ff, 0.9);
+    // The fletching: a crossbar where the head meets the shaft, so the head reads as a head.
+    pen.surface(bx, by, 5, 24, 0x180a22, { rot: angle, radius: 2 });
+    pen.surface(bx, by, 3.5, 20, color, { rot: angle, radius: 2 });
+    pen.surface(bx, by, 1.4, 14, 0xf1e6ff, { rot: angle, radius: 1 });
+    // The shaft: slender, a sixth of the head's width, running back into the tail.
+    pen.surface(bullet.x - ux * 32, bullet.y - uy * 32, 30, 7, 0x180a22, { rot: angle, radius: 3 });
+    pen.surface(bullet.x - ux * 32, bullet.y - uy * 32, 30, 4.5, color, { rot: angle, radius: 2 });
+    pen.surface(bullet.x - ux * 32, bullet.y - uy * 32, 30, 1.4, 0xffffff, { rot: angle, radius: 0.8 });
+    // The tail: two tongues of flame forked off the shaft's end — long, narrow and guttering,
+    // the way a flame trails rather than the way a branch splits.
+    const [sx, sy] = at(-60, 0);
+    for (const side of [-1, 1]) {
+      const [fx, fy] = at(-60 - 44 * flicker, side * 11 * flicker);
+      pen.cone(sx, sy, 10, fx, fy, 0, color, 0.95);
+      const [wx, wy] = at(-60 - 26 * flicker, side * 6 * flicker);
+      pen.cone(sx, sy, 3, wx, wy, 0, 0xf1e6ff, 0.9);
+    }
   },
   // A blade: the knight's steel. Longer and narrower than a shard, a cold pale edge with a white
   // line laid down its middle, trailing a little of its own light — hers should read as steel

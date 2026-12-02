@@ -124,12 +124,12 @@ void main() {
   {
     vec2 d = p - uLens.xy;
     float dist = length(d);
-    float pull = uLens.w * smoothstep(uLens.z * 2.8, uLens.z * 0.15, dist);
-    float ang = pull * 1.8;
+    float pull = uLens.w * smoothstep(uLens.z * 1.4, uLens.z * 0.25, dist);
+    float ang = pull * 0.95;
     float c = cos(ang);
     float s = sin(ang);
     d = mat2(c, -s, s, c) * d;
-    p = uLens.xy + mix(d, d * 0.08, pull);
+    p = uLens.xy + mix(d, d * 0.38, pull);
   }
 
   // Back to texture coordinates (origin bottom-left) for sampling the render targets.

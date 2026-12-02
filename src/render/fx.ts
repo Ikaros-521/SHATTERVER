@@ -994,15 +994,15 @@ export class Fx {
         const grow = 1 - hole.life / hole.maxLife;
         this.lens.x = hole.x;
         this.lens.y = hole.y;
-        this.lens.r = hole.r * (1.6 + 0.5 * grow);
-        strength = Math.max(strength, clamp(grow * 6, 0, 0.62));
+        this.lens.r = Math.min(hole.r * (1.1 + 0.25 * grow), 165);
+        strength = Math.max(strength, clamp(grow * 6, 0, 0.34));
       }
       if (strength === 0 && world.singularity && world.state === 'playing') {
         const pos = world.singularityPos();
         this.lens.x = pos.x;
         this.lens.y = pos.y;
-        this.lens.r = 110;
-        strength = 0.4;
+        this.lens.r = 68;
+        strength = 0.24;
       }
     }
     this.lens.strength = strength;

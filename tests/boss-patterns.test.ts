@@ -563,7 +563,7 @@ describe('what the ladder brings', () => {
     expect(record.spawned).toHaveLength(1);
     const [shot] = record.spawned;
     expect(shot!.visual).toBe('arrow');
-    expect(shot!.detonate).toBe(150);
+    expect(shot!.detonate).toBe(180);
     expect(shot!.r).toBe(11);
     expect(shot!.damage).toBe(1);
     // No seeking on it: the landing was fixed when the bow came up, and it goes there.

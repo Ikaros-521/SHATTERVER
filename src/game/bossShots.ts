@@ -948,8 +948,12 @@ const ARROW_TELL = 0.9;
  * on its landing before it is read, which is what makes crossing to the mark a commitment.
  */
 const ARROW_SPEED = 1260;
-/** How far the blast reaches when the paddle stops the arrow: the sky about the paddle, not the screen. */
-const ARROW_CLEAR = 150;
+/**
+ * How far the blast reaches when the paddle stops the arrow: half the field's own width across
+ * (a diameter of `ARENA_W / 2`), so the clearing reads as the sky about the paddle opening —
+ * and what the ring draws is exactly what it burns.
+ */
+const ARROW_CLEAR = ARENA_W / 4;
 
 /**
  * Apollo: her black bow, drawn in the open and let fly. One violet-flame arrow at a place of

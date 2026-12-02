@@ -43,7 +43,7 @@ export interface DamageCtx {
   explosion: boolean;
 }
 
-export type ExplosionKind = 'normal' | 'nova' | 'ice' | 'hole' | 'summon' | 'brick';
+export type ExplosionKind = 'normal' | 'nova' | 'ice' | 'hole' | 'summon' | 'brick' | 'arrow';
 
 const DOT_PERIOD = 0.4;
 const BURN_TIME = 3;

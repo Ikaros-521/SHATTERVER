@@ -158,7 +158,9 @@ export class AudioDirector {
         }
       }),
       on('kill', (e) => this.play(e.big ? 'bigBreak' : 'break', undefined, e.big ? 1 : 0.5)),
-      on('explode', (e) => this.play('explode', undefined, e.kind === 'nova' ? 1.2 : 0.8)),
+      on('explode', (e) =>
+        this.play('explode', undefined, e.kind === 'nova' ? 1.2 : e.kind === 'arrow' ? 1.0 : 0.8),
+      ),
       on('bounce', () => this.play('bounce', undefined, 0.25)),
       on('paddle', (e) => this.play(e.perfect ? 'perfect' : 'paddle', undefined, e.perfect ? 1 : 0.5)),
       on('miss', (e) => {

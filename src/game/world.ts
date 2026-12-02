@@ -1296,7 +1296,7 @@ export class World {
       y: bullet.y,
       radius,
       color: bullet.tint ?? 0xb06bff,
-      kind: 'normal',
+      kind: 'arrow',
     });
     for (const shot of this.bullets) {
       if (shot === bullet || shot.dead || shot.stolen) continue;

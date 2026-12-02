@@ -437,6 +437,26 @@ export class Fx {
     }
     this.explosionAllowance--;
 
+    // Apollo's blast is the one explosion the player is meant to read as a reward: it empties
+    // the sky about the paddle, so its ring is drawn wider and slower than any other — half the
+    // field's width across, a violet wave the eye catches after the arrow is already gone. The
+    // white core is kept thin on purpose: a wide white ring over the violet one reads as a plain
+    // flash, and the colour is half of what tells this blast from every other.
+    if (kind === 'arrow') {
+      this.flare(x, y, reach * 0.45, reach * 1.15, color, 0.34, 1.3);
+      // The main wave lands exactly on the blast's own reach: the circle drawn is the circle burnt.
+      this.ring(x, y, reach * 0.18, reach * 1.0, color, 1, 0.62);
+      // A slower second wave beyond it, for the bloom — the clearing is bounded by the first.
+      this.ring(x, y, reach * 0.22, reach * 1.22, color, 0.6, 0.86);
+      this.ring(x, y, reach * 0.08, reach * 0.82, 0xffffff, 0.32, 0.24);
+      this.sparks(x, y, Math.round(24 * q), color, reach * 1.9, 0.62, 2.2);
+      this.shock(x, y, reach * 1.3, 0.55);
+      this.camera.shake(0.28);
+      this.camera.punch(0.02);
+      this.camera.stop(0.05);
+      return;
+    }
+
     this.flare(x, y, reach * 0.3, reach * 0.95, color, nova ? 0.3 : 0.18, nova ? 1.35 : 1.1);
     this.ring(x, y, reach * 0.25, reach * 1.15, color, nova ? 0.8 : 1, lingering ? 0.5 : 0.34);
     this.ring(x, y, reach * 0.1, reach * 0.8, 0xffffff, 0.6, 0.22);

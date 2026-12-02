@@ -862,6 +862,23 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
     pen.surface(bullet.x, bullet.y, hw * 0.5, hh * 0.42, 0xeaffff, { rot: angle, radius: hh * 0.42 });
     if (dash < 0.35) pen.ring(bullet.x, bullet.y, bullet.r + 7, 1.2, 0xffffff, 0.5 - 0.3 * dash);
   },
+  // Apollo's arrow: a violet flame laid along its course, the tail of its own light trailing
+  // behind it and a white-hot head at the point. Near a paddle's own length — the one huge,
+  // named thing on the field — and it shakes as a flame does, so the eye reads it as the shot
+  // meant to be met, and the one whose meeting is worth something.
+  arrow(pen, bullet, time) {
+    const color = bullet.tint ?? 0xb06bff;
+    const angle = Math.atan2(bullet.vy, bullet.vx);
+    // The flicker: two out-of-step wobbles, so no two arrows shake together.
+    const flicker = 1 + 0.1 * Math.sin(time * 15 + bullet.id * 1.3) + 0.05 * Math.sin(time * 31 + bullet.id);
+    const hw = 48 * flicker;
+    const hh = 10 / flicker;
+    pen.light(bullet.x - bullet.vx * 0.08, bullet.y - bullet.vy * 0.08, 84, 18, color, 0.55, 0.4, angle);
+    pen.light(bullet.x, bullet.y, 62, 26, color, 0.7, 0.5, angle);
+    rimmed(pen, bullet.x, bullet.y, hw, hh, angle, hh);
+    pen.surface(bullet.x, bullet.y, hw, hh, color, { rot: angle, radius: hh });
+    pen.surface(bullet.x, bullet.y, hw * 0.55, hh * 0.4, 0xffffff, { rot: angle, radius: hh * 0.4 });
+  },
   // A blade: the knight's steel. Longer and narrower than a shard, a cold pale edge with a white
   // line laid down its middle, trailing a little of its own light — hers should read as steel
   // against the warm casts, and as a sword's edge rather than a splinter.

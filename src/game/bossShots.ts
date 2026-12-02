@@ -51,6 +51,11 @@ export interface ShotSpec extends FlightSpec {
   damage?: number;
   /** 0xRRGGBB. The colour it is drawn in, where its painter takes one — a boss throws in its own colour. */
   tint?: number;
+  /**
+   * World units the blast reaches when the paddle stops this shot (`arrow`). Left out: stopping
+   * it is stopping it, and nothing more.
+   */
+  detonate?: number;
 }
 
 /**
@@ -370,6 +375,7 @@ function projectile(
     visual: spec.visual,
     damage: spec.damage,
     tint: spec.tint,
+    detonate: spec.detonate,
   };
   if (hasFlight(spec)) startFlight(bullet, spec, pace);
   return bullet;
@@ -933,6 +939,60 @@ const steal: Pattern = (ctx, _parts, attack) => {
   return windup;
 };
 
+/** Seconds the bow is drawn before the arrow leaves: the cry and the gathering are the warning. */
+const ARROW_TELL = 0.9;
+/** How fast her arrow flies: quick enough to read as one shot, slow enough to be met. */
+const ARROW_SPEED = 205;
+/** Seconds the arrow steers after the paddle before it flies straight: a breath, then a line. */
+const ARROW_SEEK = 0.9;
+/** How hard it steers while it seeks, in radians a second: gentler than her missiles ever turn. */
+const ARROW_TURN = 1.0;
+/** How far the blast reaches when the paddle stops the arrow: the sky about the paddle, not the screen. */
+const ARROW_CLEAR = 150;
+
+/**
+ * Apollo: her black bow, drawn in the open and let fly. One violet-flame arrow at the paddle —
+ * bigger than anything else on the field, steering after it for a breath and flying straight
+ * from then — and the paddle that stops it sets it off: the blast takes every shot of hers
+ * nearby with it (the world's to burn; see `World.arrowBlast`). Unlike the song and the plunge
+ * this one flies, so it is met, not outwalked — and catching it is the whole answer to it:
+ * caught, it clears the sky about the paddle; let past, it costs a shield and nothing more.
+ * Nothing else can break it on the way: balls fly through it and the singularity passes it by
+ * — the paddle (or the Aegis line behind it) is the one thing that sets it off.
+ */
+const arrow: Pattern = (ctx, parts, attack) => {
+  const windup = attack.windup ?? ARROW_TELL;
+  const spec: ShotSpec = {
+    speed: ARROW_SPEED,
+    seek: ARROW_SEEK,
+    turn: ARROW_TURN,
+    radius: 11,
+    visual: 'arrow',
+    tint: 0xb06bff,
+    damage: 1,
+    detonate: ARROW_CLEAR,
+    ...attack.shot,
+  };
+  // The light gathers at the bow, just under the part she draws it from.
+  const bow = named(attack, parts)[0];
+  const gather = bow ? lips(bow) : { x: ARENA_W / 2, y: 150 };
+  ctx.later(
+    windup,
+    (later, standing) => {
+      const here = named(attack, standing)[0];
+      if (!here) return;
+      const muzzle = lips(here);
+      // Aimed at where the paddle stands the moment it leaves; the arrow's own seek steers from there.
+      // No capacity ask: the cry has already named the shot, and one arrow cannot overrun a field.
+      const angle = Math.atan2(later.paddle.y - muzzle.y, later.paddle.x - muzzle.x);
+      later.spawn(projectile(muzzle.x, muzzle.y, angle, spec.speed ?? ARROW_SPEED, spec, later.pace));
+      later.announce(muzzle.x, muzzle.y);
+    },
+    { x: gather.x, y: gather.y },
+  );
+  return windup;
+};
+
 /**
  * The registry: every kind of barrage a boss can name. A new one is an entry here: it gets the
  * field, the parts standing and the table entry, and the world never hears of it.
@@ -943,8 +1003,8 @@ const steal: Pattern = (ctx, _parts, attack) => {
  * strikes, blooms and beams, on the twentieth — and from there the lattice bosses take the same
  * ladder into the endless mode, a rung every fifth level. Past the stream sit what the winged
  * cast brought down with them: the song and the plunge — ground told of, struck and standing —
- * and the two kinds of interference that touch the player's own shots instead of throwing
- * against them.
+ * the two kinds of interference that touch the player's own shots instead of throwing
+ * against them, and the arrow — a shot again, and the one that goes off where it is stopped.
  */
 export const PATTERNS: Record<string, Pattern> = {
   volley,
@@ -961,6 +1021,7 @@ export const PATTERNS: Record<string, Pattern> = {
   stream,
   song,
   plunge,
+  arrow,
   jam,
   steal,
 };
@@ -990,6 +1051,7 @@ export const PATTERN_LEVELS: Readonly<Record<string, number>> = {
   stream: 25,
   song: 25,
   plunge: 40,
+  arrow: 35,
   jam: 30,
   steal: 35,
 };

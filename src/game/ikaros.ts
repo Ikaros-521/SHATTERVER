@@ -11,8 +11,9 @@ import type { CharacterDef, CharacterPart, DiscAt } from './character';
  * with her: the oldest and heaviest of the winged arsenals. Everything the garden threw, she
  * throws harder and a beat slower; what is hers alone is that her shots do not give up (Artemis
  * turns after the paddle for a breath), that her launcher breaks open over the field into a
- * swarm that closes (Herakles, the pod and the salvo it scatters into), and that her last stand
- * is the mobile fortress the pictures show her wings becoming.
+ * swarm that closes (Herakles, the pod and the salvo it scatters into), that her bow goes off
+ * where the paddle stops it (Apollo, the violet arrow and the blast that clears about it), and
+ * that her last stand is the mobile fortress the pictures show her wings becoming.
  *
  * Her six pictures are her wings wearing out — still, braced, at their fullest, broken, guttering
  * — and furled at the last with the first smile on her face and a watermelon in her arms: no
@@ -159,6 +160,11 @@ export const IKAROS: CharacterDef = {
     { kind: 'arc', from: ['skirt', ANY_PART], shot: FEATHER },
     // The Artemis curtain: a column at a time across the whole width, with two beats of rest.
     { kind: 'sweep', from: ['body', ANY_PART], phase: 2, gaps: 2, shot: FEATHER },
+    // Apollo, from her second phase: the black bow drawn in the open, one violet arrow at the
+    // paddle. The paddle that stops it blows it apart — and the blast takes every shot of hers
+    // nearby with it — so her sharpest shot is the one worth standing under. Let past, it costs
+    // a shield and nothing more; the pattern carries its own shot (`bossShots.ts`).
+    { kind: 'arrow', from: ['body', ANY_PART], phase: 2, cd: 7.0, cry: 'skillApollo' },
     // Her third opens with the Aegis pulse — one ring, eight feathers laid all round her, of
     // which what comes down lands under her — thrown the moment the phase comes and never
     // again: a ring in every round was a fight the paddle never got a blow in edgewise (its

@@ -544,6 +544,31 @@ describe('what the ladder brings', () => {
     expect(cornered.cleaves[0]!.x).toBeGreaterThan(cornered.cleaves[0]!.width / 2 - 1);
   });
 
+  it('an arrow: the bow drawn in the open — one violet shot at the paddle, told of at the bow, carrying its blast', () => {
+    const record = field(360, 2);
+    const span = fireAttack(record.ctx, parts(), { kind: 'arrow', from: ['head'] });
+    // Nothing flies yet, and nothing stands: the bow is drawn first, and the light gathers just
+    // under the part she draws it from.
+    expect(record.spawned).toHaveLength(0);
+    expect(record.queued).toHaveLength(1);
+    expect(record.queued[0]!.windup).toEqual({ x: 360, y: 130 + 24 * 0.4 });
+    expect(span).toBeCloseTo(record.queued[0]!.in, 6);
+    // Loosed: one arrow, aimed at where the paddle stands, carrying its blast with it.
+    runQueue(record);
+    expect(record.spawned).toHaveLength(1);
+    const [shot] = record.spawned;
+    expect(shot!.visual).toBe('arrow');
+    expect(shot!.detonate).toBe(150);
+    expect(shot!.r).toBe(11);
+    expect(shot!.damage).toBe(1);
+    // It steers for a breath, then flies straight: a seek is on it, gentler than her missiles'.
+    expect(shot!.seek).toBeGreaterThan(0);
+    expect(shot!.seek!).toBeLessThan(1.4);
+    // And where it lands is the paddle's own ground, as every aimed shot's is.
+    const at = landsAt(shot!)!;
+    expect(Math.abs(at - 360)).toBeLessThanOrEqual(REACH);
+  });
+
   it('a jam: a dome of interference told of over where the paddle stood, standing a while, throwing nothing', () => {
     const record = field(240);
     const span = fireAttack(record.ctx, parts(), { kind: 'jam', from: ['head'] });

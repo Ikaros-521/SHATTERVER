@@ -176,6 +176,12 @@ describe('伊卡洛斯 as a fight', () => {
     // Herakles throws them from her third phase on, as the bursting orb and the salvo fans.
     for (const attack of IKAROS.attacks) {
       if (attack.kind === 'laser') continue;
+      // Apollo names no shot either — the bow's violet arrow is the pattern's own
+      // (`bossShots.ts`, and its look is pinned in `boss-patterns.test.ts`).
+      if (attack.kind === 'arrow') {
+        expect(attack.shot, 'the bow carries its own shot').toBeUndefined();
+        continue;
+      }
       // The salvo fan is the pod's (it comes in waves); the Artemis fan is feathers.
       const pod = attack.kind === 'orb' || (attack.kind === 'fan' && attack.waves !== undefined);
       expect(attack.shot?.visual, `${attack.kind} of hers`).toBe(pod ? 'missile' : 'feather');
@@ -260,6 +266,26 @@ describe('伊卡洛斯 in words', () => {
     const uranus = IKAROS.attacks.find((attack) => attack.phase === 4 && attack.once)!;
     expect(uranus.kind).toBe('ring');
     expect(uranus.cry).toBe('skillUranus');
+  });
+
+  it('calls Apollo by its name, in every language, and the bow answers through the same cry key', () => {
+    // Apollo, her black bow — named as the codex of her weapons says it, in every locale.
+    const names = new Map([
+      ['zh-CN', '阿波罗'],
+      ['en', 'Apollon'],
+      ['ja', 'アポロン'],
+      ['ko', '아폴론'],
+    ]);
+    for (const table of [zh, en, ja, ko]) {
+      const cry = table.characterBoss.ikaros.lines.skillApollo ?? '';
+      expect(cry, table.meta.htmlLang).toContain(names.get(table.meta.htmlLang));
+    }
+    // And the fight announces it through the cry key the world reads, from her second phase on.
+    // The blast itself is the pattern's own shape (`boss-patterns.test.ts`); the entry only
+    // names the kind.
+    const apollo = IKAROS.attacks.find((attack) => attack.kind === 'arrow')!;
+    expect(apollo.cry).toBe('skillApollo');
+    expect(apollo.phase).toBe(2);
   });
 
   it('keeps the platform review vocabulary (AGENTS.md §2.7): a descent and a duel, and nothing else', () => {

@@ -338,6 +338,12 @@ export interface Bullet extends FlightSpec {
    * ball back at once, so what she steals she dangles back within reach.
    */
   stolen?: boolean;
+  /**
+   * Her violet arrow (Apollo): stopped by the paddle, it goes off, and the blast takes every
+   * shot of hers within this many world units with it. Absent on an ordinary shot, and absent
+   * from what the blast itself takes.
+   */
+  detonate?: number;
 }
 
 /** A temporary gravity well that chews bricks and bends ball trajectories. */

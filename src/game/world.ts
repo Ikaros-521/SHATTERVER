@@ -1205,18 +1205,23 @@ export class World {
         this.events.emit('bulletPop', { x: bullet.x, y: bullet.y, blocked: true });
         // A shot she made of a stolen ball gives the ball back to whoever blocks it.
         if (bullet.stolen) this.reclaimStolen(bullet);
+        // Her violet arrow: stopped, it goes off — see `arrowBlast`.
+        if (bullet.detonate) this.arrowBlast(bullet);
         // The block itself is unchanged; with a charge in hand the shot is batted back as well.
         if (this.stats.riposte > 0 && this.parryCharges > 0) this.parry(bullet);
       }
-      // Aegis: while it stands, a line just under the paddle takes whatever slips past it.
+      // Aegis: while it stands, a line just under the paddle takes whatever slips past it — and
+      // an arrow it takes counts as stopped: the blast goes off there all the same.
       if (!bullet.dead && this.live.aegis && bullet.vy > 0 && bullet.y + bullet.r >= AEGIS_Y) {
         bullet.dead = true;
         this.gainEnergy(1.5);
         this.events.emit('bulletPop', { x: bullet.x, y: AEGIS_Y, blocked: true });
         this.events.emit('aegis', { x: bullet.x });
+        if (bullet.detonate) this.arrowBlast(bullet);
       }
-      // The singularity's core circle, hoisted above: a shot in flight dies the frame it enters.
-      if (core && !bullet.dead) {
+      // The singularity's core circle, hoisted above: a shot in flight dies the frame it enters —
+      // the named arrow excepted, for the paddle alone is what sets Apollo off.
+      if (core && !bullet.dead && !bullet.detonate) {
         const dx = bullet.x - core.x;
         const dy = bullet.y - core.y;
         const rr = SINGULARITY_CLEAR_RADIUS + bullet.r;
@@ -1224,6 +1229,34 @@ export class World {
           bullet.dead = true;
           this.events.emit('bulletPop', { x: bullet.x, y: bullet.y, blocked: false });
         }
+      }
+    }
+  }
+
+  /**
+   * Apollo's arrow, stopped: the paddle that catches it sets it off. Every shot of hers within
+   * the arrow's own reach goes with it — hers only, for the shots she made of stolen balls are
+   * the player's balls waiting to be taken back, and not hers to burn — and the blast itself is
+   * bounded by that reach: a valve for the sky about the paddle, and not a roaming screen-wide
+   * clearer (the singularity's warning above holds here too).
+   */
+  private arrowBlast(bullet: Bullet): void {
+    const radius = bullet.detonate ?? 0;
+    this.events.emit('explode', {
+      x: bullet.x,
+      y: bullet.y,
+      radius,
+      color: bullet.tint ?? 0xb06bff,
+      kind: 'normal',
+    });
+    for (const shot of this.bullets) {
+      if (shot === bullet || shot.dead || shot.stolen) continue;
+      const dx = shot.x - bullet.x;
+      const dy = shot.y - bullet.y;
+      const rr = radius + shot.r;
+      if (dx * dx + dy * dy < rr * rr) {
+        shot.dead = true;
+        this.events.emit('bulletPop', { x: shot.x, y: shot.y, blocked: false });
       }
     }
   }
@@ -2410,9 +2443,10 @@ export class World {
         ball.stallT = 0;
       }
 
-      // Balls shred bullets they fly through, so good coverage is also defence.
+      // Balls shred bullets they fly through, so good coverage is also defence — but not her
+      // named arrow: Apollo flies through balls untouched, because the paddle alone sets it off.
       for (const bullet of this.bullets) {
-        if (bullet.dead) continue;
+        if (bullet.dead || bullet.detonate) continue;
         const dx = bullet.x - ball.x;
         const dy = bullet.y - ball.y;
         const rr = bullet.r + ball.radius;

@@ -116,6 +116,7 @@ const characterBossCopy: CharacterBossCopy = {
       partDown: '날개가 금이 갔다……기록했다. 비행에는 문제없다.',
       defeated: '끝났다……수박이 떨어졌다. 다음엔——같이 먹자.',
       skillUranus: '쏟아져라 — 우라노스 시스템!',
+      skillApollo: '조준 고정 — 아폴론!',
     },
   },
   nymph: {

@@ -45,7 +45,8 @@ export type LineMoment =
   | 'defeated'
   | 'skillPlunge'
   | 'skillSong'
-  | 'skillUranus';
+  | 'skillUranus'
+  | 'skillApollo';
 
 /**
  * The campaign's boss loop, in the order a run meets them: one entry per character boss and the

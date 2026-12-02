@@ -116,6 +116,7 @@ const characterBossCopy: CharacterBossCopy = {
       partDown: 'Wing gear scuffed… logged. Flight is unaffected.',
       defeated: 'Battle over… my watermelon dropped. Next time — we share it.',
       skillUranus: 'Rain down — the Sky Queen System!',
+      skillApollo: 'Target locked — Apollon!',
     },
   },
   nymph: {

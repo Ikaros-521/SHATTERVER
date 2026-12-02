@@ -116,6 +116,7 @@ const characterBossCopy: CharacterBossCopy = {
       partDown: '翼が欠けました……記録します。飛行には問題ありません。',
       defeated: 'これで終了……スイカが落ちました。今度は——一緒に食べましょう。',
       skillUranus: '降り注げ——ウラノスシステム！',
+      skillApollo: '照準、固定——アポロン！',
     },
   },
   nymph: {

@@ -61,6 +61,7 @@ type CharacterBossPlate = {
     skillPlunge?: string;
     skillSong?: string;
     skillUranus?: string;
+    skillApollo?: string;
   };
 };
 
@@ -160,6 +161,7 @@ const characterBossCopy: CharacterBossCopy = {
       partDown: '翼装受损……已记录。不影响飞行。',
       defeated: '战斗结束……西瓜，掉在地上了。下次——一起吃。',
       skillUranus: '坠落吧——乌拉诺斯系统！',
+      skillApollo: '锁定——阿波罗！',
     },
   },
   nymph: {

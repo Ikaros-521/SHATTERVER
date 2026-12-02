@@ -355,7 +355,8 @@ describe("the thirty-fifth level's boss, through campaigns", () => {
   it('throws nothing but feathers and missiles: her wings and the pod\u2019s bolts, and nothing is plain', () => {
     // 2026-12-01, Herakles (ikaros.ts): the pod is a missile and bursts into missiles — the
     // recorder files the big pod itself under `orb`, so her looks are feather, missile, orb.
-    const hersLooks = new Set(['feather', 'missile', 'orb']);
+    // 2026-12-02, Apollo (ikaros.ts): the bow's one violet arrow, `arrow`.
+    const hersLooks = new Set(['feather', 'missile', 'orb', 'arrow']);
     const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
     for (const [seed, fight] of reached) {
       expect(fight.visuals.has('feather'), `seed ${seed}: her feathers`).toBe(true);

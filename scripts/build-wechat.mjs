@@ -25,6 +25,32 @@ try {
 
 await build({ configFile: 'vite.wechat.config.ts' });
 
+// ── de-browser the asset URLs ──
+// With `assetsInlineLimit: 0` the bundler compiles every static webp import to
+// `new URL("assets/x.webp", document.currentScript && … || document.baseURI).href` — a browser
+// shape that dereferences `document` at MODULE LOAD, killing the whole bundle on the real-device
+// runtime (bare JS, no document) before boot() ever runs: the platform loading screen hangs
+// forever. The devtools simulator has `document`, so this never reproduces there. The mini-game
+// contract is a bare relative path — `wechat/image.ts`'s shim resolves it against the package
+// root — which is what the sources are written against. Rewrite each emission back to that
+// string, and fail the build loudly if any survives (a silent residue is a real-device-only
+// boot hang).
+{
+  const gamePath = 'dist-wechat/game.js';
+  const code = readFileSync(gamePath, 'utf8');
+  const urlExpr = /new URL\((`|'|")assets\/([^`'"]+)\1,document\.currentScript&&.*?\)\.href/g;
+  let rewritten = 0;
+  const fixed = code.replace(urlExpr, (_match, _quote, file) => {
+    rewritten++;
+    return `"assets/${file}"`;
+  });
+  const residue = (fixed.match(/document\.currentScript/g) ?? []).length;
+  if (rewritten === 0 || residue > 0) {
+    throw new Error(`asset-URL rewrite failed: ${rewritten} rewritten, ${residue} currentScript refs remain`);
+  }
+  writeFileSync(gamePath, fixed);
+}
+
 // Portrait for the menu shell; the arena's orientation is decided with the gameplay screens.
 writeFileSync('dist-wechat/game.json', `${JSON.stringify({ deviceOrientation: 'portrait' }, null, 2)}\n`);
 

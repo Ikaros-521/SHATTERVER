@@ -92,6 +92,7 @@ import { NicknamePrompt, shouldAskNickname } from './nickname';
 import { sigil } from './sigil';
 import { themeArt, themeArtId, themePartArtId } from './themeArt';
 import { ThemePreview, outfitForPart, outfitForTheme, type SkinOutfit } from './themePreview';
+import { ResumePrompt } from './resumePrompt';
 import { shouldAutoShow, Tutorial } from './tutorial';
 
 /** Everything the UI can ask the app to do. The UI never touches a session or the renderer directly. */
@@ -100,6 +101,15 @@ export interface UiActions {
   resume(): void;
   quitToMenu(): void;
   retry(): void;
+  /** The menu's resume ask over a checkpointed run (`game/checkpoint.ts`). */
+  readonly checkpoint: {
+    /** Depth the checkpointed run reached, or null when there is nothing to resume. */
+    pending(): number | null;
+    /** Puts the run back where it stood. */
+    accept(): void;
+    /** Throws the run away for good. */
+    discard(): void;
+  };
   choose(id: string): void;
   reroll(): void;
   skip(): void;
@@ -274,6 +284,8 @@ export class UI implements HudHost {
   private readonly tutorial: Tutorial;
   /** The release notes, overlaid the same way: on their own after an update, or from the menu's version link. */
   private readonly changelog: Changelog;
+  /** The resume ask over an accidentally closed run; a plain menu tool like the tutorial. */
+  private readonly resumePrompt: ResumePrompt;
   /** The looks shelf's try-on: the demo scene behind the shop wears the previewed outfit. */
   private readonly themePreview: ThemePreview;
   /** The entry nickname prompt, built with the cloud screen: same channel, same identity. */
@@ -300,6 +312,12 @@ export class UI implements HudHost {
     });
     // Same route for the notes: dismissed by the button or by Esc is "seen" either way.
     this.changelog = new Changelog(audio, () => this.actions.updateSettings({ changelogSeen: APP_VERSION }));
+    // The resume ask hands the choice straight to the app: continue puts the run back, discard
+    // clears it for good. Either way the menu's overlay queue carries on behind the prompt.
+    this.resumePrompt = new ResumePrompt(audio, {
+      accept: () => this.actions.checkpoint.accept(),
+      discard: () => this.actions.checkpoint.discard(),
+    });
     // The try-on hands the App a temporary outfit and takes it back on close; the save never moves.
     this.themePreview = new ThemePreview(audio, (outfit) => this.actions.previewOutfit(outfit));
     // The version link is the one place the version shows on screen, and static markup cannot know it.
@@ -570,21 +588,35 @@ export class UI implements HudHost {
     // After an update the release notes come first, and a deck that is due waits behind them: the
     // notes dismiss into it, as long as the menu is still what is on screen. The nickname ask
     // comes last of the three, so an unnamed player meets it on a menu with nothing else queued.
-    // Nothing is queued only when both overlays are settled — and the ask opens after
-    // `show('menu')`, since before it `current` is not yet 'menu' on the boot path.
+    // An interrupted run jumps the whole queue: what happened to it is the one thing a returning
+    // player wants asked first, and whatever was queued waits behind the answer.
     const notesDue = changelogUnseen(this.save.settings);
     const tutorialDue = shouldAutoShow(this.save.settings, this.save.records);
-    if (notesDue) {
-      this.changelog.open(() => {
-        if (tutorialDue && this.current === 'menu') this.tutorial.openTutorial();
-        else this.maybeAskNickname();
-      });
-    } else if (tutorialDue) {
-      this.tutorial.openTutorial();
+    const resumeLevel = this.actions.checkpoint.pending();
+    const queueOverlays = (): void => {
+      if (notesDue) {
+        this.changelog.open(() => {
+          if (tutorialDue && this.current === 'menu') this.tutorial.openTutorial();
+          else this.maybeAskNickname();
+        });
+      } else if (tutorialDue) {
+        this.tutorial.openTutorial();
+      }
+    };
+    if (resumeLevel !== null) {
+      this.resumePrompt.open(
+        () => {
+          // Continuing hands the screen to the resumed run: nothing queued may stack on play.
+          if (this.current === 'menu') queueOverlays();
+        },
+        resumeLevel,
+      );
+    } else {
+      queueOverlays();
     }
     this.setAccent(DEFAULT_ACCENT);
     this.show('menu');
-    if (!notesDue && !tutorialDue) this.maybeAskNickname();
+    if (resumeLevel === null && !notesDue && !tutorialDue) this.maybeAskNickname();
   }
 
   /**
@@ -2796,6 +2828,7 @@ export class UI implements HudHost {
     applyDom();
     this.tutorial.applyLanguage();
     this.changelog.applyLanguage();
+    this.resumePrompt.applyLanguage();
     this.themePreview.applyLanguage();
     this.nicknamePrompt?.applyLanguage();
     switch (this.current) {

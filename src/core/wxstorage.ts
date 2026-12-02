@@ -30,3 +30,12 @@ export function wxStorageWrite(key: string, value: string): void {
     // Same contract as the web path: the game runs fine without persistence.
   }
 }
+
+/** Best-effort removal; an absent key is indistinguishable from a successful one. */
+export function wxStorageRemove(key: string): void {
+  try {
+    wx.removeStorageSync(key);
+  } catch {
+    // Same contract as the web path: the game runs fine without persistence.
+  }
+}

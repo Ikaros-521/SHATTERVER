@@ -307,6 +307,13 @@ export const ja: UiDict & { content: ContentOverrides } = {
     settings: '設定',
     abandon: 'この局を諦める',
   },
+  // 意外に終了した対局を再開するか尋ねる問いかけ。
+  resume: {
+    title: '前回の対局',
+    body: 'レベル {n} で中断した対局があります。続きから再開しますか？',
+    continue: '続きから',
+    discard: 'あきらめる',
+  },
   over: {
     titleWon: '深淵は砕かれた',
     titleLost: 'シールド撃破',

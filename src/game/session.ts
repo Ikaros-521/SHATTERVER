@@ -11,6 +11,7 @@ import {
 import { isSupplyId, PRECHARGE_ENERGY, SUPPLY_CRYSTALS, type ShopProtocol } from './economy/catalog';
 import { difficultyOf, type Difficulty } from './difficulty';
 import { isCompanionId, type CompanionPick } from './companions';
+import type { CheckpointData } from './checkpoint';
 import type { CharacterDef } from './character';
 import { buildLevel, CAMPAIGN_LENGTH, isBossLevel, sectorStart, type LevelPlan } from './levels/generator';
 import { createRun, type Run, type RunMode } from './run';
@@ -93,6 +94,13 @@ export interface SessionOptions {
    * Unknown ids are dropped, and a companion named twice is carried once, where she was first.
    */
   companions?: readonly CompanionPick[];
+  /**
+   * Puts a checkpointed run back (`checkpoint.ts`): the run rides in whole, the cards on the
+   * table come back as they stood, and `start()` re-announces the snapshot's phase. The level
+   * restarts — its walls are rebuilt exactly from the seed — so a resumed run resumes at the
+   * last boundary the snapshot covered, never mid-wall.
+   */
+  restore?: CheckpointData;
 }
 
 /**
@@ -119,6 +127,8 @@ export class Session {
   readonly botSloppy: boolean;
   /** Whether a character boss stands on this run's boss levels. */
   readonly characterBoss: boolean;
+  /** The run's opening protocol, by id, for the checkpoint; grants already live in the build. */
+  readonly starterId: string | null;
   /** Who stands there when the training ground forces a cast; null in normal play. */
   private readonly bossDef?: CharacterDef;
   readonly difficulty: Difficulty;
@@ -135,18 +145,21 @@ export class Session {
   /** Opening picks left before sector one opens; the head-start supply and protocols add to it. */
   introPicks = 0;
   /** Rarity band of the opening picks, when the protocol that granted them narrows the pool. */
-  readonly introRarities?: UpgradeDef['rarity'][];
+  introRarities?: UpgradeDef['rarity'][];
   /** Opening picks already spent; past the first one, follow-up drafts skip what is owned. */
   private introTaken = 0;
   /** Drafts still owed from the wave sector just cleared, the one on screen included. */
   private rewardPicks = 0;
   private reward: SectorReward | null = null;
+  /** The snapshot phase `start()` must re-announce; null for a run begun from scratch. */
+  private restorePhase: 'playing' | 'draft' | null = null;
 
   constructor(mode: RunMode, seed: number, options: SessionOptions = {}) {
     this.bot = options.bot ?? false;
     this.botSloppy = options.botSloppy ?? false;
     this.characterBoss = options.characterBoss ?? false;
     this.bossDef = options.bossDef;
+    this.starterId = options.starter?.id ?? null;
     this.difficulty = options.difficulty ?? difficultyOf('standard');
     this.rng = new RNG(hashCombine(seed, 0xd1a7));
     this.run = createRun(mode, seed);
@@ -174,11 +187,88 @@ export class Session {
       this.introRarities = protocol.introRarities ? [...protocol.introRarities] : undefined;
     }
     this.refreshStats();
+    // A restored run rides in before its level opens: the world then sees the restored clocks,
+    // build and shield, and opens the snapshot's level exactly as the interrupted one stood.
+    if (options.restore) this.applyRestore(options.restore);
     this.world = this.openLevel();
+  }
+
+  /**
+   * Rides a checkpoint back in: the run whole, the draft state as it stood, the snapshot phase
+   * remembered for `start()`. Every container is copied — the restored run must never alias the
+   * snapshot's arrays — and the cards on the table come back by id, never re-dealt: what the
+   * player was choosing among when the page went away is what they find here.
+   */
+  private applyRestore(cp: CheckpointData): void {
+    Object.assign(this.run, cp.run, {
+      upgrades: { ...cp.run.upgrades },
+      stats: { ...cp.run.stats },
+      history: cp.run.history.map((entry) => ({ ...entry })),
+      reactions: [...cp.run.reactions],
+      companionT: { ...cp.run.companionT },
+    });
+    this.rerolls = cp.rerolls;
+    this.bans.length = 0;
+    this.bans.push(...cp.bans);
+    this.introPicks = cp.introPicks;
+    this.introTaken = cp.introTaken;
+    this.introRarities = cp.introRarities ? [...cp.introRarities] : undefined;
+    this.reward = cp.reward ? { ...cp.reward } : null;
+    this.rewardPicks = cp.rewardPicks;
+    this.draft = cp.draft.map((id) => UPGRADE_MAP[id]).filter((def) => def !== undefined);
+    this.restorePhase = cp.phase;
+  }
+
+  /**
+   * The snapshot this session would resume from; null once the run has ended, since there is
+   * nothing left to come back to. `scoring` rides along so a resumed run keeps the flag it
+   * started with — the session itself never learns whether the run records or pays.
+   */
+  toCheckpoint(scoring: boolean): CheckpointData | null {
+    if (this.phase === 'over' || this.phase === 'won') return null;
+    const run = this.run;
+    return {
+      version: 1,
+      savedAt: Date.now(),
+      phase: this.phase,
+      draft: this.draft.map((def) => def.id),
+      rerolls: this.rerolls,
+      bans: [...this.bans],
+      introPicks: this.introPicks,
+      introTaken: this.introTaken,
+      ...(this.introRarities ? { introRarities: [...this.introRarities] } : {}),
+      reward: this.reward ? { ...this.reward } : null,
+      rewardPicks: this.rewardPicks,
+      run: {
+        ...run,
+        upgrades: { ...run.upgrades },
+        stats: { ...run.stats },
+        history: run.history.map((entry) => ({ ...entry })),
+        reactions: [...run.reactions],
+        companionT: { ...run.companionT },
+      },
+      options: {
+        starterId: this.starterId,
+        supplies: [...this.supplies],
+        companions: this.party.map((pick) => ({ ...pick })),
+        characterBoss: this.characterBoss,
+        scoring,
+      },
+    };
   }
 
   /** Announces the first level — or, with opening picks left, the pre-sector draft. */
   start(): void {
+    // A restored run re-announces the snapshot's phase; its level was already opened whole.
+    if (this.restorePhase === 'draft') {
+      this.setPhase('draft');
+      this.announceDraft();
+      return;
+    }
+    if (this.restorePhase === 'playing') {
+      this.events.emit('level', { plan: this.world.level, first: this.run.levelsCleared === 0 });
+      return;
+    }
     if (this.introPicks > 0) {
       this.setPhase('draft');
       this.rollNewDraft();
@@ -497,6 +587,12 @@ export class Session {
       ...(intro ? { count: this.introRarities ? 4 : 3, rarities: this.introRarities } : {}),
       ...(exclude.length > 0 ? { exclude } : {}),
     });
+    this.announceDraft();
+  }
+
+  /** Puts the draft on the table in front of whoever is listening. */
+  private announceDraft(): void {
+    const intro = this.introPicks > 0;
     // A copy per draft, its counter filled in: an event is a snapshot, and whoever held on to
     // the last one must not see it change under them.
     const earned = intro ? null : this.reward;

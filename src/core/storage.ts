@@ -1,5 +1,5 @@
 import { DEFAULT_LANG, isLang, type Lang } from './i18n';
-import { wxStorageRead, wxStorageWrite } from './wxstorage';
+import { wxStorageRead, wxStorageRemove, wxStorageWrite } from './wxstorage';
 import { DEFAULT_DIFFICULTY, isDifficultyId, type DifficultyId } from '../game/difficulty';
 import { isStarterSort, type StarterSortId } from '../game/starters';
 import { isSupplyId } from '../game/economy/catalog';
@@ -533,7 +533,7 @@ export function loadSave(): SaveData {
   const save = defaultSave();
   let raw: unknown;
   try {
-    const stored = __WECHAT__ ? wxStorageRead(KEY) : localStorage.getItem(KEY);
+    const stored = readStored(KEY);
     // Obfuscated blobs decode here. A null decode means "not one of ours" — a missing key or a
     // pre-obfuscation plaintext save — and falls through to the JSON below. A blob that fails its
     // checksum (tampered or corrupted) also decodes to null, and the plaintext parse then throws,
@@ -644,9 +644,36 @@ export function runRank(history: RunRecord[], score: number): number {
 export function storeSave(save: SaveData): void {
   try {
     // Obfuscated on every platform: the WeChat package stores through the same codec.
-    const blob = encodeSave(JSON.stringify(save));
-    if (__WECHAT__) wxStorageWrite(KEY, blob);
-    else localStorage.setItem(KEY, blob);
+    writeStored(KEY, encodeSave(JSON.stringify(save)));
+  } catch {
+    // Storage can be unavailable (private mode, quota). The game works fine without persistence.
+  }
+}
+
+/** Reads one raw storage string; null when the key is absent or storage is unavailable. */
+export function readStored(key: string): string | null {
+  try {
+    return __WECHAT__ ? wxStorageRead(key) : localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** Writes one raw storage string, swallowing the unavailable-storage cases like storeSave does. */
+export function writeStored(key: string, value: string): void {
+  try {
+    if (__WECHAT__) wxStorageWrite(key, value);
+    else localStorage.setItem(key, value);
+  } catch {
+    // Storage can be unavailable (private mode, quota). The game works fine without persistence.
+  }
+}
+
+/** Drops one storage key entirely; absent keys and unavailable storage are both fine. */
+export function removeStored(key: string): void {
+  try {
+    if (__WECHAT__) wxStorageRemove(key);
+    else localStorage.removeItem(key);
   } catch {
     // Storage can be unavailable (private mode, quota). The game works fine without persistence.
   }

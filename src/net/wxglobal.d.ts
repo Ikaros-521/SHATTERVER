@@ -55,6 +55,7 @@ interface WxMinGame {
   cloud?: WxCloud;
   getStorageSync(key: string): unknown;
   setStorageSync(key: string, value: string): void;
+  removeStorageSync(key: string): void;
   /**
    * Creates a canvas. The **first** call returns the on-screen canvas; every later call returns an
    * offscreen one. Typed as HTMLCanvasElement because the mini-game canvas mirrors that API

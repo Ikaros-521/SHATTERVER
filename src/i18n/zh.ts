@@ -339,6 +339,13 @@ export const zh = {
     settings: '设置',
     abandon: '放弃本局',
   },
+  // 意外关闭后回到主页时的续局询问：接着玩，或弃局。
+  resume: {
+    title: '继续上局',
+    body: '上次的对局停在第 {n} 关，还没有打完。要接着玩吗？',
+    continue: '继续上局',
+    discard: '弃局',
+  },
   over: {
     titleWon: '深渊已被碾碎',
     titleLost: '护盾击穿',

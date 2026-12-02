@@ -307,6 +307,13 @@ export const ko: UiDict & { content: ContentOverrides } = {
     settings: '설정',
     abandon: '이 판 포기',
   },
+  // 실수로 닫힌 대국을 이어갈지 묻는 안내.
+  resume: {
+    title: '이어하기',
+    body: '마지막 대국은 레벨 {n}에서 끝나지 않았습니다. 이어서 하시겠습니까?',
+    continue: '이어서 하기',
+    discard: '버리기',
+  },
   over: {
     titleWon: '심연은 부서졌다',
     titleLost: '실드 파괴',

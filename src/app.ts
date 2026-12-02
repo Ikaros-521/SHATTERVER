@@ -4,6 +4,7 @@ import { clamp, formatNumber } from './core/math';
 import { hashString, randomSeed, RNG } from './core/rng';
 import { loadSave, runRank, storeSave, type RunRecord, type SaveData, type Settings } from './core/storage';
 import { AudioDirector } from './audio/director';
+import { clearCheckpoint, loadCheckpoint, saveCheckpoint } from './game/checkpoint';
 import { ARENA_W } from './game/config';
 import { difficultyOf, type DifficultyId } from './game/difficulty';
 import { settleFinishedRun } from './game/finish';
@@ -633,6 +634,8 @@ export class App implements UiActions {
         // A training run ends at the next draft: arm it the moment its boss level has opened.
         if (this.trainingConfig !== null) this.trainingArmed = true;
         this.onLevel(session, demo);
+        // The wall just opened: this boundary is what an accidental close comes back to.
+        if (!demo && this.trainingConfig === null && this.scoring) saveCheckpoint(session, this.scoring);
       }),
       session.events.on('draft', (info) => {
         // The training ground's codex is the codex: what it offers must not write the save.
@@ -641,6 +644,8 @@ export class App implements UiActions {
           this.demoTimer = 0.6;
           return;
         }
+        // The cards just went up: the table stands again, rerolls included, if the page goes away.
+        if (this.trainingConfig === null && this.scoring) saveCheckpoint(session, this.scoring);
         // A training run whose boss level has played is already folding home when its draft
         // arrives; no draft screen may flash in between. An opening protocol's own intro
         // drafts (armed false) still show as usual.
@@ -662,12 +667,15 @@ export class App implements UiActions {
         this.ui.toast(t('draft.rewardTitle'), lines.join(' · '), 0xffc93c);
       }),
       // The cue follows the session's own word that something left, never the click that asked.
+      // Both rewrite run state without a fresh deal or a new wall, so the snapshot follows.
       session.events.on('discard', () => {
         if (!demo) this.audio.ui('discard');
+        if (!demo && this.trainingConfig === null && this.scoring) saveCheckpoint(session, this.scoring);
       }),
       // A banned card leaves the pool the same way a discarded level leaves the build — same cue.
       session.events.on('ban', () => {
         if (!demo) this.audio.ui('discard');
+        if (!demo && this.trainingConfig === null && this.scoring) saveCheckpoint(session, this.scoring);
       }),
       session.events.on('phase', ({ phase }) => {
         if (!this.inRun) return;
@@ -676,7 +684,11 @@ export class App implements UiActions {
           this.onTrainingPhase(phase);
           return;
         }
-        if (phase === 'over' || phase === 'won') this.resultsTimer = 1.1;
+        if (phase === 'over' || phase === 'won') {
+          this.resultsTimer = 1.1;
+          // The run just ended for real: there is nothing left to come back to.
+          if (this.scoring) clearCheckpoint();
+        }
       }),
     );
   }
@@ -923,6 +935,8 @@ export class App implements UiActions {
       // The habit counter behind the starter screen's 「常用」 sort: every opened run counts,
       // wins or not (winsByStarter stays the milestone's campaign-wins record).
       econ.picksByStarter[starter.id] = (econ.picksByStarter[starter.id] ?? 0) + 1;
+      // A fresh run supersedes whatever a previous one left behind.
+      clearCheckpoint();
       storeSave(this.save);
       // Opens the server-side window for this run. Fire-and-forget: the first frame must not wait.
       this.cloud?.beginRun();
@@ -996,6 +1010,9 @@ export class App implements UiActions {
 
   quitToMenu(): void {
     this.cloud?.abandonRun();
+    // Walking away is a decision: the run is given up, so nothing may come back from it. An
+    // accidental close never passes through here, which is exactly what the checkpoint is for.
+    clearCheckpoint();
     // A training run left mid-flight folds away unrecorded, like one that finished.
     this.trainingConfig = null;
     this.trainingArmed = false;
@@ -1015,6 +1032,48 @@ export class App implements UiActions {
     }
     if (this.lastRun) this.startRun(this.lastRun.mode, this.lastRun.starter, this.lastRun.difficulty);
     else this.quitToMenu();
+  }
+
+  /**
+   * The menu's resume ask (`ui/resumePrompt.ts`): the depth a checkpointed run reached, or null
+   * when there is nothing to come back to.
+   */
+  readonly checkpoint = {
+    pending: (): number | null => loadCheckpoint()?.run.level ?? null,
+    accept: (): void => {
+      this.resumeRun();
+    },
+    discard: (): void => clearCheckpoint(),
+  };
+
+  /**
+   * Puts a checkpointed run back where it stood. Everything about the run rides in through the
+   * checkpoint — the level restarts whole, at the boundary the snapshot covered. The run-start
+   * bookkeeping does *not* run again: the trial was spent, the counters were bumped and the
+   * server window was opened when the run first began, and a resume is the same run continuing.
+   * False when there was nothing to resume.
+   */
+  resumeRun(): boolean {
+    const cp = loadCheckpoint();
+    if (!cp) return false;
+    this.audio.unlock();
+    const starter = cp.options.starterId ? this.starterById(cp.options.starterId) : null;
+    this.lastRun = starter ? { mode: cp.run.mode, starter, difficulty: cp.run.difficulty } : null;
+    this.scoring = cp.options.scoring;
+    const session = new Session(cp.run.mode, cp.run.seed, {
+      level: cp.run.level,
+      difficulty: difficultyOf(cp.run.difficulty),
+      supplies: cp.options.supplies,
+      companions: cp.options.companions,
+      characterBoss: cp.options.characterBoss,
+      restore: cp,
+    });
+    this.ui.clearCallouts();
+    this.adopt(session, false);
+    // The run window died with the page that opened it; a fresh one lets the settled run submit.
+    if (this.scoring) this.cloud?.beginRun();
+    session.start();
+    return true;
   }
 
   choose(id: string): void {

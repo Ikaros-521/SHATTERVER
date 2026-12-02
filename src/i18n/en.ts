@@ -310,6 +310,13 @@ export const en: UiDict & { content: ContentOverrides } = {
     settings: 'Settings',
     abandon: 'Abandon run',
   },
+  // The resume ask when the game comes back after an accidental close.
+  resume: {
+    title: 'Continue your run',
+    body: 'Your last run stopped at level {n} and never finished. Pick it back up?',
+    continue: 'Continue',
+    discard: 'Discard run',
+  },
   over: {
     titleWon: 'The rift has been shattered',
     titleLost: 'Shield breached',

@@ -53,7 +53,9 @@ describe('campaign balance (bot players)', () => {
           policy,
           maxSeconds: 3000,
           sample: (session) => {
-            expect(worldIsFinite(session.world)).toBe(true);
+            if (!worldIsFinite(session.world)) {
+              throw new Error(`Non-finite world state on seed ${seed} at level ${session.run.level}`);
+            }
           },
         });
         worstFrame = Math.max(worstFrame, result.worstFrameMs);

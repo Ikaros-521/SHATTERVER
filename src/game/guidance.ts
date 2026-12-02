@@ -143,9 +143,16 @@ type Wall = 'left' | 'right' | 'top';
  * The wall can arrive before the heading has lined up with the image; the rest is then measured from
  * the rebound, where the ball is heading for the brick the mirrored way round.
  */
-function rebound(ball: Ball, turn: number, spot: Spot, wall: Wall, ix: number, iy: number): number {
-  const radius = ball.speed / turn;
-  const heading = Math.atan2(ball.vy, ball.vx);
+function rebound(
+  ball: Ball,
+  turn: number,
+  heading: number,
+  radius: number,
+  spot: Spot,
+  wall: Wall,
+  ix: number,
+  iy: number,
+): number {
   const toImage = turnThenStraight(ball.x, ball.y, heading, ball.speed, turn, ix, iy);
   if (!Number.isFinite(toImage)) return Infinity;
 
@@ -219,6 +226,7 @@ export function routeTo(ball: Ball, turn: number, spot: Spot, out: Route): void 
   const edge = WALL + ball.radius;
   const right = ARENA_W - edge;
   const heading = Math.atan2(ball.vy, ball.vx);
+  const radius = ball.speed / turn;
   const headOn = turnThenStraight(ball.x, ball.y, heading, ball.speed, turn, spot.x, spot.y);
 
   out.x = spot.x;
@@ -228,7 +236,7 @@ export function routeTo(ball: Ball, turn: number, spot: Spot, out: Route): void 
   // A loop around is worth no more than one full circle before the distance still to cover.
   out.path = out.reachable
     ? headOn
-    : (ball.speed / turn) * TAU + Math.hypot(spot.x - ball.x, spot.y - ball.y);
+    : radius * TAU + Math.hypot(spot.x - ball.x, spot.y - ball.y);
 
   for (const wall of WALLS) {
     let ix = spot.x;
@@ -243,7 +251,11 @@ export function routeTo(ball: Ball, turn: number, spot: Spot, out: Route): void 
       if (spot.x >= right) continue;
       ix = 2 * right - spot.x;
     }
-    const path = rebound(ball, turn, spot, wall, ix, iy);
+    const dx = ix - ball.x;
+    const dy = iy - ball.y;
+    const bound = out.path - 1e-7;
+    if (bound > 0 && dx * dx + dy * dy >= bound * bound) continue;
+    const path = rebound(ball, turn, heading, radius, spot, wall, ix, iy);
     if (path < out.path) {
       out.path = path;
       out.x = ix;
@@ -321,9 +333,18 @@ export function pickTarget(ball: Ball, bricks: readonly Brick[], turn: number, o
     // Already farther than the best route so far: it cannot beat it.
     if (brick && (NEAR_D2[i] ?? 0) < best * best) consider(brick);
   }
-  for (const brick of bricks) {
-    if (brick.dead || brick.cloaked) continue;
-    if ((brick.x - ball.x) ** 2 + (brick.y - ball.y) ** 2 < best * best) consider(brick);
+  if (count === NEAREST) {
+    const n0 = NEAR_BRICK[0];
+    const n1 = NEAR_BRICK[1];
+    const n2 = NEAR_BRICK[2];
+    const n3 = NEAR_BRICK[3];
+    const n4 = NEAR_BRICK[4];
+    const n5 = NEAR_BRICK[5];
+    for (const brick of bricks) {
+      if (brick.dead || brick.cloaked) continue;
+      if (brick === n0 || brick === n1 || brick === n2 || brick === n3 || brick === n4 || brick === n5) continue;
+      if ((brick.x - ball.x) ** 2 + (brick.y - ball.y) ** 2 < best * best) consider(brick);
+    }
   }
   if (target) routeTo(ball, turn, target, out);
   return target;

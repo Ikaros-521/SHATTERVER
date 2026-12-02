@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { RNG } from '../src/core/rng';
-import { Session } from '../src/game/session';
-import { sensible, summarize } from './sim';
+import { summarize } from './sim';
+import { runInPool } from './sim-pool.mjs';
+import type { BossFightData, BossTask, BossTaskResult } from './sim-worker';
 
 /**
  * The three character bosses through whole campaigns, bot-played with the builds a player really
@@ -15,7 +15,6 @@ import { sensible, summarize } from './sim';
  * by seed, at a fixed step — they do not move unless the fight or the builds do.
  */
 
-const DT = 1 / 60;
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const FOX_LEVEL = 10;
 const VESPER_LEVEL = 15;
@@ -42,101 +41,59 @@ interface Fight {
   homing: number;
 }
 
-/** Plays a campaign from the first level until the given one is won, lost or never reached. */
-function fightAt(seed: number, level: number): Fight {
-  const session = new Session('campaign', seed, { bot: true, characterBoss: true });
-  const rng = new RNG(seed ^ 0x5eed);
-  session.events.on('draft', () => {
-    const pick = sensible(session.draft, session.run.upgrades, rng);
-    if (pick) session.choose(pick.id);
-    else session.skip();
+const toFight = (raw: BossFightData): Fight => ({ ...raw, visuals: new Set(raw.visuals) });
+
+async function runBossBatch(seeds: readonly number[], levels: readonly number[]): Promise<Map<number, Fight>[]> {
+  const tasks: BossTask[] = seeds.map((seed) => ({ kind: 'boss', seed, levels }));
+  const rows = await runInPool<BossTask, BossTaskResult>('tests/sim-worker.ts', 'runSimTask', tasks, 6);
+  return rows.map((row) => {
+    const out = new Map<number, Fight>();
+    for (const level of levels) out.set(level, toFight(row.fights[level]!));
+    return out;
   });
-  const out: Fight = {
-    time: 0,
-    cleared: false,
-    balls: 0,
-    plainRush: 0,
-    volleyAll: 0,
-    visuals: new Set(),
-    phases: [0, 0, 0, 0],
-    homing: 0,
-  };
-  // Bullets are id'd as they are spawned, ever upwards within a level: the ones id'd past the
-  // last frame's top are new since (the world drops spent ones from the middle).
-  let top = 0;
-  let opened = false;
-  for (let frames = 0; session.phase === 'playing' && frames * DT < 3000; frames++) {
-    session.update(DT);
-    const world = session.world;
-    if (world.level.index === level && world.state === 'playing') {
-      if (!opened) {
-        opened = true;
-        out.balls = world.balls.length;
-        out.homing = session.run.upgrades.homing ?? 0;
-        top = 0;
-      }
-      const phase = world.character?.state.phase ?? 1;
-      out.phases[phase - 1]! += DT;
-      const fresh = world.bullets.filter((bullet) => bullet.id > top);
-      for (const bullet of fresh) {
-        top = Math.max(top, bullet.id);
-        out.visuals.add(bullet.big ? 'orb' : bullet.visual);
-      }
-      // A last stand puts a whole volley on the field in one frame — more of her shots at once
-      // than any of her round's attacks do. 薇斯珀's is eight plain diamonds; 灼华's is nine
-      // lanterns; the rains are six but carry their own look.
-      if (fresh.length >= 6) out.volleyAll++;
-      if (fresh.filter((bullet) => !bullet.visual && !bullet.big).length >= 6) out.plainRush++;
-    }
-    // Cleared: the run has written the level into its history and opened the next.
-    if (session.run.history.some((entry) => entry.level === level)) break;
-  }
-  const record = session.run.history.find((entry) => entry.level === level);
-  if (record) {
-    out.time = record.time;
-    out.cleared = true;
-  }
-  return out;
 }
 
-const fightAtTen = (seed: number): Fight => fightAt(seed, FOX_LEVEL);
+const EARLY_LEVELS = [FOX_LEVEL, VESPER_LEVEL, LAST, KNIGHT_LEVEL] as const;
+let earlyRuns: Promise<Map<number, Fight>[]> | null = null;
+const earlyFights = async (level: number): Promise<Fight[]> => {
+  earlyRuns ??= runBossBatch(SEEDS, EARLY_LEVELS);
+  return (await earlyRuns).map((run) => run.get(level)!);
+};
 
-let fought: Fight[] | null = null;
-/** The twelve fights, played once however many times they are asked for. */
-const fights = (): Fight[] => (fought ??= SEEDS.map(fightAtTen));
-const each = (): [number, Fight][] => SEEDS.map((seed, at) => [seed, fights()[at]!]);
+const fights = (): Promise<Fight[]> => earlyFights(FOX_LEVEL);
+const each = async (): Promise<[number, Fight][]> => {
+  const rows = await fights();
+  return SEEDS.map((seed, at) => [seed, rows[at]!]);
+};
 
 describe("the tenth level's boss, through campaigns", () => {
   // Twelve whole campaigns to the tenth level, played for the first test that asks: near five
   // seconds of simulation on their own, which the default timeout does not leave room for on a
   // busy machine.
-  it('is beaten by every build the bot brings her, inside two minutes', () => {
-    for (const [seed, fight] of each()) {
+  it('is beaten by every build the bot brings her, inside two minutes', async () => {
+    for (const [seed, fight] of await each()) {
       expect(fight.cleared, `seed ${seed}: beaten`).toBe(true);
       expect(fight.time, `seed ${seed}: seconds`).toBeLessThan(120);
     }
   }, 60_000);
 
-  it('takes about a minute to a four-ball build — the common one — and about half that to more', () => {
-    const four = fights()
-      .filter((fight) => fight.balls <= 5)
-      .map((fight) => fight.time);
+  it('takes about a minute to a four-ball build — the common one — and about half that to more', async () => {
+    const rows = await fights();
+    const four = rows.filter((fight) => fight.balls <= 5).map((fight) => fight.time);
     // Most seeds draft no extra ball by the tenth level: the base build is the one to tune for.
     expect(four.length).toBeGreaterThanOrEqual(6);
     expect(summarize(four).median, 'four balls, median').toBeGreaterThan(35);
     expect(summarize(four).median, 'four balls, median').toBeLessThan(85);
-    const more = fights()
-      .filter((fight) => fight.balls > 5)
-      .map((fight) => fight.time);
+    const more = rows.filter((fight) => fight.balls > 5).map((fight) => fight.time);
     if (more.length > 0) expect(summarize(more).median, 'more balls, median').toBeLessThan(60);
   }, 60_000);
 
-  it('throws her one burst a fight — the last stand happens, and happens once', () => {
-    for (const [seed, fight] of each()) expect(fight.volleyAll, `seed ${seed}: bursts`).toBe(1);
+  it('throws her one burst a fight — the last stand happens, and happens once', async () => {
+    for (const [seed, fight] of await each()) expect(fight.volleyAll, `seed ${seed}: bursts`).toBe(1);
   }, 60_000);
 
-  it('throws nothing but foxfire — everything of hers drifts, and nothing is plain', () => {
-    for (const [seed, fight] of each()) {
+  it('throws nothing but foxfire — everything of hers drifts, and nothing is plain', async () => {
+    for (const [seed, fight] of await each()) {
       expect(fight.visuals.has('foxfire'), `seed ${seed}: her foxfire`).toBe(true);
       expect(fight.visuals.size, `seed ${seed}: one look`).toBe(1);
     }
@@ -144,35 +101,37 @@ describe("the tenth level's boss, through campaigns", () => {
 });
 
 describe("the fifteenth level's boss, through campaigns", () => {
-  let fought: Fight[] | null = null;
-  /** The twelve fights, played once however many times they are asked for. */
-  const fights = (): Fight[] => (fought ??= SEEDS.map((seed) => fightAt(seed, VESPER_LEVEL)));
+  const fights = (): Promise<Fight[]> => earlyFights(VESPER_LEVEL);
 
-  const hers = (): [number, Fight][] => SEEDS.map((seed, at) => [seed, fights()[at]!]);
+  const hers = async (): Promise<[number, Fight][]> => {
+    const rows = await fights();
+    return SEEDS.map((seed, at) => [seed, rows[at]!]);
+  };
 
-  it('is beaten by all but the unluckiest builds, and never past two minutes', () => {
+  it('is beaten by all but the unluckiest builds, and never past two minutes', async () => {
     // One sector deeper than she stood, her paces are the fifteenth level's; a build the drafter
     // shortchanges can lose her. Ten of twelve is where she was set — a middle boss who
     // threatens, and no deeper.
-    const won = hers().filter(([, fight]) => fight.cleared);
+    const won = (await hers()).filter(([, fight]) => fight.cleared);
     expect(won.length).toBeGreaterThanOrEqual(10);
     for (const [seed, fight] of won) {
       expect(fight.time, `seed ${seed}: seconds`).toBeLessThan(120);
     }
   }, 60_000);
 
-  it('throws her last stand at most once — and most fights see it', () => {
+  it('throws her last stand at most once — and most fights see it', async () => {
     // Her last stand empties the lamp the moment her fourth phase opens, once. A fight that
     // shot the lamp off her before then never sees it; her hp say the lamp is gone, and there is
     // nothing left to empty. What must hold is the once: never twice — and that most fights,
     // living long enough, see the one.
-    for (const [seed, fight] of hers())
+    const rows = await hers();
+    for (const [seed, fight] of rows)
       expect(fight.plainRush, `seed ${seed}: bursts`).toBeLessThanOrEqual(1);
-    const seen = hers().filter(([, fight]) => fight.plainRush === 1);
+    const seen = rows.filter(([, fight]) => fight.plainRush === 1);
     expect(seen.length, 'fights that saw her last stand').toBeGreaterThanOrEqual(6);
   }, 60_000);
 
-  it('has by her third phase thrown her star-curtain and rung out her ring — the fixed patterns live here now', () => {
+  it('has by her third phase thrown her star-curtain and rung out her ring — the fixed patterns live here now', async () => {
     // Her curtain waits for her second phase, her ring for her third; a fight that clears her
     // before they open never sees them, and is not asked. The orb is thrown from the first.
     // 2026-11-30, the knockback cap and the in-field aims (`characterBoss.ts`, `guidance.ts`):
@@ -180,7 +139,7 @@ describe("the fifteenth level's boss, through campaigns", () => {
     // run through her phases in a few seconds each — passing through is what throws the curtain
     // and the ring, and eleven of these twelve do; asking five seconds of residence would ask
     // for a slower fight than she now is.
-    const seen = hers().filter(([, fight]) => fight.phases[1]! > 0);
+    const seen = (await hers()).filter(([, fight]) => fight.phases[1]! > 0);
     expect(seen.length, 'fights that passed through her second phase').toBeGreaterThanOrEqual(5);
     for (const [seed, fight] of seen) {
       // The sweep and the ring both throw round amber shots.
@@ -194,16 +153,15 @@ describe("the fifteenth level's boss, through campaigns", () => {
 });
 
 describe("the twentieth level's boss, through campaigns", () => {
-  let fought: Fight[] | null = null;
-  /** The twelve fights, played once however many times they are asked for. */
-  const fights = (): Fight[] => (fought ??= SEEDS.map((seed) => fightAt(seed, LAST)));
+  const fights = (): Promise<Fight[]> => earlyFights(LAST);
 
-  it('brings out what moves as her phases come, in a real fight: the cross and the darts from her second, the rest from her third', () => {
+  it('brings out what moves as her phases come, in a real fight: the cross and the darts from her second, the rest from her third', async () => {
     // Only a fight that lived in a phase long enough can have seen to the end of its round: the
     // cross is thrown the moment the second opens, the darts three attacks later; the ring opens
     // the third, the seekers close it. Most fights live that long; the rest are not asked.
-    const second = fights().filter((fight) => fight.phases[1]! >= 6);
-    const third = fights().filter((fight) => fight.phases[2]! >= 8);
+    const rows = await fights();
+    const second = rows.filter((fight) => fight.phases[1]! >= 6);
+    const third = rows.filter((fight) => fight.phases[2]! >= 8);
     expect(second.length).toBeGreaterThanOrEqual(6);
     expect(third.length).toBeGreaterThanOrEqual(5);
     // The cross opens her second phase; a fight that died in her first never saw it.
@@ -215,8 +173,8 @@ describe("the twentieth level's boss, through campaigns", () => {
     }
   }, 180_000);
 
-  it('is a fight the bot breaks even on at the worst — and never a quick one: she is the last boss', () => {
-    const won = fights().filter((fight) => fight.cleared);
+  it('is a fight the bot breaks even on at the worst — and never a quick one: she is the last boss', async () => {
+    const won = (await fights()).filter((fight) => fight.cleared);
     // The bot cannot aim at her core. It won three in ten of these before her round grew — her
     // orb's scatter, which was its end, came round once in two attacks — and wins about one in
     // two now (eight of these twelve; 15 of 32 seeds measured): the scatter comes round once in
@@ -277,15 +235,22 @@ const KNIGHT_FLOOR = 44;
  */
 const FLORE_FLOOR = 70;
 const FLORE_SEEDS = Array.from({ length: 36 }, (_, at) => at + 13);
+const DEEP_LEVELS = [30, 35, 40, 45] as const;
+let deepRuns: Promise<Map<number, Fight>[]> | null = null;
+const deepFights = async (level: number): Promise<Fight[]> => {
+  deepRuns ??= runBossBatch(FLORE_SEEDS, DEEP_LEVELS);
+  return (await deepRuns).map((run) => run.get(level)!);
+};
 
 describe("the thirtieth level's boss, through campaigns", () => {
-  let fought: Fight[] | null = null;
-  /** The thirty-six fights, played once however many times they are asked for. */
-  const fights = (): Fight[] => (fought ??= FLORE_SEEDS.map((seed) => fightAt(seed, 30)));
-  const hers = (): [number, Fight][] => FLORE_SEEDS.map((seed, at) => [seed, fights()[at]!]);
+  const fights = (): Promise<Fight[]> => deepFights(30);
+  const hers = async (): Promise<[number, Fight][]> => {
+    const rows = await fights();
+    return FLORE_SEEDS.map((seed, at) => [seed, rows[at]!]);
+  };
 
-  it('is reached by the hardiest of the drafts, and beaten by some of those', () => {
-    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+  it('is reached by the hardiest of the drafts, and beaten by some of those', async () => {
+    const reached = (await hers()).filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
     const won = reached.filter(([, fight]) => fight.cleared);
     expect(reached.length, 'fights that reached her').toBeGreaterThanOrEqual(12);
     expect(won.length, 'fights that beat her').toBeGreaterThanOrEqual(7);
@@ -294,15 +259,16 @@ describe("the thirtieth level's boss, through campaigns", () => {
     }
   }, 420_000);
 
-  it('throws nothing but petals: her buds scatter into petals, and nothing is plain', () => {
-    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+  it('throws nothing but petals: her buds scatter into petals, and nothing is plain', async () => {
+    const rows = await hers();
+    const reached = rows.filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
     for (const [seed, fight] of reached) {
       expect(fight.visuals.has('petal'), `seed ${seed}: her petals`).toBe(true);
       expect(fight.visuals.size, `seed ${seed}: her looks`).toBeLessThanOrEqual(2);
     }
-    for (const [, fight] of hers()) expect(fight.plainRush, `nothing plain`).toBe(0);
+    for (const [, fight] of rows) expect(fight.plainRush, `nothing plain`).toBe(0);
     // Her last stand lights the whole garden once: fights that live in her final phase see it.
-    const deep = hers().filter(([, fight]) => fight.phases[2]! >= 6);
+    const deep = rows.filter(([, fight]) => fight.phases[2]! >= 6);
     expect(deep.length, 'fights that reached her third phase').toBeGreaterThanOrEqual(12);
   }, 420_000);
 });
@@ -325,13 +291,14 @@ const IKAROS_FLOOR = 70;
 const IKAROS_SEEDS = FLORE_SEEDS;
 
 describe("the thirty-fifth level's boss, through campaigns", () => {
-  let fought: Fight[] | null = null;
-  /** The thirty-six fights, played once however many times they are asked for. */
-  const fights = (): Fight[] => (fought ??= IKAROS_SEEDS.map((seed) => fightAt(seed, 35)));
-  const hers = (): [number, Fight][] => IKAROS_SEEDS.map((seed, at) => [seed, fights()[at]!]);
+  const fights = (): Promise<Fight[]> => deepFights(35);
+  const hers = async (): Promise<[number, Fight][]> => {
+    const rows = await fights();
+    return IKAROS_SEEDS.map((seed, at) => [seed, rows[at]!]);
+  };
 
-  it('is reached by the hardiest of the drafts, and beaten by every one of those', () => {
-    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+  it('is reached by the hardiest of the drafts, and beaten by every one of those', async () => {
+    const reached = (await hers()).filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
     const won = reached.filter(([, fight]) => fight.cleared);
     expect(reached.length, 'fights that reached her').toBeGreaterThanOrEqual(10);
     expect(won.length, 'fights that beat her').toBeGreaterThanOrEqual(9);
@@ -340,11 +307,11 @@ describe("the thirty-fifth level's boss, through campaigns", () => {
     }
   }, 420_000);
 
-  it('is nobody\u2019s four-minute slog: the median win sits under three minutes', () => {
+  it('is nobody\u2019s four-minute slog: the median win sits under three minutes', async () => {
     // Her first cut carried the garden\u2019s mark-up and a ring in every round of her third, and
     // the bots\u2019 median win ran four (249 seconds, the slowest near six). What must hold is
     // that she is a long fight and not a war of attrition.
-    const won = hers()
+    const won = (await hers())
       .filter(([, fight]) => fight.cleared)
       .map(([, fight]) => fight.time)
       .sort((a, b) => a - b);
@@ -352,21 +319,22 @@ describe("the thirty-fifth level's boss, through campaigns", () => {
     expect(won[Math.floor(won.length / 2)], 'median seconds').toBeLessThan(180);
   }, 420_000);
 
-  it('throws nothing but feathers and missiles: her wings and the pod\u2019s bolts, and nothing is plain', () => {
+  it('throws nothing but feathers and missiles: her wings and the pod\u2019s bolts, and nothing is plain', async () => {
     // 2026-12-01, Herakles (ikaros.ts): the pod is a missile and bursts into missiles — the
     // recorder files the big pod itself under `orb`, so her looks are feather, missile, orb.
     // 2026-12-02, Apollo (ikaros.ts): the bow's one violet arrow, `arrow`.
     // 2026-12-02, Artemis (ikaros.ts): the pursuit missile of her fan and hose, `artemis`.
     const hersLooks = new Set(['feather', 'missile', 'orb', 'arrow', 'artemis']);
-    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+    const rows = await hers();
+    const reached = rows.filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
     for (const [seed, fight] of reached) {
       expect(fight.visuals.has('feather'), `seed ${seed}: her feathers`).toBe(true);
       for (const look of fight.visuals)
         expect(hersLooks.has(look!), `seed ${seed}: ${look} is hers`).toBe(true);
     }
-    for (const [, fight] of hers()) expect(fight.plainRush, `nothing plain`).toBe(0);
+    for (const [, fight] of rows) expect(fight.plainRush, `nothing plain`).toBe(0);
     // Her last stand rings three times over: fights that live in her final phase see it.
-    const deep = hers().filter(([, fight]) => fight.phases[3]! >= 6);
+    const deep = rows.filter(([, fight]) => fight.phases[3]! >= 6);
     expect(deep.length, 'fights that reached her last phase').toBeGreaterThanOrEqual(8);
   }, 420_000);
 });
@@ -403,13 +371,14 @@ const ASTRAEA_FLOOR = 70;
 const ASTRAEA_SEEDS = FLORE_SEEDS;
 
 describe("the forty-fifth level's boss, through campaigns", () => {
-  let fought: Fight[] | null = null;
-  /** The thirty-six fights, played once however many times they are asked for. */
-  const fights = (): Fight[] => (fought ??= ASTRAEA_SEEDS.map((seed) => fightAt(seed, 45)));
-  const hers = (): [number, Fight][] => ASTRAEA_SEEDS.map((seed, at) => [seed, fights()[at]!]);
+  const fights = (): Promise<Fight[]> => deepFights(45);
+  const hers = async (): Promise<[number, Fight][]> => {
+    const rows = await fights();
+    return ASTRAEA_SEEDS.map((seed, at) => [seed, rows[at]!]);
+  };
 
-  it('is reached by the hardiest of the drafts, and beaten by most of those', () => {
-    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+  it('is reached by the hardiest of the drafts, and beaten by most of those', async () => {
+    const reached = (await hers()).filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
     const won = reached.filter(([, fight]) => fight.cleared);
     // 2026-12-01: her sector is the campaign's deepest funnel — five more walls of attrition
     // before her — and the boundary seed flips with the worker's context (seven to ten across
@@ -421,14 +390,14 @@ describe("the forty-fifth level's boss, through campaigns", () => {
     }
   }, 420_000);
 
-  it('is no war of attrition either: the median win sits under three minutes', () => {
+  it('is no war of attrition either: the median win sits under three minutes', async () => {
     // 2026-12-02: her great sword became the plunge — told of, fallen, and standing on the
     // paddle's ground, taking balls — and a standing patch is ground the bot will not catch on.
     // At 2.4 seconds of standing the median passed three minutes (185 against 164 with no plunge
     // at all, over the same thirty-six seeds); at 2.0 it is back where it was when the sword was
     // a flash (166). The cost is the standing, not the coming: a longer clock between plunges
     // moved it by a second.
-    const won = hers()
+    const won = (await hers())
       .filter(([, fight]) => fight.cleared)
       .map(([, fight]) => fight.time)
       .sort((a, b) => a - b);
@@ -436,33 +405,35 @@ describe("the forty-fifth level's boss, through campaigns", () => {
     expect(won[Math.floor(won.length / 2)], 'median seconds').toBeLessThan(180);
   }, 420_000);
 
-  it('throws nothing but her four lights — the slash, the dart, the shield, the shard — and nothing is plain', () => {
+  it('throws nothing but her four lights — the slash, the dart, the shield, the shard — and nothing is plain', async () => {
     const hers_looks = new Set(['blade', 'dart', 'mote', 'shard', 'orb']);
-    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+    const rows = await hers();
+    const reached = rows.filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
     for (const [seed, fight] of reached) {
       expect(fight.visuals.has('blade'), `seed ${seed}: her slashes`).toBe(true);
       for (const look of fight.visuals)
         expect(hers_looks.has(look!), `seed ${seed}: ${look} is hers`).toBe(true);
     }
-    for (const [, fight] of hers()) expect(fight.plainRush, `nothing plain`).toBe(0);
+    for (const [, fight] of rows) expect(fight.plainRush, `nothing plain`).toBe(0);
     // Her lunges are her last stand's: fights that live there see them. 2026-12-01, the great
     // sword joined her third phase (astraea.ts): one more turn in her round, and the count of
     // the thirty-six that sit out her last stand's first seconds moved — five to seven across
     // runs, the boundary seed flipping with the worker's context (see the abyss notes). The
     // gate sits under the band: five.
-    const deep = hers().filter(([, fight]) => fight.phases[3]! >= 6);
+    const deep = rows.filter(([, fight]) => fight.phases[3]! >= 6);
     expect(deep.length, 'fights that reached her last phase').toBeGreaterThanOrEqual(5);
   }, 420_000);
 });
 
 describe("the fortieth level's boss, through campaigns", () => {
-  let fought: Fight[] | null = null;
-  /** The thirty-six fights, played once however many times they are asked for. */
-  const fights = (): Fight[] => (fought ??= NYMPH_SEEDS.map((seed) => fightAt(seed, 40)));
-  const hers = (): [number, Fight][] => NYMPH_SEEDS.map((seed, at) => [seed, fights()[at]!]);
+  const fights = (): Promise<Fight[]> => deepFights(40);
+  const hers = async (): Promise<[number, Fight][]> => {
+    const rows = await fights();
+    return NYMPH_SEEDS.map((seed, at) => [seed, rows[at]!]);
+  };
 
-  it('is reached by the hardiest of the drafts, and beaten by most of those', () => {
-    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+  it('is reached by the hardiest of the drafts, and beaten by most of those', async () => {
+    const reached = (await hers()).filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
     const won = reached.filter(([, fight]) => fight.cleared);
     expect(reached.length, 'fights that reached her').toBeGreaterThanOrEqual(9);
     expect(won.length, 'fights that beat her').toBeGreaterThanOrEqual(7);
@@ -471,8 +442,8 @@ describe("the fortieth level's boss, through campaigns", () => {
     }
   }, 420_000);
 
-  it('is no war of attrition either: the median win sits under three minutes', () => {
-    const won = hers()
+  it('is no war of attrition either: the median win sits under three minutes', async () => {
+    const won = (await hers())
       .filter(([, fight]) => fight.cleared)
       .map(([, fight]) => fight.time)
       .sort((a, b) => a - b);
@@ -480,35 +451,37 @@ describe("the fortieth level's boss, through campaigns", () => {
     expect(won[Math.floor(won.length / 2)], 'median seconds').toBeLessThan(180);
   }, 420_000);
 
-  it('throws nothing but bits: her packets burst into bits, and nothing is plain', () => {
-    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+  it('throws nothing but bits: her packets burst into bits, and nothing is plain', async () => {
+    const rows = await hers();
+    const reached = rows.filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
     for (const [seed, fight] of reached) {
       expect(fight.visuals.has('bit'), `seed ${seed}: her bits`).toBe(true);
       expect(fight.visuals.size, `seed ${seed}: her looks`).toBeLessThanOrEqual(2);
     }
-    for (const [, fight] of hers()) expect(fight.plainRush, `nothing plain`).toBe(0);
+    for (const [, fight] of rows) expect(fight.plainRush, `nothing plain`).toBe(0);
     // Her song and her drones are her third's: fights that live there see them.
-    const deep = hers().filter(([, fight]) => fight.phases[2]! >= 6);
+    const deep = rows.filter(([, fight]) => fight.phases[2]! >= 6);
     expect(deep.length, 'fights that reached her third phase').toBeGreaterThanOrEqual(9);
   }, 420_000);
 });
 
 describe("the twenty-fifth level's boss, through campaigns", () => {
-  let fought: Fight[] | null = null;
-  /** The twelve fights, played once however many times they are asked for. */
-  const fights = (): Fight[] => (fought ??= SEEDS.map((seed) => fightAt(seed, KNIGHT_LEVEL)));
-  const hers = (): [number, Fight][] => SEEDS.map((seed, at) => [seed, fights()[at]!]);
+  const fights = (): Promise<Fight[]> => earlyFights(KNIGHT_LEVEL);
+  const hers = async (): Promise<[number, Fight][]> => {
+    const rows = await fights();
+    return SEEDS.map((seed, at) => [seed, rows[at]!]);
+  };
 
-  it('is reached at all: half the builds or more live to see her sector', () => {
+  it('is reached at all: half the builds or more live to see her sector', async () => {
     // Her sector sits past four more walls than the bot was first tuned against — the deepest
     // stretch the loop asks for. Half its builds getting there is where the drafter stands; the
     // rest end in the chapters before her, and every build that does reach her has a real fight.
-    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+    const reached = (await hers()).filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
     expect(reached.length, 'fights that reached her').toBeGreaterThanOrEqual(6);
   }, 300_000);
 
-  it('is beaten by the sturdiest of the drafts, and no win is a walk-over', () => {
-    const won = hers()
+  it('is beaten by the sturdiest of the drafts, and no win is a walk-over', async () => {
+    const won = (await hers())
       .filter(([, fight]) => fight.cleared)
       .map(([, fight]) => fight);
     // 2026-11-30, the barrage's completion (the wall's guns sprinkle from the twentieth, her own
@@ -520,23 +493,24 @@ describe("the twenty-fifth level's boss, through campaigns", () => {
     for (const fight of won) expect(fight.time, 'seconds').toBeGreaterThan(KNIGHT_FLOOR);
   }, 300_000);
 
-  it('throws nothing but steel: her blades and her hammer, never the plain diamond', () => {
+  it('throws nothing but steel: her blades and her hammer, never the plain diamond', async () => {
     // Asked only of fights that reached her: a build that fell in the chapters before her never
     // saw her throw at all.
-    const reached = hers().filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+    const rows = await hers();
+    const reached = rows.filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
     for (const [seed, fight] of reached) {
       expect(fight.visuals.has('blade'), `seed ${seed}: her blades`).toBe(true);
       expect(fight.visuals.size, `seed ${seed}: her looks`).toBeLessThanOrEqual(2);
     }
-    for (const [seed, fight] of hers()) expect(fight.plainRush, `seed ${seed}: nothing plain`).toBe(0);
+    for (const [seed, fight] of rows) expect(fight.plainRush, `seed ${seed}: nothing plain`).toBe(0);
   }, 300_000);
 
-  it('runs her deep: most fights see her third phase, and her steel at volume there', () => {
+  it('runs her deep: most fights see her third phase, and her steel at volume there', async () => {
     // The spiral opens her third phase; only a fight that lived there long enough to the end of
     // its round has seen it. The storm waits for her fourth and is asked of no one. Most — not
     // all: since the sixty-card pool, the fastest clean builds finish her before her last
     // rounds come round, so four of twelve is where "most" now sits.
-    const deep = hers().filter(([, fight]) => fight.phases[2]! >= 6);
+    const deep = (await hers()).filter(([, fight]) => fight.phases[2]! >= 6);
     expect(deep.length, 'fights that reached her third phase').toBeGreaterThanOrEqual(4);
     for (const [seed, fight] of deep)
       expect(fight.visuals.has('blade'), `seed ${seed}: her spiral`).toBe(true);

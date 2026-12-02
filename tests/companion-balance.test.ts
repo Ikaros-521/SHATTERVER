@@ -40,8 +40,12 @@ interface Fight {
   casts: number;
 }
 
-/** Plays a campaign from the first level with the party carried, until the given level is won, lost or never reached. */
-function fightAt(seed: number, level: number, party: readonly CompanionPick[]): Fight {
+/** Plays a campaign once and records companion casts & time on every watched level in `levels` (ascending). */
+function fightAcross(
+  seed: number,
+  levels: readonly number[],
+  party: readonly CompanionPick[],
+): Map<number, Fight> {
   const session = new Session('campaign', seed, { bot: true, characterBoss: true, companions: party });
   const rng = new RNG(seed ^ 0x5eed);
   session.events.on('draft', () => {
@@ -49,65 +53,81 @@ function fightAt(seed: number, level: number, party: readonly CompanionPick[]): 
     if (pick) session.choose(pick.id);
     else session.skip();
   });
-  let casts = 0;
+  const watched = new Set(levels);
+  const castsByLevel = new Map<number, number>();
+  for (const level of levels) castsByLevel.set(level, 0);
   let world0 = session.world;
   const listen = (): void => {
     // A cast is counted off the world's own event — the run opens a world a level — and only
-    // where the world stands on the watched level: a world is gone by the time its level closes.
+    // where the world stands on a watched level: a world is gone by the time its level closes.
     session.world.events.on('companion', () => {
-      if (session.world.level.index === level) casts++;
+      const idx = session.world.level.index;
+      if (watched.has(idx)) castsByLevel.set(idx, (castsByLevel.get(idx) ?? 0) + 1);
     });
     world0 = session.world;
   };
   listen();
+  const maxLevel = levels[levels.length - 1] ?? 0;
   for (let frames = 0; session.phase === 'playing' && frames * DT < 3000; frames++) {
     session.update(DT);
     if (session.world !== world0) listen();
-    if (session.run.history.some((entry) => entry.level === level)) break;
+    if (session.run.history.some((entry) => entry.level === maxLevel)) break;
   }
-  const record = session.run.history.find((entry) => entry.level === level);
-  return { time: record?.time ?? 0, cleared: record !== undefined, casts };
+  const result = new Map<number, Fight>();
+  for (const level of levels) {
+    const record = session.run.history.find((entry) => entry.level === level);
+    result.set(level, {
+      time: record?.time ?? 0,
+      cleared: record !== undefined,
+      casts: castsByLevel.get(level) ?? 0,
+    });
+  }
+  return result;
 }
 
-const fought = new Map<string, Fight[]>();
-/** The campaigns for one party and level, played once however many times they are asked for. */
-const fightsFor = (key: string, level: number, party: readonly CompanionPick[]): Fight[] => {
-  let rows = fought.get(key);
-  if (!rows) fought.set(key, (rows = SEEDS.map((seed) => fightAt(seed, level, party))));
-  return rows;
+const WATCHED_LEVELS = [FOX_LEVEL, KNIGHT_LEVEL] as const;
+const foughtParty = new Map<string, Map<number, Fight>[]>();
+/** The campaigns for one party, played once across all watched levels. */
+const fightsFor = (partyKey: string, level: number, party: readonly CompanionPick[]): Fight[] => {
+  let runs = foughtParty.get(partyKey);
+  if (!runs) {
+    runs = SEEDS.map((seed) => fightAcross(seed, WATCHED_LEVELS, party));
+    foughtParty.set(partyKey, runs);
+  }
+  return runs.map((run) => run.get(level)!);
 };
-const won = (key: string, level: number, party: readonly CompanionPick[]): Fight[] =>
-  fightsFor(key, level, party).filter((fight) => fight.cleared);
+const won = (partyKey: string, level: number, party: readonly CompanionPick[]): Fight[] =>
+  fightsFor(partyKey, level, party).filter((fight) => fight.cleared);
 
 describe('companions on their own clocks, through campaigns', () => {
   it('are thrown — half the quick tenth-level fights see the solo carry, every deep fight does', () => {
     // The first cast comes a quarter of a clock into play, so the tenth level's quickest wins —
     // over inside half a minute — end before it; the slower fights all see her.
-    const fox = won('solo-fox', FOX_LEVEL, SOLO);
+    const fox = won('solo', FOX_LEVEL, SOLO);
     expect(fox.length).toBeGreaterThanOrEqual(6);
     expect(fox.filter((fight) => fight.casts > 0).length).toBeGreaterThanOrEqual(fox.length / 2);
     // The twenty-fifth runs minutes, but her clock rides the run — a level can open with it
     // most-full from the one before, and a quick win can end inside the last stretch. Most
     // wins there still see her, and none of the floors move for her absence.
-    const knight = won('solo-knight', KNIGHT_LEVEL, SOLO);
+    const knight = won('solo', KNIGHT_LEVEL, SOLO);
     expect(knight.filter((fight) => fight.casts > 0).length).toBeGreaterThanOrEqual(knight.length / 2);
   }, 120_000);
 
   it('the trio throws together often enough to feel carried, without breaking the solo floors', () => {
-    const trioKnight = won('trio-knight', KNIGHT_LEVEL, TRIO);
+    const trioKnight = won('trio', KNIGHT_LEVEL, TRIO);
     expect(trioKnight.length).toBeGreaterThanOrEqual(3);
     // A full party opens three beats apart and refreshes every clock and a half: the deep
     // fights see each companion more than once, the quick ones at least one of them.
     for (const fight of trioKnight) expect(fight.casts, 'casts on the level').toBeGreaterThan(0);
-    const trioFox = won('trio-fox', FOX_LEVEL, TRIO);
+    const trioFox = won('trio', FOX_LEVEL, TRIO);
     expect(trioFox.reduce((sum, fight) => sum + fight.casts, 0)).toBeGreaterThanOrEqual(trioFox.length);
   }, 120_000);
 
   it('does not make the quickest fights more than a tenth quicker than they were', () => {
-    const soloFox = won('solo-fox', FOX_LEVEL, SOLO).map((fight) => fight.time);
-    const soloKnight = won('solo-knight', KNIGHT_LEVEL, SOLO).map((fight) => fight.time);
-    const trioKnight = won('trio-knight', KNIGHT_LEVEL, TRIO).map((fight) => fight.time);
-    const trioFox = won('trio-fox', FOX_LEVEL, TRIO).map((fight) => fight.time);
+    const soloFox = won('solo', FOX_LEVEL, SOLO).map((fight) => fight.time);
+    const soloKnight = won('solo', KNIGHT_LEVEL, SOLO).map((fight) => fight.time);
+    const trioKnight = won('trio', KNIGHT_LEVEL, TRIO).map((fight) => fight.time);
+    const trioFox = won('trio', FOX_LEVEL, TRIO).map((fight) => fight.time);
     expect(soloFox.length).toBeGreaterThan(0);
     expect(soloKnight.length).toBeGreaterThan(0);
     expect(trioKnight.length).toBeGreaterThan(0);

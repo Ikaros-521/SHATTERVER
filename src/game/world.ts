@@ -61,7 +61,7 @@ import { botTarget } from './bot';
 import { SECOND_WIND_HP } from './economy/catalog';
 import { difficultyOf, type Difficulty } from './difficulty';
 import { inField, isGuided, NO_AIMS, type BossAim } from './guidance';
-import { stepBall } from './physics';
+import { stepBall, type BrickBounds } from './physics';
 import {
   applyDamage,
   ballPower,
@@ -840,51 +840,57 @@ export class World {
       return;
     }
 
-    this.time += dt;
-    if (this.combo > 0) {
-      this.comboTimer -= dt;
-      if (this.comboTimer <= 0) this.breakCombo();
-    }
-    if (this.invuln > 0) this.invuln -= dt;
-    if (this.odActive) {
-      this.odT -= dt;
-      if (this.odT <= 0) this.endOverdrive();
-      else this.tickCriticalMass();
-    }
-    this.tickBuffs(dt);
-    this.updateHps(dt);
-    this.updateTimeStop(dt);
-    this.tickPurge(dt);
-    this.tickParry(dt);
-    this.tickMark(dt);
-    this.tickCompanions(dt);
-
-    const dying = this.state === 'dying';
-    if (!dying) {
-      // Time stop freezes everything the enemy does; everything the player owns keeps running.
-      if (this.timeStop <= 0) this.updateEnemies(dt);
-      this.updateZones(dt);
-      this.updateAbilities(dt);
-      this.updateBalls(dt);
-      if (this.pendingSplit) this.splitBalls();
-      this.updateShards(dt);
-    }
-    tickStatuses(this, dt);
-    this.updatePickups(dt);
-    this.runScheduler();
-    this.sweepDead();
-
-    if (this.state === 'clearing') {
-      this.clearT -= dt;
-      if (this.clearT <= 0) this.state = 'cleared';
-    } else if (dying) {
-      this.deathT -= dt;
-      if (this.deathT <= 0) {
-        this.state = 'dead';
-        this.events.emit('dead', {});
+    this.stepCaching = true;
+    try {
+      this.time += dt;
+      if (this.combo > 0) {
+        this.comboTimer -= dt;
+        if (this.comboTimer <= 0) this.breakCombo();
       }
-    } else if (this.state === 'playing') {
-      this.checkClear();
+      if (this.invuln > 0) this.invuln -= dt;
+      if (this.odActive) {
+        this.odT -= dt;
+        if (this.odT <= 0) this.endOverdrive();
+        else this.tickCriticalMass();
+      }
+      this.tickBuffs(dt);
+      this.updateHps(dt);
+      this.updateTimeStop(dt);
+      this.tickPurge(dt);
+      this.tickParry(dt);
+      this.tickMark(dt);
+      this.tickCompanions(dt);
+
+      const dying = this.state === 'dying';
+      if (!dying) {
+        // Time stop freezes everything the enemy does; everything the player owns keeps running.
+        if (this.timeStop <= 0) this.updateEnemies(dt);
+        this.updateZones(dt);
+        this.updateAbilities(dt);
+        this.updateBalls(dt);
+        if (this.pendingSplit) this.splitBalls();
+        this.updateShards(dt);
+      }
+      tickStatuses(this, dt);
+      this.updatePickups(dt);
+      this.runScheduler();
+      this.sweepDead();
+
+      if (this.state === 'clearing') {
+        this.clearT -= dt;
+        if (this.clearT <= 0) this.state = 'cleared';
+      } else if (dying) {
+        this.deathT -= dt;
+        if (this.deathT <= 0) {
+          this.state = 'dead';
+          this.events.emit('dead', {});
+        }
+      } else if (this.state === 'playing') {
+        this.checkClear();
+      }
+    } finally {
+      this.stepCaching = false;
+      this.discCache = null;
     }
   }
 
@@ -1409,11 +1415,12 @@ export class World {
    * Her discs this moment: what the ball sweep reads and the renderer draws. Empty without her.
    * The buffer is reused, so read it before placing anything else over it.
    */
-  private discBuffer: BossDisc[] = [];
+  private discCache: BossDisc[] | null = null;
+  private stepCaching = false;
   characterDiscs(): BossDisc[] {
     if (!this.character) return [];
-    this.discBuffer = characterDiscsOf(this.character);
-    return this.discBuffer;
+    if (this.stepCaching) return (this.discCache ??= characterDiscsOf(this.character));
+    return characterDiscsOf(this.character);
   }
 
   /**
@@ -1488,6 +1495,7 @@ export class World {
     const was = look.state;
     const dealt = hitCharacterPart(boss, id, power * (crit ? s.critMult : 1), nx, ny);
     if (!(dealt > 0)) return 0;
+    this.discCache = null;
 
     // Her armour is worth what a brick's is: score counts the damage dealt, as the lattice's does.
     this.totalDamage += dealt;
@@ -1577,6 +1585,7 @@ export class World {
     const boss = this.character;
     if (!boss || this.state !== 'playing') return;
     stepCharacterBoss(boss, dt);
+    this.discCache = null;
     const here = { x: boss.state.x, y: boss.state.y, color: boss.def.color };
     const line = boss.state.line;
     if (line) this.events.emit('character', { kind: 'line', phase: boss.state.phase, moment: line, ...here });
@@ -2423,6 +2432,9 @@ export class World {
 
   // ───────────────────────────── balls ─────────────────────────────
 
+  private liveBricks: Brick[] = [];
+  private brickBounds: BrickBounds = { live: [], minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+
   private updateBalls(dt: number): void {
     const s = this.live;
     const speed =
@@ -2430,6 +2442,30 @@ export class World {
     const radius = Math.min(MAX_BALL_RADIUS, BALL_RADIUS * s.ballRadius);
     const solar = s.solarDps > 0;
     const aims = this.guideAims();
+
+    const live = this.liveBricks;
+    live.length = 0;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i < this.bricks.length; i++) {
+      const b = this.bricks[i]!;
+      if (b.dead) continue;
+      live.push(b);
+      const hw = b.w * 0.5;
+      const hh = b.h * 0.5;
+      if (b.x - hw < minX) minX = b.x - hw;
+      if (b.x + hw > maxX) maxX = b.x + hw;
+      if (b.y - hh < minY) minY = b.y - hh;
+      if (b.y + hh > maxY) maxY = b.y + hh;
+    }
+    const bounds = this.brickBounds;
+    bounds.live = live;
+    bounds.minX = minX;
+    bounds.maxX = maxX;
+    bounds.minY = minY;
+    bounds.maxY = maxY;
 
     for (const ball of this.balls) {
       if (!ball.alive) {
@@ -2489,7 +2525,7 @@ export class World {
 
       const px = ball.x;
       const py = ball.y;
-      stepBall(this, ball, dt, aims);
+      stepBall(this, ball, dt, aims, bounds);
 
       // Watchdog: a ball that cannot move is teleported back to the paddle rather than stalling the level.
       if (Math.abs(ball.x - px) + Math.abs(ball.y - py) < 1.5) {

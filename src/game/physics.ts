@@ -219,6 +219,16 @@ function collidePaddle(world: World, ball: Ball): void {
   }
 }
 
+export interface BrickBounds {
+  live: readonly Brick[];
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+const nearBricks: Brick[] = [];
+
 /**
  * Advances one ball by `dt` with continuous collision detection.
  *
@@ -228,13 +238,19 @@ function collidePaddle(world: World, ball: Ball): void {
  * wins, and a part hit goes to her, not to the lattice. `aims` is where guidance may aim on her
  * (`guidance.ts`): the world reads it once a step, before the balls fly.
  */
-export function stepBall(world: World, ball: Ball, dt: number, aims: readonly BossAim[]): void {
+export function stepBall(
+  world: World,
+  ball: Ball,
+  dt: number,
+  aims: readonly BossAim[],
+  bounds?: BrickBounds,
+): void {
   const stats = world.live;
   // One aimed turn while guidance is armed — at the boss first, where there is one; otherwise a
   // ball that has found nothing to hit for a while drifts towards a brick on its own. A parried
   // ball carries its own turn rate: its steering is the Riposte protocol's, not the build's.
   const homing = ball.parry ? Math.max(stats.homing, PARRY_HOMING) : stats.homing;
-  guide(ball, world.bricks, homing, dt, aims);
+  guide(ball, bounds ? bounds.live : world.bricks, homing, dt, aims);
   if (world.level.modifier?.id === 'gravity') {
     ball.vy += 620 * dt;
     renormalize(ball);
@@ -247,10 +263,42 @@ export function stepBall(world: World, ball: Ball, dt: number, aims: readonly Bo
     }
   }
 
+  // Collect bricks within the ball's maximum reach over this frame so sub-steps only sweep nearby
+  // bricks while preserving exact `world.bricks` iteration order.
+  nearBricks.length = 0;
+  let useNear = false;
+  if (bounds) {
+    const live = bounds.live;
+    const reach = ball.radius + ball.speed * dt + 4;
+    if (stats.floorBounces <= 0 || ball.y + reach <= ARENA_H) {
+      useNear = true;
+      if (
+        live.length > 0 &&
+        ball.x + reach >= bounds.minX &&
+        ball.x - reach <= bounds.maxX &&
+        ball.y + reach >= bounds.minY &&
+        ball.y - reach <= bounds.maxY
+      ) {
+        for (let i = 0; i < live.length; i++) {
+          const brick = live[i]!;
+          if (brick.dead) continue;
+          if (
+            Math.abs(brick.x - ball.x) <= brick.w * 0.5 + reach &&
+            Math.abs(brick.y - ball.y) <= brick.h * 0.5 + reach
+          ) {
+            const until = ball.ignore.get(brick.id);
+            if (until === undefined || until <= world.time) nearBricks.push(brick);
+          }
+        }
+      }
+    }
+  }
+
   let remaining = dt;
   let hitNx = 0;
   let hitNy = 0;
   let hitInside = false;
+  const sweepList = useNear ? nearBricks : world.bricks;
 
   for (let guard = 0; guard < 16 && remaining > 1e-6; guard++) {
     const stepT = Math.min(remaining, Math.max(5, ball.radius * 0.7) / ball.speed);
@@ -260,17 +308,34 @@ export function stepBall(world: World, ball: Ball, dt: number, aims: readonly Bo
     let target: Brick | null = null;
     let partId: number | null = null;
     let bestT = 1;
-    for (const brick of world.bricks) {
-      if (brick.dead) continue;
-      const until = ball.ignore.get(brick.id);
-      if (until !== undefined && until > world.time) continue;
-      if (sweepBrick(ball.x, ball.y, x1, y1, ball.radius, brick, sweep) && sweep.t <= bestT) {
-        bestT = sweep.t;
-        target = brick;
-        partId = null;
-        hitNx = sweep.nx;
-        hitNy = sweep.ny;
-        hitInside = sweep.inside;
+    if (useNear) {
+      for (let i = 0; i < nearBricks.length; i++) {
+        const brick = nearBricks[i]!;
+        if (brick.dead) continue;
+        const until = ball.ignore.get(brick.id);
+        if (until !== undefined && until > world.time) continue;
+        if (sweepBrick(ball.x, ball.y, x1, y1, ball.radius, brick, sweep) && sweep.t <= bestT) {
+          bestT = sweep.t;
+          target = brick;
+          partId = null;
+          hitNx = sweep.nx;
+          hitNy = sweep.ny;
+          hitInside = sweep.inside;
+        }
+      }
+    } else {
+      for (const brick of sweepList) {
+        if (brick.dead) continue;
+        const until = ball.ignore.get(brick.id);
+        if (until !== undefined && until > world.time) continue;
+        if (sweepBrick(ball.x, ball.y, x1, y1, ball.radius, brick, sweep) && sweep.t <= bestT) {
+          bestT = sweep.t;
+          target = brick;
+          partId = null;
+          hitNx = sweep.nx;
+          hitNy = sweep.ny;
+          hitInside = sweep.inside;
+        }
       }
     }
     // Her discs are swept like the bricks, at a `t` of their own; the earliest contact wins either

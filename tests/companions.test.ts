@@ -508,4 +508,48 @@ describe('companions: the shelf and the party', () => {
     expect(trainingSessionOptions(config).companions).toBe(config.companions);
     expect(normalizeTrainingConfig(null).companions).toEqual([]);
   });
+
+  it("伊卡洛斯's Apollo: one giant violet arrow to where her shots crowd, and the sky about the landing is emptied", () => {
+    const world = makeWorld([{ id: 'ikaros', auto: false }]);
+    startPlaying(world);
+    // The paddle's own balls shred shots they cross (`world.ts`) — voided, so what clears the
+    // injected shots below is the Apollo burst and nothing else.
+    for (const ball of world.balls) world.voidBall(ball);
+    wind(world);
+    // Her shots crowd about (280, 260) — by the brick field, so the burst both clears and
+    // strikes. Two more fall far away that the burst must spare. Tracked by id, so the level's
+    // own shooting bricks cannot muddy the count.
+    const crowded: number[] = [];
+    const far: number[] = [];
+    for (const [x, y] of [
+      [280, 260],
+      [300, 280],
+      [260, 240],
+      [600, 200],
+      [650, 150],
+    ]) {
+      const shot = { id: allocId(), x, y, vx: 0, vy: 120, r: 7, dead: false };
+      (x === 600 || x === 650 ? far : crowded).push(shot.id);
+      world.bullets.push(shot);
+    }
+    const waves: number[] = [];
+    world.events.on('explode', (e) => {
+      if (e.kind === 'arrow') waves.push(e.radius);
+    });
+    const before = world.bullets.filter((shot) => !shot.dead).length;
+    expect(world.castCompanion()).toBe(true);
+    // One giant violet arrow on the field, flying up from the paddle.
+    const arrow = world.companionShots.find((shot) => shot.visual === 'arrow');
+    expect(arrow).toBeDefined();
+    expect(arrow!.tint).toBe(0xb06bff);
+    expect(arrow!.place).toBeDefined();
+    // It flies to its landing and bursts: the wave half the field wide, the three crowded shots
+    // swept away, the two far ones still flying, and the mark and its neighbour struck besides.
+    step(world, 2.5);
+    expect(waves).toEqual([180]);
+    const left = world.bullets.filter((shot) => !shot.dead && (crowded.includes(shot.id) || far.includes(shot.id)));
+    expect(left.map((shot) => shot.id).sort()).toEqual([...far].sort());
+    expect(world.companionHits).toBeGreaterThanOrEqual(2);
+    expect(before).toBe(5);
+  });
 });

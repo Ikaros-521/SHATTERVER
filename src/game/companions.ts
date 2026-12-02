@@ -19,7 +19,7 @@ import { BOSS_LOOP } from './characterBoss';
  */
 
 /** What a companion's cast does, in one word — which routine in `companionSkills.ts` throws it. */
-export type CompanionSkillKind = 'seek' | 'fan' | 'burst' | 'beam' | 'bloom';
+export type CompanionSkillKind = 'seek' | 'fan' | 'burst' | 'beam' | 'bloom' | 'arrow';
 
 export interface CompanionSkill {
   kind: CompanionSkillKind;
@@ -55,6 +55,10 @@ const SKILLS: Readonly<Record<string, CompanionSkill>> = {
   // 繁花·苏棠: her blooms, told of where they will open — five marks across the field, opening
   // one after another where the field is densest.
   flore: { kind: 'bloom', hits: 10 },
+  // 空之女王·伊卡洛斯: her black bow turned round — one giant violet arrow up to where her shots
+  // crowd, bursting there and sweeping the sky about the landing clear of them. Two strikes on
+  // the mark; the clearing itself is the rest of the cast, and it is not counted as hits.
+  ikaros: { kind: 'arrow', hits: 2 },
 };
 
 /** What a boss throws for the player who has not been given a line of her own above. */

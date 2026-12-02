@@ -1,4 +1,5 @@
-import { PADDLE_H, WALL } from './config';
+import { PADDLE_H, PADDLE_Y, WALL, ARENA_W } from './config';
+import { clamp } from '../core/math';
 import { applyDamage, basePower, makeCtx } from './combat';
 import type { BossDisc } from './character';
 import { COMPANION_MAP, SELF_FACTOR, castHits } from './companions';
@@ -415,6 +416,82 @@ function castBeam(world: World, cast: CompanionCast): void {
   world.companionBeam = { left: cast.cap * BEAM_TICK, whole: cast.cap * BEAM_TICK, tick: 0, cast };
 }
 
+/** How far an Apollo burst reaches, and how far from the walls and the paddle its landing is laid. */
+const ARROW_BURST = 180;
+const ARROW_MARGIN = 90;
+
+/**
+ * 伊卡洛斯's Apollo, turned round for the player's side: one giant violet arrow up to where her
+ * shots crowd — the landing drawn where the sky is thickest, told of by the arrow's own flight —
+ * and bursting there in a wave half the field wide that sweeps every falling shot of hers about
+ * it. The mark and a neighbour are struck besides; the clearing itself is the rest of the cast,
+ * and is not counted as hits.
+ */
+function castArrow(world: World, cast: CompanionCast): void {
+  const falling = world.bullets.filter((shot) => !shot.dead && shot.vy > 0 && !shot.stolen);
+  const all = marks(world);
+  // The landing's worth is her falling shots about it, and nothing else — a brick cluster must
+  // not outbid the clearing, for the cast is defence first. The lowest of equal worth wins.
+  const worth = (x: number, y: number): number => {
+    let value = 0;
+    for (const shot of falling) {
+      if (Math.hypot(shot.x - x, shot.y - y) <= ARROW_BURST) value++;
+    }
+    return value * 10_000 - y;
+  };
+  // Candidates: the falling shots' own places — the landing goes where her shots crowd, and
+  // only a field with no shots of hers falling at all falls back to striking among the marks.
+  const spots: { x: number; y: number }[] = [];
+  for (const shot of falling) spots.push({ x: shot.x, y: shot.y });
+  if (spots.length === 0) for (const mark of all) spots.push({ x: mark.x, y: mark.y });
+  if (spots.length === 0) return;
+  const ceiling = PADDLE_Y - ARROW_MARGIN;
+  let landing = { x: ARENA_W / 2, y: ceiling };
+  let best = -1;
+  for (const spot of spots) {
+    const x = clamp(spot.x, WALL + 70, ARENA_W - WALL - 70);
+    const y = clamp(spot.y, WALL + 60, ceiling);
+    const value = worth(x, y);
+    if (value > best) {
+      best = value;
+      landing = { x, y };
+    }
+  }
+  const from = muzzle(world);
+  const arrow = launch(
+    world,
+    cast,
+    from,
+    { brick: null, disc: null, place: landing },
+    { visual: 'arrow', tint: 0xb06bff, r: 11 },
+    false,
+  );
+  arrow.onArrive = () => {
+    world.events.emit('explode', {
+      x: landing.x,
+      y: landing.y,
+      radius: ARROW_BURST,
+      color: 0xb06bff,
+      kind: 'arrow',
+    });
+    // The sky about the landing is emptied of her shots — the whole point of the cast, and not
+    // counted among its hits. Stolen balls are the player's own, and are left alone.
+    for (const shot of world.bullets) {
+      if (shot.dead || shot.vy <= 0 || shot.stolen) continue;
+      if (Math.hypot(shot.x - landing.x, shot.y - landing.y) <= ARROW_BURST + shot.r) {
+        shot.dead = true;
+        world.events.emit('bulletPop', { x: shot.x, y: shot.y, blocked: false });
+      }
+    }
+    // The mark and its neighbour: two strikes besides the clearing, wherever something stands.
+    const struck = marks(world)
+      .filter((mark) => distanceFrom(landing.x, landing.y)(mark) <= ARROW_BURST)
+      .sort((a, b) => distanceFrom(landing.x, landing.y)(a) - distanceFrom(landing.x, landing.y)(b));
+    if (struck[0]) landCompanionHit(world, cast, struck[0], struck[0].x, struck[0].y);
+    if (struck[1]) landCompanionHit(world, cast, struck[1], struck[1].x, struck[1].y);
+  };
+}
+
 /** 苏棠's garden: marks told of across the field where it is densest, each opening a beat after the one before. */
 function castBloom(world: World, cast: CompanionCast): void {
   const all = marks(world);
@@ -466,6 +543,7 @@ export function castCompanionSkill(world: World, id: string, boosted: boolean): 
   else if (kind === 'burst') castBurst(world, cast);
   else if (kind === 'beam') castBeam(world, cast);
   else if (kind === 'bloom') castBloom(world, cast);
+  else if (kind === 'arrow') castArrow(world, cast);
   else castSeek(world, cast);
   return cast;
 }

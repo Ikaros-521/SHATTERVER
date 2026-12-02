@@ -244,8 +244,8 @@ export const en: UiDict & { content: ContentOverrides } = {
       desc: 'Five marks are laid across the densest parts of the field and bloom one after another, each striking what lies within.',
     },
     ikaros: {
-      name: 'Starfall',
-      desc: 'Six lights, each flying to the lowest brick or part on the field.',
+      name: 'Apollon',
+      desc: 'One giant violet arrow from over the paddle, bursting where her shots crowd: every shot of hers in reach is swept away, and the mark and its neighbour are struck.',
     },
     nymph: {
       name: 'Pulse',

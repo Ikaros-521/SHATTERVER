@@ -170,10 +170,11 @@ describe('伊卡洛斯 as a fight', () => {
     expect(world.level.boss!.id).toBe('solar');
   });
 
-  it('throws feathers and missiles, and nothing plain: the plumes of her wings, the bolts of her pod', () => {
+  it('throws feathers, missiles and Artemis bolts, and nothing plain: the plumes of her wings, the bolts of her pod, her pursuit', () => {
     // The laser names no shot — it is the world's lane, not a projectile. Everything else is
-    // one of her two looks: the feathers her wings shake loose, and the missiles of the pod —
-    // Herakles throws them from her third phase on, as the bursting orb and the salvo fans.
+    // one of her three looks: the feathers her wings shake loose, the missiles of the pod —
+    // Herakles throws them from her third phase on, as the bursting orb and the salvo fans —
+    // and Artemis, the two-diamond pursuit missile of her homing fan and her last hose.
     for (const attack of IKAROS.attacks) {
       if (attack.kind === 'laser') continue;
       // Apollo names no shot either — the bow's violet arrow is the pattern's own
@@ -182,9 +183,13 @@ describe('伊卡洛斯 as a fight', () => {
         expect(attack.shot, 'the bow carries its own shot').toBeUndefined();
         continue;
       }
-      // The salvo fan is the pod's (it comes in waves); the Artemis fan is feathers.
+      // The salvo fan is the pod's (it comes in waves); the fan without waves is Artemis, and
+      // so is the hose of her last stand.
       const pod = attack.kind === 'orb' || (attack.kind === 'fan' && attack.waves !== undefined);
-      expect(attack.shot?.visual, `${attack.kind} of hers`).toBe(pod ? 'missile' : 'feather');
+      const artemis = attack.kind === 'stream' || (attack.kind === 'fan' && attack.waves === undefined);
+      expect(attack.shot?.visual, `${attack.kind} of hers`).toBe(
+        pod ? 'missile' : artemis ? 'artemis' : 'feather',
+      );
     }
     // The pod itself bursts: a salvo breaking open over the field, not a plain heavy ball.
     const heavy = IKAROS.attacks.find((attack) => attack.kind === 'orb')!;

@@ -28,10 +28,12 @@ import type { CharacterDef, CharacterPart, DiscAt } from './character';
 /** Her pink feather: wing-light thrown as a soft dart that flutters a little on its course. */
 const FEATHER = { radius: 7, visual: 'feather', tint: 0xff9ad5 } as const;
 /**
- * Artemis: a feather that turns after the paddle for a breath before it flies straight — the
- * permanent pursuit of hers, cut down to what a paddle that stands still still meets.
+ * Artemis: her pursuit missile — a slim red blade out of a tall ivory shield, traced off the
+ * picture station by station (`render/scene.ts`) — that turns after the paddle for a breath
+ * before it flies straight. The permanent pursuit of hers, cut down to what a paddle that
+ * stands still still meets.
  */
-const ARTEMIS = { ...FEATHER, radius: 8, seek: 1.4, turn: 1.8 } as const;
+const ARTEMIS = { radius: 8, visual: 'artemis', tint: 0xff9ad5, seek: 1.4, turn: 1.8 } as const;
 /**
  * Herakles: the pod itself — thrown slow, hung a beat, then dropping fast, and bursting into its
  * scatter of missiles mid-air, the way the launcher's salvo breaks open over the field.
@@ -151,8 +153,8 @@ export const IKAROS: CharacterDef = {
     { kind: 'volley', from: ['head'], shots: 2, shot: FEATHER },
     { kind: 'rain', from: ['body'], shots: 6, shot: FEATHER },
     { kind: 'orb', from: ['skirt', 'body'], scatter: 5, shot: HERAKLES },
-    // Artemis, from her second phase: the homing fan — four feathers that turn after the
-    // paddle for a breath. They close on whoever stands still, and are met by standing still.
+    // Artemis, from her second phase: the homing fan — four missiles that turn after the paddle
+    // for a breath. They close on whoever stands still, and are met by standing still.
     { kind: 'fan', from: ['head', ANY_PART], phase: 2, shots: 4, spread: 0.2, shot: ARTEMIS },
     { kind: 'volley', from: ['head'], shots: 2, shot: FEATHER },
     // The crescent her wings throw: a fan that curls back on its course into a cross —
@@ -188,7 +190,7 @@ export const IKAROS: CharacterDef = {
     { kind: 'spiral', from: ['body', ANY_PART], phase: 3, windup: 0.45, shot: FEATHER },
     // Her last stand opens with the Uranus System: three rings in a row, one pulse after
     // another, and never again. Then the Artemis hose follows on a short breath — a chain of
-    // feathers, re-aimed with every one of them — and the fight is all storm from there.
+    // missiles, re-aimed with every one of them — and the fight is all storm from there.
     {
       kind: 'ring',
       from: ['body', ANY_PART],

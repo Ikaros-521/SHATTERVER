@@ -66,7 +66,12 @@ export class AudioEngine {
 
   /** True once the context exists and is running. Audio only starts after a user gesture. */
   get ready(): boolean {
-    return this.ctx !== null && this.ctx.state === 'running';
+    if (this.ctx === null) return false;
+    // A host whose context omits `state` is assumed live once created: gating on a property the
+    // platform does not implement would silence it forever. (WeChat's shim does report state;
+    // this is belt-and-braces for shims that do not.)
+    const state = (this.ctx as { state?: string }).state;
+    return state === undefined || state === 'running';
   }
 
   get now(): number {
@@ -103,10 +108,18 @@ export class AudioEngine {
         const ctx: AudioContext = create();
         this.ctx = ctx;
         this.buildGraph(ctx);
-        this.watchdog(ctx);
+        // The watchdog is best-effort: a host whose context lacks a piece of the event API must
+        // not cost us the whole context. This used to throw on the WeChat shim (its context has
+        // `onstatechange`, not `addEventListener`), and the catch below then nulled a perfectly
+        // good context — the game was permanently silent on real devices.
+        try {
+          this.watchdog(ctx);
+        } catch (error) {
+          console.warn('audio watchdog unavailable:', error);
+        }
       }
       // 'interrupted' (iOS: phone call, alarm banner) is a third state; resume covers it too.
-      if (this.ctx.state !== 'running') void this.ctx.resume();
+      if (this.ctx.state !== 'running') void Promise.resolve(this.ctx.resume?.()).catch(() => undefined);
     } catch (error) {
       // Audio is optional. If the browser refuses, the game simply plays silently — but the
       // reason is worth one line, because a silent failure looks exactly like a mute setting.
@@ -122,14 +135,29 @@ export class AudioEngine {
    * after the interruption lifts succeeds), and returning to the page retries immediately.
    */
   private watchdog(ctx: AudioContext): void {
-    ctx.addEventListener('statechange', () => {
-      if (ctx.state === 'running') return;
+    const retry = (): void => {
       setTimeout(() => {
-        if (this.ctx === ctx && ctx.state !== 'running') void ctx.resume().catch(() => undefined);
+        if (this.ctx === ctx && ctx.state !== 'running') {
+          void Promise.resolve(ctx.resume?.()).catch(() => undefined);
+        }
       }, 150);
-    });
+    };
+    // Two event APIs, two platforms: the browser's AudioContext has `addEventListener`, the
+    // WeChat WebAudio shim has only the `onstatechange` property. Wire whichever exists.
+    const host = ctx as AudioContext & { onstatechange?: (() => void) | null };
+    if (typeof host.addEventListener === 'function') {
+      host.addEventListener('statechange', () => {
+        if (ctx.state !== 'running') retry();
+      });
+    } else {
+      const previous = host.onstatechange ?? null;
+      host.onstatechange = () => {
+        if (previous) previous();
+        if (ctx.state !== 'running') retry();
+      };
+    }
     onPageVisible(() => {
-      if (ctx.state !== 'running') void ctx.resume().catch(() => undefined);
+      if (ctx.state !== 'running') void Promise.resolve(ctx.resume?.()).catch(() => undefined);
     });
   }
 

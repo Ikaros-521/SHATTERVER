@@ -119,6 +119,37 @@ function bootEngine(): { engine: AudioEngine; internals: Internals } {
   return { engine, internals: engine as unknown as Internals };
 }
 
+/** The WeChat WebAudio shim's shape: an `onstatechange` property, no `addEventListener`. */
+class WxShimContext extends FakeAudioContext {
+  onstatechange: (() => void) | null = null;
+  override addEventListener = undefined as unknown as () => void;
+}
+
+describe('WeChat WebAudio shim (no addEventListener)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps the context and reports ready when only onstatechange exists', () => {
+    // The old watchdog threw on this shape (addEventListener missing) and unlock's catch then
+    // nulled a perfectly good context — permanent silence on real devices.
+    const ctx = new WxShimContext();
+    vi.stubGlobal('wx', { createWebAudioContext: () => ctx, onShow: () => {} });
+    const engine = new AudioEngine();
+    engine.unlock();
+    expect(engine.ready).toBe(true);
+    expect(engine.state).toBe('running');
+    expect(typeof ctx.onstatechange).toBe('function'); // wired through the property
+  });
+
+  it('assumes a state-less shim live rather than silencing it forever', () => {
+    const ctx = new WxShimContext();
+    (ctx as { state?: string }).state = undefined;
+    vi.stubGlobal('wx', { createWebAudioContext: () => ctx, onShow: () => {} });
+    const engine = new AudioEngine();
+    engine.unlock();
+    expect(engine.ready).toBe(true);
+  });
+});
+
 describe('audio engine reverb sends', () => {
   afterEach(() => vi.unstubAllGlobals());
 

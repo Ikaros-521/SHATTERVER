@@ -132,6 +132,8 @@ function boot(): void {
   /** The live run, when one is on the screen. The shell owns the rAF it advances in. */
   let world: WorldBinding | null = null;
   let lastTime = 0;
+  /** Seconds of frame time rendered so far — the shaders' clock (never the platform's epoch). */
+  let clock = 0;
   /** The last scored run's choices, for the results screen's retry. */
   let lastRun: { mode: RunMode; starter: Starter; difficulty: DifficultyId } | null = null;
   let resultsModel: ResultsModel | null = null;
@@ -1065,15 +1067,22 @@ function boot(): void {
   }
 
   function frameBody(now: number): void {
-    const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
-    lastTime = now;
+    // The rAF timestamp is NOT trustworthy on the mini-game runtime: some base libraries pass
+    // `undefined`, others a constant — either way `now - lastTime` yields 0/NaN and the world
+    // freezes (physics stop, shader time stops, the background stands still) while the menus
+    // keep working, because UI repaints do not read dt. Drive the frame off wall time instead,
+    // and give the shaders our own accumulator so no platform epoch ever costs float precision.
+    const stamp = Number.isFinite(now) && now > 0 ? now : Date.now();
+    const dt = Math.min(0.05, Math.max(0, (stamp - lastTime) / 1000));
+    lastTime = stamp;
+    clock += dt;
     // The watchdog compares against Date.now(), so the clock recorded here must be wall time
     // too — the rAF timestamp is page-relative and a difference across the two is meaningless.
     lastFrameAt = Date.now();
     if (current.kind === 'run' && world) {
       // The run renders itself, then the HUD overlay composites on top — its texture uploads
       // only when a displayed value changed (score ticks on hits, ~10 Hz, not per frame).
-      world.frame(dt, now / 1000);
+      world.frame(dt, clock);
       const session = world.session;
       const dealt = Math.max(0, session.world.totalDamage - lastDamage);
       lastDamage = session.world.totalDamage;

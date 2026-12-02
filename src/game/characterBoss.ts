@@ -36,7 +36,16 @@ import type { BossPartId } from '../render/boss/types';
  */
 
 /** What she says, as moments: the words are the i18n's. A cry is a skill's cast, announced as it leaves her. */
-export type LineMoment = 'intro' | 'phase2' | 'phase3' | 'phase4' | 'partDown' | 'defeated' | 'skillPlunge';
+export type LineMoment =
+  | 'intro'
+  | 'phase2'
+  | 'phase3'
+  | 'phase4'
+  | 'partDown'
+  | 'defeated'
+  | 'skillPlunge'
+  | 'skillSong'
+  | 'skillUranus';
 
 /**
  * The campaign's boss loop, in the order a run meets them: one entry per character boss and the

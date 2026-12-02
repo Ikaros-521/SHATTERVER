@@ -115,6 +115,7 @@ const characterBossCopy: CharacterBossCopy = {
       phase4: 'ウラノスシステム、起動。',
       partDown: '翼が欠けました……記録します。飛行には問題ありません。',
       defeated: 'これで終了……スイカが落ちました。今度は——一緒に食べましょう。',
+      skillUranus: '降り注げ——ウラノスシステム！',
     },
   },
   nymph: {
@@ -130,6 +131,7 @@ const characterBossCopy: CharacterBossCopy = {
       phase4: '聞こえる？ ——翼が生え変わる音。',
       partDown: 'い、いつの間にか直ったわ。信号が一途切れただけ。',
       defeated: '負けた……ふん、手伝いたかったわけじゃない。りんご飴、半分ずついる？',
+      skillSong: '聴いて——Paradise Song♪',
     },
   },
   astraea: {

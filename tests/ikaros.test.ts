@@ -49,7 +49,10 @@ const LINES = (): string[] => {
     plate.title,
     plate.armor,
     plate.shieldUp,
-    ...Object.values(plate.lines),
+    // Persona dialogue only — the skill cries are proper nouns, checked apart below.
+    ...Object.entries(plate.lines)
+      .filter(([moment]) => !moment.startsWith('skill'))
+      .map(([, line]) => line),
   ]);
 };
 
@@ -239,6 +242,24 @@ describe('伊卡洛斯 in words', () => {
         expect(line.trim().length, `${table.meta.htmlLang}: ${moment}`).toBeGreaterThan(0);
       }
     }
+  });
+
+  it('calls her last stand by its name, in every language', () => {
+    // The Uranus System, named as each codex already says it — the en locale says Sky Queen.
+    const names = new Map([
+      ['zh-CN', '乌拉诺斯系统'],
+      ['en', 'Sky Queen System'],
+      ['ja', 'ウラノスシステム'],
+      ['ko', '우라노스 시스템'],
+    ]);
+    for (const table of [zh, en, ja, ko]) {
+      const cry = table.characterBoss.ikaros.lines.skillUranus ?? '';
+      expect(cry, table.meta.htmlLang).toContain(names.get(table.meta.htmlLang));
+    }
+    // And the fight announces it through the cry key the world reads.
+    const uranus = IKAROS.attacks.find((attack) => attack.phase === 4 && attack.once)!;
+    expect(uranus.kind).toBe('ring');
+    expect(uranus.cry).toBe('skillUranus');
   });
 
   it('keeps the platform review vocabulary (AGENTS.md §2.7): a descent and a duel, and nothing else', () => {

@@ -115,6 +115,7 @@ const characterBossCopy: CharacterBossCopy = {
       phase4: 'Sky Queen System, online.',
       partDown: 'Wing gear scuffed… logged. Flight is unaffected.',
       defeated: 'Battle over… my watermelon dropped. Next time — we share it.',
+      skillUranus: 'Rain down — the Sky Queen System!',
     },
   },
   nymph: {
@@ -130,6 +131,7 @@ const characterBossCopy: CharacterBossCopy = {
       phase4: 'Can you hear it — the sound of wings growing back.',
       partDown: 'I-it’s nothing. The signal dropped, that’s all.',
       defeated: 'I lost… hmph, it’s not as if I wanted to help. One candy apple — half each?',
+      skillSong: 'Time to sing — Paradise Song!',
     },
   },
   astraea: {

@@ -192,6 +192,7 @@ export const IKAROS: CharacterDef = {
       every: 0.55,
       cd: 2.5,
       shot: FEATHER,
+      cry: 'skillUranus',
     },
     { kind: 'stream', from: ['body', ANY_PART], phase: 4, waves: 7, shot: ARTEMIS },
   ],

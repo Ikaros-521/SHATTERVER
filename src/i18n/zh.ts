@@ -59,6 +59,8 @@ type CharacterBossPlate = {
      * carry a cry say one — the rest of the plates leave it out.
      */
     skillPlunge?: string;
+    skillSong?: string;
+    skillUranus?: string;
   };
 };
 
@@ -157,6 +159,7 @@ const characterBossCopy: CharacterBossCopy = {
       phase4: '乌拉诺斯系统，启动。',
       partDown: '翼装受损……已记录。不影响飞行。',
       defeated: '战斗结束……西瓜，掉在地上了。下次——一起吃。',
+      skillUranus: '坠落吧——乌拉诺斯系统！',
     },
   },
   nymph: {
@@ -172,6 +175,7 @@ const characterBossCopy: CharacterBossCopy = {
       phase4: '听见了吗——这是翅膀重新长出来的声音。',
       partDown: '才、才没事呢。只是信号断了一下。',
       defeated: '我输了……哼，才不是想帮你。苹果糖，要不要一人一半。',
+      skillSong: '听好了——Paradise Song♪',
     },
   },
   astraea: {

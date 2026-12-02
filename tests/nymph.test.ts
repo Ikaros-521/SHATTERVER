@@ -49,7 +49,10 @@ const LINES = (): string[] => {
     plate.title,
     plate.armor,
     plate.shieldUp,
-    ...Object.values(plate.lines),
+    // Persona dialogue only — the skill cries are proper nouns, checked apart below.
+    ...Object.entries(plate.lines)
+      .filter(([moment]) => !moment.startsWith('skill'))
+      .map(([, line]) => line),
   ]);
 };
 
@@ -208,6 +211,17 @@ describe('妮姆芙 in words', () => {
         expect(line.trim().length, `${table.meta.htmlLang}: ${moment}`).toBeGreaterThan(0);
       }
     }
+  });
+
+  it('sings her song by its name, in every language', () => {
+    // Paradise Song, named as each codex already says it — the latin, all four locales.
+    for (const table of [zh, en, ja, ko]) {
+      const cry = table.characterBoss.nymph.lines.skillSong ?? '';
+      expect(cry, table.meta.htmlLang).toContain('Paradise Song');
+    }
+    // And the fight announces it through the cry key the world reads.
+    const song = NYMPH.attacks.find((attack) => attack.kind === 'song')!;
+    expect(song.cry).toBe('skillSong');
   });
 
   it('keeps the platform review vocabulary (AGENTS.md §2.7): a sulk and a song, and nothing else', () => {

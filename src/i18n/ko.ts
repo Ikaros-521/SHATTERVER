@@ -115,6 +115,7 @@ const characterBossCopy: CharacterBossCopy = {
       phase4: '우라노스 시스템, 기동.',
       partDown: '날개가 금이 갔다……기록했다. 비행에는 문제없다.',
       defeated: '끝났다……수박이 떨어졌다. 다음엔——같이 먹자.',
+      skillUranus: '쏟아져라 — 우라노스 시스템!',
     },
   },
   nymph: {
@@ -130,6 +131,7 @@ const characterBossCopy: CharacterBossCopy = {
       phase4: '들려? ——날개가 다시 자라나는 소리.',
       partDown: '아, 아무것도 아니야. 신호가 잠깐 끊긴 것뿐이야.',
       defeated: '졌어…… 흥, 도와주고 싶었던 건 아니야. 사과사탕, 반씩 나눌래?',
+      skillSong: '잘 들어 — Paradise Song♪',
     },
   },
   astraea: {

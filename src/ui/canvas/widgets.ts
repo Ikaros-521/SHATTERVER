@@ -30,6 +30,25 @@ interface Base {
   y: number;
   w: number;
   h: number;
+  /** True while a finger holds this tap target: the DOM's :hover/:active highlight. */
+  pressed?: boolean;
+}
+
+/**
+ * One slice of the hero logo's glitch: a horizontal band of the glyphs (as fractions of the line
+ * box, top to bottom) drawn again in a flat colour and shifted by (`dx`, `dy`).
+ */
+export interface GlitchSlice {
+  top: number;
+  bottom: number;
+  dx: number;
+  dy: number;
+}
+
+/** The two glitch layers the DOM logo animates through (`.logo-cn::before` pink, `::after` cyan). */
+export interface GlitchFrame {
+  pink: GlitchSlice | null;
+  cyan: GlitchSlice | null;
 }
 
 export interface PanelWidget extends Base {
@@ -38,6 +57,9 @@ export interface PanelWidget extends Base {
   children: Widget[];
   /** Padding around the children; vertical rhythm comes from `gap`. */
   padding: number;
+  /** Horizontal / vertical padding when the two differ; unset reads `padding`. */
+  paddingX?: number;
+  paddingY?: number;
   gap: number;
   /** Glass background fill; false draws no background at all. */
   bg: boolean;
@@ -65,6 +87,16 @@ export interface PanelWidget extends Base {
    * DOM `width: auto` / `max-content`) — a chip-like tile in a wrapping grid.
    */
   fit?: boolean;
+  /** The DOM 999px pill instead of the theme's corner radius (the version link). */
+  pill?: boolean;
+  /** Finished colour strings that replace the glass fill / the accent stroke (the version link). */
+  fillOverride?: string;
+  strokeOverride?: string;
+  /**
+   * A child outside the flow: already laid out in surface px, drawn over the panel and hit-tested
+   * first — the DOM's `position: fixed` corner pieces (the menu's version link).
+   */
+  overlay?: Widget;
 }
 
 export interface SigilWidget extends Base {
@@ -128,6 +160,14 @@ export interface LabelWidget extends Base {
   gradient?: [string, string, string];
   /** Soft glow colour behind the glyphs (the logo hero's neon). */
   glow?: string;
+  /** That glow's radius in px; unset is the caption-sized default. */
+  glowBlur?: number;
+  /** Height of the gradient's span in px (the DOM clips it to the line box). */
+  gradientSpan?: number;
+  /** Box height as a multiple of `size` (the DOM `line-height`); the default is the body ratio. */
+  lineHeight?: number;
+  /** The hero's glitch layers for this frame; absent or both-null draws the plain hero. */
+  glitch?: GlitchFrame;
 }
 
 export interface ParagraphWidget extends Base {
@@ -149,6 +189,11 @@ export interface ButtonWidget extends Base {
   sub?: string;
   /** Small right-aligned note (an index, a count), vertically centred; omit when unneeded. */
   trailing?: string;
+  /**
+   * A gold outlined pill at the right edge (the DOM `.menu-badge`: the shop entry's 「首局礼」);
+   * its box is reserved out of the label's width.
+   */
+  badge?: string;
   /** Left-column accent index (the menu's 01..08); reserves its own leading column. */
   index?: string;
   /** True cuts the frame's top-right corner (the menu's chamfered entries). */
@@ -168,6 +213,21 @@ export interface ButtonWidget extends Base {
   selected?: boolean;
   /** Overrides the variant's stroke colour (rarity-tinted cards); fill/text stay from the variant. */
   strokeOverride?: string;
+  /** Overrides the variant's fill colour (the DOM menu entry's own translucent navy). */
+  fillOverride?: string;
+  /** The label's own palette colour (the DOM menu entry's full ink; ghost buttons stay dim). */
+  textColor?: ColorKey;
+  /** The caption's own palette colour (the DOM menu entry draws it in the faint ink). */
+  subColor?: ColorKey;
+  /** The caption's letter spacing in px (the DOM `.menu-label em`'s 0.3em tracking). */
+  subSpacing?: number;
+  /** The label's letter spacing in px (the DOM `.menu-label`'s 0.06em). */
+  letterSpacing?: number;
+  /**
+   * Vertical padding of a two-line button; unset derives the legacy box (the label's own line
+   * box plus the caption's, centred). A menu entry sets the DOM's `clamp()` value.
+   */
+  paddingV?: number;
   disabled: boolean;
   /** Horizontal padding around the label; height comes from the touch-target floor. */
   paddingH: number;
@@ -222,6 +282,9 @@ export function panel(
   children: Widget[],
   opts: {
     padding?: number;
+    /** Horizontal / vertical padding when the two differ (see {@link PanelWidget.paddingX}). */
+    paddingX?: number;
+    paddingY?: number;
     gap?: number;
     bg?: boolean;
     stroke?: boolean;
@@ -236,12 +299,20 @@ export function panel(
     bar?: number;
     /** Size to the content's own width inside a row (see {@link PanelWidget.fit}). */
     fit?: boolean;
+    /** The DOM 999px pill (see {@link PanelWidget.pill}). */
+    pill?: boolean;
+    fillOverride?: string;
+    strokeOverride?: string;
+    /** A fixed-position child drawn over the panel (see {@link PanelWidget.overlay}). */
+    overlay?: Widget;
   } = {},
 ): PanelWidget {
   return {
     kind: 'panel',
     children,
     padding: opts.padding ?? 14,
+    paddingX: opts.paddingX,
+    paddingY: opts.paddingY,
     gap: opts.gap ?? 8,
     bg: opts.bg ?? true,
     stroke: opts.stroke ?? true,
@@ -251,6 +322,10 @@ export function panel(
     minHeight: opts.minHeight,
     bar: opts.bar,
     fit: opts.fit,
+    pill: opts.pill,
+    fillOverride: opts.fillOverride,
+    strokeOverride: opts.strokeOverride,
+    overlay: opts.overlay,
     x: 0,
     y: 0,
     w: 0,
@@ -311,6 +386,10 @@ export function label(
     spacing?: number;
     gradient?: [string, string, string];
     glow?: string;
+    glowBlur?: number;
+    gradientSpan?: number;
+    lineHeight?: number;
+    glitch?: GlitchFrame;
   } = {},
 ): LabelWidget {
   return {
@@ -325,6 +404,10 @@ export function label(
     spacing: opts.spacing,
     gradient: opts.gradient,
     glow: opts.glow,
+    glowBlur: opts.glowBlur,
+    gradientSpan: opts.gradientSpan,
+    lineHeight: opts.lineHeight,
+    glitch: opts.glitch,
     x: 0,
     y: 0,
     w: 0,
@@ -374,10 +457,20 @@ export function button(
     paddingH?: number;
     sub?: string;
     trailing?: string;
+    /** A gold outlined pill at the right edge (see {@link ButtonWidget.badge}). */
+    badge?: string;
     index?: string;
     chamfer?: boolean;
     stretch?: boolean;
     strokeOverride?: string;
+    fillOverride?: string;
+    textColor?: ColorKey;
+    subColor?: ColorKey;
+    subSpacing?: number;
+    letterSpacing?: number;
+    paddingV?: number;
+    /** The caption's font size; unset derives it from the label (the DOM menu entry uses a fixed 10px). */
+    subSize?: number;
   } = {},
 ): ButtonWidget {
   const size = opts.size ?? 16;
@@ -386,12 +479,19 @@ export function button(
     text,
     sub: opts.sub,
     trailing: opts.trailing,
+    badge: opts.badge,
     index: opts.index,
     chamfer: opts.chamfer,
     stretch: opts.stretch ?? false,
     size,
     strokeOverride: opts.strokeOverride,
-    subSize: Math.max(10, Math.round(size * 0.62)),
+    fillOverride: opts.fillOverride,
+    textColor: opts.textColor,
+    subColor: opts.subColor,
+    subSpacing: opts.subSpacing,
+    letterSpacing: opts.letterSpacing,
+    paddingV: opts.paddingV,
+    subSize: opts.subSize ?? Math.max(10, Math.round(size * 0.62)),
     trailingSize: Math.max(10, Math.round(size * 0.72)),
     variant: opts.variant ?? 'ghost',
     selected: opts.selected,
@@ -403,6 +503,21 @@ export function button(
     w: 0,
     h: 0,
   };
+}
+
+/** The menu entry's leading index column and the gap after it (the DOM `.menu-item` grid). */
+const INDEX_COL = 36;
+const INDEX_GAP = 12;
+/** Caption metrics of a two-line button: the DOM `.menu-label`'s 1.2 line box, 3px, the `em`'s 1.5. */
+const SUB_GAP = 3;
+const SUB_LINE = 1.5;
+
+/** The `tab` variant's letter spacing (the DOM `.tab`'s tracking), measured as well as drawn. */
+const TAB_SPACING = 1.5;
+
+/** The pill a badge draws as: [width, height] at its own font size, with its 9px side padding. */
+function badgeBox(text: string, m: TextMeasurer): { w: number; h: number } {
+  return { w: m.measure(text, 11) + 18 + 2, h: 11 * 1.5 + 4 + 2 };
 }
 
 /** Vertical breathing room; `flex` makes it a flexible gap inside a row instead. */
@@ -423,21 +538,30 @@ export function scroll(child: Widget, viewportH: number, offset = 0): ScrollWidg
 
 const LABEL_LINE = 1.35; // label height as a multiple of its size
 
-/** The width a button needs for its content: its widest line plus the trailing note. */
+/** A tracked run's width: its glyphs plus the tracking between them. */
+function trackedWidth(text: string, size: number, spacing: number, m: TextMeasurer): number {
+  const base = m.measure(text, size);
+  return spacing > 0 ? base + spacing * Math.max(0, Array.from(text).length - 1) : base;
+}
+
+/** The width a button needs for its content: its widest line plus the trailing note or badge. */
 function buttonContentWidth(w: ButtonWidget, m: TextMeasurer): number {
-  const textW = m.measure(w.text, w.size);
-  const subW = w.sub !== undefined ? m.measure(w.sub, w.subSize) : 0;
-  const trailingW =
-    w.trailing !== undefined ? m.measure(w.trailing, w.trailingSize) + w.paddingH * 0.7 : 0;
-  return Math.max(textW, subW) + w.paddingH * 2 + trailingW;
+  const textW = trackedWidth(w.text, w.size, w.variant === 'tab' ? TAB_SPACING : (w.letterSpacing ?? 0), m);
+  const subW = w.sub !== undefined ? trackedWidth(w.sub, w.subSize, w.subSpacing ?? 0, m) : 0;
+  const trailingW = w.trailing !== undefined ? m.measure(w.trailing, w.trailingSize) + w.paddingH * 0.7 : 0;
+  const badgeW = w.badge !== undefined ? badgeBox(w.badge, m).w + 18 : 0;
+  return (
+    Math.max(textW, subW) +
+    w.paddingH * 2 +
+    trailingW +
+    badgeW +
+    (w.index !== undefined ? INDEX_COL + INDEX_GAP : 0)
+  );
 }
 
 function autoWidth(w: Widget, width: number, m: TextMeasurer): number {
   // A tracked label is drawn glyph by glyph, so its frame must cover the tracking too.
-  if (w.kind === 'label') {
-    const base = m.measure(w.text, w.size);
-    return w.spacing ? base + w.spacing * Math.max(0, Array.from(w.text).length - 1) : base;
-  }
+  if (w.kind === 'label') return trackedWidth(w.text, w.size, w.spacing ?? 0, m);
   if (w.kind === 'sigil') return w.size;
   if (w.kind === 'portrait') return w.boxW;
   if (w.kind === 'button') {
@@ -463,11 +587,12 @@ function autoWidth(w: Widget, width: number, m: TextMeasurer): number {
   if (w.kind === 'panel' && w.fit) {
     // A fit panel sizes to its widest child (a small sigil tile), not to the whole line.
     let maxChild = 0;
+    const inset = (w.paddingX ?? w.padding) * 2;
     for (const child of w.children) {
-      const cw = autoWidth(child, Math.max(0, width - w.padding * 2), m);
+      const cw = autoWidth(child, Math.max(0, width - inset), m);
       maxChild = Math.max(maxChild, cw === -1 ? 0 : cw);
     }
-    return Math.min(width, maxChild + w.padding * 2);
+    return Math.min(width, maxChild + inset);
   }
   return width;
 }
@@ -482,9 +607,11 @@ export function layoutWidget(w: Widget, x: number, y: number, width: number, m: 
   w.w = width;
   switch (w.kind) {
     case 'panel': {
-      const innerX = x + w.padding;
-      const innerW = width - w.padding * 2;
-      let cy = y + w.padding;
+      const padX = w.paddingX ?? w.padding;
+      const padY = w.paddingY ?? w.padding;
+      const innerX = x + padX;
+      const innerW = width - padX * 2;
+      let cy = y + padY;
       for (let i = 0; i < w.children.length; i++) {
         const child = w.children[i] as Widget;
         const h = layoutWidget(child, innerX, cy, innerW, m);
@@ -493,7 +620,7 @@ export function layoutWidget(w: Widget, x: number, y: number, width: number, m: 
         if (w.card !== undefined && child.w < innerW - 0.5) child.x = innerX + (innerW - child.w) / 2;
         cy += h + (i < w.children.length - 1 ? w.gap : 0);
       }
-      w.h = Math.max(w.minHeight ?? 0, cy - y + w.padding);
+      w.h = Math.max(w.minHeight ?? 0, cy - y + padY);
       return w.h;
     }
     case 'row': {
@@ -601,7 +728,7 @@ export function layoutWidget(w: Widget, x: number, y: number, width: number, m: 
     case 'label': {
       // The frame keeps the offered width so aligned labels hit-test where they draw; the text
       // itself is anchored inside the frame by `labelX`.
-      w.h = w.size * LABEL_LINE;
+      w.h = w.size * (w.lineHeight ?? LABEL_LINE);
       return w.h;
     }
     case 'paragraph': {
@@ -610,12 +737,29 @@ export function layoutWidget(w: Widget, x: number, y: number, width: number, m: 
       return w.h;
     }
     case 'button': {
-      const textW = m.measure(w.text, w.size);
-      const subW = w.sub !== undefined ? m.measure(w.sub, w.subSize) : 0;
+      const textW = trackedWidth(
+        w.text,
+        w.size,
+        w.variant === 'tab' ? TAB_SPACING : (w.letterSpacing ?? 0),
+        m,
+      );
+      const subW = w.sub !== undefined ? trackedWidth(w.sub, w.subSize, w.subSpacing ?? 0, m) : 0;
       const trailingW =
         w.trailing !== undefined ? m.measure(w.trailing, w.trailingSize) + w.paddingH * 0.7 : 0;
-      if (!w.stretch) w.w = Math.max(textW, subW) + w.paddingH * 2 + trailingW;
-      const contentH = w.size * 2.2 + (w.sub !== undefined ? w.subSize * 1.9 : 0);
+      const badgeW = w.badge !== undefined ? badgeBox(w.badge, m).w + 18 : 0;
+      if (!w.stretch) {
+        w.w =
+          Math.max(textW, subW) +
+          w.paddingH * 2 +
+          trailingW +
+          badgeW +
+          (w.index !== undefined ? INDEX_COL + INDEX_GAP : 0);
+      }
+      // Two lines stack the DOM's way (label line box, 3px, caption line box) inside the vertical
+      // padding; unset, the padding is whatever centres that stack in the legacy box.
+      const lines = w.size * 1.2 + (w.sub !== undefined ? SUB_GAP + w.subSize * SUB_LINE : 0);
+      const padV = w.paddingV ?? (w.sub !== undefined ? (w.size * 2.2 + w.subSize * 1.9 - lines) / 2 : 0);
+      const contentH = w.sub !== undefined ? lines + padV * 2 : w.size * 2.2;
       w.h = Math.max(BUTTON_MIN_H, contentH);
       return w.h;
     }
@@ -663,6 +807,11 @@ function hitTestBubble(w: Widget, px: number, py: number, fallback: Widget | nul
   if (px < w.x || px >= w.x + w.w || py < w.y || py >= w.y + w.h) return null;
   const self: Widget | null = isTapTarget(w) ? w : fallback;
   if (w.kind === 'panel' || w.kind === 'row') {
+    // The overlay sits over every flow child, so it answers first.
+    if (w.kind === 'panel' && w.overlay) {
+      const hit = hitTestBubble(w.overlay, px, py, self);
+      if (hit) return hit;
+    }
     for (let i = w.children.length - 1; i >= 0; i--) {
       const hit = hitTestBubble(w.children[i] as Widget, px, py, self);
       if (hit) return hit;
@@ -687,6 +836,7 @@ export function forEachWidget(w: Widget, visit: (widget: Widget) => void): void 
   visit(w);
   if (w.kind === 'panel' || w.kind === 'row') {
     for (const child of w.children) forEachWidget(child, visit);
+    if (w.kind === 'panel' && w.overlay) forEachWidget(w.overlay, visit);
   } else if (w.kind === 'scroll') {
     forEachWidget(w.child, visit);
   }
@@ -736,22 +886,26 @@ export function drawWidget(w: Widget, s: Surface, theme: Theme): void {
           glow: rgba(w.card, 1),
         });
       } else if (w.bg) {
+        // A held tappable panel lights the way the DOM's :hover does (the version link).
+        const held = w.pressed === true && typeof w.onTap === 'function';
         s.box(w.x, w.y, w.w, w.h, {
-          fill: rgba(theme.colors.glass, theme.glassAlpha),
-          ...(w.stroke
-            ? { stroke: rgba(theme.colors.line, 0.5), strokeW: 1, radius: theme.radius }
-            : { radius: theme.radius }),
+          fill: held
+            ? rgba(theme.colors.accent, 0.12)
+            : (w.fillOverride ?? rgba(theme.colors.glass, theme.glassAlpha)),
+          ...(w.stroke ? { stroke: w.strokeOverride ?? rgba(theme.colors.line, 0.5), strokeW: 1 } : {}),
+          ...(w.pill ? { pill: true } : { radius: theme.radius }),
           ...(w.bar !== undefined ? { bar: rgba(w.bar, 1) } : {}),
         });
       } else if (w.stroke) {
         s.box(w.x, w.y, w.w, w.h, {
-          stroke: rgba(theme.colors.line, 0.5),
+          stroke: w.strokeOverride ?? rgba(theme.colors.line, 0.5),
           strokeW: 1,
-          radius: theme.radius,
+          ...(w.pill ? { pill: true } : { radius: theme.radius }),
           ...(w.bar !== undefined ? { bar: rgba(w.bar, 1) } : {}),
         });
       }
       for (const child of w.children) drawWidget(child, s, theme);
+      if (w.overlay) drawWidget(w.overlay, s, theme);
       return;
     }
     case 'sigil': {
@@ -772,7 +926,7 @@ export function drawWidget(w: Widget, s: Surface, theme: Theme): void {
     case 'row':
       for (const child of w.children) drawWidget(child, s, theme);
       return;
-    case 'label':
+    case 'label': {
       s.text(w.text, labelX(w), w.y, {
         size: w.size,
         color: colorOf(theme, w.color, w.colorOverride),
@@ -781,9 +935,31 @@ export function drawWidget(w: Widget, s: Surface, theme: Theme): void {
         weight: w.weight,
         spacing: w.spacing,
         glow: w.glow,
+        glowBlur: w.glowBlur,
         gradient: w.gradient,
+        gradientSpan: w.gradientSpan,
       });
+      // The glitch layers: a band of the same glyphs redrawn flat and shifted, clipped to where
+      // the DOM's `clip-path: inset()` band lands after its `transform: translate()`.
+      for (const [slice, color] of [
+        [w.glitch?.pink, '#ff2fb0'],
+        [w.glitch?.cyan, '#27e0ff'],
+      ] as const) {
+        if (!slice) continue;
+        const bandTop = w.y + slice.top * w.h + slice.dy;
+        const bandH = (slice.bottom - slice.top) * w.h;
+        s.clip(w.x - 24, bandTop, w.w + 48, bandH, () =>
+          s.text(w.text, labelX(w) + slice.dx, w.y + slice.dy, {
+            size: w.size,
+            color,
+            align: w.align,
+            weight: w.weight,
+            spacing: w.spacing,
+          }),
+        );
+      }
       return;
+    }
     case 'paragraph': {
       const lines = wrapText(w.text, w.size, w.w, s);
       const lineHeight = w.size * w.lineHeight;
@@ -810,7 +986,7 @@ export function drawWidget(w: Widget, s: Surface, theme: Theme): void {
           align: 'center',
           alpha,
           weight: '700',
-          spacing: 1.5,
+          spacing: TAB_SPACING,
         });
         if (w.selected) {
           // A bare rule along the bottom edge; drawn as a flat box.
@@ -819,44 +995,53 @@ export function drawWidget(w: Widget, s: Surface, theme: Theme): void {
         return;
       }
       const colors = buttonColors(theme, w.variant);
+      // Pressed is the DOM `.menu-item:hover`: the accent frame and its tint, under the finger.
+      const pressed = w.pressed === true;
       s.box(w.x, w.y, w.w, w.h, {
-        fill: colors.fill,
-        stroke: w.strokeOverride ?? colors.stroke,
+        fill: pressed ? rgba(theme.colors.accent, 0.12) : (w.fillOverride ?? colors.fill),
+        stroke: pressed ? rgba(theme.colors.accent, 1) : (w.strokeOverride ?? colors.stroke),
         strokeW: 1,
         radius: theme.radius,
         ...(w.chamfer ? { chamfer: 12 } : {}),
       });
+      const ink = w.textColor !== undefined ? colorOf(theme, w.textColor) : colors.text;
       // The index sits in its own leading column (the menu's 01..08), accent-coloured.
-      const labelX = w.x + w.paddingH + (w.index !== undefined ? 26 : 0);
+      const labelX = w.x + w.paddingH + (w.index !== undefined ? INDEX_COL + INDEX_GAP : 0);
       if (w.index !== undefined) {
-        s.text(w.index, w.x + w.paddingH, w.y + (w.h - w.size * 1.15) / 2, {
-          size: 12,
+        s.text(w.index, w.x + w.paddingH, w.y + (w.h - 13 * 1.2) / 2, {
+          size: 13,
           color: rgba(theme.colors.accent, 1),
           align: 'left',
           alpha,
           weight: '800',
+          spacing: 1.3,
         });
       }
+      // Two lines stack the DOM's way (label line box, 3px, caption line box) and centre in the
+      // box — the same arithmetic the layout used for the height.
+      const lines = w.size * 1.2 + (w.sub !== undefined ? SUB_GAP + w.subSize * SUB_LINE : 0);
       if (w.sub !== undefined) {
-        // Two-line button: the label sits above centre, the caption below it.
-        const top = w.y + (w.h - (w.size * 1.15 + w.subSize * 1.35)) / 2;
-        s.text(w.text, labelX, top, {
+        const blockTop = w.y + (w.h - lines) / 2;
+        s.text(w.text, labelX, blockTop + (w.size * 1.2 - w.size) / 2, {
           size: w.size,
-          color: colors.text,
+          color: ink,
           align: 'left',
           alpha,
-          weight: '600',
+          weight: '700',
+          spacing: w.letterSpacing,
         });
-        s.text(w.sub, labelX, top + w.size * 1.15 + w.size * 0.15, {
+        s.text(w.sub, labelX, blockTop + w.size * 1.2 + SUB_GAP + (w.subSize * SUB_LINE - w.subSize) / 2, {
           size: w.subSize,
-          color: colors.text,
+          color: w.subColor !== undefined ? colorOf(theme, w.subColor) : colors.text,
           align: 'left',
-          alpha: alpha * 0.62,
+          alpha: w.subColor !== undefined ? alpha : alpha * 0.62,
+          weight: '700',
+          spacing: w.subSpacing,
         });
       } else {
         s.text(w.text, w.x + w.w / 2, w.y + (w.h - w.size) / 2, {
           size: w.size,
-          color: colors.text,
+          color: ink,
           align: 'center',
           alpha,
           weight: '600',
@@ -869,6 +1054,20 @@ export function drawWidget(w: Widget, s: Surface, theme: Theme): void {
           align: 'right',
           alpha: alpha * 0.55,
           weight: '600',
+        });
+      }
+      if (w.badge !== undefined) {
+        // The DOM `.menu-badge`: a gold outlined pill 18px in from the right edge, centred.
+        const box = badgeBox(w.badge, s);
+        const bx = w.x + w.w - 18 - box.w;
+        const by = w.y + (w.h - box.h) / 2;
+        s.box(bx, by, box.w, box.h, { stroke: rgba(theme.colors.gold, 1), strokeW: 1, pill: true });
+        s.text(w.badge, bx + box.w / 2, by + (box.h - 11) / 2, {
+          size: 11,
+          color: rgba(theme.colors.gold, 1),
+          align: 'center',
+          alpha,
+          spacing: 0.66,
         });
       }
       return;

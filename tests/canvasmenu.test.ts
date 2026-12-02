@@ -5,16 +5,20 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_THEME } from '../src/ui/canvas/theme';
 import { CanvasUi } from '../src/ui/canvas/root';
-import { menuTree, type MenuActions } from '../src/ui/canvas/menu';
+import { glitchAt, glitchKey, menuTree, type MenuActions } from '../src/ui/canvas/menu';
 import { uniformMeasurer } from '../src/ui/canvas/text';
 import type { Surface } from '../src/ui/canvas/surface';
 import {
   button,
+  drawWidget,
   label,
   layoutWidget,
   panel,
   scroll,
   type ButtonWidget,
+  type LabelWidget,
+  type PanelWidget,
+  type ScrollWidget,
   type Widget,
 } from '../src/ui/canvas/widgets';
 
@@ -60,36 +64,109 @@ beforeEach(() => {
 });
 
 describe('menuTree', () => {
-  it('builds the eight entries plus a footer, and scrolls only the list', () => {
+  // root → [spacer, scroll(block)] → block → [head, gap, list, gap, foot]
+  const scrollerOf = (root: Widget): ScrollWidget =>
+    (root as { children: Widget[] }).children[1] as ScrollWidget;
+  const blockOf = (root: Widget): { children: Widget[] } => scrollerOf(root).child as { children: Widget[] };
+  const footOf = (root: Widget): { children: Widget[] } =>
+    blockOf(root).children[4] as { children: Widget[] };
+
+  it('builds the eight entries inside one block that scrolls with its footer, the DOM way', () => {
     const root = menu();
     expect(root.kind).toBe('panel');
-    const [list, , footer] = (root as { children: Widget[] }).children;
-    expect(list?.kind).toBe('scroll');
-    // The DOM narrow menu stacks its footer lines as centred paragraphs (each wraps).
-    expect(footer?.kind).toBe('panel');
+    const [top, scroller] = (root as { children: Widget[] }).children;
+    expect(top?.kind).toBe('spacer'); // the centring slack above the block
+    expect(scroller?.kind).toBe('scroll');
+    const [head, , list, , foot] = blockOf(root).children;
+    expect(head?.kind).toBe('panel');
+    expect(list?.kind).toBe('panel');
+    expect(foot?.kind).toBe('panel');
     const all = buttons(root);
-    // Eight numbered entries plus the footer's version link (the release-notes door).
-    expect(all).toHaveLength(9);
-    // The shop entry carries the badge as its trailing note; the others carry none.
-    expect(all[2]?.trailing).toBe('首礼');
-    expect(all[3]?.trailing).toBeUndefined();
+    expect(all).toHaveLength(8);
+    // The shop entry carries the badge as its gold pill; the others carry none.
+    expect(all[2]?.badge).toBe('首礼');
+    expect(all[3]?.badge).toBeUndefined();
     // Every entry shows its index in the leading column, the DOM menu's 01..08.
     expect(all[0]?.index).toBe('01');
     expect(all[7]?.index).toBe('08');
     expect(all[0]?.sub).toBe('CAMPAIGN · 45 SECTORS');
   });
 
-  it('hides the stardust line on a brand-new player', () => {
+  it("draws the entries to the DOM's `.menu-item`: white hairline, navy fill, full-ink label", () => {
+    const all = buttons(menu());
+    expect(all[0]?.strokeOverride).toBe('rgba(255, 255, 255, 0.12)');
+    expect(all[0]?.fillOverride).toBe('rgba(10, 14, 32, 0.66)');
+    expect(all[0]?.textColor).toBe('ink');
+    expect(all[0]?.chamfer).toBe(true);
+    expect(all[0]?.subSize).toBe(10);
+    expect(all[0]?.subColor).toBe('inkFaint');
+  });
+
+  it("puts the hero's metrics on the DOM's clamp() rules for a phone", () => {
+    // 390×797 is an iPhone 13 below its notch: logo clamp(52, min(14vh, 19vw), 150) → 74px.
+    const root = menuTree(actions, MODEL, 390, 797);
+    const head = blockOf(root).children[0] as { children: Widget[] };
+    const hero = head.children[0] as LabelWidget;
+    expect(hero.size).toBeCloseTo(74, 0);
+    expect(hero.spacing).toBeCloseTo(hero.size * 0.14, 5);
+    expect(hero.lineHeight).toBe(0.95);
+    expect(hero.glowBlur).toBe(30);
+    expect(hero.gradient).toEqual(['#ffffff', '#27e0ff', '#5a86ff']);
+    const en = head.children[2] as LabelWidget;
+    expect(en.size).toBeCloseTo(15.9, 0); // clamp(11, 2vh, 20)
+    expect(en.spacing).toBeCloseTo(en.size * 0.8, 5);
+    const list = blockOf(root).children[2] as { w: number };
+    expect(list.w).toBeCloseTo(343.2, 1); // min(390px, 88vw)
+  });
+
+  it('fits a phone in one screen — the margins give before the block scrolls', () => {
+    // Every glyph a full em (CJK width): the widest the real fonts ever lay this out. The
+    // wishlist nudge is left out: that optional line is the one case the DOM lets scroll too.
+    const root = menuTree(actions, { ...MODEL, wishText: null }, 390, 797, uniformMeasurer(1));
+    const scroller = scrollerOf(root);
+    expect(scroller.contentH).toBeLessThanOrEqual(scroller.viewportH + 0.01);
+    // The full DOM margins overflow this phone: the gap above the list was trimmed to fit.
+    const listGap = blockOf(root).children[1] as { h: number };
+    expect(listGap.h).toBeLessThan(20);
+  });
+
+  it('lets the block scroll only when even the least margins cannot fit it', () => {
+    const root = menuTree(actions, MODEL, 390, 500, uniformMeasurer(1));
+    const scroller = scrollerOf(root);
+    expect(scroller.contentH).toBeGreaterThan(scroller.viewportH);
+    expect(scroller.offset).toBe(0);
+  });
+
+  it('carries the glitch frame into the hero', () => {
+    const frame = { pink: { top: 0.12, bottom: 0.38, dx: -7, dy: -2 }, cyan: null };
+    const root = menuTree(actions, MODEL, 400, 800, m, frame);
+    const hero = (blockOf(root).children[0] as { children: Widget[] }).children[0] as LabelWidget;
+    expect(hero.glitch).toBe(frame);
+  });
+
+  it('hides the stardust line on a brand-new player, and keeps the season line', () => {
     const root = menuTree(actions, { ...MODEL, stardustText: '', wishText: null, badgeText: null }, 400, 800);
-    const footer = (root as { children: Widget[] }).children[2] as { children: Widget[] };
-    // The season line leads the footer at all times; only the 星尘 half is optional.
-    expect(footer.children).toHaveLength(2); // season + records
+    const foot = footOf(root);
+    expect(foot.children).toHaveLength(2); // records + the closing row
+    const tail = foot.children[1] as { children: Widget[] };
+    const texts = tail.children.filter((w) => w.kind === 'label').map((w) => (w as LabelWidget).text);
+    expect(texts).toEqual([MODEL.seasonText]);
+  });
+
+  it('opens the release notes from the version pill in the closing row', () => {
+    const root = menu();
+    const tail = footOf(root).children.at(-1) as { children: Widget[] };
+    const pill = tail.children[0] as PanelWidget & { onTap: () => void };
+    expect(pill.kind).toBe('panel');
+    expect(pill.pill).toBe(true);
+    expect(pill.fit).toBe(true);
+    pill.onTap();
+    expect(fired).toEqual(['changelog']);
   });
 
   it('dispatches each entry to its action', () => {
     const root = menu();
-    const all = buttons(root);
-    all.forEach((entry) => entry.onTap());
+    buttons(root).forEach((entry) => entry.onTap());
     expect(fired).toEqual([
       'campaign',
       'endless',
@@ -99,8 +176,109 @@ describe('menuTree', () => {
       'history',
       'cloud',
       'settings',
-      'changelog',
     ]);
+  });
+});
+
+describe('the hero glitch', () => {
+  it('rests for most of its cycle and steps through the DOM keyframes', () => {
+    const at = (p: number) => glitchAt(p);
+    expect(at(0)).toBeNull();
+    expect(at(0.5)).toBeNull();
+    expect(at(0.88)).toBeNull();
+    expect(at(0.895)).toEqual({ pink: { top: 0.12, bottom: 0.38, dx: -7, dy: -2 }, cyan: null });
+    expect(at(0.905)?.cyan).toEqual({ top: 0.66, bottom: 0.92, dx: 7, dy: 2 });
+    expect(at(0.925)?.pink).toEqual({ top: 0.58, bottom: 0.86, dx: 6, dy: 2 });
+    expect(at(0.935)?.pink).toEqual({ top: 0.32, bottom: 0.6, dx: -4, dy: 1 });
+    expect(at(0.935)?.cyan).toEqual({ top: 0.08, bottom: 0.3, dx: -6, dy: -1 });
+    expect(at(0.955)).toEqual({ pink: null, cyan: { top: 0.42, bottom: 0.7, dx: 4, dy: -2 } });
+    expect(at(0.97)).toBeNull();
+    expect(at(1.905)?.cyan?.top).toBe(0.66); // the cycle repeats
+  });
+
+  it('keys equal frames alike, for change detection between repaints', () => {
+    expect(glitchKey(null)).toBe(glitchKey(glitchAt(0.3)));
+    expect(glitchKey(glitchAt(0.895))).not.toBe(glitchKey(glitchAt(0.905)));
+    expect(glitchKey(glitchAt(0.905))).toBe(glitchKey(glitchAt(1.905)));
+  });
+
+  it('draws a glitching hero as clipped colour bands over the plain hero', () => {
+    const ops: string[] = [];
+    const s = fakeSurface().surface;
+    s.clip = (_x, y, _w, h, draw) => {
+      ops.push(`clip ${Math.round(y)} ${Math.round(h)}`);
+      draw();
+    };
+    s.text = (str, x, y, style) => {
+      ops.push(`text ${str} ${style.color} ${Math.round(x)} ${Math.round(y)}`);
+    };
+    const hero = label('碎界', {
+      size: 74,
+      weight: '900',
+      align: 'center',
+      lineHeight: 0.95,
+      glitch: glitchAt(0.905)!,
+    });
+    layoutWidget(hero, 0, 0, 343, m);
+    drawWidget(hero, s, DEFAULT_THEME);
+    expect(ops[0]).toMatch(/^text 碎界 /);
+    // Pink: top 12% + dy −2 on the 70px line box, 26% tall; cyan: top 66% + dy 2, 26% tall.
+    expect(ops).toContain('clip 6 18');
+    expect(ops).toContain('text 碎界 #ff2fb0 165 -2');
+    expect(ops).toContain('text 碎界 #27e0ff 179 2');
+  });
+});
+
+describe('CanvasUi over a rendered scene', () => {
+  it('erases and paints the backdrop instead of filling the page', () => {
+    const s = fakeSurface();
+    let erased = 0;
+    let veils = 0;
+    s.surface.erase = () => {
+      erased++;
+    };
+    const instance = new CanvasUi({ surface: s.surface, theme: DEFAULT_THEME });
+    instance.setTree(menu());
+    instance.frame();
+    expect(s.clears).toBe(1); // no backdrop yet: the opaque page
+    instance.setBackdrop((surface) => {
+      veils++;
+      expect(surface).toBe(s.surface);
+    });
+    expect(instance.frame()).toBe(true); // the switch repaints
+    expect(s.clears).toBe(1);
+    expect(erased).toBe(1);
+    expect(veils).toBe(1);
+    instance.setBackdrop(null);
+    expect(instance.frame()).toBe(true);
+    expect(s.clears).toBe(2);
+    expect(erased).toBe(1);
+  });
+
+  it('lights the entry under the finger and repaints it dark when the finger leaves', () => {
+    const s = fakeSurface();
+    const instance = new CanvasUi({ surface: s.surface, theme: DEFAULT_THEME });
+    instance.setTree(menu());
+    instance.frame();
+    const twin = menu();
+    layoutWidget(twin, 0, 0, 400, m);
+    const campaign = buttons(twin)[0] as ButtonWidget;
+    const cx = (campaign.x ?? 0) + 2;
+    const cy = (campaign.y ?? 0) + 2;
+    instance.pointerDown(cx, cy);
+    const live = buttons((instance as unknown as { tree: Widget }).tree)[0] as ButtonWidget;
+    expect(live.pressed).toBe(true);
+    expect(instance.frame()).toBe(true); // the highlight is a repaint
+    // A drag past the slop lets the entry go without firing it.
+    instance.pointerMove(cx, cy - 40);
+    expect(live.pressed).toBe(false);
+    expect(instance.frame()).toBe(true);
+    instance.pointerUp(cx, cy - 40);
+    expect(fired).toHaveLength(0);
+    // A still tap fires, and the entry is unlit before the action runs.
+    instance.pointerDown(cx, cy);
+    instance.pointerUp(cx, cy);
+    expect(fired).toEqual(['campaign']);
   });
 });
 
@@ -198,7 +376,8 @@ describe('CanvasUi', () => {
     ui.pointerMove(200, 140);
     ui.pointerUp(200, 140);
     expect(ui.frame()).toBe(true);
-    const scroller = ((ui as unknown as { tree: Widget }).tree as { children: Widget[] }).children[0] as {
+    // root → [centring spacer, scroll]: the scroll region is the root's second child.
+    const scroller = ((ui as unknown as { tree: Widget }).tree as { children: Widget[] }).children[1] as {
       offset: number;
     };
     expect(scroller.offset).toBeGreaterThan(0);

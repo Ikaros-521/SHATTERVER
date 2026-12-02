@@ -14,8 +14,9 @@
  */
 
 import { CanvasUi } from '../ui/canvas/root';
-import { menuTree, type MenuActions } from '../ui/canvas/menu';
-import { CanvasSurface } from '../ui/canvas/surface';
+import { GLITCH_PERIOD, glitchAt, glitchKey, menuTree, type MenuActions } from '../ui/canvas/menu';
+import type { GlitchFrame } from '../ui/canvas/widgets';
+import { CanvasSurface, type Surface } from '../ui/canvas/surface';
 import { DEFAULT_THEME } from '../ui/canvas/theme';
 import { GL } from '../render/gl';
 import { loadSave, storeSave, type SaveData, type Settings } from '../core/storage';
@@ -26,6 +27,7 @@ import { PROTOCOLS, SUPPLY_MAP, isSupplyId, slotLimit, supplyCost } from '../gam
 import { STARTERS, type Starter, type StarterSortId } from '../game/starters';
 import { RNG, randomSeed } from '../core/rng';
 import { UPGRADES } from '../game/upgrades/defs';
+import { demoLevel, demoStarter } from '../game/attract';
 import { settleFinishedRun } from '../game/finish';
 import { advanceSeason } from '../game/season';
 import { clearCheckpoint, loadCheckpoint } from '../game/checkpoint';
@@ -65,7 +67,15 @@ import { starterTree } from './screens/starter';
 import { resumeTree } from './screens/resume';
 import { WorldBinding } from './world';
 import { ensureImageShim } from './image';
-import { companionDockRects, drawHud, FLASH_MS, hudSignature, pauseButtonRect, statsPillRect, type HudExtras } from './hud';
+import {
+  companionDockRects,
+  drawHud,
+  FLASH_MS,
+  hudSignature,
+  pauseButtonRect,
+  statsPillRect,
+  type HudExtras,
+} from './hud';
 import { loadBossPortrait, type Portrait } from './portrait';
 import { bossCodexEntries } from '../game/bossCodex';
 import { UITextureLayer } from './uitexture';
@@ -158,9 +168,82 @@ function boot(): void {
   // the degradation a dead network gets on device.
   const cloud = new WeChatChannel();
 
+  // ── the scene behind the menus ──
+  // The DOM title keeps a bot-driven show playing behind every menu screen (`App.createDemo`),
+  // dimmed by the `.screen` veil; the menu without it is a flat page, which read as broken next
+  // to the web build. The same demo runs here, and the veil is painted into the UI texture so
+  // the composite is scene → veil → widgets, exactly the DOM's stacking.
+  /** The attract-mode run under the menu family; null only before its first frame. */
+  let demo: WorldBinding | null = null;
+  /** Seconds until the demo picks a card or is replaced (negative when idle), on the DOM's clocks. */
+  let demoTimer = -1;
+  /** The glitch frame the menu hero was last drawn with; null before the first draw. */
+  let glitchSeen: string | null = null;
+  /** Whether the UI currently composites over a scene (veil on) or fills the page (veil off). */
+  let veiled = false;
+  const createDemo = (): WorldBinding =>
+    new WorldBinding(
+      screen,
+      save,
+      'endless',
+      demoStarter(new RNG(randomSeed())),
+      save.settings.difficulty,
+      width,
+      height,
+      dpr,
+      {
+        onDraft: (): void => {
+          demoTimer = 0.6;
+        },
+        onEnding: (): void => {
+          demoTimer = 2.2;
+        },
+      },
+      { bot: true, level: demoLevel(new RNG(randomSeed())), demo: true },
+      audio,
+    );
+  /** The DOM `App.tick`'s demo half: a draft or an ending restarts the show after a short beat. */
+  const demoTick = (dt: number): void => {
+    if (!demo) return;
+    if (demo.session.phase !== 'playing') {
+      if (demoTimer < 0) demoTimer = 2.2;
+      else if ((demoTimer -= dt) <= 0) {
+        demoTimer = -1;
+        demo?.dispose();
+        demo = createDemo();
+      }
+    } else if (demoTimer >= 0 && (demoTimer -= dt) <= 0) {
+      demoTimer = -1;
+      demo.session.autoPick();
+    }
+  };
+  /**
+   * The touch `.screen`'s veil: `radial-gradient(120% 95% at 50% 42%, rgb(5 6 15 / 0.74),
+   * rgb(5 6 15 / 0.95))`. Canvas radial gradients are circles, so the ellipse is drawn under a
+   * y-scale. Repainted only when the UI redraws — it lives in the UI texture.
+   */
+  const veil = (_s: Surface): void => {
+    const cx = width * 0.5;
+    const cy = height * 0.42;
+    const rx = width * 1.2;
+    const ry = height * 0.95;
+    const ctx = hudCtx;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1, ry / rx);
+    const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+    grad.addColorStop(0, 'rgba(5, 6, 15, 0.74)');
+    grad.addColorStop(1, 'rgba(5, 6, 15, 0.95)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(-cx, (-cy * rx) / ry, width, (height * rx) / ry);
+    ctx.restore();
+  };
+
   const rebuild = (): void => {
     if (current.kind === 'menu') {
-      ui.setTree(menuTree(menuActions, buildMenuModel(save), width, uiH, surface));
+      const frame: GlitchFrame | null = glitchAt(clock / GLITCH_PERIOD);
+      glitchSeen = glitchKey(frame);
+      ui.setTree(menuTree(menuActions, buildMenuModel(save), width, uiH, surface, frame));
     } else if (current.kind === 'starter') {
       ui.setTree(
         starterTree(
@@ -439,7 +522,7 @@ function boot(): void {
     lastCharLine = null;
     // The roster lookup mirrors the DOM's starterById: free starters and owned protocols.
     const starter = cp.options.starterId
-      ? ([...STARTERS, ...PROTOCOLS] as Starter[]).find((one) => one.id === cp.options.starterId) ?? null
+      ? (([...STARTERS, ...PROTOCOLS] as Starter[]).find((one) => one.id === cp.options.starterId) ?? null)
       : null;
     lastRun = starter ? { mode: cp.run.mode, starter, difficulty: cp.run.difficulty } : null;
     current = { kind: 'run' };
@@ -874,6 +957,8 @@ function boot(): void {
     debugStart: makeWorld,
     audioStatus: () => audio.status,
     audio,
+    /** The attract-mode run behind the menus (the DOM build's `mode: 'demo'`). */
+    demo: () => demo,
   };
   // The automation bridge's evaluate runs in a different global scope than the game sandbox;
   // GameGlobal is the minigame-wide shared object, so the handle rides there too.
@@ -951,11 +1036,8 @@ function boot(): void {
   };
 
   /** True when a touch lands inside `rect` (the HUD hit zones work in CSS px). */
-  const inRect = (
-    x: number,
-    y: number,
-    rect: { x: number; y: number; w: number; h: number },
-  ): boolean => x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
+  const inRect = (x: number, y: number, rect: { x: number; y: number; w: number; h: number }): boolean =>
+    x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
 
   wx.onTouchStart((event) => {
     const touch = event.touches[0];
@@ -1117,11 +1199,36 @@ function boot(): void {
       schedule();
       return;
     }
+    // The menu family sits over the attract-mode demo, which plays on. A run's own pause and
+    // draft screens keep the run's last frame frozen behind them (the DOM dialogs do the same);
+    // the results screen has let its run go, so the demo is back under it.
+    const frozen = (current.kind === 'pause' || current.kind === 'draft') && world !== null;
+    const scene = frozen ? world : demo;
+    if (scene === demo) demoTick(dt);
+    // The hero's glitch advances in steps, and a new step repaints the menu — unless a finger is
+    // down on it: a rebuild under a press would swap the pressed entry and swallow the tap.
+    if (
+      current.kind === 'menu' &&
+      glitchSeen !== glitchKey(glitchAt(clock / GLITCH_PERIOD)) &&
+      !ui.isTracking
+    ) {
+      rebuild();
+    }
+    if (scene) {
+      if (frozen) (scene as WorldBinding).render(clock);
+      else scene.frame(dt, clock);
+    }
+    // Over a scene the UI texture is erased to transparent and the veil goes under the widgets;
+    // with no scene yet (or ever, on a host whose GL refused) it fills the page as before.
+    if ((scene !== null) !== veiled) {
+      veiled = scene !== null;
+      ui.setBackdrop(veiled ? veil : null);
+    }
     if (ui.frame()) layer.upload();
     wrap.bind(null);
     // The Renderer may have left a different viewport/program behind on a run→menu transition.
     wrap.gl.viewport(0, 0, wrap.gl.drawingBufferWidth, wrap.gl.drawingBufferHeight);
-    wrap.gl.clear(wrap.gl.COLOR_BUFFER_BIT);
+    if (!scene) wrap.gl.clear(wrap.gl.COLOR_BUFFER_BIT);
     layer.draw();
     schedule();
   }
@@ -1147,6 +1254,9 @@ function boot(): void {
       schedule();
     }
   }, 1000);
+  // The show starts with the first frame: built here, in the loading screen's shadow, so the
+  // renderer's one-time shader compiles never land as a hitch on the menu itself.
+  demo = createDemo();
   schedule();
 }
 

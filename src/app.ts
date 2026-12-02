@@ -22,6 +22,7 @@ import {
   type TrainingConfig,
 } from './game/training';
 import { TrainingPanel } from './ui/training';
+import { demoLevel, demoStarter } from './game/attract';
 import { STARTERS, type Starter } from './game/starters';
 import { PROTOCOL_MAP, SUPPLY_MAP, isSupplyId, slotLimit, supplyCost } from './game/economy/catalog';
 import {
@@ -131,39 +132,6 @@ const SUBMIT_RETRY_MAX_MS = 15 * 60_000;
 const SUBMIT_RETRY_QUEUE_MAX = 3;
 /** A double-click on the reroll button must not spend crystals twice; the R key shares the cadence. */
 const REROLL_DEBOUNCE_MS = 300;
-
-/** Upgrades that make the title-screen demo spectacular. The attract mode draws its build from these. */
-const DEMO_POOL = [
-  'multiball',
-  'split',
-  'explosive',
-  'fire',
-  'shock',
-  'frost',
-  'void',
-  'laser',
-  'orbital',
-  'homing',
-  'mirror',
-  'shatter',
-  'solar',
-  'meltdown',
-  'chainreaction',
-  'pierce',
-  'crit',
-  'timestop',
-  'recursion',
-  // The newer, louder cards, so capsules and their resonance are part of the show.
-  'thunderhead',
-  'prism',
-  'plague',
-  'wildfire',
-  'afterglow',
-  'twinresonance',
-  'resonator',
-  'adrenaline',
-];
-const DEMO_LEVELS = [3, 4, 6, 7, 8, 9, 11, 12, 13, 14];
 
 /**
  * Builds the cloud service from the stored identity. The save callback is the only place the
@@ -608,10 +576,11 @@ export class App implements UiActions {
   /** A bot-driven run with a flashy random build, started a few sectors in so the screen is full from the first second. */
   private createDemo(): Session {
     const rng = new RNG(randomSeed());
-    const grants: Record<string, number> = {};
-    for (const id of rng.shuffle([...DEMO_POOL]).slice(0, rng.int(9, 13))) grants[id] = rng.int(1, 2);
-    const starter: Starter = { id: 'demo', name: '', en: '', desc: '', color: 0, grants, crystals: 0 };
-    return new Session('endless', randomSeed(), { bot: true, starter, level: rng.pick(DEMO_LEVELS) });
+    return new Session('endless', randomSeed(), {
+      bot: true,
+      starter: demoStarter(rng),
+      level: demoLevel(rng),
+    });
   }
 
   private adopt(session: Session, demo: boolean): void {

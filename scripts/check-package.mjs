@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const DIST = path.resolve('dist');
+const DIST = path.resolve(process.argv[2] ?? 'dist');
 
 /** Chinese terms: substring match (no word boundaries in Chinese text). */
 const CJK_TERMS = [

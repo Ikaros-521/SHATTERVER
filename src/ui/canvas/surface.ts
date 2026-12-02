@@ -25,6 +25,11 @@ export interface BoxStyle {
   glow?: string;
   /** A 3px bar in this colour down the left edge, past the corner (the shop's tinted rows). */
   bar?: string;
+  /**
+   * A full rounding — the DOM `border-radius: 999px` pill (the menu badge, the version link).
+   * Drawn with arcs rather than `roundRect`, which several mini-game runtimes lack.
+   */
+  pill?: boolean;
 }
 
 export interface TextStyle {
@@ -39,8 +44,15 @@ export interface TextStyle {
   spacing?: number;
   /** Soft glow behind the glyphs (colour); the logo hero's neon look. */
   glow?: string;
+  /** Radius of that glow in px; the default suits a caption, the hero wants a wide halo. */
+  glowBlur?: number;
   /** Vertical gradient [top, mid, bottom] that replaces the flat colour (the logo hero). */
   gradient?: [string, string, string];
+  /**
+   * Height of the gradient's span in px (the DOM clips a `background-clip: text` gradient to the
+   * line box, which for the hero is shorter than the glyphs' em); defaults to `size * 1.05`.
+   */
+  gradientSpan?: number;
 }
 
 export interface Surface {
@@ -49,6 +61,12 @@ export interface Surface {
   readonly height: number;
   /** Fills the whole surface (call once per frame before drawing). */
   clear(color: string): void;
+  /**
+   * Clears to fully transparent, for a surface composited over a rendered scene (the menu's
+   * veil and widgets over the attract-mode demo). Optional: a double without it simply keeps
+   * whatever it had, which no tree inspection can tell.
+   */
+  erase?(): void;
   /** One rounded rectangle. */
   box(x: number, y: number, w: number, h: number, style: BoxStyle): void;
   /**
@@ -78,12 +96,29 @@ export class CanvasSurface implements Surface {
     this.ctx.fillRect(0, 0, this.width, this.height);
   }
 
+  erase(): void {
+    this.ctx.clearRect(0, 0, this.width, this.height);
+  }
+
   box(x: number, y: number, w: number, h: number, style: BoxStyle): void {
     const { ctx } = this;
     const trace = (): void => {
       ctx.beginPath();
       const cut = style.chamfer ?? 0;
-      if (cut > 0) {
+      if (style.pill) {
+        // A stadium: two semicircles joined by straight edges (the DOM 999px radius).
+        const r = Math.min(w, h) / 2;
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.arc(x + w - r, y + r, r, -Math.PI / 2, 0);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.arc(x + w - r, y + h - r, r, 0, Math.PI / 2);
+        ctx.lineTo(x + r, y + h);
+        ctx.arc(x + r, y + h - r, r, Math.PI / 2, Math.PI);
+        ctx.lineTo(x, y + r);
+        ctx.arc(x + r, y + r, r, Math.PI, Math.PI * 1.5);
+        ctx.closePath();
+      } else if (cut > 0) {
         // Chamfered top-right corner (the DOM menu's clip-path look).
         const c = Math.min(cut, w, h);
         ctx.moveTo(x, y);
@@ -117,10 +152,16 @@ export class CanvasSurface implements Surface {
     if (style.gradient) {
       // 165deg: near-vertical with a slight lean, so the tint pools in the top-left corner and
       // fades to near-black by 56% down — the DOM `.card`'s linear-gradient(165deg, …).
-      const reach = Math.abs(h * Math.cos((15 * Math.PI) / 180)) + Math.abs(w * Math.sin((15 * Math.PI) / 180));
+      const reach =
+        Math.abs(h * Math.cos((15 * Math.PI) / 180)) + Math.abs(w * Math.sin((15 * Math.PI) / 180));
       const gx = x + w / 2 - (Math.sin((15 * Math.PI) / 180) * reach) / 2;
       const gy = y + h / 2 - (Math.cos((15 * Math.PI) / 180) * reach) / 2;
-      const grad = ctx.createLinearGradient(gx, gy, gx + Math.sin((15 * Math.PI) / 180) * reach, gy + Math.cos((15 * Math.PI) / 180) * reach);
+      const grad = ctx.createLinearGradient(
+        gx,
+        gy,
+        gx + Math.sin((15 * Math.PI) / 180) * reach,
+        gy + Math.cos((15 * Math.PI) / 180) * reach,
+      );
       grad.addColorStop(0, style.gradient[0]);
       grad.addColorStop(0.56, style.gradient[1]);
       ctx.fillStyle = grad;
@@ -175,8 +216,8 @@ export class CanvasSurface implements Surface {
     ctx.globalAlpha = style.alpha ?? 1;
     let fillStyle: string | CanvasGradient = style.color;
     if (style.gradient) {
-      // Vertical gradient across the glyph height; the stops ride the text's own line box.
-      const grad = ctx.createLinearGradient(x, y, x, y + style.size * 1.05);
+      // Vertical gradient across the line box; the stops ride the text's own line height.
+      const grad = ctx.createLinearGradient(x, y, x, y + (style.gradientSpan ?? style.size * 1.05));
       grad.addColorStop(0, style.gradient[0]);
       grad.addColorStop(0.72, style.gradient[1]);
       grad.addColorStop(1, style.gradient[2]);
@@ -194,12 +235,12 @@ export class CanvasSurface implements Surface {
       const savedAlign = ctx.textAlign;
       ctx.textAlign = 'left';
       for (const ch of chars) {
-        this.glowText(ch, cursor, y, fillStyle, style.glow);
+        this.glowText(ch, cursor, y, fillStyle, style.glow, style.glowBlur);
         cursor += ctx.measureText(ch).width + spacing;
       }
       ctx.textAlign = savedAlign;
     } else {
-      this.glowText(str, x, y, fillStyle, style.glow);
+      this.glowText(str, x, y, fillStyle, style.glow, style.glowBlur);
     }
     ctx.globalAlpha = 1;
   }
@@ -211,11 +252,18 @@ export class CanvasSurface implements Surface {
   }
 
   /** Fills one glyph/run with the style's colour — or its gradient, prepared by {@link text}. */
-  private glowText(ch: string, x: number, y: number, fill: string | CanvasGradient, glow?: string): void {
+  private glowText(
+    ch: string,
+    x: number,
+    y: number,
+    fill: string | CanvasGradient,
+    glow?: string,
+    blur = 12,
+  ): void {
     const { ctx } = this;
     if (glow) {
       ctx.shadowColor = glow;
-      ctx.shadowBlur = 12;
+      ctx.shadowBlur = blur;
     }
     ctx.fillStyle = fill;
     ctx.fillText(ch, x, y);

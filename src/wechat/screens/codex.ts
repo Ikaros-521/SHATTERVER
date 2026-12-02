@@ -105,7 +105,9 @@ export function codexTree(
           paddingH: 14,
         }),
       ),
-      { gap: 2, align: 'start', justify: 'start' },
+      // Wrapping, so a host too narrow for all five shelves flows the rest onto a second line
+      // rather than cutting the last one at the edge.
+      { gap: 2, align: 'start', justify: 'start', wrap: true },
     ),
     ...tabBody(state),
   ];
@@ -300,18 +302,12 @@ function bossGroups(state: CodexState): Widget[] {
 function codexRow(art: Widget, bar: number, text: Widget[], center = false): Widget {
   return panel(
     [
-      row(
-        [
-          art,
-          panel(text, { padding: 0, gap: 3, bg: false, stroke: false, stretch: true }),
-        ],
-        {
-          gap: 14,
-          // The Boss rows centre their tall portrait against the text (the DOM override);
-          // the sigil rows keep the art at the top like the base grid.
-          align: center ? 'center' : 'start',
-        },
-      ),
+      row([art, panel(text, { padding: 0, gap: 3, bg: false, stroke: false, stretch: true })], {
+        gap: 14,
+        // The Boss rows centre their tall portrait against the text (the DOM override);
+        // the sigil rows keep the art at the top like the base grid.
+        align: center ? 'center' : 'start',
+      }),
     ],
     { padding: 12, gap: 0, bg: true, stroke: true, bar },
   );

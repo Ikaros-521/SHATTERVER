@@ -3,12 +3,14 @@
  *
  * Mirrors the DOM menu (`index.html` `#screen-menu`) in structure — logo block, the eight
  * entries with their numbered indices and English captions, and the footer line of records and
- * 星尘 — while the visual language comes from the canvas theme. Pure view: every string arrives
- * ready-formatted (i18n keys resolved, numbers formatted), and every action is a callback the
- * host wires to its own navigation, exactly like `UiActions` on the DOM side.
+ * 星尘 — and, as far as a canvas can, in its metrics: every size below is the CSS rule it
+ * comes from (`styles.css` "main menu"), evaluated for a narrow host, so the two menus land on
+ * the same pixels at the same viewport. Pure view: every string arrives ready-formatted (i18n
+ * keys resolved, numbers formatted), and every action is a callback the host wires to its own
+ * navigation, exactly like `UiActions` on the DOM side.
  *
- * The whole page scrolls as one unit when the viewport is short; the footer stays pinned below
- * the scroll viewport rather than scrolling with it.
+ * The whole block — footer included — centres in the viewport and scrolls as one unit when the
+ * viewport is short, the way the DOM's `.menu` does inside its scrolling `.screen`.
  */
 
 import { t } from '../../core/i18n';
@@ -24,7 +26,7 @@ import {
   row,
   scroll,
   spacer,
-  type ScrollWidget,
+  type GlitchFrame,
   type Widget,
 } from './widgets';
 
@@ -50,7 +52,7 @@ export interface MenuActions {
   history(): void;
   cloud(): void;
   settings(): void;
-  /** The release notes, from the version link pinned under the footer. */
+  /** The release notes, from the version link under the footer. */
   changelog(): void;
 }
 
@@ -66,10 +68,19 @@ const CAPTIONS = {
   settings: 'SETTINGS',
 } as const;
 
+/** CSS `clamp(min, value, max)`. */
+const clamp = (lo: number, value: number, hi: number): number => Math.max(lo, Math.min(hi, value));
+
+/** The screen's own bottom padding under the block (the DOM `.screen`'s 24px). */
+const SCREEN_PAD = 24;
+
 /**
- * Builds the menu tree for a surface `width` px wide and `height` px tall. The returned root is
- * laid out to exactly that frame; hand it straight to `CanvasUi.setTree`. `m` is the measuring
- * text source — pass the surface so the two-pass viewport fit uses the real font metrics.
+ * Builds the menu tree for a surface `width` px wide and `height` px tall (the latter measured
+ * below the notch inset, which the caller already subtracts). The returned root is laid out to
+ * exactly that frame; hand it straight to `CanvasUi.setTree`. `m` is the measuring text source —
+ * pass the surface so the viewport fit uses the real font metrics. `glitch` is the hero's glitch
+ * state for this frame (see `widgets` `GlitchFrame`); null or an all-null frame draws the plain
+ * hero.
  */
 export function menuTree(
   actions: MenuActions,
@@ -77,93 +88,158 @@ export function menuTree(
   width: number,
   height: number,
   m: TextMeasurer = uniformMeasurer(1),
+  glitch: GlitchFrame | null = null,
 ): Widget {
-  // The DOM narrow/portrait menu: a ~92vw centred column, the list ~88vw inside it.
-  const pad = Math.max(20, Math.min(26, width * 0.055));
-  const entrySize = 18;
+  // ── the narrow layout's numbers, each its CSS rule evaluated for this viewport ──
+  // `.menu-list { width: min(390px, 88vw) }`: the column every piece below is centred in.
+  const columnW = Math.min(390, width * 0.88);
+  const logoSize = clamp(52, Math.min(height * 0.14, width * 0.19), 150); // .logo-cn
+  const enSize = clamp(11, height * 0.02, 20); // .logo-en
+  const enGap = clamp(4, height * 0.01, 8); // .logo-en margin-top
+  const tagSize = clamp(11, height * 0.017, 14); // .logo-tag
+  const tagGap = clamp(6, height * 0.012, 12); // .logo-tag margin-top
+  const listGap = clamp(5, height * 0.01, 10); // .menu-list gap
+  const listTop = clamp(12, height * 0.03, 34); // .menu-list margin-top
+  const padV = clamp(7, height * 0.013, 12); // .menu-item padding
+  const padH = clamp(14, width * 0.02, 20);
+  const labelSize = clamp(14, height * 0.022, 19); // .menu-label
+  const footTop = clamp(10, height * 0.026, 30); // .menu-foot margin-top
+  // Small phones in portrait (the DOM's `max-height: 760px` rule, read on the height below the
+  // status bar): the entries tighten and the list closes up. The captions stay while they fit —
+  // the DOM drops them for a browser's chrome, which this viewport does not carry — and go only
+  // on a host too short for them (the DOM's sideways-phone rule).
+  const compact = height <= 760;
+  const bare = height <= 640;
+  const itemPadV = compact ? 6 : padV;
+  const itemPadH = compact ? 12 : padH;
+  const itemLabel = compact ? 13.5 : labelSize;
+  const gap = compact ? 4 : listGap;
+  const listMargin = compact ? 10 : listTop;
+  const footMargin = compact ? 8 : footTop;
 
-  const list = panel(
-    [
-      entry('01', t('menu.campaign'), CAPTIONS.campaign, actions.campaign, null),
-      entry('02', t('menu.endless'), CAPTIONS.endless, actions.endless, null),
-      entry('03', t('shop.menuEntry'), CAPTIONS.shop, actions.shop, model.badgeText),
-      entry('04', t('menu.tutorial'), CAPTIONS.tutorial, actions.tutorial, null),
-      entry('05', t('menu.codex'), CAPTIONS.codex, actions.codex, null),
-      entry('06', t('menu.history'), CAPTIONS.history, actions.history, null),
-      entry('07', t('menu.cloud'), CAPTIONS.cloud, actions.cloud, null),
-      entry('08', t('menu.settings'), CAPTIONS.settings, actions.settings, null),
-    ],
-    { padding: 0, gap: 8, bg: false, stroke: false },
-  );
+  // The margins between the parts, as [min, full]: when the block would overflow a phone by
+  // less than their whole range, they give way together before the block is allowed to scroll.
+  const MARGINS = {
+    en: [4, enGap],
+    tag: [4, compact ? 4 : tagGap],
+    list: [8, listMargin],
+    foot: [6, footMargin],
+  } as const;
+  type Margins = Record<keyof typeof MARGINS, number>;
+  const full: Margins = { en: enGap, tag: compact ? 4 : tagGap, list: listMargin, foot: footMargin };
+  const least: Margins = {
+    en: MARGINS.en[0],
+    tag: MARGINS.tag[0],
+    list: MARGINS.list[0],
+    foot: MARGINS.foot[0],
+  };
 
-  const content = panel(
-    [
-      // The DOM hero: white → accent → blue vertical gradient, wide tracking, soft glow.
-      label('碎界', {
-        size: Math.round(Math.min(height * 0.088, width * 0.19)),
-        weight: '900',
-        align: 'center',
-        spacing: Math.round(width * 0.024),
-        gradient: ['#ffffff', '#27e0ff', '#5a86ff'],
-        glow: 'rgba(39, 224, 255, 0.55)',
-      }),
-      label('SHATTERVERSE', {
-        size: 17,
-        color: 'accent',
-        alpha: 0.9,
-        weight: '700',
-        align: 'center',
-        spacing: Math.round(width * 0.052),
-        glow: 'rgba(39, 224, 255, 0.7)',
-      }),
-      label(t('menu.tagline'), {
-        size: 14,
-        color: 'inkDim',
-        align: 'center',
-        spacing: Math.round(width * 0.012),
-      }),
-      spacer(12),
-      list,
-    ],
-    { padding: pad, gap: 8, bg: false, stroke: false },
-  );
-
-  // The DOM narrow footer flows its lines centred under the list. Each line is a paragraph so a
-  // records run longer than the phone width wraps instead of running off the edge. The season
-  // line leads (the countdown is the invitation to the season tab), and the version link — the
-  // one place the version shows on screen — closes the footer the way the DOM pins it.
-  const footRows: Widget[] = [
-    paragraph(model.seasonText, { size: 12, color: 'accent', alpha: 0.9, align: 'center' }),
-    paragraph(model.recordsText, { size: 12, color: 'inkFaint', align: 'center' }),
-  ];
-  if (model.wishText !== null)
-    footRows.push(paragraph(model.wishText, { size: 12, color: 'gold', alpha: 0.85, align: 'center' }));
-  if (model.stardustText !== '')
-    footRows.push(paragraph(model.stardustText, { size: 12, color: 'gold', align: 'center' }));
-
-  const build = (viewportH: number): Widget =>
-    panel(
+  const build = (g: Margins): Widget => {
+    // The DOM hero: white → accent → blue vertical gradient clipped to its 0.95 line box, wide
+    // tracking, and a 30px accent halo (`drop-shadow`); the EN word glows the same way at 18px.
+    const head = panel(
       [
-        scroll(content, viewportH),
-        spacer(6),
-        panel(footRows, { padding: 8, gap: 3, bg: false, stroke: false }),
-        row([button(`v${APP_VERSION}`, actions.changelog, { variant: 'tab', size: 11, paddingH: 10 })], {
-          justify: 'center',
+        label('碎界', {
+          size: logoSize,
+          weight: '900',
           align: 'center',
+          spacing: logoSize * 0.14,
+          gradient: ['#ffffff', '#27e0ff', '#5a86ff'],
+          gradientSpan: logoSize * 0.95,
+          lineHeight: 0.95,
+          glow: 'rgba(39, 224, 255, 0.5)',
+          glowBlur: 30,
+          glitch: glitch ?? undefined,
         }),
-        spacer(2),
+        spacer(g.en),
+        label('SHATTERVERSE', {
+          size: enSize,
+          color: 'accent',
+          weight: '700',
+          align: 'center',
+          spacing: enSize * 0.8,
+          lineHeight: 1.5,
+          glow: 'rgba(39, 224, 255, 0.7)',
+          glowBlur: 18,
+        }),
+        spacer(g.tag),
+        label(t('menu.tagline'), {
+          size: tagSize,
+          color: 'inkDim',
+          align: 'center',
+          spacing: tagSize * 0.22,
+          lineHeight: 1.5,
+        }),
       ],
       { padding: 0, gap: 0, bg: false, stroke: false },
     );
 
-  // Two-pass layout: the footer's height varies with the data (records line, wishlist, 星尘), so
-  // the scroll viewport is fitted to whatever everything around it actually measures — never
-  // estimated. `overhead` is the probe's whole layout minus the viewport itself.
-  const probe = build(height);
-  layoutWidget(probe, 0, 0, width, m);
-  const probeScroller = (probe as { children: Widget[] }).children[0] as ScrollWidget;
-  const overhead = probe.h - probeScroller.viewportH;
-  const root = build(Math.max(120, height - overhead));
+    const list = panel(
+      [
+        entry('01', t('menu.campaign'), CAPTIONS.campaign, actions.campaign, null),
+        entry('02', t('menu.endless'), CAPTIONS.endless, actions.endless, null),
+        entry('03', t('shop.menuEntry'), CAPTIONS.shop, actions.shop, model.badgeText),
+        entry('04', t('menu.tutorial'), CAPTIONS.tutorial, actions.tutorial, null),
+        entry('05', t('menu.codex'), CAPTIONS.codex, actions.codex, null),
+        entry('06', t('menu.history'), CAPTIONS.history, actions.history, null),
+        entry('07', t('menu.cloud'), CAPTIONS.cloud, actions.cloud, null),
+        entry('08', t('menu.settings'), CAPTIONS.settings, actions.settings, null),
+      ],
+      { padding: 0, gap, bg: false, stroke: false },
+    );
+
+    // The footer (`.menu-foot`, narrow): the records line centred, an optional wishlist nudge,
+    // and one closing row — the version link as its corner pill, the season countdown and the
+    // 星尘 balance after it. (The DOM pins the link over the footer's corner; a canvas has no
+    // fixed pieces inside a scrolling block, and sharing the row keeps every line clear of it.
+    // The row wraps, so a long settled-payout line drops under the pill instead of running off.)
+    const tail: Widget[] = [versionLink(actions.changelog), spacer(4)];
+    tail.push(label(model.seasonText, { size: 12, color: 'inkDim', lineHeight: 1.5 }));
+    if (model.stardustText !== '')
+      tail.push(label(model.stardustText, { size: 15, color: 'gold', weight: '600' }));
+    const footRows: Widget[] = [paragraph(model.recordsText, { size: 12, color: 'inkDim', align: 'center' })];
+    if (model.wishText !== null)
+      footRows.push(paragraph(model.wishText, { size: 12.5, color: 'inkDim', align: 'center' }));
+    footRows.push(row(tail, { gap: 10, align: 'center', wrap: true, justify: 'center' }));
+    const foot = panel(footRows, { padding: 0, gap: 4, bg: false, stroke: false });
+
+    return panel([head, spacer(g.list), list, spacer(g.foot), foot], {
+      padding: 0,
+      paddingX: (width - columnW) / 2,
+      gap: 0,
+      bg: false,
+      stroke: false,
+    });
+  };
+
+  // The block centres in the viewport (`.menu`'s `justify-content: center`); taller than the
+  // viewport, it scrolls as one unit. Its height is linear in the four margins, so a small
+  // overflow is solved for exactly: the margins settle wherever the block just fits, and only a
+  // block that overflows even at their least is left to scroll.
+  const viewport = Math.max(120, height - SCREEN_PAD);
+  const measure = (g: Margins): number => layoutWidget(build(g), 0, 0, width, m);
+  const atFull = measure(full);
+  const atLeast = measure(least);
+  let g: Margins = full;
+  if (atFull > viewport) {
+    const slack = atFull - atLeast;
+    const k = slack > 0 ? Math.max(0, Math.min(1, (viewport - atLeast) / slack)) : 0;
+    g = {
+      en: MARGINS.en[0] + (full.en - MARGINS.en[0]) * k,
+      tag: MARGINS.tag[0] + (full.tag - MARGINS.tag[0]) * k,
+      list: MARGINS.list[0] + (full.list - MARGINS.list[0]) * k,
+      foot: MARGINS.foot[0] + (full.foot - MARGINS.foot[0]) * k,
+    };
+  }
+  const block = build(g);
+  layoutWidget(block, 0, 0, width, m);
+  const top = Math.max(0, (viewport - block.h) / 2);
+  const root = panel([spacer(top), scroll(block, Math.min(viewport, block.h))], {
+    padding: 0,
+    gap: 0,
+    bg: false,
+    stroke: false,
+  });
   layoutWidget(root, 0, 0, width, m);
   return root;
 
@@ -174,14 +250,95 @@ export function menuTree(
     onTap: () => void,
     badge: string | null,
   ): Widget {
+    // `.menu-item`: a hairline of white at 12%, the navy fill at 66%, the full-ink label at 700
+    // with 0.06em tracking, and a 10px caption in the faint ink at 0.3em.
     return button(text, onTap, {
-      size: entrySize,
-      paddingH: 14,
-      sub: caption,
-      trailing: badge ?? undefined,
+      size: itemLabel,
+      paddingH: itemPadH,
+      paddingV: itemPadV,
+      sub: bare ? undefined : caption,
+      subSize: 10,
+      subColor: 'inkFaint',
+      subSpacing: 3,
+      letterSpacing: itemLabel * 0.06,
+      badge: badge ?? undefined,
       index,
       chamfer: true,
       stretch: true,
+      fillOverride: 'rgba(10, 14, 32, 0.66)',
+      strokeOverride: 'rgba(255, 255, 255, 0.12)',
+      textColor: 'ink',
     });
   }
+}
+
+/**
+ * The version link (`.menu-version`): a glass pill with the version tag in the accent and the
+ * 「更新日志」 label in the faint ink. Its row sizes it to its content.
+ */
+function versionLink(onTap: () => void): Widget {
+  return panel(
+    [
+      row(
+        [
+          // The tag is drawn bold (the DOM's 700 mono) but measured at 400; the extra keeps
+          // its last glyph clear of the label.
+          label(`v${APP_VERSION}`, { size: 12, color: 'accent', weight: '700', lineHeight: 1.5 }),
+          spacer(14),
+          label(t('changelog.menuLabel'), {
+            size: 12,
+            color: 'inkFaint',
+            spacing: 0.96,
+            lineHeight: 1.5,
+          }),
+        ],
+        { gap: 0 },
+      ),
+    ],
+    {
+      padding: 8,
+      paddingX: 16,
+      gap: 0,
+      fit: true,
+      pill: true,
+      fillOverride: 'rgba(5, 6, 15, 0.6)',
+      strokeOverride: 'rgba(255, 255, 255, 0.1)',
+      onTap,
+    },
+  );
+}
+
+/** A compact identity for a glitch frame: equal strings mean the hero draws the same way. */
+export function glitchKey(frame: GlitchFrame | null): string {
+  return frame ? `${frame.pink?.top ?? '-'}:${frame.cyan?.top ?? '-'}` : '';
+}
+
+/** Seconds in one cycle of the DOM logo's glitch (`.logo-cn::before` / `::after`, 4.4s). */
+export const GLITCH_PERIOD = 4.4;
+
+/**
+ * The hero's glitch layers at `phase` cycles into the animation (any real number): the DOM
+ * keyframes read as `steps(1)`, so each band holds from its keyframe until the next, and the
+ * two layers rest for 88% of every cycle. Null while the hero draws plain — which is also the
+ * frame a host that honours `prefers-reduced-motion` would show.
+ */
+export function glitchAt(phase: number): GlitchFrame | null {
+  const p = ((phase % 1) + 1) % 1;
+  const pink =
+    p >= 0.89 && p < 0.91
+      ? { top: 0.12, bottom: 0.38, dx: -7, dy: -2 }
+      : p >= 0.91 && p < 0.93
+        ? { top: 0.58, bottom: 0.86, dx: 6, dy: 2 }
+        : p >= 0.93 && p < 0.95
+          ? { top: 0.32, bottom: 0.6, dx: -4, dy: 1 }
+          : null;
+  const cyan =
+    p >= 0.9 && p < 0.92
+      ? { top: 0.66, bottom: 0.92, dx: 7, dy: 2 }
+      : p >= 0.92 && p < 0.94
+        ? { top: 0.08, bottom: 0.3, dx: -6, dy: -1 }
+        : p >= 0.94 && p < 0.96
+          ? { top: 0.42, bottom: 0.7, dx: 4, dy: -2 }
+          : null;
+  return pink || cyan ? { pink, cyan } : null;
 }

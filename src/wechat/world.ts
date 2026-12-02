@@ -99,6 +99,8 @@ export class WorldBinding {
   private faultsSeen = 0;
   /** True while the run records and pays: only such runs write checkpoints. */
   private readonly scoring: boolean;
+  /** True for the menu's attract mode (see the constructor's `demo` option). */
+  private readonly demo: boolean;
   /** Unlisten hooks for the session/world wires, dropped on dispose. */
   private readonly wires: (() => void)[] = [];
   /** Unlisten hooks for the CURRENT world only — replaced on every level change. */
@@ -127,6 +129,12 @@ export class WorldBinding {
       scoring?: boolean;
       /** A checkpoint to put back (`game/checkpoint.ts`); mode/seed/level ride in through it. */
       restore?: CheckpointData;
+      /**
+       * The title screen's attract mode (the DOM `App.createDemo`): the bot plays a showy build
+       * that carries no supplies and no party, draws no character boss, records nothing, and
+       * sits under the menu's music rather than the play mix.
+       */
+      demo?: boolean;
     } = {},
     /** The shell's audio director, when the platform can make sound; effects and BGM attach here. */
     audio?: AudioDirector | null,
@@ -145,17 +153,18 @@ export class WorldBinding {
         })
       : new Session(mode, randomSeed(), {
           starter,
-          difficulty: difficultyOf(difficultyId),
-          supplies: options.supplies ?? save.economy.loadout,
+          difficulty: options.demo ? undefined : difficultyOf(difficultyId),
+          supplies: options.supplies ?? (options.demo ? [] : save.economy.loadout),
           // The party rides along as the DOM app carries it.
-          companions: partyPicks(save.economy.party, save.economy.partyManual),
+          companions: options.demo ? [] : partyPicks(save.economy.party, save.economy.partyManual),
           bot: options.bot ?? false,
           level: options.level,
           // The character bosses are part of the game now: their art rides in this package and
           // the boss layer below draws them, so the build can raise its hand for them.
-          characterBoss: true,
+          characterBoss: !options.demo,
         });
     this.scoring = options.scoring ?? false;
+    this.demo = options.demo ?? false;
     const settings = save.settings;
     this.audio = audio ?? null;
     this.fx = new Fx(particleCapacity('high'), {
@@ -250,13 +259,28 @@ export class WorldBinding {
   }
 
   /** Advances the simulation and renders one frame. `dt` in seconds, clamped by the caller. */
-  frame(dt: number, timeSeconds: number): void {    const world = this.session.world;
+  frame(dt: number, timeSeconds: number): void {
+    const world = this.session.world;
     const timeScale = this.fx.update(dt, world);
     if (this.session.phase !== 'draft') this.session.update(dt * timeScale);
     // The theme follows the same slowed clock as the gameplay FX, after the world has moved.
     this.theme.update(themeDt(dt, timeScale), world);
-    // The music sequencer feeds off this; 'quiet' keeps it from ramping up mid-draft.
-    this.audio?.update(this.session.phase === 'draft' ? 'quiet' : 'play', world, false);
+    // The music sequencer feeds off this; 'quiet' keeps it from ramping up mid-draft, and the
+    // attract mode sits under the menu's own mix (the DOM `App.frame`'s rule).
+    this.audio?.update(
+      this.demo ? 'menu' : this.session.phase === 'draft' ? 'quiet' : 'play',
+      world,
+      this.demo,
+    );
+    this.render(timeSeconds);
+  }
+
+  /**
+   * Draws the world as it stands, advancing nothing — the frozen scene under a pause, draft or
+   * results screen (the DOM keeps the run's last frame behind those dialogs too).
+   */
+  render(timeSeconds: number): void {
+    const world = this.session.world;
 
     const chapter = CHAPTERS[world.level.chapter] ?? CHAPTERS[0];
     const view = this.fx.camera.view(this.layout);

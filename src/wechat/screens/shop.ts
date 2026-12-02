@@ -100,7 +100,7 @@ export function shopTree(
           paddingH: 16,
         }),
       ),
-      { gap: 2, align: 'start', justify: 'start' },
+      { gap: 2, align: 'start', justify: 'start', wrap: true },
     ),
     ...tabBody(save, state, cb),
   ];
@@ -279,7 +279,8 @@ function skinsBody(save: SaveData, cb: ShopCallbacks): Widget[] {
   // The theme shelf leads: one set card per theme, then the part rows inside their kind groups
   // (the DOM shop's order, minus its try-on preview).
   out.push(label(t('shop.skinGroup.themes'), { size: 14, color: 'accent', weight: '700' }));
-  for (const theme of THEME_FACTS) out.push(themeCard(save, cb, theme.id));  out.push(label(t('shop.skinGroup.ball'), { size: 14, color: 'accent', weight: '700' }));
+  for (const theme of THEME_FACTS) out.push(themeCard(save, cb, theme.id));
+  out.push(label(t('shop.skinGroup.ball'), { size: 14, color: 'accent', weight: '700' }));
   out.push(classicCard('classic', 'ball', 'shop.skin.classic.name', 'shop.skin.classic.desc'));
   out.push(...byKind(save, cb, 'ball'));
   out.push(label(t('shop.skinGroup.paddle'), { size: 14, color: 'accent', weight: '700' }));
@@ -314,7 +315,11 @@ function themeCard(save: SaveData, cb: ShopCallbacks, themeId: ThemeId): Widget 
       ? button(
           `${t(begunLabel(missing.length))} · ✦ ${formatNumber(themeRemainder(econ.skins, themeId))}`,
           () => cb.buyTheme(themeId),
-          { variant: econ.stardust >= themeRemainder(econ.skins, themeId) ? 'primary' : 'ghost', size: 13, stretch: true },
+          {
+            variant: econ.stardust >= themeRemainder(econ.skins, themeId) ? 'primary' : 'ghost',
+            size: 13,
+            stretch: true,
+          },
         )
       : button(t(worn ? 'shop.theme.worn' : 'shop.theme.wear'), () => cb.equipTheme(worn ? null : themeId), {
           variant: worn ? 'ghost' : 'primary',
@@ -579,7 +584,9 @@ function shopRow(
     links.push(link(t(wished ? 'shop.wished' : 'shop.wish'), opts.onWish, wished));
   }
   if (opts.onTrial) {
-    links.push(link(t(opts.trialed ? 'shop.supply.trialOn' : 'shop.supply.trial'), opts.onTrial, !!opts.trialed));
+    links.push(
+      link(t(opts.trialed ? 'shop.supply.trialOn' : 'shop.supply.trial'), opts.onTrial, !!opts.trialed),
+    );
   }
   if (opts.onCarry) {
     links.push(gold(t(opts.carried ? 'shop.carried' : 'shop.carry'), opts.onCarry, !!opts.carried));

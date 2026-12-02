@@ -35,8 +35,8 @@ import type { BossPartId } from '../render/boss/types';
  * Headless-testable: no rendering, no clock but the one the world gives her.
  */
 
-/** What she says, as moments: the words are the i18n's. */
-export type LineMoment = 'intro' | 'phase2' | 'phase3' | 'phase4' | 'partDown' | 'defeated';
+/** What she says, as moments: the words are the i18n's. A cry is a skill's cast, announced as it leaves her. */
+export type LineMoment = 'intro' | 'phase2' | 'phase3' | 'phase4' | 'partDown' | 'defeated' | 'skillPlunge';
 
 /**
  * The campaign's boss loop, in the order a run meets them: one entry per character boss and the

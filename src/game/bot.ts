@@ -253,14 +253,15 @@ export function botTarget(world: World): number {
     if (Math.abs(chosen - beam.x) <= reach)
       chosen = beam.x + (beam.x < ARENA_W / 2 ? 1 : -1) * (reach + 10);
   }
-  // A song striking its patch of the paddle's ground is no shot to block: the ground is lit and
-  // the paddle on it pays on the beat. So whatever the paddle chose, it chooses off the patch —
-  // out by the patch's own side, as with a lane — from the moment the pour begins, since the
-  // patch is told of the whole while the light travels and there is time to leave it.
-  for (const song of world.songFields()) {
-    const reach = paddle.halfW * 0.4 + song.width / 2;
-    if (Math.abs(chosen - song.x) <= reach)
-      chosen = song.x + (song.x < ARENA_W / 2 ? 1 : -1) * (reach + 14);
+  // A patch of the paddle's ground struck by a standing attack — a song, or a great sword come
+  // down — is no shot to block: the ground is lit and the paddle on it pays on the beat. So
+  // whatever the paddle chose, it chooses off the patch — out by the patch's own side, as with
+  // a lane — from the moment the patch is lit, since it is told of before anything strikes and
+  // there is time to leave it.
+  for (const strike of world.strikes()) {
+    const reach = paddle.halfW * 0.4 + strike.width / 2;
+    if (Math.abs(chosen - strike.x) <= reach)
+      chosen = strike.x + (strike.x < ARENA_W / 2 ? 1 : -1) * (reach + 14);
   }
   return clamp(chosen, minX, maxX);
 }

@@ -526,7 +526,7 @@ describe('what 薇斯珀 says', () => {
       expect(Object.keys(hers.lines).sort()).toEqual(Object.keys(hiyou.lines).sort());
       expect(hers.code).toBe('VESPER');
       for (const line of ['intro', 'phase2', 'phase3', 'phase4', 'partDown', 'defeated']) {
-        expect(hers.lines[line as keyof typeof hers.lines].length, line).toBeGreaterThan(0);
+        expect(hers.lines[line as keyof typeof hers.lines]!.length, line).toBeGreaterThan(0);
       }
     }
   });

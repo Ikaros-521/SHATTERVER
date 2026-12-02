@@ -94,10 +94,12 @@ import {
   hitCharacterPart,
   stepCharacterBoss,
   type CharacterBoss,
+  type LineMoment,
 } from './characterBoss';
 import {
   fireAttack,
   type BeamSpec,
+  type PlungeSpec,
   type FieldSpec,
   type ShotContext,
   type StealSpec,
@@ -232,42 +234,78 @@ export interface JamZone {
   color: number;
 }
 
+/** The two that stand and strike: the song's pour, and the plunge's blade. */
+export type StrikeForm = 'song' | 'plunge';
+
 /**
- * The Paradise Song, sung and standing: a lane of green light poured from her mouth to a patch
- * of ground, told of as it travels, then standing where it landed and striking that ground
- * over and over until it is spent. It is not a shot — nothing flies down the field to be
- * blocked, batted back or shredded by a ball: it is the ground itself lit, and the paddle that
- * stands on it when it strikes pays. Met by leaving the patch and holding off it, or by standing
- * in it and paying the beats; the patch is one paddle's width and a little more, so there is
- * room to step out either way. Plain state, for the renderer to draw the pour and the patch,
- * and for the driver to leave it (`bossShots.ts`).
+ * A patch of the paddle's ground told of, then struck on a beat, and standing until it is spent:
+ * what the Paradise Song and the plunge share (`bossShots.ts`). Neither is a shot — nothing
+ * comes down the field to be blocked, batted back or shredded by a ball: it is the ground itself
+ * lit, and the paddle that stands on it when it strikes pays. Met by leaving the patch and
+ * holding off it, or by standing in it and paying the beats; the patch is one paddle's width
+ * and a little more, so there is room to step out either way. Plain state, for the renderer to
+ * draw, and for the driver to leave it. What the two differ in is drawn and named below.
  */
-export interface SongField {
+export interface Strike {
+  /** Which of the two it is: the song's pour, or the plunge's blade. */
+  form: StrikeForm;
   /** The patch's centre column, in world units. */
   x: number;
   /** How wide the patch is, in world units across. */
   width: number;
-  /** Where the song left her: the mouth, in world units. */
-  fromY: number;
   /** Where the patch lies, in world units: the band of ground it strikes, top edge. */
   y: number;
   /** How tall the patch is, in world units down the field. */
   depth: number;
-  /** Seconds the song takes to reach the ground from her mouth. */
+  /** Seconds it is told of before anything moves: lit and harmless. The song is told of where it gathers, and pours at once. */
+  tell: number;
+  /** Seconds it takes to arrive once it has been told: the song's pour, the plunge's fall. */
   travel: number;
-  /** Seconds it has been sung for. */
+  /** Seconds it has been going, the telling included. */
   age: number;
-  /** Seconds the patch strikes for once the song has landed. */
+  /** Seconds the patch strikes for once it has arrived. */
   span: number;
   /** Seconds between its beats. */
   every: number;
-  /** Seconds until its next beat (counted once the song has landed). */
+  /** Seconds until its next beat (counted once it has arrived). */
   next: number;
   /** Shields lost by the paddle standing on the patch when it strikes. */
   damage: number;
-  /** 0xRRGGBB: the colour of whoever sang it. */
+  /** 0xRRGGBB: the colour of whoever struck it. */
   color: number;
 }
+
+/**
+ * The Paradise Song, sung and standing: a lane of green light poured from her mouth to a patch
+ * of ground, told of as it travels, then standing where it landed and striking that ground
+ * over and over until it is spent.
+ */
+export interface SongField extends Strike {
+  form: 'song';
+  /** Where the song left her: the mouth, in world units. */
+  fromY: number;
+}
+
+/**
+ * The plunge, fallen and standing: a blade of light a sword's breadth wide, come down the
+ * middle of its lane from the top of the field and planted in the patch, where it stands
+ * striking until it is spent. The lane is told of first — the patch lit, the light gathering at
+ * her sword hand — for the whole of its telling. While the blade stands it takes every ball
+ * that crosses it, the length of the lane and the patch both.
+ */
+export interface PlungeField extends Strike {
+  form: 'plunge';
+  /** How wide the blade is, in world units: narrower than the patch it came down on. */
+  blade: number;
+  /** Where the light gathered while the lane was told: her sword hand, in world units. */
+  handX: number;
+  handY: number;
+  /** Set the step the blade came down: the fall is sounded once, where it lands. */
+  landed: boolean;
+}
+
+/** Either of the two, as it stands on the field: told apart by `form`. */
+export type StrikeField = SongField | PlungeField;
 
 /** A shot an attack has thrown that has not left her yet: counted down in world time. */
 interface Queued {
@@ -289,12 +327,12 @@ const JAM_PULL = 1.1;
 /** Balls an interference boss keeps out of her reach: what she rewrites, she never rewrites whole. */
 const STEAL_CORE = 2;
 /**
- * Balls the song leaves in flight however many fly into it: a cone that swallowed them all would
- * leave the paddle with nothing to answer her with while the patch is still striking.
+ * Balls a standing strike leaves in flight however many fly into it: a lane that swallowed them
+ * all would leave the paddle with nothing to answer her with while the patch is still striking.
  */
-const SONG_SPARE = 2;
-/** Seconds a ball the song took is gone before it is re-launched from the paddle. */
-const SONG_RESPAWN = 0.8;
+const STRIKE_SPARE = 2;
+/** Seconds a ball a standing strike took is gone before it is re-launched from the paddle. */
+const STRIKE_RESPAWN = 0.8;
 /** Seconds one marked ball's rewrite starts after the one before it. */
 const STEAL_STEP = 0.18;
 
@@ -409,6 +447,8 @@ export interface WorldEvents {
   reclaim: { x: number; y: number };
   /** A shockwave of song struck its beat: where the band stood as it beat. */
   song: { x: number; y: number; width: number; depth: number };
+  /** Her great sword came down, or struck its beat where it stands: the patch it fell on, in her light. */
+  plunge: { x: number; y: number; width: number; depth: number; moment: 'fall' | 'beat'; color: number };
 }
 
 export function comboTierOf(combo: number): number {
@@ -462,8 +502,8 @@ export class World {
   private beamList: (BeamTell & { damage: number })[] = [];
   /** The interference fields standing, each counted down to its expiry (`bossShots.ts`). */
   private jamList: JamZone[] = [];
-  /** The shockwaves of song rolling down the field, each beating as it goes (`bossShots.ts`). */
-  private songList: SongField[] = [];
+  /** The patches standing and striking — songs poured, cleaves fallen, or still on their way (`bossShots.ts`). */
+  private strikeList: StrikeField[] = [];
   /** Scratch for the flight modules: how far a step moved a shot beyond its own velocity. */
   private readonly drift: FlightDrift = { dx: 0, dy: 0 };
   holes: Hole[] = [];
@@ -993,9 +1033,9 @@ export class World {
     // stop like everything else that means the paddle harm, struck when their hanging is over.
     this.stepBeams(dt);
     // The interference fields she has cast keep standing with the rest of her world too, and go
-    // dark the same way — and her songs roll on with it all.
+    // dark the same way — and her songs and her great sword strike on with it all.
     this.stepJam(dt);
-    this.stepSong(dt);
+    this.stepStrikes(dt);
     // Last, so that a wave thrown this step is not also a step nearer: what comes due leaves now.
     this.fireQueued(dt);
 
@@ -1068,7 +1108,7 @@ export class World {
         // Her world stops with the paddle: the song still striking, the fields standing and the
         // lanes lit are all cleared here — the enemy's step no longer runs to expire them, and
         // a patch of song left burning over a fallen paddle is a picture nobody meant to draw.
-        this.songList.length = 0;
+        this.strikeList.length = 0;
         this.jamList.length = 0;
         this.beamList.length = 0;
         this.shotQueue.length = 0;
@@ -1426,12 +1466,12 @@ export class World {
       boss.state.line = 'defeated';
       // Nothing more leaves her: the waves she had thrown are dropped with her, and the lanes she
       // had lit go dark — a beam whose thrower has fallen is never struck. The fields she cast,
-      // the songs she had sung and the balls she had marked go with her too: her interference
-      // was hers, and she is done.
+      // the songs she had sung, the sword she had planted and the balls she had marked go with
+      // her too: her interference was hers, and she is done.
       this.shotQueue.length = 0;
       this.beamList.length = 0;
       this.jamList.length = 0;
-      this.songList.length = 0;
+      this.strikeList.length = 0;
       for (const ball of this.balls) ball.mark = 0;
       this.events.emit('character', {
         kind: 'line',
@@ -1480,7 +1520,16 @@ export class World {
     const span = fireAttack(this.shotContext(), characterMuzzlesOf(boss), attack);
     // A drawn-out attack is never run into: her next is due no sooner than a breath after its
     // last shot leaves, whatever pace the phase would otherwise set.
-    if (span > 0) boss.attackCd = Math.max(boss.attackCd, span + SHOT_TAIL);
+    if (span > 0) {
+      boss.attackCd = Math.max(boss.attackCd, span + SHOT_TAIL);
+      // A skill cry: the cast is announced as it leaves her, in her own voice. Set straight onto
+      // her line — this step has already cleared it, so the HUD's one-frame read catches it —
+      // and sounded like any line of hers.
+      if (attack.cry) {
+        boss.state.line = attack.cry as LineMoment;
+        this.events.emit('character', { kind: 'line', phase: boss.state.phase, moment: boss.state.line, ...here });
+      }
+    }
   }
 
   /**
@@ -1553,13 +1602,16 @@ export class World {
         for (let i = 0; i < count; i++) flying[i]!.mark = spec.seconds + i * STEAL_STEP;
       },
       wave: (spec: WaveSpec) => {
-        this.songList.push({
+        this.strikeList.push({
+          form: 'song',
           x: spec.x,
           width: spec.width,
           fromY: spec.fromY,
           y: spec.y,
           depth: spec.depth,
           travel: spec.travel,
+          // Told of where it gathered, at her mouth: by the time the patch exists the pour has begun.
+          tell: 0,
           age: 0,
           span: spec.span,
           every: spec.every,
@@ -1568,63 +1620,114 @@ export class World {
           color: this.character?.def.color ?? 0x7ec8ff,
         });
       },
+      plunge: (spec: PlungeSpec) => {
+        this.strikeList.push({
+          form: 'plunge',
+          x: spec.x,
+          width: spec.width,
+          y: spec.y,
+          depth: spec.depth,
+          tell: spec.tell,
+          travel: spec.travel,
+          age: 0,
+          span: spec.span,
+          every: spec.every,
+          next: spec.every,
+          damage: spec.damage,
+          color: spec.color ?? this.character?.def.color ?? 0x7fb8ff,
+          blade: spec.blade,
+          handX: spec.handX,
+          handY: spec.handY,
+          landed: false,
+        });
+        // The lane lighting up is sounded like any wind-up: the telling is the warning.
+        this.events.emit('charge', { x: spec.handX, y: spec.handY, seconds: spec.tell });
+      },
     };
   }
 
-  /** The songs standing — poured and striking, or still on their way — for the renderer and the driver. */
-  songFields(): readonly SongField[] {
-    return this.songList;
+  /** The patches standing — told of, arriving, or striking — for the renderer and the driver. */
+  strikes(): readonly StrikeField[] {
+    return this.strikeList;
   }
 
   /**
-   * Pours the songs to the ground and strikes their beats: a song takes `travel` seconds to
-   * reach its patch from her mouth (the pour — nothing to be blocked in it), and from then on
-   * the patch strikes every `every` seconds for `span` seconds. Each beat costs a shield where
-   * the paddle stands on the patch — inside its width, and on its stretch of ground. Not a shot:
-   * no ball shreds it, no parry bats it back, no Aegis line takes it; the only answer is the
-   * paddle's own feet. A song the level outlived (its singer fell, the fight ended) is dropped
-   * with the rest of her world.
+   * Brings the standing strikes to their ground and strikes their beats: told of for `tell`
+   * seconds (nothing moves and nothing strikes — the patch is lit, and that is all), then
+   * `travel` seconds arriving (the song's pour, the plunge's fall — nothing to be blocked in
+   * either), and from then on the patch strikes every `every` seconds for `span` seconds. Each
+   * beat costs a shield where the paddle stands on the patch — inside its width, and on its
+   * stretch of ground. Not a shot: no ball shreds it, no parry bats it back, no Aegis line takes
+   * it; the only answer is the paddle's own feet. A strike the level outlived (its caster fell,
+   * the fight ended) is dropped with the rest of her world.
    */
-  private stepSong(dt: number): void {
-    if (this.songList.length === 0) return;
+  private stepStrikes(dt: number): void {
+    if (this.strikeList.length === 0) return;
     if (this.state !== 'playing') {
-      this.songList.length = 0;
+      this.strikeList.length = 0;
       return;
     }
     let keep = 0;
-    for (const song of this.songList) {
-      song.age += dt;
-      if (song.age < song.travel) {
-        this.songList[keep++] = song;
+    for (const strike of this.strikeList) {
+      strike.age += dt;
+      if (strike.age < strike.tell + strike.travel) {
+        this.strikeList[keep++] = strike;
         continue;
       }
-      // A ball that flies into the cone is lost to it — the song is a thing no ball crosses —
-      // and comes back from the paddle the way any lost ball does. The cone is read whole, from
-      // her mouth to the patch's floor, as wide at each height as the trumpet drawn there.
-      this.songTakes(song);
+      // A strike the level outlived is never struck; a blade that has just come down is
+      // sounded once, where it landed.
+      if (strike.form === 'plunge' && !strike.landed) {
+        strike.landed = true;
+        this.events.emit('plunge', {
+          x: strike.x,
+          y: strike.y,
+          width: strike.width,
+          depth: strike.depth,
+          moment: 'fall',
+          color: strike.color,
+        });
+      }
+      // A ball that flies into it is lost to it — the strike is a thing no ball crosses — and
+      // comes back from the paddle the way any lost ball does. The song is read whole as the
+      // trumpet drawn from her mouth to the patch's floor; the plunge as its blade and its patch.
+      this.takesBalls(strike);
       if (this.state !== 'playing') return;
-      song.next -= dt;
-      if (song.next <= 0) {
-        song.next = song.every;
-        this.events.emit('song', { x: song.x, y: song.y, width: song.width, depth: song.depth });
+      strike.next -= dt;
+      if (strike.next <= 0) {
+        strike.next = strike.every;
+        const patch = {
+          x: strike.x,
+          y: strike.y,
+          width: strike.width,
+          depth: strike.depth,
+          color: strike.color,
+        };
+        if (strike.form === 'plunge') this.events.emit('plunge', { ...patch, moment: 'beat' });
+        else this.events.emit('song', patch);
         const paddle = this.paddle;
         const onPatch =
-          paddle.y + PADDLE_H / 2 >= song.y && paddle.y - PADDLE_H / 2 <= song.y + song.depth;
-        if (onPatch && Math.abs(paddle.x - song.x) <= song.width / 2 + paddle.halfW * 0.4) {
-          // Every beat of the song costs, on its own rhythm: the hit's grace window is spent
-          // first, so a shot that landed the moment before is not paid for twice, but the next
-          // beat is not swallowed by it either — standing on the patch is a count, not a haze.
+          paddle.y + PADDLE_H / 2 >= strike.y && paddle.y - PADDLE_H / 2 <= strike.y + strike.depth;
+        if (onPatch && Math.abs(paddle.x - strike.x) <= strike.width / 2 + paddle.halfW * 0.4) {
+          // Every beat costs, on its own rhythm: the hit's grace window is spent first, so a
+          // shot that landed the moment before is not paid for twice, but the next beat is not
+          // swallowed by it either — standing on the patch is a count, not a haze.
           if (this.invuln > 0) this.invuln = 0;
-          this.damagePlayer(song.damage);
-          // A beat that was the paddle's last ends the song with it: the world is cleared where
+          this.damagePlayer(strike.damage);
+          // A beat that was the paddle's last ends the strike with it: the world is cleared where
           // the paddle fell, and this loop must not write the patch back into the list.
           if (this.state !== 'playing') return;
         }
       }
-      // Spent once its span is sung: the patch goes dark, and her next attack waits for that.
-      if (song.age < song.travel + song.span) this.songList[keep++] = song;
+      // Spent once its span is struck: the patch goes dark, and her next attack waits for that.
+      if (strike.age < strike.tell + strike.travel + strike.span) this.strikeList[keep++] = strike;
     }
-    this.songList.length = keep;
+    this.strikeList.length = keep;
+  }
+
+  /** Which of the two it is decides where a ball is lost to it. */
+  private takesBalls(strike: StrikeField): void {
+    if (strike.form === 'plunge') this.plungeTakes(strike);
+    else this.songTakes(strike);
   }
 
   /**
@@ -1638,7 +1741,7 @@ export class World {
   private songTakes(song: SongField): void {
     const floor = song.y + song.depth;
     for (const ball of this.balls) {
-      if (this.freeBallCount() <= SONG_SPARE) return;
+      if (this.freeBallCount() <= STRIKE_SPARE) return;
       if (!ball.alive || ball.docked || ball.child || ball.ghost || ball.voided) continue;
       if (ball.y < song.fromY || ball.y > floor) continue;
       // How wide the cone is at the ball's height: nothing at her lips, the patch's width at
@@ -1647,7 +1750,29 @@ export class World {
       const reach = 7 + (song.width - 7) * Math.pow(down, 0.42);
       if (Math.abs(ball.x - song.x) > reach / 2 + ball.radius) continue;
       this.loseBall(ball);
-      ball.respawnT = SONG_RESPAWN;
+      ball.respawnT = STRIKE_RESPAWN;
+    }
+  }
+
+  /**
+   * Loses to the plunge every ball of the player's that touches it, sparing the same core: the
+   * blade is read as the whole of its lane above the patch, a sword's breadth wide, and the
+   * patch as its full width — so nothing crosses the lane, and nothing crosses the ground it
+   * struck, while the blade stands. The same cost as any lost ball, and the same core left in
+   * the air.
+   */
+  private plungeTakes(plunge: PlungeField): void {
+    const floor = plunge.y + plunge.depth;
+    for (const ball of this.balls) {
+      if (this.freeBallCount() <= STRIKE_SPARE) return;
+      if (!ball.alive || ball.docked || ball.child || ball.ghost || ball.voided) continue;
+      if (ball.y > floor) continue;
+      const off = Math.abs(ball.x - plunge.x);
+      const inBlade = off <= plunge.blade / 2 + ball.radius;
+      const inPatch = ball.y >= plunge.y && off <= plunge.width / 2 + ball.radius;
+      if (!inBlade && !inPatch) continue;
+      this.loseBall(ball);
+      ball.respawnT = STRIKE_RESPAWN;
     }
   }
 
@@ -1910,7 +2035,7 @@ export class World {
     this.shotQueue.length = 0;
     this.beamList.length = 0;
     this.jamList.length = 0;
-    this.songList.length = 0;
+    this.strikeList.length = 0;
     this.events.emit('boss', { phase: 'die' });
     let i = 0;
     for (const brick of this.bricks) {

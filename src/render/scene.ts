@@ -521,6 +521,8 @@ function drawHazards(pen: Pen, world: World, time: number): void {
   // told first, while the light gathers at her mouth; the cone grows from her lips down to it as
   // the song travels; it stands whole while the patch strikes, flaring on each beat; and it goes
   // out all at once when the song is spent. Nothing of it is a thing to be hit: it is light.
+  // A beat is met like any attack: the paddle holding the column catches it, and the flare lands
+  // on the paddle instead of the ground — the patch dims, the light breaking on her.
   for (const field of world.strikes()) {
     // Her great sword stands on the same ground; it is drawn just below, as a blade and not a cone.
     if (field.form !== 'song') continue;
@@ -539,12 +541,17 @@ function drawHazards(pen: Pen, world: World, time: number): void {
     const fade = clamp((song.span - spent) / 0.25, 0, 1);
     const beat = landed ? clamp(1 - song.next / song.every, 0, 1) : 0;
     const strike = Math.pow(beat, 3);
+    // Whether the paddle holds the light: the same overlap the world judges its beats by.
+    const paddle = world.paddle;
+    const blocked = Math.abs(paddle.x - song.x) <= half + paddle.halfW;
 
     // ── The patch, told first: the ground the cone will strike, lit ahead of it. ──
     const told = landed ? 1 : 0.35 + 0.65 * grown;
-    // One patch, one frame: a lit band of the paddle's own ground, its width the paddle's width.
-    pen.surface(song.x, centreY, half, song.depth / 2, green, { radius: 14, alpha: 0.14 * told * fade });
-    pen.stroke(song.x, centreY, half, song.depth / 2, green, 2.2, (0.35 + 0.45 * told + 0.2 * strike) * fade, 14);
+    // One patch, one frame: a lit band of the paddle's own ground, its width the paddle's width —
+    // quieter while the paddle holds the light, since the ground is not what is being struck.
+    const hold = blocked ? 0 : 1;
+    pen.surface(song.x, centreY, half, song.depth / 2, green, { radius: 14, alpha: (0.07 + 0.07 * hold) * told * fade });
+    pen.stroke(song.x, centreY, half, song.depth / 2, green, 2.2, (0.35 + 0.45 * told + 0.2 * strike * hold) * fade, 14);
 
     if (!landed || spent < song.span) {
       // ── The cone: the mouth to the patch's top edge, one face. ──
@@ -560,10 +567,16 @@ function drawHazards(pen: Pen, world: World, time: number): void {
       pen.light(song.x, (mouth + reach) / 2, tipW * 0.75, (reach - mouth) / 2, green, 0.2 * fade, 0.12);
       pen.light(song.x, mouth, 36, 24, pale, 0.7 * fade, 0.35);
       pen.light(song.x, mouth, 12, 9, 0xffffff, 0.9 * fade, 0.5);
-      // Where it meets the ground: a bright lip, flaring on the beat.
+      // Where it meets whatever holds it: the ground's bright lip, flaring on the beat — or,
+      // while the paddle holds the light, the beat breaking on the paddle itself.
       if (grown > 0.85) {
-        pen.light(song.x, song.y + 6, half * 1.05, 16, green, (0.45 + 0.45 * strike) * fade, 0.25);
-        pen.light(song.x, song.y + 6, half * 0.5, 10, 0xffffff, (0.4 + 0.5 * strike) * fade, 0.4);
+        if (blocked) {
+          pen.light(paddle.x, paddle.y - 6, half, 13, green, (0.5 + 0.5 * strike) * fade, 0.28);
+          pen.light(paddle.x, paddle.y - 6, half * 0.45, 8, 0xffffff, (0.4 + 0.55 * strike) * fade, 0.4);
+        } else {
+          pen.light(song.x, song.y + 6, half * 1.05, 16, green, (0.45 + 0.45 * strike) * fade, 0.25);
+          pen.light(song.x, song.y + 6, half * 0.5, 10, 0xffffff, (0.4 + 0.5 * strike) * fade, 0.4);
+        }
       }
     }
   }

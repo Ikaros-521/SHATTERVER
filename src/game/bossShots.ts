@@ -795,11 +795,11 @@ const SONG_SPAN = 2.4;
  * The Paradise Song: green light poured from her mouth to a patch of the paddle's ground. The
  * pour is the tell — a breath of light from her lips to where it will land — and where it lands
  * it stays: a patch one paddle's width and a little more, striking that ground on a beat for as
- * long as it is sung. It is not a shot: nothing flies down the field to be blocked, batted back
- * or shredded, so no build takes it away — the ground is lit, and the paddle on it pays on the
- * beat, or steps out and pays nothing. The world pours it and strikes its beats (`WaveSpec`),
- * the way it stands a field of interference. It comes from her mouth: the part the entry names
- * first, her head, is where the light leaves her.
+ * long as it is sung. Nothing flies down the field to be shredded, so no ball takes it away —
+ * but its beats are met like any attack: the paddle holding the light blocks every beat, and a
+ * beat that lands where no paddle stands costs a shield. The world pours it and strikes its
+ * beats (`WaveSpec`), the way it stands a field of interference. It comes from her mouth: the
+ * part the entry names first, her head, is where the light leaves her.
  */
 const song: Pattern = (ctx, _parts, attack) => {
   const windup = attack.windup ?? 0.9;

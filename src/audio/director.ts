@@ -223,11 +223,12 @@ export class AudioDirector {
       on('strike', () => this.play('strike', undefined, 0.9)),
       on('floorBounce', () => this.play('floor', undefined, 0.5)),
       // Interference: a field opening, a ball rewritten into one of hers, the ball taken back,
-      // and the song's beat where the paddle stands.
+      // and the song's beat — held soft and high when the paddle blocks it, landing where the
+      // paddle stands when it does not.
       on('jam', () => this.play('hole', undefined, 0.9)),
       on('steal', () => this.play('void', undefined, 0.9)),
       on('reclaim', () => this.play('perfect', undefined, 0.7)),
-      on('song', () => this.play('bounce', 240, 0.35)),
+      on('song', (e) => this.play('bounce', e.blocked ? 320 : 240, e.blocked ? 0.2 : 0.35)),
       // Her great sword: the fall is a weight coming down, and the blade's beat a lower note
       // than the song's — struck on the same ground, by something heavier.
       on('plunge', (e) => {

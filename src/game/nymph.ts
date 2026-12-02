@@ -16,9 +16,9 @@ import type { CharacterDef, CharacterPart, DiscAt } from './character';
  * glitching a breath, then falling again as shots of hers, each one dangling the ball it was
  * back within the paddle's reach, for the blocking of it takes the ball straight home. Her lanes
  * of light stand where the paddle stood, her drone terminals hang overhead and dash down one
- * after another; and the song she cannot help (Paradise Song) is the whole width told of at
- * once — a row of notes lit across the field, then played, one after another from the left,
- * each falling as a chord where it was lit — met by travelling with the playing.
+ * after another; and the song she cannot help (Paradise Song) is a lane of light poured from
+ * her mouth to the ground where the paddle stood, striking on the beat until it is spent —
+ * met by holding the light, as any attack is held.
  *
  * Her six pictures are her story in the order it was told: arms crossed, calling the one below
  * her a bug; the intrusion; the song; her wings torn out; one grown back; both back, with a
@@ -143,9 +143,9 @@ export const NYMPH: CharacterDef = {
     // fifteenth-level stuff, hers by the ladder the moment she stands.
     { kind: 'arc', from: ['skirt', ANY_PART], shot: BIT },
     // Her third is the Paradise Song: light poured from her mouth to a patch of the paddle's
-    // ground, standing there and striking it on the beat until it is spent. It is no shot — no
-    // ball shreds it, no parry bats it back — so every build meets it the same way: step off
-    // the patch, or stand on it and pay the beats. She sings and cannot help it.
+    // ground, standing there and striking it on the beat until it is spent. Its beats are met
+    // like any attack — the paddle holding the light blocks them, the paddle away pays them —
+    // while the light itself swallows every ball that flies into it. She sings and cannot help it.
     { kind: 'song', from: ['head', ANY_PART], phase: 3, windup: 0.9, cd: 4.5, cry: 'skillSong' },
     // Her drones come two waves at a time from her third, the second from wherever she stands,
     // and she waits a breath after them: at the garden's pace this round of hers was the one the

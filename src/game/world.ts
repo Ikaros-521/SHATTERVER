@@ -239,12 +239,13 @@ export type StrikeForm = 'song' | 'plunge';
 
 /**
  * A patch of the paddle's ground told of, then struck on a beat, and standing until it is spent:
- * what the Paradise Song and the plunge share (`bossShots.ts`). Neither is a shot — nothing
- * comes down the field to be blocked, batted back or shredded by a ball: it is the ground itself
- * lit, and the paddle that stands on it when it strikes pays. Met by leaving the patch and
- * holding off it, or by standing in it and paying the beats; the patch is one paddle's width
- * and a little more, so there is room to step out either way. Plain state, for the renderer to
- * draw, and for the driver to leave it. What the two differ in is drawn and named below.
+ * what the Paradise Song and the plunge share (`bossShots.ts`). Neither throws a shot — nothing
+ * comes down the field to be shredded by a ball. What the two differ in is who the beat meets:
+ * the song is met like any attack — the paddle holding its column blocks the beat, and a beat
+ * that lands where no paddle stands costs what anything past the paddle costs — while the plunge
+ * is the ground itself lit, and the paddle standing on it when it strikes pays. Plain state, for
+ * the renderer to draw, and for the driver to leave it. What else the two differ in is drawn and
+ * named below.
  */
 export interface Strike {
   /** Which of the two it is: the song's pour, or the plunge's blade. */
@@ -278,7 +279,8 @@ export interface Strike {
 /**
  * The Paradise Song, sung and standing: a lane of green light poured from her mouth to a patch
  * of ground, told of as it travels, then standing where it landed and striking that ground
- * over and over until it is spent.
+ * over and over until it is spent. Its beats are met like any attack: the paddle under the
+ * column blocks them, the paddle away from it pays them.
  */
 export interface SongField extends Strike {
   form: 'song';
@@ -445,8 +447,8 @@ export interface WorldEvents {
   steal: { x: number; y: number };
   /** A stolen shot the paddle blocked: the ball it was made from is back. */
   reclaim: { x: number; y: number };
-  /** A shockwave of song struck its beat: where the band stood as it beat. */
-  song: { x: number; y: number; width: number; depth: number };
+  /** A shockwave of song struck its beat: where the band stood, and whether the paddle blocked it. */
+  song: { x: number; y: number; width: number; depth: number; blocked: boolean };
   /** Her great sword came down, or struck its beat where it stands: the patch it fell on, in her light. */
   plunge: { x: number; y: number; width: number; depth: number; moment: 'fall' | 'beat'; color: number };
 }
@@ -1736,12 +1738,13 @@ export class World {
   /**
    * Brings the standing strikes to their ground and strikes their beats: told of for `tell`
    * seconds (nothing moves and nothing strikes — the patch is lit, and that is all), then
-   * `travel` seconds arriving (the song's pour, the plunge's fall — nothing to be blocked in
-   * either), and from then on the patch strikes every `every` seconds for `span` seconds. Each
-   * beat costs a shield where the paddle stands on the patch — inside its width, and on its
-   * stretch of ground. Not a shot: no ball shreds it, no parry bats it back, no Aegis line takes
-   * it; the only answer is the paddle's own feet. A strike the level outlived (its caster fell,
-   * the fight ended) is dropped with the rest of her world.
+   * `travel` seconds arriving (the song's pour, the plunge's fall), and from then on the patch
+   * strikes every `every` seconds for `span` seconds. Who a beat costs is the one thing the two
+   * forms differ in: the song is met like any attack — the paddle holding its column blocks the
+   * beat, and a beat that lands where no paddle stands costs a shield — while the plunge is the
+   * ground itself lit, and the paddle standing on it when it strikes pays. Neither throws a shot:
+   * no ball shreds either, no parry bats either back, no Aegis line takes either. A strike the
+   * level outlived (its caster fell, the fight ended) is dropped with the rest of her world.
    */
   private stepStrikes(dt: number): void {
     if (this.strikeList.length === 0) return;
@@ -1784,15 +1787,23 @@ export class World {
           depth: strike.depth,
           color: strike.color,
         };
-        if (strike.form === 'plunge') this.events.emit('plunge', { ...patch, moment: 'beat' });
-        else this.events.emit('song', patch);
         const paddle = this.paddle;
-        const onPatch =
-          paddle.y + PADDLE_H / 2 >= strike.y && paddle.y - PADDLE_H / 2 <= strike.y + strike.depth;
-        if (onPatch && Math.abs(paddle.x - strike.x) <= strike.width / 2 + paddle.halfW * 0.4) {
+        // Who the beat meets is the one thing the two forms differ in: the song is met like any
+        // attack — the paddle holding its column blocks the beat, and a beat that lands where no
+        // paddle stands costs what anything past the paddle costs — while the plunge is the
+        // ground itself lit, and the paddle standing on it when it strikes pays.
+        const hits =
+          strike.form === 'song'
+            ? Math.abs(paddle.x - strike.x) > strike.width / 2 + paddle.halfW
+            : paddle.y + PADDLE_H / 2 >= strike.y &&
+              paddle.y - PADDLE_H / 2 <= strike.y + strike.depth &&
+              Math.abs(paddle.x - strike.x) <= strike.width / 2 + paddle.halfW * 0.4;
+        if (strike.form === 'plunge') this.events.emit('plunge', { ...patch, moment: 'beat' });
+        else this.events.emit('song', { ...patch, blocked: !hits });
+        if (hits) {
           // Every beat costs, on its own rhythm: the hit's grace window is spent first, so a
           // shot that landed the moment before is not paid for twice, but the next beat is not
-          // swallowed by it either — standing on the patch is a count, not a haze.
+          // swallowed by it either — a beat landing is a count, not a haze.
           if (this.invuln > 0) this.invuln = 0;
           this.damagePlayer(strike.damage);
           // A beat that was the paddle's last ends the strike with it: the world is cleared where

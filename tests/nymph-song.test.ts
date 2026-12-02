@@ -9,8 +9,9 @@ import { World } from '../src/game/world';
 
 /**
  * 妮姆芙's Paradise Song through the world: poured from her mouth to a patch of the paddle's
- * ground, standing there and striking it on the beat until it is spent — and nothing a ball can
- * do about it, since nothing of it is a shot. The pattern's own shape is
+ * ground, standing there and striking it on the beat until it is spent. Its beats are met like
+ * any attack — the paddle holding the light blocks every beat, the paddle away pays them — while
+ * the light itself swallows the balls that fly into it. The pattern's own shape is
  * `boss-patterns.test.ts`'s; this is the wiring of the patch itself.
  */
 
@@ -35,19 +36,19 @@ function fightWith(attack: (typeof NYMPH)['attacks'][number]): World {
 }
 
 describe('her song, through the world', () => {
-  it('is poured from her mouth to a patch one paddle wide plus a little, and strikes it on the beat while the paddle stands there', () => {
+  it('is poured from her mouth to a patch one paddle wide plus a little, and the paddle holding the light blocks every beat', () => {
     const world = fightWith({ kind: 'song', from: ['head', ANY_PART], cd: 99, windup: 0.4, every: 0.3 });
-    const hurts: number[] = [];
+    const beats: boolean[] = [];
     const hp0 = world.hp;
     world.events.on('song', (e) => {
       expect(e.width).toBeGreaterThanOrEqual(120);
       expect(e.width).toBeLessThanOrEqual(180);
+      beats.push(e.blocked);
     });
     world.character!.attackCd = 0;
     // The paddle stands where the song is aimed, dead centre of the patch, and holds. One song
     // only: her clock after it is an age (cd 99), so what plays here is the one sung — and the
     // wait after lets it be spent before the next part asks anything of the paddle.
-    let seen = hp0;
     let poured = false;
     let landed = false;
     let mouthY = NaN;
@@ -61,21 +62,19 @@ describe('her song, through the world', () => {
       }
       world.input.x = song ? song.x : 360;
       world.update(DT);
-      if (world.hp < seen) {
-        hurts.push(t);
-        seen = world.hp;
-      }
     }
     // It leaves her mouth: the pour's start is her head's height, not some fixed place aloft.
     expect(poured).toBe(true);
     expect(Math.abs(mouthY - HEAD_Y)).toBeLessThan(80);
     expect(landed).toBe(true);
-    // The patch strikes on its rhythm while the paddle stands on it: a few shields over its
-    // span, each shield a beat the paddle paid — a stretch of paying, never a drain.
-    expect(hurts.length).toBeGreaterThanOrEqual(2);
-    expect(hurts.length).toBeLessThanOrEqual(6);
-    // And it is no shot: nothing of it ever sits in the field's bullets, so nothing can block,
-    // bat back or shred it — every build meets it the same way.
+    // The paddle held the light the whole way through: every beat of the patch struck against
+    // her and none of them cost a shield — holding the song is holding it, the way any attack
+    // is held.
+    expect(beats.length).toBeGreaterThanOrEqual(2);
+    expect(beats.every((blocked) => blocked)).toBe(true);
+    expect(world.hp).toBe(hp0);
+    // And it is no shot: nothing of it ever sits in the field's bullets, so no ball shreds it —
+    // every build meets it the same way, paddle under the light.
     expect(world.bullets.filter((bullet) => bullet.stolen === undefined && bullet.visual === 'song')).toHaveLength(0);
   });
 
@@ -96,13 +95,20 @@ describe('her song, through the world', () => {
     flyingBall(world, 80, 880);
     expect(world.freeBallCount()).toBe(5);
     world.character!.attackCd = 0;
-    // The paddle stands off the patch, so nothing it counts was spent on shields.
+    // The paddle stands off the patch with shield to spare: its beats now land where no paddle
+    // holds the light, and this test counts the cone's take, not the paddle's shields — so the
+    // shield is padded past anything six unblocked beats can spend, and the world stays playing.
+    world.hp = 99;
+    let eatenSeen = false;
     for (let t = 0; t < 4; t += DT) {
       world.input.x = 80;
       world.update(DT);
+      if (world.strikes().some((s) => s.form === 'song' && s.age > s.travel) && inCone.some((ball) => !ball.alive))
+        eatenSeen = true;
     }
-    // The two in the cone's way are gone for a beat — lost as any lost ball is, not voided —
-    // and come back from the paddle; the three outside it never stirred.
+    // The two in the cone's way were gone for a beat — lost as any lost ball is, not voided —
+    // and came back from the paddle; the three outside it never stirred.
+    expect(eatenSeen).toBe(true);
     expect(inCone.every((ball) => !ball.voided)).toBe(true);
     expect(world.freeBallCount()).toBeGreaterThanOrEqual(3);
     expect(world.balls.filter((ball) => ball.alive && !ball.child)).toHaveLength(5);
@@ -121,19 +127,31 @@ describe('her song, through the world', () => {
     expect(pair.every((ball) => ball.alive)).toBe(true);
   });
 
-  it('costs the paddle nothing once it has stepped off the patch: the width told where its edges are', () => {
+  it('costs the paddle every beat once it has left the light: a beat landing unblocked is paid as any attack past the paddle is', () => {
     const world = fightWith({ kind: 'song', from: ['head', ANY_PART], cd: 99, windup: 0.4, every: 0.3 });
+    const beats: boolean[] = [];
+    world.events.on('song', (e) => beats.push(e.blocked));
     world.character!.attackCd = 0;
-    // The paddle stands a full patch's width aside, and holds there from before the pour lands:
-    // the patch is told of the whole while the song travels, and there is time to leave it.
+    // The paddle leaves a full patch's width aside, and holds there from before the pour lands:
+    // the patch is told of the whole while the song travels, and where it lands is plain — the
+    // paddle that is not there pays the beats, the way anything past the paddle is paid for.
     let songX = 360;
+    const hurts: number[] = [];
+    let seen = world.hp;
     for (let t = 0; t < 6; t += DT) {
       const song = world.strikes()[0];
       if (song && t < DT * 2) songX = song.x;
       world.input.x = t < DT * 2 && !song ? 360 : clampOut(songX, 150);
       world.update(DT);
+      if (world.hp < seen) {
+        hurts.push(t);
+        seen = world.hp;
+      }
     }
-    expect(world.hp).toBe(world.maxHp);
+    expect(beats.length).toBeGreaterThanOrEqual(2);
+    expect(beats.every((blocked) => !blocked)).toBe(true);
+    expect(hurts.length).toBeGreaterThanOrEqual(2);
+    expect(hurts.length).toBeLessThanOrEqual(8);
   });
 });
 

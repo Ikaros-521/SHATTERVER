@@ -253,12 +253,16 @@ export function botTarget(world: World): number {
     if (Math.abs(chosen - beam.x) <= reach)
       chosen = beam.x + (beam.x < ARENA_W / 2 ? 1 : -1) * (reach + 10);
   }
-  // A patch of the paddle's ground struck by a standing attack — a song, or a great sword come
-  // down — is no shot to block: the ground is lit and the paddle on it pays on the beat. So
-  // whatever the paddle chose, it chooses off the patch — out by the patch's own side, as with
-  // a lane — from the moment the patch is lit, since it is told of before anything strikes and
-  // there is time to leave it.
+  // A standing strike, met the way each form asks. The song is met like any attack: the paddle
+  // under its column blocks the beat, so whatever was chosen, the paddle goes and holds the
+  // song's centre — it is told of before it lands, and there is time to be there. The plunge is
+  // the ground itself lit, and the paddle standing on it pays on the beat: that patch is chosen
+  // off, out by the patch's own side, as with a lane.
   for (const strike of world.strikes()) {
+    if (strike.form === 'song') {
+      chosen = strike.x;
+      continue;
+    }
     const reach = paddle.halfW * 0.4 + strike.width / 2;
     if (Math.abs(chosen - strike.x) <= reach)
       chosen = strike.x + (strike.x < ARENA_W / 2 ? 1 : -1) * (reach + 14);

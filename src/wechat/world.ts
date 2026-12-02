@@ -65,6 +65,7 @@ import { themePart } from '../render/themes/catalog';
 import { ThemeLayer, themeDt } from '../render/themes/layer';
 import type { ThemeConfig, ThemeSlots } from '../render/themes/types';
 import { partyPicks } from '../game/companions';
+import { saveCheckpoint, type CheckpointData } from '../game/checkpoint';
 
 export interface WorldCallbacks {
   /**
@@ -96,6 +97,8 @@ export class WorldBinding {
   /** Shader faults the renderer swallowed here (theme scenes, boss atlases), for the harness. */
   readonly faults: unknown[] = [];
   private faultsSeen = 0;
+  /** True while the run records and pays: only such runs write checkpoints. */
+  private readonly scoring: boolean;
   /** Unlisten hooks for the session/world wires, dropped on dispose. */
   private readonly wires: (() => void)[] = [];
   /** Unlisten hooks for the CURRENT world only — replaced on every level change. */
@@ -116,23 +119,43 @@ export class WorldBinding {
      * `supplies` overrides the carried loadout — the shell's real start merges the trial supply
      * in (the DOM `startRun` does the same) and hands the merged list here.
      */
-    options: { bot?: boolean; level?: number; supplies?: readonly string[] } = {},
+    options: {
+      bot?: boolean;
+      level?: number;
+      supplies?: readonly string[];
+      /** True while the run records and pays: only such runs write checkpoints. */
+      scoring?: boolean;
+      /** A checkpoint to put back (`game/checkpoint.ts`); mode/seed/level ride in through it. */
+      restore?: CheckpointData;
+    } = {},
     /** The shell's audio director, when the platform can make sound; effects and BGM attach here. */
     audio?: AudioDirector | null,
   ) {
-    this.session = new Session(mode, randomSeed(), {
-      starter,
-      difficulty: difficultyOf(difficultyId),
-      supplies: options.supplies ?? save.economy.loadout,
-      // The party rides along as the DOM app carries it. The shell has no screen to pick one yet,
-      // so on this platform the list is whatever the save already holds — empty until it does.
-      companions: partyPicks(save.economy.party, save.economy.partyManual),
-      bot: options.bot ?? false,
-      level: options.level,
-      // The character bosses are part of the game now: their art rides in this package and
-      // the boss layer below draws them, so the build can raise its hand for them.
-      characterBoss: true,
-    });
+    const cp = options.restore;
+    // A restored run rides its whole state in through the checkpoint — mode, seed, level, the
+    // carried options — and the run-start bookkeeping never re-runs (the shell skips it too).
+    this.session = cp
+      ? new Session(cp.run.mode, cp.run.seed, {
+          difficulty: difficultyOf(cp.run.difficulty),
+          level: cp.run.level,
+          supplies: cp.options.supplies,
+          companions: cp.options.companions,
+          characterBoss: cp.options.characterBoss,
+          restore: cp,
+        })
+      : new Session(mode, randomSeed(), {
+          starter,
+          difficulty: difficultyOf(difficultyId),
+          supplies: options.supplies ?? save.economy.loadout,
+          // The party rides along as the DOM app carries it.
+          companions: partyPicks(save.economy.party, save.economy.partyManual),
+          bot: options.bot ?? false,
+          level: options.level,
+          // The character bosses are part of the game now: their art rides in this package and
+          // the boss layer below draws them, so the build can raise its hand for them.
+          characterBoss: true,
+        });
+    this.scoring = options.scoring ?? false;
     const settings = save.settings;
     this.audio = audio ?? null;
     this.fx = new Fx(particleCapacity('high'), {
@@ -172,8 +195,19 @@ export class WorldBinding {
     this.theme = new ThemeLayer('high');
 
     this.wires.push(
-      this.session.events.on('level', () => this.attachWorld(this.session.world)),
-      this.session.events.on('draft', () => this.cb.onDraft()),
+      this.session.events.on('level', () => {
+        this.attachWorld(this.session.world);
+        // The wall just opened: this boundary is what an accidental close comes back to.
+        this.maybeSaveCheckpoint();
+      }),
+      this.session.events.on('draft', () => {
+        this.cb.onDraft();
+        // The cards just went up: the table stands again if the game goes away.
+        this.maybeSaveCheckpoint();
+      }),
+      // A discard or a ban rewrites the build without a fresh deal — the snapshot follows.
+      this.session.events.on('discard', () => this.maybeSaveCheckpoint()),
+      this.session.events.on('ban', () => this.maybeSaveCheckpoint()),
       this.session.events.on('phase', ({ phase }) => {
         if (phase === 'over' || phase === 'won') this.cb.onEnding(phase === 'won');
       }),
@@ -203,6 +237,11 @@ export class WorldBinding {
           ]
         : []),
     );
+  }
+
+  /** Writes the run's checkpoint, only where the run records at all (the DOM app's same gate). */
+  private maybeSaveCheckpoint(): void {
+    if (this.scoring) saveCheckpoint(this.session, this.scoring);
   }
 
   /** The arena's CSS-px rect, for overlay drawing that anchors to the field (the cast cut-in). */

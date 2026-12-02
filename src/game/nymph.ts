@@ -117,6 +117,8 @@ export const NYMPH: CharacterDef = {
   bobY: 5,
   bobRate: 1.2,
   tilt: 0.01,
+  // Her lips sit fourteen figure units under the eye anchor: where the Paradise Song leaves her.
+  mouthDrop: 14,
   // An interference fighter keeps up a steady nagging rather than a siege: a shade quicker than
   // the sky queen in every phase, and never the heaviest barrage on the field.
   attackCd: [2.5, 2.2, 1.9, 1.7],

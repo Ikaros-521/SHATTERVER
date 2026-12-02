@@ -65,6 +65,8 @@ function field(paddleX = 360, rank = 1, pace = 1): Record {
   const waves: WaveSpec[] = [];
   const ctx: ShotContext = {
     paddle: { x: paddleX, y: PADDLE_Y },
+    // Her mouth, as the world hands it down: a fixed stand-in for the tests that sing.
+    mouthY: 240,
     level: 5 * (rank + 1),
     rank,
     pace,
@@ -476,16 +478,16 @@ describe('what the ladder brings', () => {
     expect(record.spawned).toHaveLength(0);
     expect(record.waves).toHaveLength(0);
     expect(record.queued).toHaveLength(1);
-    // Told of where it leaves her: the lowest disc of the part the entry names — her head's
-    // discs sit over her eyes, and the song leaves from under them, at her lips.
-    expect(record.queued[0]!.windup!.y).toBeCloseTo(130 + 24, 6);
+    // Told of where it leaves her: her mouth, fixed to her anchor — not to whichever part of
+    // her is standing, which the fight tears off and the stages redraw higher and lower.
+    expect(record.queued[0]!.windup!.y).toBeCloseTo(240, 6);
     expect(span).toBeGreaterThan(2);
     runQueue(record);
     expect(record.waves).toHaveLength(1);
     const song = record.waves[0]!;
     // From her mouth to a patch one paddle's width plus a little room to step: never the whole
     // field, never a slit.
-    expect(song.fromY).toBeCloseTo(130 + 24, 6);
+    expect(song.fromY).toBeCloseTo(240, 6);
     expect(song.width).toBeGreaterThanOrEqual(120);
     expect(song.width).toBeLessThanOrEqual(180);
     // The patch is a stretch of the paddle's ground, told of before it strikes, and it strikes

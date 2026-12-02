@@ -144,6 +144,11 @@ export interface CharacterAttack {
  */
 export interface ShotContext {
   paddle: { x: number; y: number };
+  /**
+   * Where her mouth is this moment, in world units — the eye anchor plus her `mouthDrop` — for
+   * the attacks that leave her by name (the song). Undefined for a lattice boss: nothing sung.
+   */
+  mouthY?: number;
   /** The level's index, for the paces that grow with it. */
   level: number;
   /**
@@ -742,15 +747,15 @@ const SONG_SPAN = 2.4;
  * the way it stands a field of interference. It comes from her mouth: the part the entry names
  * first, her head, is where the light leaves her.
  */
-const song: Pattern = (ctx, parts, attack) => {
+const song: Pattern = (ctx, _parts, attack) => {
   const windup = attack.windup ?? 0.9;
   // Where the paddle stood is where she sings: the song answers a place, as her interference does.
   const x = clamp(ctx.paddle.x, WALL + SONG_WIDTH / 2, ARENA_W - WALL - SONG_WIDTH / 2);
   const spec = attack.shot ?? {};
-  // Her mouth, where the song leaves her: the part she sings from, and not some fixed height.
-  // The lowest disc of the part she names is her mouth — the head's discs sit over her eyes and
-  // brow, and the song leaves from under them, at her lips.
-  const mouth = parts.length > 0 ? Math.max(...parts.map((part) => part.y + part.radius)) : 150;
+  // Her mouth, fixed to her anchor rather than to whichever part is standing: a part torn off
+  // mid-fight must not carry her lips away with it, and the stages redraw the face higher and
+  // lower as she wears. The world hands the anchor plus her `mouthDrop` down (`ShotContext`).
+  const mouth = ctx.mouthY ?? 150;
   ctx.later(
     windup,
     (later) => {

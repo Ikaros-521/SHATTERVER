@@ -80,6 +80,11 @@ export interface CharacterDef {
   bobY: number;
   bobRate: number;
   tilt: number;
+  /**
+   * How far below the eye anchor her mouth sits, in figure units — where a sung attack leaves
+   * her (`bossShots.ts`). Optional: anything that sings without it falls back to a hand's width.
+   */
+  mouthDrop?: number;
   /** Seconds between her attacks, by phase. */
   attackCd: readonly number[];
   /** Her attacks, in the order she makes them, round and round. */

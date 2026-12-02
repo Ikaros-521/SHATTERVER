@@ -1488,8 +1488,11 @@ export class World {
    * touch, and nothing of her states. Built fresh for every attack and every batch of due waves.
    */
   private shotContext(): ShotContext {
+    const character = this.character;
     return {
       paddle: this.paddle,
+      // Her mouth: the eye anchor rides her sway, and her `mouthDrop` hangs the lips under it.
+      mouthY: character ? character.state.y + (character.def.mouthDrop ?? 30) : undefined,
       level: this.level.index,
       rank: bossRank(this.level.index),
       pace: 1 - this.live.slowField,

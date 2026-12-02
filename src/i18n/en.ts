@@ -663,6 +663,23 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuAria: 'Release notes',
     versions: [
       {
+        version: '0.14.0',
+        date: '2026-12-02',
+        title: 'Checkpoint resume, seasons and the training ground',
+        notes: [
+          '<b>Resume</b>: a run saves itself at level and card-pick boundaries; after an unexpected close, the title screen offers to pick it back up or discard it.',
+          '<b>Training ground</b>: pick a boss, build an opening loadout, and grind the same fight — training runs set no records and reach no leaderboard.',
+          '<b>Season</b>: every board opens a fresh season each calendar month; at rollover, rewards are issued automatically in tiers by each board’s ranking.',
+          '<b>Achievements</b>: sixteen tiered achievements arrive, granted automatically as they are met — see the shop’s progress tab.',
+          '<b>Echoes</b>: story fragments join the codex — six lines, twenty-three pieces; find one in a run and it stays in the codex.',
+          '<b>New move</b>: the level-35 boss gains Apollon — block her purple-flame arrow and it bursts, clearing the barrage around it; Ikaros’s companion skill becomes Apollon too.',
+          '<b>Moves reworked</b>: the level-40 boss gains an interference field, and Paradise Song now pins one patch of ground, striking on and on — it cannot be blocked, and a ball that flies in is swallowed.',
+          '<b>New move</b>: the level-45 boss gains the Super-Vibrating Photon Sword — a blue-white mark first, then a broad edge of light falls the whole lane and strikes on the beat.',
+          '<b>Heads-up</b>: a boss calls a new move’s name before she casts it.',
+          '<b>Tuning</b>: the abyss difficulty steps up — harder, but clearable.',
+        ],
+      },
+      {
         version: '0.13.0',
         date: '2026-12-01',
         title: 'Companions charge independently, with a cast portrait',

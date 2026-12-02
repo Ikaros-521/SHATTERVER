@@ -220,6 +220,7 @@ export class Fx {
       on('laser', (e) => this.onLaser(e.x0, e.y0, e.x1, e.y1, e.color)),
       on('companion', (e) => this.flare(e.x, e.y, e.boosted ? 16 : 10, 60, e.color, 0.16, 2.4)),
       on('beam', (e) => this.onBeam(e.x, e.color)),
+      on('plunge', (e) => this.onPlunge(e.x, e.y, e.width, e.depth, e.moment, e.color)),
       on('hole', (e) => this.onHole(e.hole.x, e.hole.y, e.hole.r, e.phase)),
       on('freeze', (e) => this.sparks(e.x, e.y, 5, 0x9be8ff, 180, 0.35)),
       on('reaction', (e) => this.onReaction(e.id, e.x, e.y, e.first)),
@@ -618,6 +619,44 @@ export class Fx {
     this.shock(x, ARENA_H * 0.45, 300, 0.5);
     this.flashScreen(color, 0.12);
     this.camera.shake(0.17);
+  }
+
+  /**
+   * Her great sword: come down in its lane, or beating where it stands. The fall is the heavy
+   * one — the lane white-hot the whole of its height for a breath, the ground it landed on
+   * thrown up in rings and sparks, the screen told of it and held for a beat — and it is the
+   * blade that stands after, not the flash, so the flash is short. A beat is the ground flaring
+   * under the blade, and no more.
+   */
+  private onPlunge(
+    x: number,
+    y: number,
+    width: number,
+    depth: number,
+    moment: 'fall' | 'beat',
+    color: number,
+  ): void {
+    this.frameEvents += 2;
+    const ground = y + depth / 2;
+    if (moment === 'beat') {
+      this.flare(x, ground, width * 0.2, width * 0.75, color, 0.2, 1.2);
+      this.ring(x, ground, width * 0.25, width * 0.95, color, 0.6, 0.26);
+      this.camera.shake(0.05);
+      return;
+    }
+    if (this.beams.length < MAX_BEAMS) {
+      this.beams.push({ x0: x, y0: 0, x1: x, y1: y + depth, width: 44, life: 0.34, maxLife: 0.34, color });
+    }
+    this.flare(x, ground, width * 0.3, width * 1.3, color, 0.3, 1.5);
+    this.ring(x, ground, width * 0.3, width * 1.6, color, 1, 0.45);
+    this.ring(x, ground, width * 0.15, width * 1.15, 0xffffff, 0.7, 0.3);
+    this.sparks(x, ground, 20, color, 460, 0.5, 2.2);
+    this.sparks(x, ground, 8, 0xffffff, 560, 0.35, 2.4);
+    this.shock(x, ground, 380, 0.8);
+    this.flashScreen(color, 0.16);
+    this.camera.shake(0.34);
+    this.camera.punch(0.03);
+    this.camera.stop(0.05);
   }
 
   private onHole(x: number, y: number, r: number, phase: 'spawn' | 'end'): void {

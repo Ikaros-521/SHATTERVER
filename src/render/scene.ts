@@ -1,4 +1,4 @@
-import { TAU, clamp, easeOutCubic } from '../core/math';
+import { TAU, clamp, easeInCubic, easeOutCubic } from '../core/math';
 import {
   AEGIS_Y,
   ARENA_H,
@@ -521,7 +521,10 @@ function drawHazards(pen: Pen, world: World, time: number): void {
   // told first, while the light gathers at her mouth; the cone grows from her lips down to it as
   // the song travels; it stands whole while the patch strikes, flaring on each beat; and it goes
   // out all at once when the song is spent. Nothing of it is a thing to be hit: it is light.
-  for (const song of world.songFields()) {
+  for (const field of world.strikes()) {
+    // Her great sword stands on the same ground; it is drawn just below, as a blade and not a cone.
+    if (field.form !== 'song') continue;
+    const song = field;
     const green = 0x7fe05a;
     const pale = 0xeaffd0;
     const centreY = song.y + song.depth / 2;
@@ -561,6 +564,110 @@ function drawHazards(pen: Pen, world: World, time: number): void {
       if (grown > 0.85) {
         pen.light(song.x, song.y + 6, half * 1.05, 16, green, (0.45 + 0.45 * strike) * fade, 0.25);
         pen.light(song.x, song.y + 6, half * 0.5, 10, 0xffffff, (0.4 + 0.5 * strike) * fade, 0.4);
+      }
+    }
+  }
+
+  // Her great sword, come down and standing — the plunge.
+  //
+  // Told first, for the whole of its telling: the patch of the paddle's ground lit where it will
+  // fall, a hair of light down the lane it will come down in, and the light gathering at her
+  // sword hand. Then the blade falls the lane — a sword's breadth of blue-white light, a thread
+  // at the top of the field and its point foremost, trailed by its own wake — and is planted in
+  // the patch with a flash. It stands there while the patch strikes, flaring on each beat, and
+  // goes out all at once when it is spent. Nothing of it is a thing to be hit: it is light, and
+  // a ball that crosses it is lost to it.
+  for (const strike of world.strikes()) {
+    if (strike.form !== 'plunge') continue;
+    const blue = strike.color;
+    const pale = 0xdff1ff;
+    const centreY = strike.y + strike.depth / 2;
+    const half = strike.width / 2;
+    const floor = strike.y + strike.depth;
+    const arrived = strike.tell + strike.travel;
+    const spent = strike.age - arrived;
+    const landed = spent >= 0;
+    // How far into the telling, and how far the blade has fallen: nothing moves while it is told.
+    const told = clamp(strike.age / Math.max(0.001, strike.tell), 0, 1);
+    const down = landed
+      ? 1
+      : strike.age < strike.tell
+        ? 0
+        : easeInCubic(clamp((strike.age - strike.tell) / strike.travel, 0, 1));
+    // Out all at once at the end: a short fade, so it reads as one thing leaving.
+    const fade = clamp((strike.span - spent) / 0.25, 0, 1);
+    const beat = landed ? clamp(1 - strike.next / strike.every, 0, 1) : 0;
+    const flare = Math.pow(beat, 3);
+    // The landing: the whole blade white for a breath, where it came down.
+    const slam = landed ? clamp(1 - spent / 0.16, 0, 1) : 0;
+    const flash = Math.max(slam, flare * 0.7);
+
+    // ── The patch, told first: the ground the blade will come down on, lit ahead of it. ──
+    const lit = landed ? 1 : 0.3 + 0.7 * told;
+    pen.surface(strike.x, centreY, half, strike.depth / 2, blue, { radius: 14, alpha: 0.14 * lit * fade });
+    // While it is told the frame tightens towards the fall: a blink in its last breath.
+    const urgent = !landed && strike.age > strike.tell - 0.3 ? 0.25 * pulse : 0;
+    pen.stroke(
+      strike.x,
+      centreY,
+      half,
+      strike.depth / 2,
+      blue,
+      2.2,
+      (0.35 + 0.45 * lit + 0.2 * flare + urgent) * fade,
+      14,
+    );
+
+    if (!landed && strike.age < strike.tell) {
+      // ── The telling: the lane it will come down in, and the light gathering at her hand. ──
+      pen.light(
+        strike.x,
+        ARENA_H * 0.52,
+        strike.blade * (0.9 + 0.6 * told),
+        ARENA_H * 0.56,
+        blue,
+        0.07 + 0.13 * told,
+        0.2,
+      );
+      // A hair of light down the middle of the lane, brightening as the telling runs out: the
+      // line the blade will come down, read as a line and not a fog.
+      pen.beam(strike.x, 0, strike.x, floor, 2, blue, 0.08 + 0.42 * told, 1.6);
+      pen.light(strike.x, floor, half * (0.55 + 0.45 * told), 3.5, blue, 0.3 + 0.55 * told, 0.6);
+      pen.light(strike.handX, strike.handY, 30 + 30 * told, 30 + 30 * told, blue, 0.2 + 0.55 * told, 0.5);
+      pen.ring(strike.handX, strike.handY, 12 + 50 * (1 - easeOutCubic(told)), 2.2, blue, 0.25 + 0.75 * told);
+      pen.ring(strike.handX, strike.handY, 7 + 2 * pulse, 1.4, 0xffffff, 0.3 + 0.6 * told);
+    } else {
+      // ── The blade: a sword's breadth down the middle of the lane, its point in the patch. ──
+      // How long the point is, and where it has got to: off the top of the field when nothing has
+      // fallen, in the floor of the patch once it has landed. The body runs up from the point
+      // past the top of the field, so the blade is a whole lane of light and never a floating thing.
+      const point = 110;
+      const tip = -point + (floor + point) * down;
+      const shoulder = tip - point;
+      const top = shoulder - ARENA_H;
+      // One blade, three lights: the blue body with its lit edges; a paler inner blade; the white
+      // stripe, hot — the body a box, the point a wedge with its apex at the tip.
+      const blade = (share: number, color: number, alpha: number, core: number, lift = 0): void => {
+        const w = strike.blade * share;
+        const at = tip - lift;
+        const to = shoulder - lift;
+        pen.cone(strike.x, top - lift, w, strike.x, to, w, color, alpha, core, flash);
+        pen.cone(strike.x, at, 0, strike.x, to, w, color, alpha, core, flash);
+      };
+      // Its wake while it falls: the blade it was a breath ago, twice, going fainter upwards.
+      if (!landed) {
+        blade(1, blue, 0.16 * fade, 0, 150 * down);
+        blade(1, blue, 0.3 * fade, 0, 70 * down);
+      }
+      blade(1, blue, 0.78 * fade, 0.45);
+      blade(0.62, pale, 0.62 * fade, 0.6);
+      blade(0.3, 0xffffff, 0.8 * fade, 0.9);
+      // The bloom shed around it, the length of the lane, and where it meets the ground: a bright
+      // lip, flaring on the beat and white at the landing.
+      pen.light(strike.x, tip / 2, strike.blade * 1.5, tip / 2, blue, 0.2 * fade, 0.12);
+      if (landed) {
+        pen.light(strike.x, strike.y + 6, half * 1.05, 16, blue, (0.45 + 0.45 * flare) * fade, 0.25);
+        pen.light(strike.x, strike.y + 6, half * (0.5 + 0.5 * slam), 10 + 8 * slam, 0xffffff, (0.4 + 0.6 * slam) * fade, 0.4);
       }
     }
   }

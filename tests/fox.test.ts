@@ -339,7 +339,7 @@ describe('what 灼华 says', () => {
       expect(Object.keys(hers.lines).sort()).toEqual(Object.keys(hiyou.lines).sort());
       expect(hers.code).toBe('EMBER');
       for (const line of ['intro', 'phase2', 'phase3', 'phase4', 'partDown', 'defeated']) {
-        expect(hers.lines[line as keyof typeof hers.lines].length, line).toBeGreaterThan(0);
+        expect(hers.lines[line as keyof typeof hers.lines]!.length, line).toBeGreaterThan(0);
       }
     }
   });

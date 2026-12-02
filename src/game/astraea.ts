@@ -11,12 +11,15 @@ import type { CharacterDef, CharacterPart, DiscAt } from './character';
  * raise a hand, and the only one who cannot aim. Nothing of hers is thrown true — her light
  * slashes weave on their course, her leaps land where the paddle stood a breath ago, her lunges
  * are committed the moment they leave her — and every big chain of hers ends in a long pause
- * while she gets her breath back. Her great sword is the same story told wide: from her third
- * phase a whole lane of her golden light is told of where the paddle stands, hanging a long
- * breath, then falling — an edge as wide as a paddle is long, committed to the ground it was
- * lit over, and met by leaving it. What is hers alone otherwise is her shield: a part of her
- * like any other, hard and not worth the breaking, that comes off her the moment her third
- * phase opens whether anybody broke it or not — and takes her shield arm's two throws with it.
+ * while she gets her breath back. Her great sword is her one big thing: from her third phase the
+ * ground where the paddle stands is lit where it stands — one paddle wide, lit for a long breath
+ * before anything moves — and then a blade of blue-white light, the colour of her shield and
+ * not of her gold, falls the lane and is planted in it. It stands there striking on the beat
+ * until it is spent, and no ball crosses it while it does: what flies into it is lost, and comes
+ * back from the paddle. Committed to the ground it was lit over, and met by leaving it. What is
+ * hers alone otherwise is her shield: a part of her like any other, hard and not worth the
+ * breaking, that comes off her the moment her third phase opens whether anybody broke it or
+ * not — and takes her shield arm's two throws with it.
  *
  * Her six pictures are her story in the order it was told: the arrival, the stance, the shield
  * cracking, the shield gone, the kneel, the rice ball. No wound is anywhere in them; what wears
@@ -60,6 +63,13 @@ const AEGIS = {
 } as const;
 /** A shard of the shield, as it comes off her. */
 const SHARD = { radius: 7, visual: 'shard', tint: 0x7fb8ff } as const;
+/**
+ * Her great sword, called down from her third phase: not a projectile but a lane — told of where
+ * the paddle stands, then fallen and standing — so it names no radius and no painter, only its
+ * light. It is her shield's blue and not her gold, with a white heart: the one thing of hers
+ * that is not thrown, and the one that does not let a ball through.
+ */
+const GREAT_SWORD = { tint: 0x6cbcff } as const;
 
 /**
  * The regions of her a ball can strike, with how tough each is and how much of her it is.
@@ -195,12 +205,21 @@ export const ASTRAEA: CharacterDef = {
     { kind: 'arc', from: ['skirt', ANY_PART], shot: EDGE },
     // ── Her third opens with the shield coming off her: one ring of shards, thrown the moment
     // the phase comes and never again — from wherever she stands, since the shield itself is
-    // gone by then. Then the great sword: a lane of her light as wide as a paddle, told of where
-    // the paddle stands and hanging a long breath before it falls — committed to the ground it
-    // was lit over, and met by leaving. Then the spinning slashes, and five lunges in a row,
-    // and the wait after. ──
+    // gone by then. Then the great sword: the ground where the paddle stands lit one paddle
+    // wide for a long breath, then a blade of blue-white light fallen down the lane and planted
+    // in it, striking on the beat and taking every ball that crosses it — committed to the
+    // ground it was lit over, and met by leaving. Then the spinning slashes, and five lunges in
+    // a row, and the wait after. ──
     { kind: 'ring', from: ['aegis', ANY_PART], phase: 3, once: true, cd: 2, shot: SHARD },
-    { kind: 'laser', from: ['body', ANY_PART], phase: 3, shots: 1, windup: 1.05, cd: 3.2, beamWidth: 120 },
+    {
+      kind: 'plunge',
+      from: ['body', ANY_PART],
+      phase: 3,
+      windup: 1.0,
+      cd: 4.5,
+      shot: GREAT_SWORD,
+      cry: 'skillPlunge',
+    },
     { kind: 'spiral', from: ['body', ANY_PART], phase: 3, windup: 0.45, shot: SLASH },
     { kind: 'lanterns', from: ['body', ANY_PART], phase: 3, shots: 5, cd: 2.5, shot: DASH },
     // ── Her last stand opens with everything she has: seven lunges, one after another — and

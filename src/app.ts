@@ -2081,6 +2081,17 @@ export class App implements UiActions {
       charges: world
         .charges()
         .map((charge) => [Math.round(charge.x), Math.round(charge.y), +charge.left.toFixed(2)]),
+      /** The patches standing and striking — a song's, or her great sword's — as [which, x, seconds in, landed]. */
+      strikes: world
+        .strikes()
+        .map((strike) => [
+          strike.form,
+          Math.round(strike.x),
+          +strike.age.toFixed(2),
+          strike.form !== 'plunge' || strike.landed,
+        ]),
+      /** The line she is saying this step, if any: a phase's words, or a skill's cry. */
+      line: world.character?.state.line ?? null,
       energy: +world.energy.toFixed(1),
       overdrive: world.odActive,
       timeStop: +world.timeStop.toFixed(2),

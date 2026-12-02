@@ -195,7 +195,9 @@ export class HUD {
       // The gauge reads how much of her is standing, by her parts' weights.
       setWidth(this.progress, char.state.integrity);
       const line = char.state.line;
-      if (line && line !== this.lastCharacterLine) {
+      // A repeat of the same moment re-pops once the box has gone (a skill cry comes round
+      // again); while the box still shows that line, it stays.
+      if (line && (line !== this.lastCharacterLine || this.characterBox.hidden)) {
         this.lastCharacterLine = line;
         this.characterLineUntil = now + 3800;
         this.put(this.characterName, t(`${who}.name`));

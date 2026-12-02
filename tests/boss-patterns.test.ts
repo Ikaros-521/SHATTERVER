@@ -5,6 +5,7 @@ import {
   PATTERNS,
   PATTERN_LEVELS,
   type BeamSpec,
+  type PlungeSpec,
   type FieldSpec,
   type ShotContext,
   type StealSpec,
@@ -52,9 +53,10 @@ interface Record {
   fields: FieldSpec[];
   steals: StealSpec[];
   waves: WaveSpec[];
+  cleaves: PlungeSpec[];
 }
 
-/** A field that records what is spawned, where the standard shots would go, what is thrown later, what beams, fields and waves are told of, and what balls are asked for. */
+/** A field that records what is spawned, where the standard shots would go, what is thrown later, what beams, fields, waves and cleaves are told of, and what balls are asked for. */
 function field(paddleX = 360, rank = 1, pace = 1): Record {
   const spawned: Bullet[] = [];
   const standard = { n: 0 };
@@ -63,6 +65,7 @@ function field(paddleX = 360, rank = 1, pace = 1): Record {
   const fields: FieldSpec[] = [];
   const steals: StealSpec[] = [];
   const waves: WaveSpec[] = [];
+  const cleaves: PlungeSpec[] = [];
   const ctx: ShotContext = {
     paddle: { x: paddleX, y: PADDLE_Y },
     level: 5 * (rank + 1),
@@ -82,8 +85,9 @@ function field(paddleX = 360, rank = 1, pace = 1): Record {
     field: (spec) => fields.push(spec),
     steal: (spec) => steals.push(spec),
     wave: (spec) => waves.push(spec),
+    plunge: (spec) => cleaves.push(spec),
   };
-  return { ctx, spawned, standard, queued, beams, fields, steals, waves };
+  return { ctx, spawned, standard, queued, beams, fields, steals, waves, cleaves };
 }
 
 const part = (id: string, x: number, y: number, radius = 30): BossDisc => ({
@@ -501,6 +505,41 @@ describe('what the ladder brings', () => {
     fireAttack(cornered.ctx, parts(), { kind: 'song', from: ['head'] });
     runQueue(cornered);
     expect(cornered.waves[0]!.x).toBeGreaterThan(cornered.waves[0]!.width / 2 - 1);
+  });
+
+  it('a plunge: the lane told of at once where the paddle stood, a blade to fall it and stand — and no shot thrown', () => {
+    const record = field(240, 2);
+    const span = fireAttack(record.ctx, parts(), { kind: 'plunge', from: ['head'] });
+    // Nothing flies, and nothing is queued: the lane is the world's to light, now — the telling
+    // is part of the strike itself, so the patch is on the ground before the blade moves.
+    expect(record.spawned).toHaveLength(0);
+    expect(record.beams).toHaveLength(0);
+    expect(record.queued).toHaveLength(0);
+    expect(record.cleaves).toHaveLength(1);
+    const plunge = record.cleaves[0]!;
+    // Where the paddle stood, a patch one paddle's width — the song's own — about the paddle's line.
+    expect(plunge.x).toBe(240);
+    expect(plunge.width).toBeGreaterThanOrEqual(120);
+    expect(plunge.width).toBeLessThanOrEqual(180);
+    expect(plunge.y + plunge.depth / 2).toBeCloseTo(PADDLE_Y, 6);
+    // The blade is a sword's breadth inside it: narrower than the ground it comes down on.
+    expect(plunge.blade).toBeLessThan(plunge.width);
+    expect(plunge.blade).toBeGreaterThanOrEqual(40);
+    // Told of first, for longer than a lane of light hangs: the patch is lit before anything
+    // moves, and the fall itself is quick. Then it stands and strikes, slow enough to count.
+    expect(plunge.tell).toBeGreaterThanOrEqual(0.9);
+    expect(plunge.travel).toBeLessThan(plunge.tell);
+    expect(plunge.span).toBeGreaterThanOrEqual(1.5);
+    expect(plunge.every).toBeGreaterThanOrEqual(0.28);
+    expect(plunge.damage).toBe(1);
+    expect(span).toBeCloseTo(plunge.tell + plunge.travel + plunge.span, 6);
+    // The light gathers at the lowest point of the part she raises it from.
+    expect(plunge.handX).toBeCloseTo(360, 6);
+    expect(plunge.handY).toBeCloseTo(130 + 24, 6);
+    // Clamped inside the walls where the paddle stood near one.
+    const cornered = field(30, 1);
+    fireAttack(cornered.ctx, parts(), { kind: 'plunge', from: ['head'] });
+    expect(cornered.cleaves[0]!.x).toBeGreaterThan(cornered.cleaves[0]!.width / 2 - 1);
   });
 
   it('a jam: a dome of interference told of over where the paddle stood, standing a while, throwing nothing', () => {

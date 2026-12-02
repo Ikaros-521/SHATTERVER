@@ -335,7 +335,7 @@ describe('what 诺瓦 says', () => {
       expect(Object.keys(hers.lines).sort()).toEqual(Object.keys(vesper.lines).sort());
       expect(hers.code).toBe('NOA');
       for (const line of ['intro', 'phase2', 'phase3', 'phase4', 'partDown', 'defeated']) {
-        expect(hers.lines[line as keyof typeof hers.lines].length, line).toBeGreaterThan(0);
+        expect(hers.lines[line as keyof typeof hers.lines]!.length, line).toBeGreaterThan(0);
       }
     }
   });

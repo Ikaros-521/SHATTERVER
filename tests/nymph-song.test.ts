@@ -52,9 +52,10 @@ describe('her song, through the world', () => {
     let landed = false;
     let mouthY = NaN;
     for (let t = 0; t < 6; t += DT) {
-      const song = world.songFields()[0];
+      const song = world.strikes()[0];
       if (song) {
-        if (!poured) mouthY = song.fromY;
+        // What stands here is hers alone: a song, and not a plunge.
+        if (song.form === 'song' && !poured) mouthY = song.fromY;
         poured = true;
         if (song.age >= song.travel) landed = true;
       }
@@ -82,7 +83,7 @@ describe('her song, through the world', () => {
     const world = fightWith({ kind: 'song', from: ['head', ANY_PART], cd: 99, windup: 0.4 });
     world.character!.attackCd = 0;
     for (let t = 0; t < 8; t += DT) world.update(DT);
-    expect(world.songFields()).toHaveLength(0);
+    expect(world.strikes()).toHaveLength(0);
   });
 
   it('takes the balls that fly into its cone as lost — and leaves a core of them in the air', () => {
@@ -116,7 +117,7 @@ describe('her song, through the world', () => {
       world.input.x = 80;
       world.update(DT);
     }
-    expect(world.songFields().length).toBe(1);
+    expect(world.strikes().length).toBe(1);
     expect(pair.every((ball) => ball.alive)).toBe(true);
   });
 
@@ -127,7 +128,7 @@ describe('her song, through the world', () => {
     // the patch is told of the whole while the song travels, and there is time to leave it.
     let songX = 360;
     for (let t = 0; t < 6; t += DT) {
-      const song = world.songFields()[0];
+      const song = world.strikes()[0];
       if (song && t < DT * 2) songX = song.x;
       world.input.x = t < DT * 2 && !song ? 360 : clampOut(songX, 150);
       world.update(DT);

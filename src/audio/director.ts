@@ -226,6 +226,14 @@ export class AudioDirector {
       on('steal', () => this.play('void', undefined, 0.9)),
       on('reclaim', () => this.play('perfect', undefined, 0.7)),
       on('song', () => this.play('bounce', 240, 0.35)),
+      // Her great sword: the fall is a weight coming down, and the blade's beat a lower note
+      // than the song's — struck on the same ground, by something heavier.
+      on('plunge', (e) => {
+        if (e.moment === 'fall') {
+          this.play('explode', undefined, 0.9);
+          this.play('tier', undefined, 1.1);
+        } else this.play('bounce', 170, 0.4);
+      }),
     ];
     this.pickupChain = 0;
     return () => {

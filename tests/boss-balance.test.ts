@@ -420,6 +420,12 @@ describe("the forty-fifth level's boss, through campaigns", () => {
   }, 420_000);
 
   it('is no war of attrition either: the median win sits under three minutes', () => {
+    // 2026-12-02: her great sword became the plunge — told of, fallen, and standing on the
+    // paddle's ground, taking balls — and a standing patch is ground the bot will not catch on.
+    // At 2.4 seconds of standing the median passed three minutes (185 against 164 with no plunge
+    // at all, over the same thirty-six seeds); at 2.0 it is back where it was when the sword was
+    // a flash (166). The cost is the standing, not the coming: a longer clock between plunges
+    // moved it by a second.
     const won = hers()
       .filter(([, fight]) => fight.cleared)
       .map(([, fight]) => fight.time)

@@ -1,7 +1,7 @@
 import type { RNG } from '../core/rng';
 import { clamp } from '../core/math';
 import { hasFlight, startFlight } from './bulletFlight';
-import { ARENA_W, PADDLE_Y, WALL } from './config';
+import { ARENA_W, PADDLE_W, PADDLE_Y, WALL } from './config';
 import type { Bullet, FlightSpec } from './entities';
 import type { BossDisc } from './character';
 import type { BossPartId } from '../render/boss/types';
@@ -126,7 +126,8 @@ export interface CharacterAttack {
   gaps?: number;
   /**
    * How wide a laser's lane is struck, in world units, where the pattern's own width is not the
-   * one the entry wants: a sword's edge is a lane a whole paddle stands inside.
+   * one the entry wants: a sword's edge is a lane a whole paddle stands inside. A plunge reads
+   * it the same way, for the patch its blade comes down on.
    */
   beamWidth?: number;
   /**
@@ -135,6 +136,11 @@ export interface CharacterAttack {
   dur?: number;
   /** How many balls an interference cast rewrites (`steal`). Left out: the pattern's own. */
   steals?: number;
+  /**
+   * A skill cry: the key of a line in her plate (`characterBoss.<id>.lines.<cry>`), said the
+   * moment the attack is thrown — a cast is announced in her own voice. Left out: silent.
+   */
+  cry?: string;
 }
 
 /**
@@ -205,6 +211,15 @@ export interface ShotContext {
    * of it.
    */
   wave(spec: WaveSpec): void;
+  /**
+   * Calls down her great sword: the patch of the paddle's ground is lit at once and told of for
+   * `tell` seconds — the whole of the warning — then a blade of light falls the lane and plants
+   * itself in the patch, striking it on the beat and standing there until it is spent. Like the
+   * song it is no shot — nothing flies to be blocked, batted back or shredded — and while it
+   * stands every ball that crosses it is lost to it and comes back from the paddle. The world
+   * falls it and strikes its beats, the way it pours a song.
+   */
+  plunge(spec: PlungeSpec): void;
 }
 
 /** A beam of light told of where it will fall: the column, its width, how long it hangs, and what standing in it costs. */
@@ -264,6 +279,39 @@ export interface WaveSpec {
   every: number;
   /** Shields lost by the paddle standing on the patch when it strikes. */
   damage: number;
+}
+
+/**
+ * The plunge: her great sword, told of and then fallen. Not a shot either — the ground is lit
+ * first, for the whole of the warning, and then a blade of light falls the lane and stands in
+ * the patch it struck.
+ */
+export interface PlungeSpec {
+  /** The lane's centre column, in world units: the patch's middle, and the blade's. */
+  x: number;
+  /** How wide the patch is across, in world units. */
+  width: number;
+  /** The patch's top edge, in world units down the field. */
+  y: number;
+  /** How tall the patch is, in world units down the field. */
+  depth: number;
+  /** How wide the blade itself is: a sword's breadth, narrower than the patch it comes down on. */
+  blade: number;
+  /** Where the light gathers while the lane is told: her sword hand, in world units. */
+  handX: number;
+  handY: number;
+  /** Seconds the lane is told of before anything moves. */
+  tell: number;
+  /** Seconds the blade takes to fall the length of the lane. */
+  travel: number;
+  /** Seconds the blade stands, striking, once it has landed. */
+  span: number;
+  /** Seconds between its beats. */
+  every: number;
+  /** Shields lost by the paddle standing on the patch when it strikes. */
+  damage: number;
+  /** 0xRRGGBB: the colour of the blade, where the entry names one (`shot.tint`); hers otherwise. */
+  color?: number;
 }
 
 /** The standard pace of an aimed shot, as the lattice's turret shots fly. */
@@ -775,6 +823,59 @@ const song: Pattern = (ctx, parts, attack) => {
   return windup + SONG_TRAVEL + SONG_SPAN;
 };
 
+/** Seconds the plunge's lane is told of before the blade moves: a lane is fair by its warning, and this one is whole. */
+const PLUNGE_TELL = 1.0;
+/** How wide the plunge's patch is: the paddle's own width, as the song's is. */
+const PLUNGE_WIDTH = PADDLE_W;
+/** How tall the patch is, down the field: the song's band of the paddle's ground, about its line. */
+const PLUNGE_DEPTH = 90;
+/** How wide the blade itself is: a sword's breadth inside a lane a paddle stands in. */
+const PLUNGE_BLADE = 64;
+/** How long the blade takes to fall the lane. */
+const PLUNGE_TRAVEL = 0.3;
+/** How long the blade stands once it has landed. */
+const PLUNGE_SPAN = 2.0;
+/** Seconds between two of its beats once it has landed. */
+const PLUNGE_STEP = 0.4;
+
+/**
+ * The plunge: her great sword. Where the paddle stood is lit at once — a patch of its ground,
+ * one paddle wide, told of for the whole of the wind-up and never moved after — and the light
+ * gathers at her sword hand while it is. Then the blade falls: a sword's breadth of light down
+ * the middle of the lane, come down off the top of the field and planted in the patch, where it
+ * stands striking on the beat until it is spent. It is not a shot, as the song is not: nothing
+ * comes down the field to be blocked, batted back or shredded, and while the blade stands every
+ * ball that crosses it is lost to it — a thing no ball gets through, and no build takes away.
+ * Met by leaving the patch, which the lane has shown since before the blade moved.
+ */
+const plunge: Pattern = (ctx, parts, attack) => {
+  const windup = attack.windup ?? PLUNGE_TELL;
+  const width = attack.beamWidth ?? PLUNGE_WIDTH;
+  // Where the paddle stood is where it falls: her great sword answers a place, as her lunges do.
+  const x = clamp(ctx.paddle.x, WALL + width / 2, ARENA_W - WALL - width / 2);
+  const spec = attack.shot ?? {};
+  // Her sword hand: the lowest point of the part she raises it from, and not some fixed height.
+  const hand = parts[0] ? { x: parts[0].x, y: parts[0].y + parts[0].radius } : { x: ARENA_W / 2, y: 150 };
+  ctx.plunge({
+    x,
+    width,
+    // About the paddle's line, as the song's patch is: the blade comes down where the paddle stands.
+    y: PADDLE_Y - PLUNGE_DEPTH / 2,
+    depth: PLUNGE_DEPTH,
+    blade: PLUNGE_BLADE,
+    handX: hand.x,
+    handY: hand.y,
+    tell: windup,
+    travel: PLUNGE_TRAVEL,
+    span: PLUNGE_SPAN,
+    every: attack.every ?? PLUNGE_STEP,
+    damage: spec.damage ?? 1,
+    color: spec.tint,
+  });
+  // The whole of the attack is the telling, the fall and the standing: her next is due after it is spent.
+  return windup + PLUNGE_TRAVEL + PLUNGE_SPAN;
+};
+
 /** Where a field of hers hangs: low over the middle of the open field, and how wide it stands. */
 const JAM_Y = 500;
 const JAM_RADIUS = 150;
@@ -836,8 +937,9 @@ const steal: Pattern = (ctx, _parts, attack) => {
  * on the tenth level, then what curls and winds on the fifteenth — and what is told of and
  * strikes, blooms and beams, on the twentieth — and from there the lattice bosses take the same
  * ladder into the endless mode, a rung every fifth level. Past the stream sit what the winged
- * cast brought down with them: the song, and the two kinds of interference that touch the
- * player's own shots instead of throwing against them.
+ * cast brought down with them: the song and the plunge — ground told of, struck and standing —
+ * and the two kinds of interference that touch the player's own shots instead of throwing
+ * against them.
  */
 export const PATTERNS: Record<string, Pattern> = {
   volley,
@@ -853,6 +955,7 @@ export const PATTERNS: Record<string, Pattern> = {
   laser,
   stream,
   song,
+  plunge,
   jam,
   steal,
 };
@@ -881,6 +984,7 @@ export const PATTERN_LEVELS: Readonly<Record<string, number>> = {
   laser: 20,
   stream: 25,
   song: 25,
+  plunge: 40,
   jam: 30,
   steal: 35,
 };

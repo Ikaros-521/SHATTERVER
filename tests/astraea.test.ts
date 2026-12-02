@@ -39,7 +39,7 @@ function play(world: World): void {
   expect(world.state).toBe('playing');
 }
 
-/** Every line the four locales hold for her. */
+/** Every line the four locales hold for her: persona dialogue only — the skill cries are proper nouns, checked apart below. */
 const LINES = (): string[] => {
   const tables = [zh, en, ja, ko].map((table) => table.characterBoss.astraea);
   return tables.flatMap((plate) => [
@@ -47,9 +47,15 @@ const LINES = (): string[] => {
     plate.title,
     plate.armor,
     plate.shieldUp,
-    ...Object.values(plate.lines),
+    ...Object.entries(plate.lines)
+      .filter(([moment]) => !moment.startsWith('skill'))
+      .map(([, line]) => line),
   ]);
 };
+
+/** The name she calls her great move, as each locale says it: commissioned word for word (2026-12-02). */
+const CRIES = (): string[] =>
+  [zh, en, ja, ko].map((table) => table.characterBoss.astraea.lines.skillPlunge ?? '');
 
 describe('阿斯特蕾亚 as a fight', () => {
   it('is four regions of one drawing — the shield laid over the body, not carved out of it', () => {
@@ -178,13 +184,18 @@ describe('阿斯特蕾亚 as a fight', () => {
 
   it('throws nothing but her four lights, and nothing is plain or aimed true', () => {
     const hers = ['blade', 'dart', 'mote', 'shard'];
-    // The great sword is the one exception, and it is no projectile: a lane of her light as wide
-    // as a paddle, told of where the paddle stood — the leaving is the defence, and the lane is
-    // wide enough that standing in it is standing in her swing.
-    const slam = ASTRAEA.attacks.find((attack) => attack.kind === 'laser')!;
-    expect(slam.beamWidth ?? 0).toBeGreaterThan(80);
+    // The great sword is the one exception, and it is no projectile: the ground where the paddle
+    // stood, lit for a long breath and then fallen on — a blade standing there and striking, the
+    // leaving the defence, and no ball crossing it while it stands.
+    const slam = ASTRAEA.attacks.find((attack) => attack.kind === 'plunge')!;
     expect(slam.windup ?? 0).toBeGreaterThanOrEqual(1);
-    expect(slam.shots ?? 1).toBe(1);
+    expect(slam.shot?.visual).toBeUndefined();
+    expect(slam.phase).toBe(3);
+    // Her one big thing, on a clock of its own: slower than any lane of light she ever threw,
+    // and the blade standing longer than the telling.
+    expect(slam.cd ?? 0).toBeGreaterThanOrEqual(4);
+    // Her shield's blue and not her gold: the one light of hers that is not thrown true.
+    expect(slam.shot?.tint).toBe(0x6cbcff);
     for (const attack of ASTRAEA.attacks) {
       if (attack === slam) continue;
       expect(hers, `${attack.kind} of hers is one of her lights`).toContain(attack.shot?.visual);
@@ -192,10 +203,11 @@ describe('阿斯特蕾亚 as a fight', () => {
     // The shield throw bursts, as the packet and the bud do.
     const thrown = ASTRAEA.attacks.find((attack) => attack.kind === 'orb')!;
     expect(thrown.scatter ?? 0).toBeGreaterThan(0);
-    // Nobody's aim: no stream, and the one lane she has is the sword's — committed to a place,
-    // never a chain of them.
+    // Nobody's aim: no stream, and no lane of light — the sword is told of as ground and not
+    // as a beam, committed to a place, never a chain of them.
     expect(ASTRAEA.attacks.some((attack) => attack.kind === 'stream')).toBe(false);
-    expect(ASTRAEA.attacks.filter((attack) => attack.kind === 'laser')).toHaveLength(1);
+    expect(ASTRAEA.attacks.some((attack) => attack.kind === 'laser')).toBe(false);
+    expect(ASTRAEA.attacks.filter((attack) => attack.kind === 'plunge')).toHaveLength(1);
   });
 
   it('throws her shield arm\u2019s two from the shield alone: gone from her rounds once it is off', () => {
@@ -219,6 +231,22 @@ describe('阿斯特蕾亚 as a fight', () => {
       ['ring', 3],
       ['lanterns', 4],
     ]);
+  });
+
+  it('calls her great move by its name, in every language', () => {
+    // 超振动光子剑, named as commissioned (2026-12-02): the four locales carry the one name in
+    // their own dress — kanji as given, and the sword said whole in the other three.
+    const cries = CRIES();
+    for (const cry of cries) expect(cry.length, cry).toBeGreaterThan(0);
+    expect(zh.characterBoss.astraea.lines.skillPlunge).toContain('超振动光子剑');
+    expect(en.characterBoss.astraea.lines.skillPlunge).toContain('Photon Sword');
+    expect(ja.characterBoss.astraea.lines.skillPlunge).toContain('フォトンソード');
+    expect(ko.characterBoss.astraea.lines.skillPlunge).toContain('포톤소드');
+    // And every plate announces it through the same cry key the fight reads.
+    for (const attack of ASTRAEA.attacks) {
+      if (attack.kind !== 'plunge') continue;
+      expect(attack.cry).toBe('skillPlunge');
+    }
   });
 });
 

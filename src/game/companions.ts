@@ -2,6 +2,13 @@ import type { CharacterDef } from './character';
 import { BOSS_LOOP } from './characterBoss';
 
 /**
+ * `Object.prototype.hasOwnProperty.call`, under a short name. `Object.hasOwn` is ES2022 and
+ * absent on older WeChat runtime devices; `in` would answer for `Object.prototype` members.
+ */
+const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key);
+
+
+/**
  * Companions: the character bosses, fighting on the player's side for a change.
  *
  * Whoever the loop casts as a boss (`characterBoss.ts`) is a companion here as well — the roster
@@ -81,7 +88,7 @@ export const COMPANION_MAP: Readonly<Record<string, CompanionDef>> = Object.from
 );
 
 export function isCompanionId(value: unknown): value is string {
-  return typeof value === 'string' && Object.hasOwn(COMPANION_MAP, value);
+  return typeof value === 'string' && hasOwn(COMPANION_MAP, value);
 }
 
 /** One companion as carried into a run: who, and whether she throws on her own or waits to be asked. */

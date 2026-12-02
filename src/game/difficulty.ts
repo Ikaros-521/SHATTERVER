@@ -1,3 +1,10 @@
+
+/**
+ * `Object.prototype.hasOwnProperty.call`, under a short name. `Object.hasOwn` is ES2022 and
+ * absent on older WeChat runtime devices; `in` would answer for `Object.prototype` members.
+ */
+const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key);
+
 /**
  * Difficulty tiers, chosen before a run starts.
  *
@@ -152,9 +159,9 @@ export const DIFFICULTY_MAP: Record<DifficultyId, Difficulty> = Object.fromEntri
 export const DEFAULT_DIFFICULTY: DifficultyId = 'standard';
 
 export function isDifficultyId(value: unknown): value is DifficultyId {
-  // `Object.hasOwn` keeps `Object.prototype` members (`'toString'` in a hand-edited save) from
+  // `hasOwn` keeps `Object.prototype` members (`'toString'` in a hand-edited save) from
   // passing and handing a function back as a difficulty.
-  return typeof value === 'string' && Object.hasOwn(DIFFICULTY_MAP, value);
+  return typeof value === 'string' && hasOwn(DIFFICULTY_MAP, value);
 }
 
 export function difficultyOf(id: unknown): Difficulty {

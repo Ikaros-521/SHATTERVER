@@ -4,6 +4,13 @@ import type { LevelRecord, Run } from '../run';
 import { SWIFT_SECONDS } from './milestones';
 
 /**
+ * `Object.prototype.hasOwnProperty.call`, under a short name. `Object.hasOwn` is ES2022 and
+ * absent on older WeChat runtime devices; `in` would answer for `Object.prototype` members.
+ */
+const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key);
+
+
+/**
  * The daily loop — a reason to come back tomorrow without a reason to stay up tonight.
  *
  * Three moving parts, all keyed by the local calendar day (`dayKey`):
@@ -69,7 +76,7 @@ export const DAILY_MISSION_MAP: Record<string, DailyMissionDef> = Object.fromEnt
 );
 
 export function isDailyMissionId(value: unknown): value is string {
-  return typeof value === 'string' && Object.hasOwn(DAILY_MISSION_MAP, value);
+  return typeof value === 'string' && hasOwn(DAILY_MISSION_MAP, value);
 }
 
 /** The day's hand: three missions drawn from the pool by the date alone, in canonical order. */

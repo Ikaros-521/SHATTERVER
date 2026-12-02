@@ -5,6 +5,13 @@ import { zh, type UiDict } from '../i18n/zh';
 import type { ContentOverrides } from '../i18n/content-types';
 
 /**
+ * `Object.prototype.hasOwnProperty.call`, under a short name. `Object.hasOwn` is ES2022 and
+ * absent on older WeChat runtime devices; `in` would answer for `Object.prototype` members.
+ */
+const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key);
+
+
+/**
  * The game's own i18n: a module-level language, dot-path lookup with `{param}` interpolation,
  * and per-locale game-content overrides.
  *
@@ -36,9 +43,9 @@ const DICTS: Record<Lang, Locale> = { zh, en, ja, ko };
 export const DEFAULT_LANG: Lang = 'zh';
 
 export function isLang(value: unknown): value is Lang {
-  // `Object.hasOwn`, not a map read or `in`: a hand-edited save storing `"constructor"` or
+  // `hasOwn`, not a map read or `in`: a hand-edited save storing `"constructor"` or
   // `"toString"` would otherwise pass and hand `dict()` a function instead of a dictionary.
-  return typeof value === 'string' && Object.hasOwn(DICTS, value);
+  return typeof value === 'string' && hasOwn(DICTS, value);
 }
 
 let current: Lang = DEFAULT_LANG;
@@ -59,9 +66,9 @@ export function dict(): Locale {
 function lookup(dict: unknown, key: string): string | undefined {
   let node: unknown = dict;
   for (const part of key.split('.')) {
-    // `Object.hasOwn` keeps `Object.prototype` members (`constructor`, `toString`) from posing
+    // `hasOwn` keeps `Object.prototype` members (`constructor`, `toString`) from posing
     // as dot-path segments in a hand-written key.
-    if (typeof node !== 'object' || node === null || !Object.hasOwn(node, part)) return undefined;
+    if (typeof node !== 'object' || node === null || !hasOwn(node, part)) return undefined;
     node = (node as Record<string, unknown>)[part];
   }
   return typeof node === 'string' ? node : undefined;

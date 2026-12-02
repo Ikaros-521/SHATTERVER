@@ -22,6 +22,13 @@
 
 import { themePartDefs, type ThemeId, type ThemePartId } from './themes/catalog';
 
+/**
+ * `Object.prototype.hasOwnProperty.call`, under a short name. `Object.hasOwn` is ES2022 and
+ * absent on older WeChat runtime devices; `in` would answer for `Object.prototype` members.
+ */
+const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key);
+
+
 /** The recolouring skins: the shelf as it stood before themes. */
 export type LegacySkinId =
   'startrail' | 'molten' | 'aurora' | 'deepspace' | 'emberfall' | 'frostline' | 'duskveil' | 'neon';
@@ -202,7 +209,7 @@ export const defaultBallSkin: string = 'classic';
 export const defaultPaddleSkin: string = 'classic';
 
 export function isSkinId(value: unknown): value is SkinId {
-  return typeof value === 'string' && Object.hasOwn(SKIN_MAP, value);
+  return typeof value === 'string' && hasOwn(SKIN_MAP, value);
 }
 
 export function isBallSkinId(value: unknown): value is SkinId {

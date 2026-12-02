@@ -1,3 +1,10 @@
+
+/**
+ * `Object.prototype.hasOwnProperty.call`, under a short name. `Object.hasOwn` is ES2022 and
+ * absent on older WeChat runtime devices; `in` would answer for `Object.prototype` members.
+ */
+const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key);
+
 /**
  * Temporary power-ups: 「增益胶囊」.
  *
@@ -235,7 +242,7 @@ export const OFFENCE: ReadonlySet<BuffId> = new Set<BuffId>([
 export const COVER: ReadonlySet<BuffId> = new Set<BuffId>(['aegis', 'magnet', 'wide']);
 
 export function isBuffId(value: unknown): value is BuffId {
-  // `Object.hasOwn` keeps `Object.prototype` members (`'constructor'` in a hand-edited save)
+  // `hasOwn` keeps `Object.prototype` members (`'constructor'` in a hand-edited save)
   // from passing and posing as a buff.
-  return typeof value === 'string' && Object.hasOwn(BUFF_MAP, value);
+  return typeof value === 'string' && hasOwn(BUFF_MAP, value);
 }

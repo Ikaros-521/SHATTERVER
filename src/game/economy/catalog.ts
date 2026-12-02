@@ -2,6 +2,13 @@ import type { Starter } from '../starters';
 import type { UpgradeDef } from '../upgrades/types';
 
 /**
+ * `Object.prototype.hasOwnProperty.call`, under a short name. `Object.hasOwn` is ES2022 and
+ * absent on older WeChat runtime devices; `in` would answer for `Object.prototype` members.
+ */
+const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key);
+
+
+/**
  * The 星尘商店 catalog: purchasable opening protocols and carried supplies.
  *
  * Design bounds, all measured against the free starters (see the power-parity probes behind the
@@ -259,7 +266,7 @@ export const SUPPLY_MAP: Record<SupplyId, SupplyDef> = Object.fromEntries(
 ) as Record<SupplyId, SupplyDef>;
 
 export function isSupplyId(value: unknown): value is SupplyId {
-  return typeof value === 'string' && Object.hasOwn(SUPPLY_MAP, value);
+  return typeof value === 'string' && hasOwn(SUPPLY_MAP, value);
 }
 
 /** Total loadout slots the carried supplies occupy. */

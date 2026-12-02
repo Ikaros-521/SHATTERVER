@@ -22,12 +22,13 @@ import { loadSave, storeSave, type SaveData, type Settings } from '../core/stora
 import { setLang, t, type Lang } from '../core/i18n';
 import { AudioDirector } from '../audio/director';
 
-import { SUPPLY_MAP, isSupplyId, slotLimit, supplyCost } from '../game/economy/catalog';
-import type { Starter, StarterSortId } from '../game/starters';
+import { PROTOCOLS, SUPPLY_MAP, isSupplyId, slotLimit, supplyCost } from '../game/economy/catalog';
+import { STARTERS, type Starter, type StarterSortId } from '../game/starters';
 import { RNG, randomSeed } from '../core/rng';
 import { UPGRADES } from '../game/upgrades/defs';
 import { settleFinishedRun } from '../game/finish';
 import { advanceSeason } from '../game/season';
+import { clearCheckpoint, loadCheckpoint } from '../game/checkpoint';
 import { APP_VERSION } from '../core/version';
 import type { DifficultyId } from '../game/difficulty';
 import type { RunMode } from '../game/run';
@@ -61,6 +62,7 @@ import { pauseTree, type PauseActions } from './screens/pause';
 import { resultsTree, type ResultsModel } from './screens/results';
 import { settingsTree } from './screens/settings';
 import { starterTree } from './screens/starter';
+import { resumeTree } from './screens/resume';
 import { WorldBinding } from './world';
 import { ensureImageShim } from './image';
 import { companionDockRects, drawHud, FLASH_MS, hudSignature, pauseButtonRect, statsPillRect, type HudExtras } from './hud';
@@ -83,6 +85,7 @@ type ShellScreen =
   | { kind: 'codex'; tab: CodexTab }
   | { kind: 'shop'; tab: ShopTab }
   | { kind: 'tutorial'; page: number }
+  | { kind: 'resume'; level: number }
   | { kind: 'changelog' }
   | ({ kind: 'cloud' } & CloudBoardState);
 
@@ -146,6 +149,8 @@ function boot(): void {
   /** The cast ceremony's cut-in; the shell times it on real time like the banner. */
   let flash: { id: string; color: number } | null = null;
   let flashUntil = 0;
+  /** The line a character boss last spoke; a NEW key lights the banner plate again. */
+  let lastCharLine: string | null = null;
   // The WeChat cloud channel, this package's own leaderboard backend. In the browser harness
   // `wx.cloud` is absent and every submit resolves to the offline wording — which is exactly
   // the degradation a dead network gets on device.
@@ -313,6 +318,8 @@ function boot(): void {
           surface,
         ),
       );
+    } else if (current.kind === 'resume') {
+      ui.setTree(resumeTree(current.level, resumeActions, width, uiH, surface));
     } else if (current.kind === 'changelog') {
       ui.setTree(changelogTree(changelogActions, width, uiH, surface));
     } else if (current.kind === 'cloud') {
@@ -386,6 +393,72 @@ function boot(): void {
       current = { kind: 'menu' };
       rebuild();
     },
+  };
+  const resumeActions = {
+    accept: (): void => {
+      if (!resumeRunFor()) {
+        current = { kind: 'menu' };
+        rebuild();
+      }
+    },
+    discard: (): void => {
+      // A deliberate walk away: the run was given up, nothing may come back from it.
+      clearCheckpoint();
+      current = { kind: 'menu' };
+      openQueuedAfterResume();
+    },
+  };
+  /** Whatever the resume ask had queued behind it (the release notes of a new version). */
+  const openQueuedAfterResume = (): void => {
+    if (changelogUnseen(save.settings)) {
+      current = { kind: 'changelog' };
+    } else {
+      current = { kind: 'menu' };
+    }
+    rebuild();
+  };
+  /**
+   * Puts a checkpointed run back where it stood (`game/checkpoint.ts`). Everything about the
+   * run rides in through the snapshot; the run-start bookkeeping does **not** run again — the
+   * trial was spent and the counters were bumped when the run first began. False when there
+   * was nothing to resume.
+   */
+  const resumeRunFor = (): boolean => {
+    const cp = loadCheckpoint();
+    if (!cp) return false;
+    if (world) {
+      world.dispose();
+      world = null;
+    }
+    resultsModel = null;
+    statsOpen = false;
+    banner = null;
+    flash = null;
+    lastCharLine = null;
+    // The roster lookup mirrors the DOM's starterById: free starters and owned protocols.
+    const starter = cp.options.starterId
+      ? ([...STARTERS, ...PROTOCOLS] as Starter[]).find((one) => one.id === cp.options.starterId) ?? null
+      : null;
+    lastRun = starter ? { mode: cp.run.mode, starter, difficulty: cp.run.difficulty } : null;
+    current = { kind: 'run' };
+    world = new WorldBinding(
+      screen,
+      save,
+      cp.run.mode,
+      // Session options: the restore carries starter-equivalent state; a null starter is fine.
+      starter ?? { id: 'debug', name: '', en: '', desc: '', color: 0, grants: {}, crystals: 0 },
+      cp.run.difficulty,
+      width,
+      height,
+      dpr,
+      worldCallbacks(cp.options.scoring),
+      { scoring: cp.options.scoring, restore: cp, supplies: cp.options.supplies },
+      audio,
+    );
+    if ((current as ShellScreen).kind === 'draft') rebuild();
+    hudSig = '';
+    ui.markDirty();
+    return true;
   };
   const historyActions = {
     back: (): void => {
@@ -709,6 +782,7 @@ function boot(): void {
     statsOpen = false;
     banner = null;
     flash = null;
+    lastCharLine = null;
     // The DOM startRun's opening bookkeeping (app.ts): the trial supply rides along as a
     // one-run gift — de-duplicated by the session — and is spent the moment a scoring run
     // opens; the run count feeds the loadout's slot gates, so it must move too.
@@ -729,7 +803,7 @@ function boot(): void {
       height,
       dpr,
       worldCallbacks(true),
-      { supplies },
+      { supplies, scoring: true },
       audio,
     );
     econ.trialSupply = null;
@@ -744,10 +818,14 @@ function boot(): void {
   };
 
   rebuild();
-  // After an update the release notes come first — the DOM boot's same rule (fresh saves carry
-  // the running version in `changelogSeen`, so only a real upgrade opens them). Closing marks
-  // the version read; this shell stacks nothing behind the notes.
-  if (changelogUnseen(save.settings)) {
+  // The boot queue: an interrupted run jumps everything (what happened to it is the one thing
+  // a returning player wants asked first — the DOM boot's same precedence), then the release
+  // notes of a new version. The resume ask's answer carries on into the notes.
+  const resumeLevel = loadCheckpoint()?.run.level ?? null;
+  if (resumeLevel !== null) {
+    current = { kind: 'resume', level: resumeLevel };
+    rebuild();
+  } else if (changelogUnseen(save.settings)) {
     current = { kind: 'changelog' };
     rebuild();
   }
@@ -760,6 +838,7 @@ function boot(): void {
     statsOpen = false;
     banner = null;
     flash = null;
+    lastCharLine = null;
     // A demo-style random build, so the debug run can actually clear sectors and reach drafts.
     const rng = new RNG(randomSeed());
     const grants: Record<string, number> = {};
@@ -777,7 +856,7 @@ function boot(): void {
       height,
       dpr,
       worldCallbacks((level ?? 1) <= 1),
-      { bot, level },
+      { bot, level, scoring: (level ?? 1) <= 1 },
       audio,
     );
     preloadPartyArt();
@@ -1002,6 +1081,21 @@ function boot(): void {
       // The banner and the cut-in time out on real time; an expiry flips the signature, which repaints.
       if (banner && Date.now() > bannerUntil) banner = null;
       if (flash && Date.now() > flashUntil) flash = null;
+      // A character boss's spoken line (`state.line` holds her last line's key): a NEW key
+      // lights the banner plate under her name — the DOM HUD's 3.8s plate, same wording.
+      const char = world.session.world.character;
+      const spoken = char?.state.line ?? null;
+      if (spoken && spoken !== lastCharLine) {
+        lastCharLine = spoken;
+        banner = {
+          title: t(`characterBoss.${char!.def.id}.name`),
+          sub: t(`characterBoss.${char!.def.id}.lines.${spoken}`),
+          color: char!.def.color,
+        };
+        bannerUntil = Date.now() + 3800;
+      } else if (!spoken && lastCharLine !== null) {
+        lastCharLine = null; // her fight ended or the line cleared: the next one must re-light
+      }
       const sig = hudSignature(session, dps, hudExtras());
       if (sig !== hudSig) {
         hudSig = sig;

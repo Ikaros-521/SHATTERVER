@@ -865,7 +865,9 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
   // Apollo's arrow: an arrow, drawn as one — a broad triangular head at the point, a slender
   // shaft behind it, and two tongues of flame forked off its tail that flicker as a flame does.
   // Near a paddle's own length, and the one huge, named thing on the field: the eye reads it as
-  // the shot meant to be met, and the one whose meeting is worth something.
+  // the shot meant to be met, and the one whose meeting is worth something. The shot's own
+  // point — what the world judges the paddle against — is the arrow's TIP: the whole of it trails
+  // behind, so the head is stopped by the paddle exactly where the head is seen to meet it.
   arrow(pen, bullet, time) {
     const color = bullet.tint ?? 0xb06bff;
     const angle = Math.atan2(bullet.vy, bullet.vx);
@@ -883,36 +885,36 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
     // The tail's light, trailing behind, and a low halo the whole arrow sits in — kept faint on
     // purpose: light is additive, and over her own bright picture anything stronger washes the
     // arrow out. The arrow itself is drawn in surfaces, which paint over what is behind them.
-    const [tx, ty] = at(-68, 0);
+    const [tx, ty] = at(-168, 0);
     pen.light(tx, ty, 110, 26, color, 0.28, 0.4, angle);
-    pen.light(bullet.x, bullet.y, 80, 44, color, 0.32, 0.5, angle);
+    pen.light(bullet.x - ux * 40, bullet.y - uy * 40, 80, 44, color, 0.32, 0.5, angle);
     // The dark rim under everything, the way every shot of hers is edged: it is what keeps the
     // arrow legible where it crosses her own bright picture.
-    const [hx, hy] = at(100, 0);
-    const [bx, by] = at(-8, 0);
+    const [hx, hy] = at(0, 0);
+    const [bx, by] = at(-108, 0);
     pen.cone(hx + ux * 3, hy + uy * 3, 0, bx, by, 62, 0x180a22, 1);
-    pen.surface(bullet.x - ux * 64, bullet.y - uy * 64, 62, 9, 0x180a22, { rot: angle, radius: 4 });
+    pen.surface(bullet.x - ux * 164, bullet.y - uy * 164, 62, 9, 0x180a22, { rot: angle, radius: 4 });
     // The head: a wedge, its point at the tip and its base 52 across — solid violet, a darker
     // violet heart down its middle and only a thread of white at the very point, so the triangle
     // reads as a filled triangle wherever it flies.
     pen.cone(hx, hy, 0, bx, by, 52, color, 1);
     pen.cone(hx - ux * 6, hy - uy * 6, 0, bx, by, 36, 0x7a3fd6, 0.9);
-    pen.cone(hx - ux * 1, hy - uy * 1, 0, at(-46, 0)[0], at(-46, 0)[1], 20, 0xf1e6ff, 0.9);
+    pen.cone(hx - ux * 1, hy - uy * 1, 0, at(-146, 0)[0], at(-146, 0)[1], 20, 0xf1e6ff, 0.9);
     // The fletching: a crossbar where the head meets the shaft, so the head reads as a head.
     pen.surface(bx, by, 6, 32, 0x180a22, { rot: angle, radius: 3 });
     pen.surface(bx, by, 4.5, 26, color, { rot: angle, radius: 2.5 });
     pen.surface(bx, by, 1.8, 18, 0xf1e6ff, { rot: angle, radius: 1 });
     // The shaft: slender, a fraction of the head's width, running back into the tail.
-    pen.surface(bullet.x - ux * 66, bullet.y - uy * 66, 62, 8, 0x180a22, { rot: angle, radius: 3 });
-    pen.surface(bullet.x - ux * 66, bullet.y - uy * 66, 62, 5.5, color, { rot: angle, radius: 2.5 });
-    pen.surface(bullet.x - ux * 66, bullet.y - uy * 66, 62, 1.6, 0xffffff, { rot: angle, radius: 0.8 });
+    pen.surface(bullet.x - ux * 166, bullet.y - uy * 166, 62, 8, 0x180a22, { rot: angle, radius: 3 });
+    pen.surface(bullet.x - ux * 166, bullet.y - uy * 166, 62, 5.5, color, { rot: angle, radius: 2.5 });
+    pen.surface(bullet.x - ux * 166, bullet.y - uy * 166, 62, 1.6, 0xffffff, { rot: angle, radius: 0.8 });
     // The tail: two tongues of flame forked off the shaft's end — long, narrow and guttering,
     // the way a flame trails rather than the way a branch splits.
-    const [sx, sy] = at(-126, 0);
+    const [sx, sy] = at(-226, 0);
     for (const side of [-1, 1]) {
-      const [fx, fy] = at(-126 - 88 * flicker, side * 22 * flicker);
+      const [fx, fy] = at(-226 - 88 * flicker, side * 22 * flicker);
       pen.cone(sx, sy, 14, fx, fy, 0, color, 0.95);
-      const [wx, wy] = at(-126 - 52 * flicker, side * 12 * flicker);
+      const [wx, wy] = at(-226 - 52 * flicker, side * 12 * flicker);
       pen.cone(sx, sy, 4, wx, wy, 0, 0xf1e6ff, 0.9);
     }
   },

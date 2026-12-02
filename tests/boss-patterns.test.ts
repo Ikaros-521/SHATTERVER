@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_REBOUNDS, stepFlight, type FlightDrift } from '../src/game/bulletFlight';
+import { ARENA_W, WALL } from '../src/game/config';
 import {
   fireAttack,
   PATTERNS,
@@ -544,16 +545,20 @@ describe('what the ladder brings', () => {
     expect(cornered.cleaves[0]!.x).toBeGreaterThan(cornered.cleaves[0]!.width / 2 - 1);
   });
 
-  it('an arrow: the bow drawn in the open — one violet shot at the paddle, told of at the bow, carrying its blast', () => {
+  it('an arrow: the bow drawn in the open — one violet shot at a landing of its own, told of on the ground', () => {
+    // The landing is drawn fresh, and it is what the attack is read by: the ground is lit for
+    // the whole of the wind-up, at the place the arrow will strike — never at the bow it leaves
+    // from, and never on the paddle by right.
     const record = field(360, 2);
+    // A fixed landing, so the test reads the whole of the promise: far off the paddle's column.
+    record.ctx.rng = { range: () => 120 };
     const span = fireAttack(record.ctx, parts(), { kind: 'arrow', from: ['head'] });
-    // Nothing flies yet, and nothing stands: the bow is drawn first, and the light gathers just
-    // under the part she draws it from.
+    // Nothing flies yet: the bow is drawn first, and the ground it will strike is lit.
     expect(record.spawned).toHaveLength(0);
     expect(record.queued).toHaveLength(1);
-    expect(record.queued[0]!.windup).toEqual({ x: 360, y: 130 + 24 * 0.4 });
+    expect(record.queued[0]!.windup).toEqual({ x: 120, y: PADDLE_Y });
     expect(span).toBeCloseTo(record.queued[0]!.in, 6);
-    // Loosed: one arrow, aimed at where the paddle stands, carrying its blast with it.
+    // Loosed: one arrow, down the line to the place it was promised, carrying its blast with it.
     runQueue(record);
     expect(record.spawned).toHaveLength(1);
     const [shot] = record.spawned;
@@ -561,12 +566,32 @@ describe('what the ladder brings', () => {
     expect(shot!.detonate).toBe(150);
     expect(shot!.r).toBe(11);
     expect(shot!.damage).toBe(1);
-    // It steers for a breath, then flies straight: a seek is on it, gentler than her missiles'.
-    expect(shot!.seek).toBeGreaterThan(0);
-    expect(shot!.seek!).toBeLessThan(1.4);
-    // And where it lands is the paddle's own ground, as every aimed shot's is.
+    // No seeking on it: the landing was fixed when the bow came up, and it goes there.
+    expect(shot!.seek).toBeUndefined();
+    expect(shot!.turn).toBeUndefined();
+    // And where it lands is the mark, not the paddle's ground — a place the paddle has to reach.
     const at = landsAt(shot!)!;
-    expect(Math.abs(at - 360)).toBeLessThanOrEqual(REACH);
+    expect(Math.abs(at - 120)).toBeLessThanOrEqual(5);
+    expect(Math.abs(at - 360)).toBeGreaterThan(REACH);
+  });
+
+  it('an arrow draws its landing across the field, and never onto the paddle it would be free on', () => {
+    // The landing comes of the pattern's own dice, so two casts of it need not fall in the same
+    // place — and each is told of at its own mark.
+    const seen = new Set<number>();
+    for (const pick of [0, 0.25, 0.5, 0.75, 1]) {
+      const record = field(360, 2);
+      record.ctx.rng = { range: (min, max) => min + (max - min) * pick };
+      fireAttack(record.ctx, parts(), { kind: 'arrow', from: ['head'] });
+      const mark = record.queued[0]!.windup!;
+      expect(mark.y).toBe(PADDLE_Y);
+      // Inside the walls, and off the paddle's own column for every pick but the one that
+      // happens to land on it: the mark is a place to cross to.
+      expect(mark.x).toBeGreaterThanOrEqual(WALL + 70);
+      expect(mark.x).toBeLessThanOrEqual(ARENA_W - WALL - 70);
+      seen.add(mark.x);
+    }
+    expect(seen.size).toBe(5);
   });
 
   it('a jam: a dome of interference told of over where the paddle stood, standing a while, throwing nothing', () => {

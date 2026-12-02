@@ -43,14 +43,14 @@ function fightWith(paddleX: number): World {
   return world;
 }
 
-/** A violet arrow falling straight down at the paddle's column. */
+/** A violet arrow falling straight down at the paddle's column, at the pace the pattern looses it. */
 function arrowAt(x: number, y: number): Bullet {
   return {
     id: 1,
     x,
     y,
     vx: 0,
-    vy: 205,
+    vy: 420,
     r: 11,
     dead: false,
     visual: 'arrow',
@@ -146,5 +146,69 @@ describe('her violet arrow, through the world', () => {
     // Down to the paddle: stopped, and set off — once.
     for (let t = 0; t < 1.2 && blasts.length === 0; t += DT) world.update(DT);
     expect(blasts).toHaveLength(1);
+  });
+
+  it('is stopped where its tip meets the paddle — never a step past the paddle line', () => {
+    // The shot's point is the arrow's TIP (the whole of it trails behind, `scene.ts`), and the
+    // world judges the paddle against that point. So the arrow is caught the step its tip
+    // reaches the paddle, and the blast is centred on the paddle's line — never below it, where
+    // a tip-first arrow would read as having gone through before it burst.
+    const world = fightWith(360);
+    const hp0 = world.hp;
+    const blasts: { x: number; y: number }[] = [];
+    world.events.on('explode', (e) => blasts.push({ x: e.x, y: e.y }));
+    world.bullets.push(arrowAt(360, PADDLE_Y - 300));
+    for (let t = 0; t < 1 && blasts.length === 0; t += DT) world.update(DT);
+    expect(blasts).toHaveLength(1);
+    // Caught above the paddle's own line: the tip had only just met it.
+    expect(blasts[0]!.y).toBeLessThan(PADDLE_Y);
+    expect(blasts[0]!.y).toBeGreaterThan(PADDLE_Y - 8 - 11 - 1260 * DT);
+    // And the burst costs no shield: the block is the block, and the blast is its reward.
+    expect(world.hp).toBe(hp0);
+  });
+
+  it('cannot step over the paddle at three times the pace: the swept block catches it in one frame', () => {
+    // At 1260 units a second the arrow covers 21 units a step, more than the paddle's whole block
+    // band — a point sample would land on the far side of it and read as a miss. The swept test
+    // catches the line it travelled, so the arrow is stopped however fast it comes.
+    for (const speed of [1260, 2000, 4000]) {
+      const world = fightWith(360);
+      const hp0 = world.hp;
+      const blasts: unknown[] = [];
+      let passed = false;
+      world.events.on('explode', (e) => blasts.push(e));
+      world.events.on('bulletPass', () => {
+        passed = true;
+      });
+      const shot = { ...arrowAt(360, PADDLE_Y - 60), vy: speed };
+      world.bullets.push(shot);
+      for (let t = 0; t < 0.5 && blasts.length === 0 && !passed; t += DT) world.update(DT);
+      expect(blasts, `at ${speed} units a second`).toHaveLength(1);
+      expect(passed, `at ${speed}: nothing slipped past`).toBe(false);
+      expect(world.hp, `at ${speed}: no shield paid`).toBe(hp0);
+    }
+  });
+
+  it('meets a paddle standing in its path, wherever the landing was drawn', () => {
+    // The landing is random and the arrow goes down a slanted line to it; a paddle that happens
+    // to stand on that line stops it in passing — the block is the paddle's own width wherever
+    // the shot meets it, and the blast bursts at the meeting point, not at the mark.
+    // The line from (360, 590) down to the landing at 120 passes the paddle's line near 135.
+    const world = fightWith(135);
+    const hp0 = world.hp;
+    const blasts: { x: number; y: number }[] = [];
+    world.events.on('explode', (e) => blasts.push({ x: e.x, y: e.y }));
+    const dx = 120 - 360;
+    const dy = 300;
+    const len = Math.hypot(dx, dy);
+    world.bullets.push({
+      ...arrowAt(360, PADDLE_Y - 300),
+      vx: (dx / len) * 1260,
+      vy: (dy / len) * 1260,
+    });
+    for (let t = 0; t < 1 && blasts.length === 0; t += DT) world.update(DT);
+    expect(blasts).toHaveLength(1);
+    expect(Math.abs(blasts[0]!.x - 135), 'stopped on the paddle it crossed').toBeLessThan(60);
+    expect(world.hp).toBe(hp0);
   });
 });

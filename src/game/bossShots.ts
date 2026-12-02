@@ -941,31 +941,31 @@ const steal: Pattern = (ctx, _parts, attack) => {
 
 /** Seconds the bow is drawn before the arrow leaves: the cry and the gathering are the warning. */
 const ARROW_TELL = 0.9;
-/** How fast her arrow flies: quick enough to read as one shot, slow enough to be met. */
-const ARROW_SPEED = 205;
-/** Seconds the arrow steers after the paddle before it flies straight: a breath, then a line. */
-const ARROW_SEEK = 0.9;
-/** How hard it steers while it seeks, in radians a second: gentler than her missiles ever turn. */
-const ARROW_TURN = 1.0;
+/**
+ * How fast her arrow flies: three times the pace the cast first had, so it crosses the whole
+ * field in about half a second — a shot snapped off the bow, not a shot drifted down. The
+ * warning is the mark on the ground and the drawn bow, never the flight: the arrow is nearly
+ * on its landing before it is read, which is what makes crossing to the mark a commitment.
+ */
+const ARROW_SPEED = 1260;
 /** How far the blast reaches when the paddle stops the arrow: the sky about the paddle, not the screen. */
 const ARROW_CLEAR = 150;
 
 /**
- * Apollo: her black bow, drawn in the open and let fly. One violet-flame arrow at the paddle —
- * bigger than anything else on the field, steering after it for a breath and flying straight
- * from then — and the paddle that stops it sets it off: the blast takes every shot of hers
- * nearby with it (the world's to burn; see `World.arrowBlast`). Unlike the song and the plunge
- * this one flies, so it is met, not outwalked — and catching it is the whole answer to it:
- * caught, it clears the sky about the paddle; let past, it costs a shield and nothing more.
- * Nothing else can break it on the way: balls fly through it and the singularity passes it by
- * — the paddle (or the Aegis line behind it) is the one thing that sets it off.
+ * Apollo: her black bow, drawn in the open and let fly. One violet-flame arrow at a place of
+ * its own — not at the paddle, but at a landing drawn fresh across the field when the bow comes
+ * up, told of on the ground the whole of the wind-up — and the paddle that gets to it and stops
+ * it sets it off: the blast takes every shot of hers nearby with it (the world's to burn; see
+ * `World.arrowBlast`). Catching it is a decision, not a default: the landing is where the paddle
+ * is not, so a paddle that wants the clearing has to read the mark and cross to it in the time
+ * the drawn bow gives; one that stays put pays a shield for it and nothing more. Nothing else
+ * can break it on the way: balls fly through it and the singularity passes it by — the paddle
+ * (or the Aegis line behind it) is the one thing that sets it off.
  */
-const arrow: Pattern = (ctx, parts, attack) => {
+const arrow: Pattern = (ctx, _parts, attack) => {
   const windup = attack.windup ?? ARROW_TELL;
   const spec: ShotSpec = {
     speed: ARROW_SPEED,
-    seek: ARROW_SEEK,
-    turn: ARROW_TURN,
     radius: 11,
     visual: 'arrow',
     tint: 0xb06bff,
@@ -973,22 +973,26 @@ const arrow: Pattern = (ctx, parts, attack) => {
     detonate: ARROW_CLEAR,
     ...attack.shot,
   };
-  // The light gathers at the bow, just under the part she draws it from.
-  const bow = named(attack, parts)[0];
-  const gather = bow ? lips(bow) : { x: ARENA_W / 2, y: 150 };
+  // Where it will fall, drawn now and never moved after: anywhere the paddle could stand, and
+  // so never the paddle's own place by right — a landing on the paddle is a landing it did not
+  // have to reach for, and the mark is the whole of the decision the attack asks.
+  const landingX = ctx.rng.range(WALL + 70, ARENA_W - WALL - 70);
   ctx.later(
     windup,
     (later, standing) => {
       const here = named(attack, standing)[0];
       if (!here) return;
       const muzzle = lips(here);
-      // Aimed at where the paddle stands the moment it leaves; the arrow's own seek steers from there.
-      // No capacity ask: the cry has already named the shot, and one arrow cannot overrun a field.
-      const angle = Math.atan2(later.paddle.y - muzzle.y, later.paddle.x - muzzle.x);
+      // Down the line to the place it was promised: no seeking, no reading the paddle at the
+      // last moment — the landing was drawn when the bow was, and that is where it goes.
+      // No capacity ask either: the cry has named the shot, and one arrow cannot overrun a field.
+      const angle = Math.atan2(PADDLE_Y - muzzle.y, landingX - muzzle.x);
       later.spawn(projectile(muzzle.x, muzzle.y, angle, spec.speed ?? ARROW_SPEED, spec, later.pace));
       later.announce(muzzle.x, muzzle.y);
     },
-    { x: gather.x, y: gather.y },
+    // Told of at the landing, not at the bow: the ground it will strike is the whole of the
+    // warning, and the only thing the paddle has to read.
+    { x: landingX, y: PADDLE_Y },
   );
   return windup;
 };

@@ -1142,6 +1142,10 @@ export class World {
     const core = this.singularity ? this.singularityPos() : null;
     for (const bullet of this.bullets) {
       if (bullet.dead) continue;
+      // Where it stood before this step, for the swept block test below: a fast shot may cross
+      // the whole paddle band in one step, and a point test would let it through.
+      const fromX = bullet.x;
+      const fromY = bullet.y;
       // A shot with a flight — a curl, a seek, a dash, a weave — is moved by its modules as well
       // as by its own velocity (`bulletFlight.ts`); a plain one is stepped exactly as it always was.
       if (isLive(bullet)) {
@@ -1193,20 +1197,23 @@ export class World {
         this.damagePlayer(bullet.damage ?? 1);
         continue;
       }
-      if (
-        bullet.vy > 0 &&
-        bullet.y + bullet.r > paddle.y - PADDLE_H / 2 &&
-        bullet.y - bullet.r < paddle.y + PADDLE_H &&
-        Math.abs(bullet.x - paddle.x) < paddle.halfW + bullet.r + 8
-      ) {
+      // A shot only hurts when it gets past the paddle: blocking it is the same skill as catching.
+      // The block box is a little generous — being clipped by a near-miss never feels fair. The
+      // test is swept, not a point sample: her arrow crosses most of the paddle band in one step,
+      // so what counts is whether the line it travelled this step met the paddle — the point it
+      // ends on would step clean over a paddle it had already passed.
+      if (bullet.vy > 0 && this.blockedByPaddle(bullet, fromX, fromY)) {
         bullet.dead = true;
         this.gainEnergy(1.5);
         paddle.flash = Math.max(paddle.flash, 0.6);
-        this.events.emit('bulletPop', { x: bullet.x, y: bullet.y, blocked: true });
+        // Where it was stopped, on its own line of travel: the arrow's tip is its point, and the
+        // blast is drawn where the tip met the paddle rather than a step past it.
+        const meet = this.paddleMeet(bullet, fromX, fromY);
+        this.events.emit('bulletPop', { x: meet.x, y: meet.y, blocked: true });
         // A shot she made of a stolen ball gives the ball back to whoever blocks it.
         if (bullet.stolen) this.reclaimStolen(bullet);
         // Her violet arrow: stopped, it goes off — see `arrowBlast`.
-        if (bullet.detonate) this.arrowBlast(bullet);
+        if (bullet.detonate) this.arrowBlast({ ...bullet, x: meet.x, y: meet.y });
         // The block itself is unchanged; with a charge in hand the shot is batted back as well.
         if (this.stats.riposte > 0 && this.parryCharges > 0) this.parry(bullet);
       }
@@ -1231,6 +1238,48 @@ export class World {
         }
       }
     }
+  }
+
+  /**
+   * Whether a shot's step — the line from where it stood to where it is now — met the paddle's
+   * block box. The box is the paddle's own: its half-width plus the shot's radius and the
+   * generous eight units, by its height. A shot that would cross the box in one step (her arrow
+   * at three times the pace does) is caught here where a point sample would have stepped over
+   * it; an ordinary shot steps a few units and the two agree.
+   */
+  private blockedByPaddle(bullet: Bullet, fromX: number, fromY: number): boolean {
+    const paddle = this.paddle;
+    const halfW = paddle.halfW + bullet.r + 8;
+    const top = paddle.y - PADDLE_H / 2 - bullet.r;
+    // A shot already inside the band (thrown from within it, or creeping) is a plain point test.
+    if (
+      bullet.y + bullet.r > paddle.y - PADDLE_H / 2 &&
+      bullet.y - bullet.r < paddle.y + PADDLE_H &&
+      Math.abs(bullet.x - paddle.x) < halfW
+    ) {
+      return true;
+    }
+    // Otherwise: does the step's line cross the band's top edge inside the paddle's width? Only
+    // a shot coming down can be blocked, so only the top edge is met from above.
+    const dy = bullet.y - fromY;
+    if (dy <= 0) return false;
+    const t = (top - fromY) / dy;
+    if (t < 0 || t > 1) return false;
+    const x = fromX + (bullet.x - fromX) * t;
+    return Math.abs(x - paddle.x) < halfW;
+  }
+
+  /**
+   * Where on its own line of travel a shot met the paddle — the point the blast is drawn at,
+   * so a stopped arrow bursts at its tip where the tip met the paddle and not a step beyond.
+   */
+  private paddleMeet(bullet: Bullet, fromX: number, fromY: number): { x: number; y: number } {
+    const paddle = this.paddle;
+    const top = paddle.y - PADDLE_H / 2 - bullet.r;
+    const dy = bullet.y - fromY;
+    if (dy <= 0) return { x: bullet.x, y: bullet.y };
+    const t = Math.min(1, Math.max(0, (top - fromY) / dy));
+    return { x: fromX + (bullet.x - fromX) * t, y: fromY + dy * t };
   }
 
   /**

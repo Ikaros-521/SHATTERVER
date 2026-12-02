@@ -1025,7 +1025,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Void Touch',
         flavor: 'Space is a little unstable here.',
         describe: (lv) =>
-          `Shattered bricks have a ${b(pct(0.07 * lv))} chance to tear open a ${b('black hole')}: it bends ball paths, grinds nearby bricks and bursts at the end.`,
+          `Shattered bricks have a ${b(pct(0.07 * lv))} chance to tear open a ${b('black hole')}: it bends ball paths, grinds nearby bricks and the boss alike, and bursts at the end.`,
       },
       reaper: {
         name: 'Decree',
@@ -1049,7 +1049,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Orbital Lance',
         flavor: 'Orbital support is on station.',
         describe: (lv) =>
-          `Every 4s, ${b(lv)} ${b('orbital beam(s)')} sweep a full column; every brick in the column takes 300% attack damage.`,
+          `Every 4s, ${b(lv)} ${b('orbital beam(s)')} sweep a full column; every enemy in the column — bricks and the boss alike — takes 300% attack damage.`,
       },
       timestop: {
         name: 'Temporal Stasis',
@@ -1066,7 +1066,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Singularity',
         flavor: 'It is not a picky eater.',
         describe: () =>
-          `A ${b('singularity')} roams the field, continuously grinding up every brick it passes; the small circle at its core also swallows incoming shots.`,
+          `A ${b('singularity')} roams the field, continuously grinding up everything it passes — bricks and the boss alike; the small circle at its core also swallows incoming shots.`,
       },
       phantom: {
         name: 'Phantom Lance',
@@ -1181,13 +1181,13 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Afterglow',
         flavor: 'The embers still burn.',
         describe: () =>
-          `When Overdrive runs out it releases a ${b('screen-wide shockwave')}: ${b('200%')} attack damage to every brick.`,
+          `When Overdrive runs out it releases a ${b('screen-wide shockwave')}: ${b('200%')} attack damage to every enemy — bricks and the boss alike.`,
       },
       thunderhead: {
         name: 'Thunderhead',
         flavor: 'There is always a cloud overhead.',
         describe: (lv) =>
-          `Every 2.5s, lightning strikes the brick nearest the warning line for ${b(pct(3 * lv))} attack damage and sets off a ${b('lightning chain')} (${b(2 * lv)} jumps).`,
+          `Every 2.5s, lightning strikes the target nearest the warning line — brick or boss — for ${b(pct(3 * lv))} attack damage and sets off a ${b('lightning chain')} (${b(2 * lv)} jumps).`,
       },
       plague: {
         name: 'Corrosion Bloom',
@@ -1205,7 +1205,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Prism',
         flavor: 'One beam in, three out.',
         describe: () =>
-          `A laser hit ${b('refracts')} sideways into the next brick on each side (${b('50%')} attack damage).`,
+          `A laser hit ${b('refracts')} sideways into the next target on each side — brick or boss (${b('50%')} attack damage).`,
       },
       rebound: {
         name: 'Rebound',

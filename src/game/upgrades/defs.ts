@@ -535,7 +535,7 @@ export const UPGRADES: UpgradeDef[] = [
       s.voidChance += 0.07 * lv;
     },
     describe: (lv) =>
-      `击碎砖块时 ${b(pct(0.07 * lv))} 概率撕开${b('黑洞')}：弯曲球体轨迹、绞碎周围砖块，结束时爆裂。`,
+      `击碎砖块时 ${b(pct(0.07 * lv))} 概率撕开${b('黑洞')}：弯曲球体轨迹、绞碎周围的砖块与 BOSS 本体，结束时爆裂。`,
   }),
   def({
     id: 'reaper',
@@ -589,7 +589,8 @@ export const UPGRADES: UpgradeDef[] = [
     apply: (s, lv) => {
       s.orbitalCount += lv;
     },
-    describe: (lv) => `每 4 秒召唤 ${b(lv)} 道${b('轨道光束')}贯穿整列砖块，列内每块砖受到 300% 攻击力伤害。`,
+    describe: (lv) =>
+      `每 4 秒召唤 ${b(lv)} 道${b('轨道光束')}贯穿一整列，列内所有敌方单位（砖块与 BOSS 本体）受到 300% 攻击力伤害。`,
   }),
   def({
     id: 'timestop',
@@ -630,7 +631,8 @@ export const UPGRADES: UpgradeDef[] = [
     apply: (s) => {
       s.afterglow = true;
     },
-    describe: () => `超载结束时释放${b('全屏冲击波')}，对所有砖块造成 ${b('200%')} 攻击力伤害。`,
+    describe: () =>
+      `超载结束时释放${b('全屏冲击波')}，对全场敌方单位（砖块与 BOSS 本体）造成 ${b('200%')} 攻击力伤害。`,
   }),
   def({
     id: 'thunderhead',
@@ -645,7 +647,7 @@ export const UPGRADES: UpgradeDef[] = [
       s.shockChains += 2 * lv;
     },
     describe: (lv) =>
-      `每 2.5 秒，闪电击中最靠近警戒线的砖块：${b(pct(3 * lv))} 攻击力伤害，并引发${b('闪电链')}（跳跃 ${b(2 * lv)} 次）。`,
+      `每 2.5 秒，闪电击中最靠近警戒线的目标——砖块或 BOSS 本体：${b(pct(3 * lv))} 攻击力伤害，并引发${b('闪电链')}（跳跃 ${b(2 * lv)} 次）。`,
   }),
   def({
     id: 'plague',
@@ -687,7 +689,8 @@ export const UPGRADES: UpgradeDef[] = [
     apply: (s) => {
       s.prism = true;
     },
-    describe: () => `激光命中时向左右${b('折射')}，各自再命中 1 块相邻砖块（${b('50%')} 攻击力伤害）。`,
+    describe: () =>
+      `激光命中时向左右${b('折射')}，各自再命中 1 个相邻目标——砖块或 BOSS 本体（${b('50%')} 攻击力伤害）。`,
   }),
   def({
     id: 'rebound',
@@ -733,7 +736,8 @@ export const UPGRADES: UpgradeDef[] = [
     apply: (s) => {
       s.singularity = true;
     },
-    describe: () => `一枚${b('奇点')}在场地中游荡，持续绞碎它经过的每一块砖；中心小圈还会吞掉飞来的子弹。`,
+    describe: () =>
+      `一枚${b('奇点')}在场地中游荡，持续绞碎它经过的砖块与 BOSS 本体；中心小圈还会吞掉飞来的子弹。`,
   }),
   def({
     id: 'phantom',

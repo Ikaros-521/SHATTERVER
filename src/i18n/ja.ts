@@ -246,7 +246,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
     },
     nymph: {
       name: 'パラダイス・ソング',
-      desc: 'パドルの上から緑色の光の円錐を放ち、着地点のブロックや部位を拍に合わせて最大 8 回打ちます。',
+      desc: 'パドルの上から緑色の光の円錐を放ち、範囲内の光点を消しつつ、着地点のブロックや部位を拍に合わせて最大 8 回打ちます。',
     },
     astraea: {
       name: '輝光',

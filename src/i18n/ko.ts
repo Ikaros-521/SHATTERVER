@@ -246,7 +246,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
     },
     nymph: {
       name: '파라다이스 송',
-      desc: '패들 위에서 초록빛 원뿔을 쏘아 올려, 목표 구역의 블록이나 부위를 박자에 맞춰 최대 8회 칩니다.',
+      desc: '패들 위에서 초록빛 원뿔을 쏘아 올려 범위 안의 광점을 지우고, 목표 구역의 블록이나 부위를 박자에 맞춰 최대 8회 칩니다.',
     },
     astraea: {
       name: '휘광',

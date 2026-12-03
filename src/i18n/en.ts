@@ -249,7 +249,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     },
     nymph: {
       name: 'Paradise Song',
-      desc: 'Pours a green cone of light from over the paddle to a patch on the field, striking targets within on the beat up to 8 times.',
+      desc: 'Pours a green cone of light from over the paddle to a patch on the field, sweeping away enemy shots inside it and striking targets within on the beat up to 8 times.',
     },
     astraea: {
       name: 'Radiance',

@@ -702,13 +702,31 @@ export function stepCompanionBeam(world: World, dt: number): void {
   if (beam.left <= 0) world.companionBeam = null;
 }
 
-/** Paradise Song's step: pours from the paddle to the field, then pulses on each beat until spent. */
+/** Paradise Song's step: pours from the paddle to the field, clears enemy shots in its cone, and pulses on each beat until spent. */
 export function stepCompanionSongs(world: World, dt: number): void {
   const songs = world.companionSongs;
   if (songs.length === 0) return;
   let keep = 0;
   for (const song of songs) {
     song.age += dt;
+    const grown = clamp(song.age / song.travel, 0, 1);
+    const reachX = song.fromX + (song.toX - song.fromX) * grown;
+    const reachY = song.fromY + (song.toY - song.fromY) * grown;
+    const tipW = 7 + (song.width - 7) * Math.pow(grown, 0.42);
+    const spanY = song.fromY - reachY;
+    if (spanY > 1) {
+      for (const bullet of world.bullets) {
+        if (bullet.dead || bullet.vy <= 0 || bullet.stolen) continue;
+        if (bullet.y < reachY - bullet.r || bullet.y > song.fromY + bullet.r) continue;
+        const u = clamp((song.fromY - bullet.y) / spanY, 0, 1);
+        const cx = song.fromX + (reachX - song.fromX) * u;
+        const hw = (8 + (tipW - 8) * u) / 2;
+        if (Math.abs(bullet.x - cx) <= hw + bullet.r) {
+          bullet.dead = true;
+          world.events.emit('bulletPop', { x: bullet.x, y: bullet.y, blocked: false });
+        }
+      }
+    }
     if (song.age >= song.travel && song.beats < song.cast.cap) {
       song.next -= dt;
       while (song.next <= 0 && song.beats < song.cast.cap) {

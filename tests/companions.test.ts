@@ -367,7 +367,7 @@ describe('the casts', () => {
     expect(world.companionHits).toBeLessThanOrEqual(COMPANION_MAP.flore!.skill.hits);
   });
 
-  it("妮姆芙's Paradise Song pours a green cone and strikes on the beat within its cap", () => {
+  it("妮姆芙's Paradise Song pours a green cone, clears shots inside it, and strikes on the beat within its cap", () => {
     const world = makeWorld([{ id: 'nymph', auto: false }]);
     startPlaying(world);
     parkUnderLowest(world);
@@ -375,7 +375,11 @@ describe('the casts', () => {
     expect(world.castCompanion()).toBe(true);
     expect(world.companionSongs.length).toBe(1);
     expect(world.companionHits).toBe(0);
-    step(world, 3.5);
+    dropShot(world, 180);
+    const shot = world.bullets.find((one) => !one.dead)!;
+    step(world, 0.5);
+    expect(shot.dead).toBe(true);
+    step(world, 3.0);
     expect(world.companionSongs.length).toBe(0);
     expect(world.companionHits).toBe(COMPANION_MAP.nymph!.skill.hits);
   });

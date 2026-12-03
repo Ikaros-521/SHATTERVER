@@ -99,6 +99,14 @@ const TRAIL_LENGTH = 14;
 const TRAIL_SPACING = 5;
 const MAX_POPUPS = 150;
 
+/**
+ * The DoT numbers wear their statuses' attribute colours, read from the same places the effects
+ * wear them: corrosion takes the venom blast's green from the reactions table, burn the brick
+ * shader's ember tint — a burning tick and a corroding tick never share a hue.
+ */
+const CORROSION_COLOR = REACTIONS.find((r) => r.id === 'venom')?.color ?? 0x8dff5a;
+const BURN_COLOR = 0xff6b14;
+
 /** Corrosion ticks read with a decimal — "0.4" is the mechanic working, "0" is it vanishing. */
 const formatCorrode = (v: number): string => (Math.abs(v) < 10 ? v.toFixed(1) : formatNumber(v));
 const MAX_BEAMS = 28;
@@ -377,15 +385,15 @@ export class Fx {
       // Corrosion is percentage damage — the quietest currency in the build, and the one a player
       // can least afford to doubt. Its share of a tick always reads on her parts and boss bricks
       // (few targets, and the fight's whole question), and on the wall often enough to follow
-      // without flooding; the venom green is the same family the corrosion effects wear.
+      // without flooding. Burn-only ticks keep their sparse sampling, in the ember hue.
       if (e.poison !== undefined && e.poison > 0) {
         const onBoss = !e.brick || e.brick.boss;
         if (onBoss || (this.popups.length < 60 && Math.random() < 0.35)) {
-          this.popup(e.x, e.y, e.poison, 0x8dff5a, 17, false, true, true);
+          this.popup(e.x, e.y, e.poison, CORROSION_COLOR, 17, false, true, true);
         }
         return;
       }
-      if (Math.random() < 0.08) this.popup(e.x, e.y, e.dmg, color, 15, false, true);
+      if (Math.random() < 0.08) this.popup(e.x, e.y, e.dmg, BURN_COLOR, 15, false, true);
       return;
     }
     if (e.source === 'ball') {

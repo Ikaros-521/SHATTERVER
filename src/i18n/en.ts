@@ -248,8 +248,8 @@ export const en: UiDict & { content: ContentOverrides } = {
       desc: 'One giant violet arrow from over the paddle, bursting where her shots crowd: every shot of hers in reach is swept away, and the mark and its neighbour are struck.',
     },
     nymph: {
-      name: 'Pulse',
-      desc: 'Six lights, each flying to the lowest brick or part on the field.',
+      name: 'Paradise Song',
+      desc: 'Pours a green cone of light from over the paddle to a patch on the field, striking targets within on the beat up to 8 times.',
     },
     astraea: {
       name: 'Radiance',

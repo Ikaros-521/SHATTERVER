@@ -110,8 +110,10 @@ import {
   companionMayCast,
   stepCompanionBeam,
   stepCompanionShots,
+  stepCompanionSongs,
   type CompanionBeam,
   type CompanionShot,
+  type CompanionSong,
 } from './companionSkills';
 import {
   AUTO_HOLD,
@@ -610,6 +612,8 @@ export class World {
   companionShots: CompanionShot[] = [];
   /** 诺瓦's column, while it runs. */
   companionBeam: CompanionBeam | null = null;
+  /** 妮姆芙's Paradise Songs, while they pour and pulse. */
+  companionSongs: CompanionSong[] = [];
   /** Casts made and hits landed this level. Public: the HUD may say so, tests read them. */
   companionCasts = 0;
   companionHits = 0;
@@ -2233,6 +2237,7 @@ export class World {
     if (this.state !== 'playing') {
       this.companionShots.length = 0;
       this.companionBeam = null;
+      this.companionSongs.length = 0;
       return;
     }
     const run = this.run;
@@ -2245,6 +2250,7 @@ export class World {
     });
     stepCompanionShots(this, dt);
     stepCompanionBeam(this, dt);
+    stepCompanionSongs(this, dt);
     this.party.forEach((pick, at) => {
       if (!pick.auto || !this.companionReadyAt(at)) return;
       if (this.momentumT > 0 || (this.autoHold[at] ?? 0) >= AUTO_HOLD) this.castCompanion(at);

@@ -59,10 +59,32 @@ export interface CompanionBeam {
   cast: CompanionCast;
 }
 
+/** 妮姆芙's Paradise Song: a green cone of light poured from the paddle to a patch on the field, pulsing on each beat. */
+export interface CompanionSong {
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  width: number;
+  age: number;
+  travel: number;
+  span: number;
+  every: number;
+  next: number;
+  beats: number;
+  cast: CompanionCast;
+}
+
 /** Seconds between two strikes of the beam: its hit count is how long it runs. */
 export const BEAM_TICK = 0.5;
 /** How wide the beam's column is: narrower than the paddle, so a shot aimed at its edge is not taken. */
 export const BEAM_WIDTH = 36;
+/** Paradise Song's width, pour time, beat interval, and fade tail. */
+export const SONG_WIDTH = 124;
+export const SONG_DEPTH = 90;
+export const SONG_TRAVEL = 0.35;
+export const SONG_TICK = 0.28;
+export const SONG_FADE = 0.22;
 
 /** How fast a companion's light flies, and how long it may look for its mark. */
 const SHOT_SPEED = 600;
@@ -535,6 +557,41 @@ function castBloom(world: World, cast: CompanionCast): void {
   });
 }
 
+/** 妮姆芙's Paradise Song: a green cone of light poured up from the paddle to a patch on the field, striking on the beat. */
+function castSong(world: World, cast: CompanionCast): void {
+  const all = marks(world);
+  if (all.length === 0) return;
+  const from = muzzle(world);
+  const half = SONG_WIDTH / 2;
+  const inLane = all.filter((mark) => Math.abs(mark.x - from.x) <= half);
+  let toX: number;
+  let toY: number;
+  if (inLane.length > 0) {
+    toX = clamp(from.x, WALL + half, ARENA_W - WALL - half);
+    toY = inLane.reduce((low, mark) => Math.max(low, mark.y), -Infinity);
+  } else {
+    const nearest = [...all].sort(
+      (a, b) => Math.abs(a.x - from.x) - Math.abs(b.x - from.x) || b.y - a.y,
+    )[0]!;
+    toX = clamp(nearest.x, WALL + half, ARENA_W - WALL - half);
+    toY = nearest.y;
+  }
+  world.companionSongs.push({
+    fromX: from.x,
+    fromY: from.y,
+    toX,
+    toY,
+    width: SONG_WIDTH,
+    age: 0,
+    travel: SONG_TRAVEL,
+    span: cast.cap * SONG_TICK + SONG_FADE,
+    every: SONG_TICK,
+    next: 0,
+    beats: 0,
+    cast,
+  });
+}
+
 /** Throws the companion's cast. The clock has been paid and the rotation moved on; this is only what flies. */
 export function castCompanionSkill(world: World, id: string, boosted: boolean): CompanionCast {
   const cast = openCast(world, id, boosted);
@@ -544,6 +601,7 @@ export function castCompanionSkill(world: World, id: string, boosted: boolean): 
   else if (kind === 'beam') castBeam(world, cast);
   else if (kind === 'bloom') castBloom(world, cast);
   else if (kind === 'arrow') castArrow(world, cast);
+  else if (kind === 'song') castSong(world, cast);
   else castSeek(world, cast);
   return cast;
 }
@@ -642,4 +700,40 @@ export function stepCompanionBeam(world: World, dt: number): void {
   }
   beam.left -= dt;
   if (beam.left <= 0) world.companionBeam = null;
+}
+
+/** Paradise Song's step: pours from the paddle to the field, then pulses on each beat until spent. */
+export function stepCompanionSongs(world: World, dt: number): void {
+  const songs = world.companionSongs;
+  if (songs.length === 0) return;
+  let keep = 0;
+  for (const song of songs) {
+    song.age += dt;
+    if (song.age >= song.travel && song.beats < song.cast.cap) {
+      song.next -= dt;
+      while (song.next <= 0 && song.beats < song.cast.cap) {
+        song.next += song.every;
+        song.beats++;
+        const all = marks(world);
+        if (all.length > 0) {
+          const half = song.width / 2;
+          const inLane = all.filter((mark) => Math.abs(mark.x - song.toX) <= half);
+          const target =
+            inLane.length > 0
+              ? inLane.sort((a, b) => b.y - a.y || Math.abs(a.x - song.toX) - Math.abs(b.x - song.toX))[0]!
+              : all.sort((a, b) => distanceFrom(song.toX, song.toY)(a) - distanceFrom(song.toX, song.toY)(b))[0]!;
+          landCompanionHit(world, song.cast, target, target.x, target.y);
+          world.events.emit('song', {
+            x: song.toX,
+            y: song.toY,
+            width: song.width,
+            depth: SONG_DEPTH,
+            blocked: true,
+          });
+        }
+      }
+    }
+    if (song.age < song.travel + song.span) songs[keep++] = song;
+  }
+  songs.length = keep;
 }

@@ -367,6 +367,19 @@ describe('the casts', () => {
     expect(world.companionHits).toBeLessThanOrEqual(COMPANION_MAP.flore!.skill.hits);
   });
 
+  it("妮姆芙's Paradise Song pours a green cone and strikes on the beat within its cap", () => {
+    const world = makeWorld([{ id: 'nymph', auto: false }]);
+    startPlaying(world);
+    parkUnderLowest(world);
+    wind(world);
+    expect(world.castCompanion()).toBe(true);
+    expect(world.companionSongs.length).toBe(1);
+    expect(world.companionHits).toBe(0);
+    step(world, 3.5);
+    expect(world.companionSongs.length).toBe(0);
+    expect(world.companionHits).toBe(COMPANION_MAP.nymph!.skill.hits);
+  });
+
   it('against herself, half of what she throws is turned away', () => {
     const world = makeWorld([FOX], { level: 10, character: true, durable: false });
     startPlaying(world);

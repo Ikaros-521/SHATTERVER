@@ -744,6 +744,40 @@ function drawHazards(pen: Pen, world: World, time: number): void {
     );
     pen.light(world.paddle.x, WALL + height / 2, 1.8, height * 0.98, 0xffffff, 0.2 + 0.4 * far, 0.6);
   }
+  // 妮姆芙's Paradise Song: a green cone of light poured up from where the paddle stood to the
+  // field, pulsing on each beat and fading cleanly when spent.
+  for (const song of world.companionSongs) {
+    const green = 0x7fe05a;
+    const pale = 0xeaffd0;
+    const landed = song.age >= song.travel;
+    const spent = song.age - song.travel;
+    const grown = clamp(song.age / song.travel, 0, 1);
+    const reachX = song.fromX + (song.toX - song.fromX) * grown;
+    const reachY = song.fromY + (song.toY - song.fromY) * grown;
+    const fade = spent <= 0 ? 1 : clamp((song.span - spent) / 0.22, 0, 1);
+    const beat = landed && song.beats < song.cast.cap ? clamp(1 - song.next / song.every, 0, 1) : 0;
+    const strike = Math.pow(beat, 3);
+    const half = song.width / 2;
+    const tipW = 7 + (song.width - 7) * Math.pow(grown, 0.42);
+    pen.cone(song.fromX, song.fromY, 8, reachX, reachY, tipW, green, 0.68 * fade, 0.45, strike * 0.7);
+    pen.cone(song.fromX, song.fromY, 5, reachX, reachY, tipW * 0.62, pale, 0.58 * fade, 0.6, strike * 0.6);
+    pen.cone(song.fromX, song.fromY, 3, reachX, reachY, tipW * 0.26, 0xffffff, 0.68 * fade, 0.9, strike * 0.8);
+    pen.light(
+      (song.fromX + reachX) / 2,
+      (song.fromY + reachY) / 2,
+      tipW * 0.75,
+      Math.abs(reachY - song.fromY) / 2,
+      green,
+      0.18 * fade,
+      0.12,
+    );
+    pen.light(song.fromX, song.fromY, 32, 22, pale, 0.68 * fade, 0.35);
+    pen.light(song.fromX, song.fromY, 11, 8, 0xffffff, 0.88 * fade, 0.5);
+    if (grown > 0.85) {
+      pen.light(song.toX, song.toY, half * 1.05, 18, green, (0.42 + 0.45 * strike) * fade, 0.25);
+      pen.light(song.toX, song.toY, half * 0.5, 11, 0xffffff, (0.38 + 0.52 * strike) * fade, 0.4);
+    }
+  }
 }
 
 /** How far a shot's dark rim stands out from it, in world units. */

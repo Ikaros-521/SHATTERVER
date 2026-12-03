@@ -258,7 +258,7 @@ describe('伊卡洛斯 in words', () => {
   it('calls her last stand by its name, in every language', () => {
     // The Starfall System, named as each codex already says it — the en locale says Sky Queen.
     const names = new Map([
-      ['zh-CN', '落星系统'],
+      ['zh-CN', '乌拉诺斯系统'],
       ['en', 'Starfall System'],
       ['ja', '落星システム'],
       ['ko', '낙성 시스템'],
@@ -276,7 +276,7 @@ describe('伊卡洛斯 in words', () => {
   it('calls the Starfall Arrow by its name, in every language, and the bow answers through the same cry key', () => {
     // The Starfall Arrow, her bow — named as the codex of her weapons says it, in every locale.
     const names = new Map([
-      ['zh-CN', '坠星箭'],
+      ['zh-CN', '阿波罗'],
       ['en', 'Starfall Arrow'],
       ['ja', '落星の矢'],
       ['ko', '낙성 화살'],

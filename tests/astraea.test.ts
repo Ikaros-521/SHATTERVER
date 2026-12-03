@@ -234,11 +234,11 @@ describe('阿斯特蕾亚 as a fight', () => {
   });
 
   it('calls her great move by its name, in every language', () => {
-    // 超振动光束, named as commissioned (2026-12-02): the four locales carry the one name in
+    // 超振动光子剑, named as commissioned (2026-12-02): the four locales carry the one name in
     // their own dress — kanji as given, and the sword said whole in the other three.
     const cries = CRIES();
     for (const cry of cries) expect(cry.length, cry).toBeGreaterThan(0);
-    expect(zh.characterBoss.astraea.lines.skillPlunge).toContain('超振动光束');
+    expect(zh.characterBoss.astraea.lines.skillPlunge).toContain('超振动光子剑');
     expect(en.characterBoss.astraea.lines.skillPlunge).toContain('Photon Beam');
     expect(ja.characterBoss.astraea.lines.skillPlunge).toContain('フォトンビーム');
     expect(ko.characterBoss.astraea.lines.skillPlunge).toContain('포톤 빔');

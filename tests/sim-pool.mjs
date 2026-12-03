@@ -40,57 +40,61 @@ parentPort.on('message', ({ index, task }) => {
 });
 `;
 
+/**
+ * Runs each task on a fixed worker, in a fixed order (round-robin by task index).
+ *
+ * The simulation is seeded and stepped at a fixed dt, but it is also chaotic: a single rounding
+ * difference in a ball's bounce changes which brick it hits next. Dispatched on demand, a seed
+ * lands on a cold worker one run and on the fifth task of a warm one the next; V8's tiering then
+ * changes the arithmetic just enough to flip whole campaigns (measured: 11 vs 12 drafts reaching
+ * the garden, astraea's median win 198.8s vs 241.4s from the same code). Static assignment makes
+ * every seed's worker history — and therefore every result — repeatable across runs and machines.
+ */
 export async function runInPool(entryPath, exportName, tasks, concurrency) {
   if (tasks.length === 0) return [];
   const code = await bundleWorker(entryPath);
   const limit = concurrency ?? Math.max(1, Math.min(8, availableParallelism() - 2));
   const workerCount = Math.min(tasks.length, limit);
   const results = new Array(tasks.length);
-  let nextIndex = 0;
-  let completed = 0;
 
   const workers = [];
   try {
-    await new Promise((resolve, reject) => {
-      let settled = false;
-      const fail = (err) => {
-        if (settled) return;
-        settled = true;
-        reject(err);
-      };
+    await Promise.all(
+      Array.from({ length: workerCount }, (_, workerIndex) =>
+        new Promise((resolve, reject) => {
+          const worker = new Worker(BOOTSTRAP, { eval: true, workerData: { code, exportName } });
+          workers.push(worker);
+          const indexes = [];
+          for (let i = workerIndex; i < tasks.length; i += workerCount) indexes.push(i);
+          let at = 0;
 
-      const dispatch = (worker) => {
-        if (settled) return;
-        if (nextIndex >= tasks.length) return;
-        const index = nextIndex++;
-        worker.postMessage({ index, task: tasks[index] });
-      };
+          const sendNext = () => {
+            if (at >= indexes.length) {
+              resolve();
+              return;
+            }
+            const index = indexes[at++];
+            const onMessage = (msg) => {
+              worker.off('message', onMessage);
+              if (msg.error) {
+                reject(new Error(msg.error));
+                return;
+              }
+              results[index] = msg.value;
+              sendNext();
+            };
+            worker.on('message', onMessage);
+            worker.postMessage({ index, task: tasks[index] });
+          };
 
-      for (let i = 0; i < workerCount; i++) {
-        const worker = new Worker(BOOTSTRAP, { eval: true, workerData: { code, exportName } });
-        workers.push(worker);
-        worker.on('message', (msg) => {
-          if (settled) return;
-          if (msg.error) {
-            fail(new Error(msg.error));
-            return;
-          }
-          results[msg.index] = msg.value;
-          completed++;
-          if (completed === tasks.length) {
-            settled = true;
-            resolve();
-          } else {
-            dispatch(worker);
-          }
-        });
-        worker.on('error', fail);
-        worker.on('exit', (exitCode) => {
-          if (!settled && exitCode !== 0) fail(new Error(`Worker exited with code ${exitCode}`));
-        });
-        dispatch(worker);
-      }
-    });
+          worker.on('error', reject);
+          worker.on('exit', (exitCode) => {
+            if (exitCode !== 0) reject(new Error(`Worker exited with code ${exitCode}`));
+          });
+          sendNext();
+        }),
+      ),
+    );
   } finally {
     await Promise.all(workers.map((w) => w.terminate().catch(() => {})));
   }

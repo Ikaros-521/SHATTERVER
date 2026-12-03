@@ -16,3 +16,4 @@ project.private.config.json
 # repo, and not the game's to publish: keep your own, see docs/boss/vesper.md.
 art-src/
 __pycache__/
+.workbuddy/

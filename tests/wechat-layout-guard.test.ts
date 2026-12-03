@@ -61,6 +61,7 @@ const draft: DraftModel = {
   armedBan: null,
   build: [{ id: (UPGRADES[0] ?? longName).id, level: 2 }],
   armedDiscard: null,
+  buildOpen: false,
 };
 
 function screens(width: number, height: number): [string, Widget][] {
@@ -116,6 +117,7 @@ function screens(width: number, height: number): [string, Widget][] {
           ban(): void {},
           discardArm(): void {},
           discard(): void {},
+          toggleBuild(): void {},
         },
         width,
         height,

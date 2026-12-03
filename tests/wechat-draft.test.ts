@@ -42,12 +42,16 @@ function model(over: Partial<DraftModel> = {}): DraftModel {
     armedBan: null,
     build: [{ id: options()[0]!.id, level: 2 }],
     armedDiscard: null,
+    buildOpen: false,
     ...over,
   };
 }
 
-function actions(): { acts: DraftActions; state: { picked: string[]; rerolled: number; skipped: number; banned: string[] } } {
-  const state = { picked: [] as string[], rerolled: 0, skipped: 0, banned: [] as string[] };
+function actions(): {
+  acts: DraftActions;
+  state: { picked: string[]; rerolled: number; skipped: number; banned: string[]; toggles: number };
+} {
+  const state = { picked: [] as string[], rerolled: 0, skipped: 0, banned: [] as string[], toggles: 0 };
   const acts: DraftActions = {
     pick: (id) => state.picked.push(id),
     banArm: () => {},
@@ -56,6 +60,7 @@ function actions(): { acts: DraftActions; state: { picked: string[]; rerolled: n
     discard: (id) => state.banned.push(id),
     reroll: () => state.rerolled++,
     skip: () => state.skipped++,
+    toggleBuild: () => state.toggles++,
   };
   return { acts, state };
 }
@@ -107,16 +112,20 @@ describe('draftTree', () => {
     // Tinted by its rarity, and the whole card is the pick target.
     expect(first.card).toBe(RARITY_INFO[options()[0]!.rarity].color);
     expect(typeof first.onTap).toBe('function');
-    // Leading sigil column beside the rarity line + name + rule text.
-    const [body, foot] = first.children as [RowWidget, RowWidget];
+    // One body row: the leading sigil beside the text column.
+    expect(first.children).toHaveLength(1);
+    const body = first.children[0] as RowWidget;
     expect(body.children[0]?.kind).toBe('sigil');
     const text = labels(first);
     expect(text[0]).toBe(`${rarityName(options()[0]!.rarity)} · ${RARITY_INFO[options()[0]!.rarity].en}`);
     expect(text[1]).toBe(upgradeName(options()[0]!));
-    // The ban pill lives under the text, and quotes this card's price.
-    const bans = buttons(foot).filter((b) => b.text.startsWith(t('draft.ban')));
+    // The ban pill sits at the rarity line's right — the DOM corner pill's row.
+    const rarityRow = (body.children[1] as PanelWidget).children[0] as RowWidget;
+    const bans = buttons(rarityRow).filter((b) => b.text.startsWith(t('draft.ban')));
     expect(bans).toHaveLength(1);
     expect(bans[0]?.text).toContain('◆30');
+    // It sits at the row's right edge, not the left where the words are.
+    expect(bans[0]!.x).toBeGreaterThan(rarityRow.x + rarityRow.w / 2);
   });
 
   it('words the level jump, NEW and maxed states like the DOM cards', () => {
@@ -137,8 +146,12 @@ describe('draftTree', () => {
     const rich = draftTree(model({ crystals: 100 }), acts, 400, 800, m);
     layoutWidget(rich, 0, 0, 400, m);
     cards(rich)[0]?.onTap?.();
-    buttons(rich).find((b) => b.text === t('draft.reroll'))?.onTap();
-    buttons(rich).find((b) => b.text === t('draft.skip'))?.onTap();
+    buttons(rich)
+      .find((b) => b.text === t('draft.reroll'))
+      ?.onTap();
+    buttons(rich)
+      .find((b) => b.text === t('draft.skip'))
+      ?.onTap();
     expect(state.rerolled).toBe(1);
     expect(state.skipped).toBe(1);
     expect(state.picked).toEqual([options()[0]?.id]);
@@ -211,30 +224,58 @@ describe('draftTree', () => {
     expect(bonus(intro)).toBeUndefined();
   });
 
-describe('draft build strip', () => {
-  it('wraps a long build onto several lines instead of crushing every tile onto one', () => {
-    // Eighteen owned upgrades: the old stretch-in-wrap row forced them all onto one line,
-    // each tile crushed to ~16px (names unreadable, Lv numerals overlapping).
-    const roster = UPGRADES.slice(0, 18).map((def, i) => ({ id: def.id, level: (i % 3) + 1 }));
-    const acts = actions();
-    const root = draftTree(model({ build: roster }), acts.acts, 400, 800, m);
-    layoutWidget(root, 0, 0, 400, m);
-    const tiles: ButtonWidget[] = [];
-    const walk = (w: Widget): void => {
-      if (w.kind === 'button' && w.sub?.startsWith('Lv')) tiles.push(w);
-      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
-      if (w.kind === 'scroll') walk(w.child);
-    };
-    walk(root);
-    expect(tiles).toHaveLength(18);
-    // The tiles flowed onto more than one line...
-    const ys = new Set(tiles.map((tile) => tile.y));
-    expect(ys.size).toBeGreaterThan(1);
-    // ...and each kept room for its own name: no tile narrower than its measured text.
-    for (const tile of tiles) {
-      const nameW = m.measure(tile.text, 11) + 16; // paddingH 8 both sides
-      expect(tile.w).toBeGreaterThanOrEqual(nameW);
-    }
+  describe('the DOM phone draft parity', () => {
+    it('folds the build strip by default, and the footer pill unfolds it', () => {
+      const acts = actions();
+      const root = draftTree(model({ build: [{ id: options()[0]!.id, level: 2 }] }), acts.acts, 400, 800, m);
+      layoutWidget(root, 0, 0, 400, m);
+      // Folded: no tiles anywhere.
+      const tiles = buttons(root).filter((b) => b.sub?.startsWith('Lv'));
+      expect(tiles).toHaveLength(0);
+      // The footer's 丢弃 pill quotes the count and toggles.
+      const pill = buttons(root).find((b) => b.text.startsWith(t('draft.buildToggle')));
+      expect(pill).toBeDefined();
+      expect(pill!.text).toContain('1');
+      pill!.onTap();
+      expect(acts.state.toggles).toBe(1);
+    });
+
+    it('styles the footer like the DOM: reroll primary, skip ghost', () => {
+      const root = draftTree(model({ build: [] }), actions().acts, 400, 800, m);
+      layoutWidget(root, 0, 0, 400, m);
+      const reroll = buttons(root).find((b) => b.text === t('draft.reroll'))!;
+      const skip = buttons(root).find((b) => b.text === t('draft.skip'))!;
+      expect(reroll.variant).toBe('primary');
+      expect(skip.variant).toBe('ghost');
+      // No build: the 丢弃 pill stays out of the footer entirely.
+      expect(buttons(root).some((b) => b.text.startsWith(t('draft.buildToggle')))).toBe(false);
+    });
   });
-});
+
+  describe('draft build strip', () => {
+    it('wraps a long build onto several lines instead of crushing every tile onto one', () => {
+      // Eighteen owned upgrades: the old stretch-in-wrap row forced them all onto one line,
+      // each tile crushed to ~16px (names unreadable, Lv numerals overlapping).
+      const roster = UPGRADES.slice(0, 18).map((def, i) => ({ id: def.id, level: (i % 3) + 1 }));
+      const acts = actions();
+      const root = draftTree(model({ build: roster, buildOpen: true }), acts.acts, 400, 800, m);
+      layoutWidget(root, 0, 0, 400, m);
+      const tiles: ButtonWidget[] = [];
+      const walk = (w: Widget): void => {
+        if (w.kind === 'button' && w.sub?.startsWith('Lv')) tiles.push(w);
+        if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+        if (w.kind === 'scroll') walk(w.child);
+      };
+      walk(root);
+      expect(tiles).toHaveLength(18);
+      // The tiles flowed onto more than one line...
+      const ys = new Set(tiles.map((tile) => tile.y));
+      expect(ys.size).toBeGreaterThan(1);
+      // ...and each kept room for its own name: no tile narrower than its measured text.
+      for (const tile of tiles) {
+        const nameW = m.measure(tile.text, 11) + 16; // paddingH 8 both sides
+        expect(tile.w).toBeGreaterThanOrEqual(nameW);
+      }
+    });
+  });
 });

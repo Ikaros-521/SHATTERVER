@@ -1,11 +1,13 @@
 /**
  * The draft screen (选择一项强化) as a widget tree.
  *
- * Three rarity-tinted cards, the reroll/skip pair with their crystal costs, and the crystal
- * balance — the DOM dialog's content at canvas fidelity. Cards show the upgrade name over its
- * rarity and code, the rule text at the next level, and the level jump (or NEW) as the trailing
- * note; the rarity tint colours the card's stroke and the rarity line. Pure view: the shell owns
- * the session and rebuilds this tree after every pick/reroll/skip.
+ * The DOM phone draft's anatomy, at canvas fidelity: header with the crystal balance at the
+ * right, full-width rarity-tinted card rows (sigil left; rarity line with the ban pill at its
+ * right, name, rule text, level jump under), the build strip folded behind the footer's 「丢弃」
+ * pill, and the reroll(primary)/skip(ghost) pair. Cards show the upgrade name over its rarity,
+ * the rule text at the next level, and the level jump (or NEW) as the trailing note; the rarity
+ * tint colours the card's stroke, its wash and the rarity line. Pure view: the shell owns the
+ * session and rebuilds this tree after every pick/reroll/skip.
  */
 
 import { t } from '../../core/i18n';
@@ -53,6 +55,8 @@ export interface DraftModel {
   build: { id: string; level: number }[];
   /** The owned upgrade with an open discard confirm, or null. */
   armedDiscard: string | null;
+  /** True while the build strip stands open (the DOM phone's quick-fold state). */
+  buildOpen: boolean;
 }
 
 export interface DraftActions {
@@ -67,6 +71,8 @@ export interface DraftActions {
   discardArm(id: string | null): void;
   /** Confirms the discard: the upgrade drops one level (or leaves at its last). */
   discard(id: string): void;
+  /** Folds the build strip open or shut (the footer's 「丢弃」 pill). */
+  toggleBuild(): void;
 }
 
 /**
@@ -88,16 +94,28 @@ export function draftTree(
   const reward = model.intro ? null : (model.reward ?? null);
 
   const children: Widget[] = [
-    label(
-      model.intro
-        ? t('shop.headstartEyebrow')
-        : reward
-          ? t('draft.rewardEyebrow', { code: model.code, n: reward.pick, total: reward.picks })
-          : t('draft.eyebrow', { code: model.code }),
-      { size: 11, color: 'accent', weight: '700', alpha: 0.85 },
+    // The DOM `.draft-head`: eyebrow + title on the left, the crystal balance big at the right.
+    row(
+      [
+        panel(
+          [
+            label(
+              model.intro
+                ? t('shop.headstartEyebrow')
+                : reward
+                  ? t('draft.rewardEyebrow', { code: model.code, n: reward.pick, total: reward.picks })
+                  : t('draft.eyebrow', { code: model.code }),
+              { size: 11, color: 'accent', weight: '700', alpha: 0.85, spacing: 3.7 },
+            ),
+            label(t('draft.title'), { size: 26, weight: '900' }),
+          ],
+          { padding: 0, gap: 4, bg: false, stroke: false, fit: true },
+        ),
+        spacer(0, { flex: true }),
+        label(`◆ ${formatNumber(model.crystals)}`, { size: 20, color: 'gold', weight: '800' }),
+      ],
+      { gap: 12, align: 'center' },
     ),
-    label(t('draft.title'), { size: 26, weight: '900' }),
-    label(`◆ ${formatNumber(model.crystals)}`, { size: 14, color: 'gold', weight: '700' }),
   ];
   // What the sector's clear paid, on one line: the canvas answer to the DOM draft's reward chips.
   if (reward) {
@@ -106,7 +124,7 @@ export function draftTree(
     parts.push(t('draft.rewardPicks', { n: reward.picks }));
     children.push(label(`${t('draft.rewardTitle')} · ${parts.join(' · ')}`, { size: 12, color: 'gold' }));
   }
-  children.push(spacer(8));
+  children.push(spacer(6));
 
   model.options.forEach((def, index) => {
     const level = model.levels[index] ?? 0;
@@ -147,10 +165,10 @@ export function draftTree(
           disabled: banLocked,
         });
 
-    // The DOM phone draft card: a rarity-tinted card with the sigil in a leading column and the
-    // rarity line, the name and the rule text in the one beside it; the level and the ban corner
-    // share the line under them. The whole card picks — the ban pill inside it is the deeper tap
-    // target, so a press on it bans and never falls through to the pick (see hitTest).
+    // The DOM phone draft card: a rarity-tinted card, the sigil in a leading column, and beside
+    // it the rarity line — the ban pill at its right, exactly where the DOM's corner pill sits —
+    // then the name, the rule text and the level jump. The whole card picks; the ban pill is the
+    // deeper tap target, so a press on it bans and never falls through to the pick.
     children.push(
       panel(
         [
@@ -159,37 +177,42 @@ export function draftTree(
               sigil(def.id, upgradeColor(def.tags, def.rarity), 76),
               panel(
                 [
-                  label(`${rarityName(def.rarity)} · ${rarity.en}`, {
-                    size: 10,
-                    weight: '800',
-                    colorOverride: tint,
-                    spacing: 2,
-                  }),
+                  row(
+                    [
+                      label(`${rarityName(def.rarity)} · ${rarity.en}`, {
+                        size: 10,
+                        weight: '800',
+                        colorOverride: tint,
+                        spacing: 2,
+                      }),
+                      spacer(0, { flex: true }),
+                      banCorner,
+                    ],
+                    { gap: 8, align: 'start' },
+                  ),
                   label(upgradeName(def), { size: 21, weight: '800', spacing: 1 }),
-                  paragraph(stripMarkup(upgradeDescribe(def, next)), { size: 13, color: 'ink', lineHeight: 1.55 }),
+                  paragraph(stripMarkup(upgradeDescribe(def, next)), {
+                    size: 13,
+                    color: 'ink',
+                    lineHeight: 1.55,
+                  }),
+                  label(levelText, {
+                    size: 12,
+                    weight: '800',
+                    color: 'inkDim',
+                    colorOverride: level === 0 ? '#7dffe0' : undefined,
+                    spacing: 1,
+                  }),
                 ],
-                { padding: 0, gap: 3, bg: false, stroke: false, stretch: true },
+                { padding: 0, gap: 5, bg: false, stroke: false, stretch: true },
               ),
             ],
-            { gap: 12, align: 'start' },
-          ),
-          row(
-            [
-              label(levelText, {
-                size: 12,
-                weight: '800',
-                color: 'inkDim',
-                colorOverride: level === 0 ? '#7dffe0' : undefined,
-                spacing: 1,
-              }),
-              panel([banCorner], { padding: 0, gap: 0, bg: false, stroke: false, stretch: true }),
-            ],
-            { gap: 10, align: 'center' },
+            { gap: 12, align: 'center' },
           ),
         ],
         {
-          padding: 12,
-          gap: 8,
+          padding: 14,
+          gap: 6,
           card: rarity.color,
           onTap: () => actions.pick(def.id),
         },
@@ -197,9 +220,10 @@ export function draftTree(
     );
   });
 
-  // The build strip: one small tile per owned upgrade (the DOM draft's build icons). A tap arms
-  // the discard confirm over that upgrade — a second tap on the same tile drops a level.
-  if (model.build.length > 0) {
+  // The build strip, folded by default like the DOM phone's (`quick-closed`): the footer's
+  // 「丢弃」 pill unfolds it. Open, it is one small tile per owned upgrade (a tap arms the
+  // discard confirm — a second tap on the same tile drops a level) under its confirm question.
+  if (model.buildOpen && model.build.length > 0) {
     const disc = model.armedDiscard;
     const held = disc ? (model.build.find((entry) => entry.id === disc)?.level ?? 0) : 0;
     const tiles = model.build.map((entry) => {
@@ -251,21 +275,29 @@ export function draftTree(
         ),
       );
     }
-    children.push(spacer(4));
   }
-  // A hairline under the cards separates the pick from the arsenal: the strip is the
-  // discard's door, and the discard is the rare operation — the choices read first.
-  if (model.build.length > 0) children.push(spacer(2));
 
   const build = (viewportH: number): Widget => {
-    const list = panel(children, { padding: 0, gap: 7, bg: false, stroke: false });
+    const list = panel(children, { padding: 0, gap: 10, bg: false, stroke: false });
     const body = scroll(list, viewportH);
+    // The DOM `.draft-foot`: the phone's 丢弃 fold pill, then the reroll(primary)/skip(ghost)
+    // pair with their crystal chips as the second line.
     const foot = row(
       [
+        ...(model.build.length > 0
+          ? [
+              button(`${t('draft.buildToggle')} ${model.build.length}`, () => actions.toggleBuild(), {
+                variant: 'ghost',
+                size: 12,
+                paddingH: 12,
+              }),
+              spacer(0, { flex: true }),
+            ]
+          : []),
         button(t('draft.reroll'), actions.reroll, {
-          variant: 'ghost',
+          variant: 'primary',
           size: 15,
-          paddingH: 16,
+          paddingH: 22,
           sub: `◆ ${model.rerollCost}`,
           disabled: model.crystals < model.rerollCost,
           stretch: true,
@@ -273,14 +305,14 @@ export function draftTree(
         button(t('draft.skip'), actions.skip, {
           variant: 'ghost',
           size: 15,
-          paddingH: 16,
+          paddingH: 22,
           sub: `+◆ ${model.skipReward}`,
           stretch: true,
         }),
       ],
       { gap: 10, align: 'start' },
     );
-    return panel([body, spacer(6), foot], { padding: pad, gap: 6, bg: false, stroke: false });
+    return panel([body, spacer(8), foot], { padding: pad, gap: 6, bg: false, stroke: false });
   };
 
   // Two-pass layout, same discipline as the other screens.

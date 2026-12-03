@@ -278,6 +278,7 @@ function boot(): void {
             armedBan,
             build: Object.entries(session.run.upgrades).map(([id, level]) => ({ id, level })),
             armedDiscard,
+            buildOpen: draftBuildOpen,
           },
           draftActions,
           width,
@@ -611,6 +612,8 @@ function boot(): void {
   /** The card whose ban confirm is open; cleared by any state change (pick/skip/reroll). */
   let armedBan: string | null = null;
   let armedDiscard: string | null = null;
+  /** The draft build strip's fold state (the DOM phone's `quick-closed`); a new draft refolds. */
+  let draftBuildOpen = false;
   const draftActions = {
     pick: (id: string): void => {
       if (!world || current.kind !== 'draft') return;
@@ -648,6 +651,11 @@ function boot(): void {
       armedDiscard = null;
       armedBan = null;
       if (!world.session.discard(id)) rebuild(); // refused: a dependent stands on this level
+    },
+    toggleBuild: (): void => {
+      if (current.kind !== 'draft') return;
+      draftBuildOpen = !draftBuildOpen;
+      rebuild();
     },
   };
   /** A settled draft hands control back to the live world; a re-rolled one stays on the screen. */
@@ -809,6 +817,7 @@ function boot(): void {
   const worldCallbacks = (scoring: boolean) => ({
     onDraft: (): void => {
       current = { kind: 'draft' };
+      draftBuildOpen = false; // the new table refolds the strip, like the DOM's fresh draft
       rebuild();
     },
     onCompanionCast: (event: { id: string; color: number; boosted: boolean }): void => {
@@ -859,7 +868,12 @@ function boot(): void {
                 );
               }
               if (data.tip) lines.push(data.tip);
-              return { heading: t('over.causeTitle'), lines, quote: data.quote, diag: diagnosticText(run, run.time, true) };
+              return {
+                heading: t('over.causeTitle'),
+                lines,
+                quote: data.quote,
+                diag: diagnosticText(run, run.time, true),
+              };
             })();
         finished.dispose();
         world = null;

@@ -226,7 +226,10 @@ export const ko: UiDict & { content: ContentOverrides } = {
   // What each companion throws on the player's side (`game/companions.ts`), by boss id. She
   // herself keeps the name her fight knows her by (`characterBoss.<id>.name`).
   companion: {
-    fox: { name: '불빛', desc: '불빛 6개를 쏘아 각각 장에서 가장 낮은 블록이나 부위로 날아가며, 스친 적 광점을 지웁니다.' },
+    fox: {
+      name: '매달린 여우불',
+      desc: '패들 위에 푸른 여우불 6개를 띄워 한 박자 모은 뒤 가장 낮은 블록이나 부위로 차례로 쇄도하며, 스친 적 광점을 지웁니다.',
+    },
     vesper: { name: '별 등불', desc: '패들 위에서 부채꼴로 별 등불 8개. 패들 위치가 조준이며, 지나간 적 광점을 지웁니다.' },
     hiyou: {
       name: '꽃잎 폭발',

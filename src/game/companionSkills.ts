@@ -33,6 +33,10 @@ export interface CompanionShot extends Bullet {
   place: { x: number; y: number } | null;
   /** True when it strikes what it reaches; false, it is only a light going somewhere. */
   armed: boolean;
+  /** Optional hover time in seconds before dashing towards its target (`lanterns`). */
+  hold?: number;
+  /** Optional acceleration towards `top` once `hold` has elapsed. */
+  accel?: number;
   /** Called once, when it arrives: a bursting light opens here. */
   onArrive?: () => void;
   cast: CompanionCast;
@@ -388,7 +392,7 @@ function launch(
 
 // ───────────────────────────── the five ─────────────────────────────
 
-/** 灼华's embers: each finds the target in most danger — what hangs nearest the paddle's line. */
+/** Default seek fallback: emits embers directly towards the lowest marks on the field. */
 function castSeek(world: World, cast: CompanionCast): void {
   const all = marks(world);
   // The lowest first: what is about to reach the danger line is what needs taking.
@@ -405,6 +409,34 @@ function castSeek(world: World, cast: CompanionCast): void {
       { visual: 'foxfire', tint: cast.color, r: 6 },
       true,
     );
+  });
+}
+
+/** 灼华's hanging lanterns: azure foxfires hung in an arc overhead for a beat, then dashing one by one to the lowest marks. */
+function castLanterns(world: World, cast: CompanionCast): void {
+  const all = marks(world);
+  all.sort((a, b) => b.y - a.y || a.x - b.x);
+  const chosen = all.slice(0, cast.cap);
+  const { y } = muzzle(world);
+  chosen.forEach((mark, at) => {
+    const norm = chosen.length === 1 ? 0 : at / (chosen.length - 1) - 0.5;
+    const x = clamp(world.paddle.x + norm * 110, WALL + 18, ARENA_W - WALL - 18);
+    const arcY = y - 22 - (1 - 4 * norm * norm) * 18;
+    const shot = launch(
+      world,
+      cast,
+      { x, y: arcY },
+      { brick: mark.brick, disc: mark.disc, place: null },
+      { visual: 'foxfire', tint: cast.color, r: 7 },
+      true,
+    );
+    shot.vx = 0;
+    shot.vy = -24;
+    shot.speed = 140;
+    shot.accel = 1800;
+    shot.top = 720;
+    shot.hold = 0.24 + at * 0.055;
+    shot.ttl = 3.0;
   });
 }
 
@@ -575,6 +607,27 @@ function castBloom(world: World, cast: CompanionCast): void {
         kind: 'normal',
       });
       clearBulletsInCircle(world, where.x, where.y, BLOOM_RADIUS);
+      // Scatter five decorative petal motes outward like the boss's bloom shower (armed: false, zero extra hits).
+      for (let i = 0; i < 5; i++) {
+        const angle = (i / 5) * Math.PI * 2 + at * 0.4;
+        const petal = launch(
+          world,
+          cast,
+          where,
+          {
+            brick: null,
+            disc: null,
+            place: {
+              x: where.x + Math.cos(angle) * BLOOM_RADIUS,
+              y: where.y + Math.sin(angle) * BLOOM_RADIUS,
+            },
+          },
+          { visual: 'mote', tint: cast.color, r: 4 },
+          false,
+        );
+        petal.speed = 240;
+        petal.ttl = 0.26;
+      }
       // What was marked, if it still stands; then one brick beside it.
       landCompanionHit(world, cast, mark, where.x, where.y);
       const beside = all.find(
@@ -684,6 +737,7 @@ export function castCompanionSkill(world: World, id: string, boosted: boolean): 
   const cast = openCast(world, id, boosted);
   const kind = COMPANION_MAP[id]?.skill.kind ?? 'seek';
   if (kind === 'fan') castFan(world, cast);
+  else if (kind === 'lanterns') castLanterns(world, cast);
   else if (kind === 'burst') castBurst(world, cast);
   else if (kind === 'beam') castBeam(world, cast);
   else if (kind === 'bloom') castBloom(world, cast);
@@ -707,6 +761,16 @@ export function stepCompanionShots(world: World, dt: number): void {
   let keep = 0;
   for (const shot of shots) {
     if (shot.dead) continue;
+    if (shot.hold !== undefined && shot.hold > 0) {
+      shot.hold -= dt;
+      shot.y += shot.vy * dt;
+      clearBulletsInCircle(world, shot.x, shot.y, shot.r);
+      shots[keep++] = shot;
+      continue;
+    }
+    if (shot.accel !== undefined && shot.top !== undefined) {
+      shot.speed = Math.min(shot.top, shot.speed + shot.accel * dt);
+    }
     shot.ttl -= dt;
     let brick = shot.brick && !shot.brick.dead ? shot.brick : null;
     let disc = shot.disc === null ? null : (discs.find((each) => each.key === shot.disc) ?? null);

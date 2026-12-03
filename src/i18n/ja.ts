@@ -226,7 +226,10 @@ export const ja: UiDict & { content: ContentOverrides } = {
   // What each companion throws on the player's side (`game/companions.ts`), by boss id. She
   // herself keeps the name her fight knows her by (`characterBoss.<id>.name`).
   companion: {
-    fox: { name: '焔', desc: '焔を6つ放ち、それぞれが場でいちばん低いブロックか部位へ飛び、触れた光点を消します。' },
+    fox: {
+      name: '懸灯の焔',
+      desc: 'パドルの上に青白い焔を6つ並べて一拍ためた後、低いブロックや部位へ順に急襲し、触れた光点を消します。',
+    },
     vesper: { name: '星灯', desc: 'パドルの上から扇状に星灯を8つ。パドルの位置が狙いで、通った光点を消します。' },
     hiyou: {
       name: '花弁の迸り',

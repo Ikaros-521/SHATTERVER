@@ -270,7 +270,7 @@ export const zh = {
   // What each companion throws on the player's side (`game/companions.ts`), by boss id. She
   // herself keeps the name her fight knows her by (`characterBoss.<id>.name`).
   companion: {
-    fox: { name: '焰光', desc: '放出 6 枚焰光，各自飞向场上最低的砖块或部位，并清除命中的敌方光点。' },
+    fox: { name: '悬灯焰光', desc: '在挡板上方悬起 6 盏青蓝狐灯，停顿蓄势后逐颗加速飞向最低的砖块或部位，并清除命中的敌方光点。' },
     vesper: { name: '星灯', desc: '从挡板上方呈扇形放出 8 点星灯，挡板所在的位置就是瞄准的方向，并清除沿途命中的敌方光点。' },
     hiyou: {
       name: '花瓣迸发',

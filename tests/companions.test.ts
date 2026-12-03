@@ -334,6 +334,21 @@ describe('the casts', () => {
     }
   });
 
+  it("灼华's hanging lanterns pause in an arc overhead before dashing one by one", () => {
+    const world = makeWorld([{ id: 'fox', auto: false }]);
+    startPlaying(world);
+    parkUnderLowest(world);
+    wind(world);
+    expect(world.castCompanion()).toBe(true);
+    expect(world.companionShots.length).toBe(COMPANION_MAP.fox!.skill.hits);
+    step(world, 0.15);
+    expect(world.companionHits).toBe(0);
+    expect(world.companionShots.length).toBe(COMPANION_MAP.fox!.skill.hits);
+    step(world, 2.5);
+    expect(world.companionShots.length).toBe(0);
+    expect(world.companionHits).toBe(COMPANION_MAP.fox!.skill.hits);
+  });
+
   it("ノワ's column follows the paddle, takes the shots it crosses, and strikes no more than its cap", () => {
     const world = makeWorld([{ id: 'knight', auto: false }]);
     startPlaying(world);

@@ -26,7 +26,16 @@ const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnPro
  */
 
 /** What a companion's cast does, in one word — which routine in `companionSkills.ts` throws it. */
-export type CompanionSkillKind = 'seek' | 'fan' | 'burst' | 'beam' | 'bloom' | 'arrow' | 'song' | 'plunge';
+export type CompanionSkillKind =
+  | 'seek'
+  | 'lanterns'
+  | 'fan'
+  | 'burst'
+  | 'beam'
+  | 'bloom'
+  | 'arrow'
+  | 'song'
+  | 'plunge';
 
 export interface CompanionSkill {
   kind: CompanionSkillKind;
@@ -47,9 +56,9 @@ export interface CompanionDef {
 
 /** What each of them throws on the player's side, by boss id. A boss with no line here throws the default. */
 const SKILLS: Readonly<Record<string, CompanionSkill>> = {
-  // 焰狐·灼华: her embers never flew straight — six of them, each finding the target in most
-  // danger. Nothing to aim: the companion for a player who is busy keeping the shield up.
-  fox: { kind: 'seek', hits: 6 },
+  // 焰狐·灼华: her signature lanterns — six azure foxfires hung in an arc overhead for a beat,
+  // then dashing home one by one towards the targets in most danger.
+  fox: { kind: 'lanterns', hits: 6 },
   // 星炉占星师·薇斯珀: the lamp emptied in one wide burst — a fan of eight from where the paddle
   // stands. Aimed by standing somewhere.
   vesper: { kind: 'fan', hits: 8 },

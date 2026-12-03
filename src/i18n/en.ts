@@ -227,8 +227,8 @@ export const en: UiDict & { content: ContentOverrides } = {
   // herself keeps the name her fight knows her by (`characterBoss.<id>.name`).
   companion: {
     fox: {
-      name: 'Emberlight',
-      desc: 'Six embers, each flying to the lowest brick or part on the field and clearing any enemy shots they hit.',
+      name: 'Hanging Lanterns',
+      desc: 'Hangs six azure foxfires in an arc over the paddle for a beat before dashing one by one towards the lowest bricks or parts, clearing any enemy shots they hit.',
     },
     vesper: {
       name: 'Star Lamps',

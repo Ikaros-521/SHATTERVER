@@ -159,7 +159,7 @@ const characterBossCopy: CharacterBossCopy = {
       phase3: '双翼已展开。这里，就是天空。',
       phase4: '乌拉诺斯系统，启动。',
       partDown: '翼装受损……已记录。不影响飞行。',
-      defeated: '战斗结束……西瓜，掉在地上了。下次——一起吃。',
+      defeated: '战斗结束……西瓜，掉在地上了。还好——还是圆的。',
       skillUranus: '坠落吧——乌拉诺斯系统！',
       skillApollo: '锁定——阿波罗！',
     },

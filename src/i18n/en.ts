@@ -114,7 +114,7 @@ const characterBossCopy: CharacterBossCopy = {
       phase3: 'Wings deployed. Here, this is the sky.',
       phase4: 'Sky Queen System, online.',
       partDown: 'Wing gear scuffed… logged. Flight is unaffected.',
-      defeated: 'Battle over… my watermelon dropped. Next time — we share it.',
+      defeated: 'Battle over… my watermelon dropped. It is fine — still round.',
       skillUranus: 'Rain down — the Sky Queen System!',
       skillApollo: 'Target locked — Apollon!',
     },

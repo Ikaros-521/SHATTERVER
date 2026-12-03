@@ -114,7 +114,7 @@ const characterBossCopy: CharacterBossCopy = {
       phase3: '翼を展開しました。ここが、空です。',
       phase4: 'ウラノスシステム、起動。',
       partDown: '翼が欠けました……記録します。飛行には問題ありません。',
-      defeated: 'これで終了……スイカが落ちました。今度は——一緒に食べましょう。',
+      defeated: 'これで終了……スイカが落ちました。大丈夫——まだ丸い。',
       skillUranus: '降り注げ——ウラノスシステム！',
       skillApollo: '照準、固定——アポロン！',
     },

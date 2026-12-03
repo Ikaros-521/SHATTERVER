@@ -79,6 +79,8 @@ interface WxMinGame {
   offKeyboardComplete(callback?: (res: WxKeyboardInput) => void): void;
   /** The minigame's WebAudio shim (base library 2.19+); the audio engine probes for it. */
   createWebAudioContext?(): AudioContext;
+  /** Copies text to the system clipboard (base library 6.7.3+); the results diagnostics use it. */
+  setClipboardData?(options: { data: string; success?: () => void; fail?: (res: unknown) => void }): void;
   /** App foreground/background transitions — the minigame's visibilitychange. */
   onShow?(callback: () => void): void;
   onHide?(callback: () => void): void;

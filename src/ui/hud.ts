@@ -2,9 +2,12 @@ import { t } from '../core/i18n';
 import { bossName, comboTierLabel, levelName, reactionName, tagName, upgradeName } from '../i18n/content';
 import { formatNumber, formatScore } from '../core/math';
 import { COMBO_TIME } from '../game/config';
+import { hitColor } from '../game/damageColors';
+import { groupHits, PLAYER_HIT_KINDS } from '../game/damageLog';
 import { COMPANION_MAP } from '../game/companions';
 import { COMBO_TIERS, REACTIONS } from '../game/levels/definitions';
 import type { Session } from '../game/session';
+import { hitLabel } from './causeText';
 import { UPGRADE_MAP } from '../game/upgrades/defs';
 import { RARITY_INFO, TAG_INFO, upgradeColor } from '../game/upgrades/present';
 import type { UpgradeDef } from '../game/upgrades/types';
@@ -101,6 +104,22 @@ export class HUD {
   private readonly characterLine = byId('hud-character-line');
   private characterLineUntil = 0;
   private lastCharacterLine = '';
+  // ── the shield log (`#panel-log`) ──
+  /** The run's hit log, folded to one head line between losses. Never a click target. */
+  private readonly logPanel = byId('panel-log');
+  private readonly logTaken = byId('log-taken');
+  private readonly logLines = byId('log-lines');
+  private readonly logTip = byId('log-tip');
+  /** Hit count last drawn: the only trigger a rebuild needs. */
+  private logHits = -1;
+  private logExpanded = false;
+  /** When the current expansion folds back to the head line. */
+  private logUntil = 0;
+  /** Channels the run has already been told how to answer: one tip each, ever. */
+  private readonly logTipShown = new Set<string>();
+  private logTipFresh = false;
+  /** Whether there is room for the log at all (a narrow window without side columns has not). */
+  private logRoom = true;
 
   private readonly text = new Map<HTMLElement, string>();
   private buildSignature = '';
@@ -127,10 +146,11 @@ export class HUD {
   }
 
   /** Relayout hook: panels collapse when there is no room beside the arena. */
-  setRoom(buildVisible: boolean, statsVisible: boolean, buffsInline: boolean): void {
+  setRoom(buildVisible: boolean, statsVisible: boolean, buffsInline: boolean, logVisible: boolean): void {
     this.buildPanel.hidden = !buildVisible;
     this.statsPanel.hidden = !statsVisible;
     this.buffs.setInline(buffsInline);
+    this.logRoom = logVisible;
     // `buffsInline` is exactly "not a portrait screen and the side margin has room": the one
     // signal the companion dock's placement needs — outside the right wall when it stands,
     // inside the arena's bottom corner when it does not.
@@ -294,11 +314,75 @@ export class HUD {
     if (this.odHint.hidden === ready) this.odHint.hidden = !ready;
     this.buffs.setShared(ready);
 
+    // ── the shield log ──
+    this.updateLog(run, now);
+
     // ── companions ──
     this.updateCompanions(world);
 
     // ── temporary buffs ──
     this.buffs.update(world);
+  }
+
+  /**
+   * The shield log. Absent until the first loss; after each one it opens for a beat — the newest
+   * lines on top, a first-time channel's coping tip under them — then folds back to its head
+   * line. Driven off `run.hits.length`, so a frame of hits costs one rebuild and a quiet frame
+   * costs one integer compare.
+   */
+  private updateLog(run: Session['run'], now: number): void {
+    const visible = this.logRoom && run.hits.length > 0;
+    if (!visible) {
+      this.logHits = run.hits.length;
+      if (!this.logPanel.hidden) this.logPanel.hidden = true;
+      return;
+    }
+    if (run.hits.length !== this.logHits) {
+      this.logHits = run.hits.length;
+      this.logUntil = now + 5000;
+      this.rebuildLog(run);
+      // A channel never met before gets its one tip, read while the lines are open.
+      const last = run.hits[run.hits.length - 1];
+      if (last && PLAYER_HIT_KINDS.includes(last.kind) && !this.logTipShown.has(last.kind)) {
+        this.logTipShown.add(last.kind);
+        setText(this.logTip, t(`log.tips.${last.kind}`));
+        this.logTipFresh = true;
+      }
+      if (this.logPanel.hidden) this.logPanel.hidden = false;
+      pop(this.logPanel, 1.03, 140);
+    } else if (this.logPanel.hidden) {
+      this.logPanel.hidden = false;
+    }
+    const expanded = now < this.logUntil;
+    if (expanded !== this.logExpanded) {
+      this.logExpanded = expanded;
+      // Folded, only the head line stays: the count, and nothing over the field.
+      this.logLines.style.display = expanded ? '' : 'none';
+      if (!expanded) this.logTipFresh = false;
+      // The `hidden` attribute beats any inline display, so the fold rides `hidden`, not style.
+      this.logTip.hidden = !expanded || !this.logTipFresh;
+    }
+    // In-run, the per-kind totals are the live count (`run.damageTaken` folds only at a level's end).
+    const taken = Object.values(run.takenBy).reduce((sum, n) => sum + (n ?? 0), 0);
+    this.put(this.logTaken, t('log.taken', { n: Math.round(taken) }));
+  }
+
+  /** The newest losses, newest first, same-source runs folded into one `×n` line each. */
+  private rebuildLog(run: Session['run']): void {
+    this.logLines.replaceChildren(
+      ...groupHits(run.hits)
+        .slice(-5)
+        .reverse()
+        .map(({ rec, count }) =>
+          el(
+            'li',
+            { style: `--c:${hexCss(hitColor(rec.kind))}` },
+            el('i', { class: 'dot' }),
+            el('span', { class: 'who', text: hitLabel(rec) + (count > 1 ? ` ×${count}` : '') }),
+            el('b', { class: 'cost', text: `-${formatNumber(rec.amount * count)}` }),
+          ),
+        ),
+    );
   }
 
   /**
@@ -381,6 +465,17 @@ export class HUD {
     this.characterBox.hidden = true;
     this.lastCharacterLine = '';
     this.characterLineUntil = 0;
+    // The log folds away with the run it recorded: empty panel, empty tip, one tip per run anew.
+    this.logHits = -1;
+    this.logExpanded = false;
+    this.logUntil = 0;
+    this.logTipShown.clear();
+    this.logTipFresh = false;
+    this.logPanel.hidden = true;
+    this.logLines.replaceChildren();
+    this.logLines.style.display = '';
+    setText(this.logTip, '');
+    this.logTip.hidden = true;
     this.buffs.reset();
     // The signatures alone would leave the last run's chips on screen, since an empty build makes
     // the same '' signature. Clear the panels the signatures feed, so a new run starts bare.

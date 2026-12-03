@@ -60,6 +60,7 @@ import {
   WILDFIRE_RADIUS,
 } from './config';
 import { botTarget } from './bot';
+import { addTaken, emptyDealt, recordHit, sourceKey, type DealtBy, type HitKind, type ShotOrigin } from './damageLog';
 import { SECOND_WIND_HP } from './economy/catalog';
 import { difficultyOf, type Difficulty } from './difficulty';
 import { inField, isGuided, NO_AIMS, type BossAim } from './guidance';
@@ -235,6 +236,8 @@ export interface BeamTell {
   whole: number;
   /** 0xRRGGBB: the colour of whoever lit it. */
   color: number;
+  /** Who lit it (`damageLog.ts`), so a strike that lands names its attack. */
+  origin?: ShotOrigin;
 }
 
 /**
@@ -296,6 +299,8 @@ export interface Strike {
   damage: number;
   /** 0xRRGGBB: the colour of whoever struck it. */
   color: number;
+  /** Who struck it (`damageLog.ts`), for the hit log's naming. */
+  origin?: ShotOrigin;
 }
 
 /**
@@ -337,6 +342,8 @@ interface Queued {
   /** The wind-up it is telegraphed by, where it is the first shot of one: where, how long, in whose colour. */
   tell: Omit<Charge, 'left'> | null;
   fire: (ctx: ShotContext, parts: readonly BossDisc[]) => void;
+  /** The attack that queued this shot (`damageLog.ts`): its later waves name it too. */
+  origin: ShotOrigin | null;
 }
 
 /** Seconds of quiet after an attack's last shot leaves before her next is due: a drawn-out attack is never run into. */
@@ -396,7 +403,15 @@ export interface WorldEvents {
   miss: { x: number; child: boolean };
   /** An eraser brick or a difficulty purge consumed this ball for the rest of the level. */
   ballVoided: { x: number; y: number };
-  hurt: { amount: number };
+  hurt: {
+    amount: number;
+    /** How the shield was lost (`damageLog.ts`) — the feedback draws this in its own colour. */
+    kind: HitKind;
+    origin?: ShotOrigin;
+    x?: number;
+    /** The 「续战核心」 caught this hit: the shield did not end. */
+    secondWind?: boolean;
+  };
   pickup: { x: number; y: number; kind: PickupKind; value: number };
   explode: { x: number; y: number; radius: number; color: number; kind: ExplosionKind };
   bolt: { x0: number; y0: number; x1: number; y1: number; color: number };
@@ -598,6 +613,8 @@ export class World {
   timeStop = 0;
 
   totalDamage = 0;
+  /** Damage dealt this level, by the `DamageSource` categories — folded into the run when the level ends. */
+  dealtBy: DealtBy = emptyDealt();
   killed = 0;
   /** Bricks this level started with, plus everything summoned since. Denominator of the level progress bar. */
   brickTotal = 0;
@@ -1144,10 +1161,10 @@ export class World {
   private breach(brick: Brick): void {
     brick.dead = true;
     this.events.emit('breach', { brick });
-    this.damagePlayer(1);
+    this.damagePlayer(1, { kind: 'breach', x: brick.x });
   }
 
-  damagePlayer(amount: number): void {
+  damagePlayer(amount: number, source: { kind: HitKind; origin?: ShotOrigin; x?: number } = { kind: 'debug' }): void {
     if (this.invuln > 0 || this.state !== 'playing') return;
     // A dodge costs nothing — not the shield, not the combo, not the meter — but does claim the
     // grace window, so a row of bricks sinking together is one roll rather than one each.
@@ -1158,16 +1175,23 @@ export class World {
     }
     this.hp -= amount;
     this.damageTaken += amount;
+    addTaken(this.run.takenBy, source.kind, amount);
+    if (source.origin) {
+      const key = sourceKey(source.origin);
+      this.run.takenBySource[key] = (this.run.takenBySource[key] ?? 0) + amount;
+    }
     this.invuln = 0.9;
     this.breakCombo();
     this.energy = Math.max(0, this.energy - 25);
-    this.events.emit('hurt', { amount });
+    this.events.emit('hurt', { amount, kind: source.kind, origin: source.origin, x: source.x });
+    let caught = false;
     if (this.hp <= 0) {
       // 「续战核心」: the run's first breach restores shield instead of ending it. The hit still
       // costs what a hit costs — combo, meter, the grace window — it just does not end the run.
       if (this.secondWind && !this.run.secondWindUsed) {
         this.run.secondWindUsed = true;
         this.hp = SECOND_WIND_HP;
+        caught = true;
         this.events.emit('secondWind', {});
       } else {
         this.hp = 0;
@@ -1184,9 +1208,26 @@ export class World {
         for (const ball of this.balls) ball.mark = 0;
       }
     }
+    // The loss is written once it has been settled: `hp` reads after the second wind (or the
+    // fall), so a line in the log always says what the shield actually did next.
+    recordHit(this.run.hits, {
+      t: this.run.time,
+      level: this.level.index,
+      kind: source.kind,
+      amount,
+      hp: this.hp,
+      ...(source.x !== undefined ? { x: source.x } : {}),
+      ...(source.origin ? { origin: source.origin } : {}),
+      ...(caught ? { secondWind: true } : {}),
+    });
   }
 
-  private shoot(x: number, y: number): void {
+  /** Files dealt damage under its category, for the run's damage composition. */
+  countDealt(source: DamageSource, amount: number): void {
+    this.dealtBy[source] += amount;
+  }
+
+  private shoot(x: number, y: number, origin?: ShotOrigin): void {
     if (this.bullets.length >= MAX_BULLETS) return;
     const aim = Math.atan2(this.paddle.y - y, this.paddle.x - x) + this.rng.range(-0.22, 0.22);
     const speed = Math.min(430, 230 + this.level.index * 6) * (1 - this.live.slowField);
@@ -1198,6 +1239,7 @@ export class World {
       vy: Math.sin(aim) * speed,
       r: 7,
       dead: false,
+      ...(origin ? { origin } : {}),
     });
     this.events.emit('shoot', { x, y });
   }
@@ -1263,7 +1305,11 @@ export class World {
       if (bullet.y > ARENA_H + 12) {
         bullet.dead = true;
         this.events.emit('bulletPass', { x: bullet.x, y: ARENA_H });
-        this.damagePlayer(bullet.damage ?? 1);
+        this.damagePlayer(bullet.damage ?? 1, {
+          kind: 'bullet',
+          ...(bullet.origin ? { origin: bullet.origin } : {}),
+          x: bullet.x,
+        });
         continue;
       }
       // A shot only hurts when it gets past the paddle: blocking it is the same skill as catching.
@@ -1428,7 +1474,9 @@ export class World {
       if (boss.shootCd <= 0) {
         const attack = latticeAttack(boss, def.attacks, this.level.index);
         boss.attackAt++;
-        const span = attack ? fireAttack(this.shotContext(), this.turrets(boss.attackAt), attack) : 0;
+        const span = attack
+          ? fireAttack(this.shotContext({ boss: def.id, move: attack.kind }), this.turrets(boss.attackAt), attack)
+          : 0;
         // Its clock runs at its speed and its patterns run in world time, so how long a pattern
         // ran is reckoned in the clock's own seconds — the next turn never lands inside the sweep
         // the last one was still dropping, however quick the phase it is in has made it. The
@@ -1722,6 +1770,7 @@ export class World {
 
     // Her armour is worth what a brick's is: score counts the damage dealt, as the lattice's does.
     this.totalDamage += dealt;
+    this.countDealt(source, dealt);
     this.run.score += dealt * (1 + this.combo * 0.01) * (1 + this.level.index * 0.25) * this.diff.scoreMult;
     if (source !== 'dot') this.addCombo();
     this.events.emit('hit', {
@@ -1916,7 +1965,14 @@ export class World {
     boss.attackCd -= dt;
     if (boss.attackCd > 0) return;
     const attack = characterAttack(boss);
-    const span = fireAttack(this.shotContext(), characterMuzzlesOf(boss), attack);
+    // What she throws names her and the attack (`damageLog.ts`), cried skill included — the hit
+    // log reads the name the fight announced, not the pattern key.
+    const origin: ShotOrigin = {
+      boss: boss.def.id,
+      move: attack.kind,
+      ...(attack.cry ? { skill: attack.cry } : {}),
+    };
+    const span = fireAttack(this.shotContext(origin), characterMuzzlesOf(boss), attack);
     // A drawn-out attack is never run into: her next is due no sooner than a breath after its
     // last shot leaves, whatever pace the phase would otherwise set.
     if (span > 0) {
@@ -1935,7 +1991,7 @@ export class World {
    * The field a boss's attack fires into (`bossShots.ts`): the whole of the world a pattern may
    * touch, and nothing of her states. Built fresh for every attack and every batch of due waves.
    */
-  private shotContext(): ShotContext {
+  private shotContext(origin: ShotOrigin | null = null): ShotContext {
     const character = this.character;
     return {
       paddle: this.paddle,
@@ -1948,9 +2004,9 @@ export class World {
       capacity: () => this.bullets.length < MAX_BULLETS,
       spawn: (bullet) => {
         if (this.bullets.length >= MAX_BULLETS) return;
-        this.bullets.push({ ...bullet, id: allocId() });
+        this.bullets.push({ ...bullet, id: allocId(), ...(origin ? { origin } : {}) });
       },
-      shootStandard: (x, y) => this.shoot(x, y),
+      shootStandard: (x, y) => this.shoot(x, y, origin ?? undefined),
       announce: (x, y) => this.events.emit('shoot', { x, y }),
       later: (seconds, fire, windup) => {
         // A first wave told of before it is thrown: the gathering is the world's to sound and to show.
@@ -1961,7 +2017,7 @@ export class World {
               color: this.character?.def.color ?? this.boss?.def.color ?? 0xffe089,
             }
           : null;
-        this.shotQueue.push({ in: seconds, fire, tell });
+        this.shotQueue.push({ in: seconds, fire, tell, origin });
         if (tell) this.events.emit('charge', { x: tell.x, y: tell.y, seconds });
       },
       beam: (spec: BeamSpec) => {
@@ -1973,6 +2029,7 @@ export class World {
           whole: spec.seconds,
           damage: spec.damage,
           color,
+          ...(origin ? { origin } : {}),
         });
         // The lane lighting up is sounded like any wind-up: what is about to fall is told of.
         this.events.emit('charge', { x: spec.x, y: this.paddle.y - 240, seconds: spec.seconds });
@@ -2018,6 +2075,7 @@ export class World {
           next: spec.every,
           damage: spec.damage,
           color: this.character?.def.color ?? 0x7ec8ff,
+          ...(origin ? { origin } : {}),
         });
       },
       plunge: (spec: PlungeSpec) => {
@@ -2039,6 +2097,7 @@ export class World {
           handX: spec.handX,
           handY: spec.handY,
           landed: false,
+          ...(origin ? { origin } : {}),
         });
         // The lane lighting up is sounded like any wind-up: the telling is the warning.
         this.events.emit('charge', { x: spec.handX, y: spec.handY, seconds: spec.tell });
@@ -2121,7 +2180,11 @@ export class World {
           // shot that landed the moment before is not paid for twice, but the next beat is not
           // swallowed by it either — a beat landing is a count, not a haze.
           if (this.invuln > 0) this.invuln = 0;
-          this.damagePlayer(strike.damage);
+          this.damagePlayer(strike.damage, {
+            kind: 'strike',
+            ...(strike.origin ? { origin: strike.origin } : {}),
+            x: strike.x,
+          });
           // A beat that was the paddle's last ends the strike with it: the world is cleared where
           // the paddle fell, and this loop must not write the patch back into the list.
           if (this.state !== 'playing') return;
@@ -2211,7 +2274,11 @@ export class World {
       }
       this.events.emit('beam', { x: beam.x, color: beam.color, width: beam.width });
       if (Math.abs(this.paddle.x - beam.x) <= this.paddle.halfW + beam.width / 2 + 4)
-        this.damagePlayer(beam.damage);
+        this.damagePlayer(beam.damage, {
+          kind: 'beam',
+          ...(beam.origin ? { origin: beam.origin } : {}),
+          x: beam.x,
+        });
     }
     this.beamList.length = keep;
   }
@@ -2250,16 +2317,22 @@ export class World {
       if (shot.in <= 0) due = true;
     }
     if (!due || this.state !== 'playing') return;
-    const ctx = this.shotContext();
     const parts = this.character
       ? characterMuzzlesOf(this.character)
       : this.boss && !this.boss.dead
         ? this.turrets(this.boss.attackAt)
         : [];
+    // The wave fires into a context built for its own attack, so what it throws names the attack
+    // it came from — one context per origin in the due set, built lazily and reused.
+    let cache: { origin: ShotOrigin | null; ctx: ShotContext } | null = null;
+    const ctxFor = (origin: ShotOrigin | null): ShotContext => {
+      if (!cache || cache.origin !== origin) cache = { origin, ctx: this.shotContext(origin ?? undefined) };
+      return cache.ctx;
+    };
     let keep = 0;
     for (const shot of queue) {
       if (shot.in > 0) queue[keep++] = shot;
-      else shot.fire(ctx, parts);
+      else shot.fire(ctxFor(shot.origin), parts);
     }
     queue.length = keep;
   }
@@ -2280,7 +2353,7 @@ export class World {
    * of light by the same hand that draws a boss's wind-up, read as "something will open here".
    */
   tell(x: number, y: number, seconds: number, color: number, fire: () => void = () => {}): void {
-    this.shotQueue.push({ in: seconds, fire, tell: { x, y, whole: seconds, color } });
+    this.shotQueue.push({ in: seconds, fire, tell: { x, y, whole: seconds, color }, origin: null });
     this.events.emit('charge', { x, y, seconds });
   }
 
@@ -2334,6 +2407,7 @@ export class World {
         // steel — the field reads the school from the fragments, not a plain diamond.
         visual: bullet.visual,
         tint: bullet.tint,
+        ...(bullet.origin ? { origin: bullet.origin } : {}),
       });
     }
     this.events.emit('shoot', { x: bullet.x, y: bullet.y });
@@ -2344,7 +2418,7 @@ export class World {
     const source = turrets.length > 0 ? this.rng.pick(turrets) : null;
     const x = source?.x ?? ARENA_W / 2 + (this.boss?.x ?? 0);
     const y = (source?.y ?? 120) + 14;
-    this.shoot(x, y);
+    this.shoot(x, y, { boss: this.boss?.def.id ?? 'turret', move: 'aimed' });
   }
 
   /**
@@ -2360,9 +2434,10 @@ export class World {
     // all throw at once — a spike, where the field reads a rhythm.
     const kind =
       (brick.shots + brick.id) % 3 === 0 ? turretPatternAt(this.level.index) : null;
+    const origin: ShotOrigin = { boss: 'turret', move: kind ?? 'aimed' };
     if (kind) {
       const span = fireAttack(
-        this.shotContext(),
+        this.shotContext(origin),
         [
           {
             id: 'turret',
@@ -2381,7 +2456,7 @@ export class World {
       brick.shootCd = Math.max(brick.shootCd, span + SHOT_TAIL);
       return;
     }
-    this.shoot(brick.x, brick.y + brick.h / 2);
+    this.shoot(brick.x, brick.y + brick.h / 2, origin);
   }
 
   private summon(kind: SummonKind): void {
@@ -2981,6 +3056,8 @@ export class World {
       visual: 'bit',
       tint: color,
       stolen: true,
+      // Hers, and the log says so: a shot made of a stolen ball reads "theft", not "danmaku".
+      origin: { boss: this.character?.def.id ?? this.boss?.def.id ?? 'turret', move: 'steal' },
     });
     this.events.emit('steal', { x: ball.x, y: ball.y });
   }

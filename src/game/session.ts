@@ -474,6 +474,9 @@ export class Session {
     run.totalDamage += world.totalDamage;
     run.maxCombo = Math.max(run.maxCombo, world.maxCombo);
     run.damageTaken += world.damageTaken;
+    for (const key of Object.keys(world.dealtBy) as (keyof typeof world.dealtBy)[]) {
+      run.dealtBy[key] += world.dealtBy[key]!;
+    }
     run.hp = world.hp;
     run.perfects += world.perfects;
     run.capsules += world.capsules;

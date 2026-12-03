@@ -221,6 +221,68 @@ export const en: UiDict & { content: ContentOverrides } = {
     pauseAria: 'Pause',
     wave: 'Wave {n}/{total}',
   },
+  // The shield-loss log and its wording: source labels, coping tips and the colour legend
+  // (`ui/causeText.ts` assembles, the HUD and the results screen show).
+  log: {
+    title: 'Shield log',
+    taken: '{n} hits',
+    // `debug` never reaches visible copy; it names the test hook's placeholder only.
+    kinds: { bullet: 'Barrage', beam: 'Beam', strike: 'Ground strike', breach: 'Sank', debug: 'Debug' },
+    bossTurret: 'Turret',
+    breachLabel: 'A brick sank past the line',
+    from: '{boss} · {move}',
+    // Move names: the pattern registry's keys, in the words the codex and rules pages use.
+    moves: {
+      aimed: 'Aimed volley',
+      volley: 'Volley',
+      orb: 'Heavy orb',
+      rain: 'Rain',
+      ring: 'Ring',
+      sweep: 'Curtain',
+      lanterns: 'Hanging lights',
+      fan: 'Fan',
+      arc: 'Arc',
+      spiral: 'Spiral',
+      bloom: 'Bloom',
+      laser: 'Beam lane',
+      stream: 'Stream',
+      song: 'Ground strike',
+      plunge: 'Great blade',
+      arrow: 'Light arrow',
+      jam: 'Jamming',
+      steal: 'Theft',
+    },
+    // The four cried skills show their own names, as the codex spells them.
+    skills: {
+      skillUranus: 'Uranus System',
+      skillApollo: 'Apollo',
+      skillSong: 'Paradise Song',
+      skillPlunge: 'Photon Blade',
+    },
+    dealt: { ball: 'Ball hits', trigger: 'Procs', dot: 'Damage over time', area: 'Zones' },
+    // Each channel's first coping tip, shown once per run.
+    tips: {
+      bullet: 'Shots cost shield only when they slip past. Block them with the paddle, or clear them with balls and lasers.',
+      beam: 'Step out of a lit lane before it strikes, and it costs nothing.',
+      strike: 'Her lit ground strikes again and again: hold the light with the paddle to catch every blow; stand away and every blow costs.',
+      breach: 'Bricks below the red warning line cost shield. Clear the lowest row first.',
+    },
+    legendTitle: 'Colour guide',
+    legendDealt: 'Damage dealt',
+    legendTaken: 'Damage taken',
+    legend: {
+      ball: 'Direct ball hits',
+      proc: 'Procs · blasts, lightning, lasers, shards',
+      zone: 'Zones · black holes, fire pools',
+      dot: 'Corrosion (green) / burn (ember)',
+      crit: 'Critical hits',
+      execute: 'Executes',
+      bullet: 'A shot past the paddle',
+      beamTaken: 'A beam strike',
+      strikeTaken: 'Struck in a lit zone',
+      breach: 'A brick past the line',
+    },
+  },
   // A character boss, each by the name her fight knows her by (`game/character.ts`).
   characterBoss: characterBossCopy,
   // What each companion throws on the player's side (`game/companions.ts`), by boss id. She
@@ -338,6 +400,30 @@ export const en: UiDict & { content: ContentOverrides } = {
     newRecord: 'New record',
     rankNote: '#{rank} of {total} runs',
     timelineTip: '{level} {name} · {time}s · hits taken {n}',
+    causeTitle: 'How it ended',
+    causeLast: 'Final hit',
+    causeTimeline: 'Last 10 seconds',
+    causeTaken: 'Damage taken',
+    causeDealt: 'Damage dealt',
+    causeTip: 'Next time: {tip}',
+    causeClean: 'Shield untouched',
+    copyDiag: 'Copy diagnostics',
+    diagCopied: 'Diagnostics copied ✓',
+    diagManual: 'Copy failed — select the text below and copy it by hand',
+    quotes: [
+      'The shield broke. The board remains. Next run, start from standing firm.',
+      'Some light you catch, some you step around — telling them apart is the whole craft.',
+      'What broke is the shield, not the touch. The touch is still on the board.',
+      'Every missed ball was counted — now you know which line to guard.',
+      'The warning line never hurries you. However low the bricks sink, it waits.',
+      'One more run and the light returns. It always has.',
+      'This is not the end, only one ball not caught. The board is here; nothing is over.',
+      'See whose move it was — next time, stand where it cannot reach.',
+      'The deep road is caught one ball at a time. This run counts too.',
+      'Read the log once more. Every attack announces itself first.',
+      'Slower, steadier. The wall sinks, the light falls, the board waits.',
+      'Every run counts — this one included.',
+    ],
     retry: 'Run it back',
     saveShot: 'Save score card',
     shotSaved: 'Save requested ✓',
@@ -665,6 +751,26 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuLabel: 'Release notes',
     menuAria: 'Release notes',
     versions: [
+      {
+        version: '0.15.0',
+        date: '2026-12-03',
+        title: 'Tracing the shield: the hit log and how it ended',
+        notes: [
+          // The in-run log panel ships on the web and the platform package only (the WeChat
+          // shell does not carry it this round), so the note folds away there.
+          ...(__WECHAT__
+            ? []
+            : [
+                '<b>Shield log</b>: a new in-run record — every shield loss names who threw it and what it was, opens for a beat after each loss, then folds back to one line out of the play.',
+              ]),
+          '<b>Hit feedback</b>: a shield loss now shows its count above the paddle in the source\u2019s colour — barrage, beam, ground strike and sunken bricks each wear one hue, and the shield pips flash the same one.',
+          '<b>Damage colours</b>: damage the build deals on its own — blasts, lightning, lasers, shards — now reads teal, and lingering zones read violet-blue, apart from white ball hits, gold crits, green corrosion and ember burns.',
+          '<b>How it ended</b>: the results screen names the cause of a loss — the final hit, the ten seconds before it, the run\u2019s damage taken and dealt, and one coping tip.',
+          '<b>Diagnostics</b>: a new results button copies the seed, the level, the build and the full hit record, so a loss can be replayed and reported.',
+          '<b>Colour guide</b>: the pause screen gained a folded guide to every hue the numbers wear.',
+          '<b>Correction</b>: the light of Paradise Song can be held with the paddle to catch every beat (the 0.14.0 notes were wrong); balls flying into it are still swallowed.',
+        ],
+      },
       {
         version: '0.14.0',
         date: '2026-12-02',

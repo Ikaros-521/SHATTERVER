@@ -43,6 +43,12 @@ export interface ResultsModel {
   uploadOk: boolean;
   /** The run's final build (upgrade ids and levels), for the FINAL BUILD sigil grid. */
   build: { id: string; level: number }[];
+  /**
+   * The loss, in words (`ui/causeText.ts` built it before the session was let go): the cause
+   * lines pre-localized, the narrator line, and the diagnostics text for the copy button. Null
+   * on a won run, or where the shell predates the log.
+   */
+  cause?: { heading: string; lines: string[]; quote: string | null; diag: string } | null;
 }
 
 export interface ResultsActions {
@@ -52,6 +58,8 @@ export interface ResultsActions {
   history(): void;
   /** Opens the cloud leaderboard (the DOM results' 云端榜单). */
   cloud(): void;
+  /** Copies the run's diagnostics to the system clipboard, where the shell supports it. */
+  copyDiag?(): void;
 }
 
 export function resultsTree(
@@ -154,6 +162,40 @@ export function resultsTree(
           align: 'center',
         }),
       );
+    }
+
+    // The loss, in words (the DOM `#over-cause`): the heading, the pre-built lines in a quiet
+    // panel, the narrator line under it, and the copy button in the scroll body — the pinned
+    // footer keeps its own three buttons and stays untouched.
+    if (model.cause) {
+      if (model.cause.lines.length > 0) {
+        children.push(
+          spacer(8),
+          label(model.cause.heading, {
+            size: 11,
+            color: 'danger',
+            weight: '700',
+            alpha: 0.9,
+            align: 'center',
+            spacing: 3,
+          }),
+          panel(
+            model.cause.lines.map((line) => paragraph(line, { size: 12, color: 'inkDim' })),
+            { padding: 10, gap: 4, bg: true, stroke: false },
+          ),
+        );
+      }
+      if (model.cause.quote) {
+        children.push(
+          paragraph(`「${model.cause.quote}」`, { size: 12, color: 'inkFaint', align: 'center' }),
+        );
+      }
+      if (actions.copyDiag) {
+        children.push(
+          spacer(4),
+          button(t('over.copyDiag'), actions.copyDiag, { variant: 'ghost', size: 13, stretch: true }),
+        );
+      }
     }
 
     // The DOM `.results-build`: the FINAL BUILD sigil grid, strongest first.

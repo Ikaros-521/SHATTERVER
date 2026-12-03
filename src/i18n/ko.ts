@@ -221,6 +221,68 @@ export const ko: UiDict & { content: ContentOverrides } = {
     pauseAria: '일시정지',
     wave: '웨이브 {n}/{total}',
   },
+  // 실드 손실 기록과 설명: 출처 표시, 대처 힌트, 색 범례(`ui/causeText.ts`가 조립, HUD와 결과
+  // 화면이 표시).
+  log: {
+    title: '실드 기록',
+    taken: '피격 {n}',
+    // `debug`는 표시 문안에 들어가지 않는다: 테스트 훅의 자리표.
+    kinds: { bullet: '탄막', beam: '빛 레인', strike: '빛 영역 타격', breach: '침범', debug: '디버그' },
+    bossTurret: '포탑',
+    breachLabel: '블록이 선을 넘었다',
+    from: '{boss} · {move}',
+    // 기술 이름: 패턴 등록부 키에 해당하는 한국어 이름. 도감·규칙 페이지의 용어를 따른다.
+    moves: {
+      aimed: '조준 탄막',
+      volley: '연발',
+      orb: '무거운 구체',
+      rain: '산탄',
+      ring: '환형',
+      sweep: '커튼',
+      lanterns: '매달린 등 낙하',
+      fan: '부채꼴',
+      arc: '호선',
+      spiral: '나선',
+      bloom: '개화',
+      laser: '빛 레인',
+      stream: '연사',
+      song: '빛 영역 타격',
+      plunge: '약참',
+      arrow: '빛살',
+      jam: '방해',
+      steal: '강탈',
+    },
+    // 외치는 네 기술은 도감과 같은 기술명을 그대로 낸다.
+    skills: {
+      skillUranus: '우라노스 시스템',
+      skillApollo: '아폴로',
+      skillSong: 'Paradise Song',
+      skillPlunge: '약참',
+    },
+    dealt: { ball: '공 직격', trigger: '발동', dot: '지속 피해', area: '영역' },
+    // 피격 경로별 첫 대처 힌트. 한 판에 한 번만 나타난다.
+    tips: {
+      bullet: '탄막이 바닥까지 흘러내리면 실드가 깎인다. 패들로 막거나 공과 레이저로 정리하자.',
+      beam: '예고 레인이 빛나면 그 자리를 떠나면 된다. 그러면 피해는 없다.',
+      strike: '빛 아래에 패들을 두면 매 박자를 받아낼 수 있다. 비켜 서 있으면 매 박자 깎인다.',
+      breach: '빨간 경고선을 넘은 블록은 실드를 깎는다. 가장 낮은 줄부터 부수자.',
+    },
+    legendTitle: '색 설명',
+    legendDealt: '준 피해',
+    legendTaken: '받은 피해',
+    legend: {
+      ball: '공 직격',
+      proc: '발동 · 폭발, 번개, 레이저, 파편',
+      zone: '영역 · 블랙홀, 불 웅덩이',
+      dot: '부식(초록) / 발화(주황)',
+      crit: '치명타',
+      execute: '종결',
+      bullet: '빗나간 탄막',
+      beamTaken: '빛 레인의 일격',
+      strikeTaken: '빛 영역에서 맞은 일격',
+      breach: '선을 넘은 블록',
+    },
+  },
   // A character boss, each by the name her fight knows her by (`game/character.ts`).
   characterBoss: characterBossCopy,
   // What each companion throws on the player's side (`game/companions.ts`), by boss id. She
@@ -335,6 +397,30 @@ export const ko: UiDict & { content: ContentOverrides } = {
     newRecord: '신기록',
     rankNote: '역대 {rank}위 · 총 {total}판',
     timelineTip: '{level} {name} · {time}초 · 피격 {n}',
+    causeTitle: '패배의 원인',
+    causeLast: '마지막 일격',
+    causeTimeline: '마지막 10초',
+    causeTaken: '이 판의 받은 피해',
+    causeDealt: '준 피해 구성',
+    causeTip: '다음엔: {tip}',
+    causeClean: '실드 무손상',
+    copyDiag: '진단 정보 복사',
+    diagCopied: '진단 정보를 복사했습니다 ✓',
+    diagManual: '복사에 실패했습니다——아래 문단을 직접 복사해 주세요',
+    quotes: [
+      '실드는 깨져도 패들은 남는다. 다음 공은, 단단히 서는 것부터.',
+      '받아내는 빛과 비켜서는 빛이 있다——구분하는 것, 그게 전부다.',
+      '깨진 것은 실드지 감각이 아니다. 감각은 아직 패들 위에 있다.',
+      '놓친 공은 하나하나 세어 뒀다——이제 어떤 길을 막을지 알겠지.',
+      '경고선은 재촉하지 않는다. 블록이 아무리 가라앉아도 기다려 준다.',
+      '한 판 더 하면 빛은 또 온다. 늘 그래 왔다.',
+      '이건 끝이 아니라, 한 공을 놓친 것뿐이다. 패들이 있는 한 끝난 게 아니다.',
+      '누구의 기술이었는지 잘 보자——다음엔 그것이 닿지 않는 자리에 서면 된다.',
+      '깊은 길은 한 공씩 받아내며 나아가는 길이다. 이 판도 그 수에 셈한다.',
+      '기록을 한 번 더 보자. 적의 기술은 반드시 먼저 예고한다.',
+      '조금 천천히, 조금 단단하게. 벽은 가라앉고, 빛은 떨어지고, 패들은 기다린다.',
+      '모든 판은 세어진다——이 판도 물론이다.',
+    ],
     retry: '한 판 더',
     saveShot: '전적 카드 저장',
     shotSaved: '저장을 요청했습니다 ✓',
@@ -660,6 +746,26 @@ export const ko: UiDict & { content: ContentOverrides } = {
     menuLabel: '업데이트 내역',
     menuAria: '업데이트 내역 보기',
     versions: [
+      {
+        version: '0.15.0',
+        date: '2026-12-03',
+        title: '피해 추적: 실드 기록과 패배의 원인',
+        notes: [
+          // 게임 중 기록 패널은 웹 버전과 플랫폼 패키지에만 탑재(이번 번 WeChat 셸은 미지원).
+          // 그래서 이 항목은 빌드 시 접힌다.
+          ...(__WECHAT__
+            ? []
+            : [
+                '<b>실드 기록</b>: 게임 중 피격 기록이 생겼습니다——실드가 깎일 때마다 누구의 어떤 기술이었는지 남고, 피격 후 잠깐 펼쳐졌다가 평소에는 한 줄로 접혀 화면을 가리지 않습니다.',
+              ]),
+          '<b>피격 피드백</b>: 실드가 깎이면 패들 위에 깎인 수가 출처별 색으로 떠오릅니다——탄막·빛 레인·빛 영역 타격·침범 각각 고유 색이며, 실드 칸도 같은 색으로 깜빡입니다.',
+          '<b>피해 색</b>: 빌드가 스스로 내는 피해(폭발·번개·레이저·파편)는 청록 숫자로, 영역 피해(블랙홀·불 웅덩이)는 청보라로. 흰 직격·금 치명타·초록 부식·주황 발화와 구별됩니다.',
+          '<b>패배의 원인</b>: 결과 화면에 패배의 원인이 생겼습니다——마지막 일격, 그 전 10초, 이 판의 받은 피해와 준 피해 구성, 그리고 한 줄의 대처 힌트.',
+          '<b>진단 정보</b>: 결과 화면에「진단 정보 복사」가 생겼습니다——시드·스테이지·빌드·피격 기록 전체를 한 번에 복사해 보고에 그냥 붙일 수 있습니다.',
+          '<b>색 설명</b>: 일시정지 화면에 색 설명을 추가했습니다. 숫자 색의 뜻은 언제든 여기서 확인할 수 있습니다.',
+          '<b>정정</b>: Paradise Song의 빛은 패들로 받아내면 매 박자를 막을 수 있습니다(0.14.0 설명에 오류가 있었습니다). 빛에 들어간 공은 여전히 삼켜집니다.',
+        ],
+      },
       {
         version: '0.14.0',
         date: '2026-12-02',

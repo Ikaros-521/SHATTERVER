@@ -17,6 +17,7 @@
 import { decodeSave, encodeSave } from '../core/savecodec';
 import { readStored, removeStored, writeStored } from '../core/storage';
 import { MAX_HP_BASE } from './config';
+import { HIT_LOG_CAP, parseDealt, parseHitRecord, parseTaken, parseTakenSource } from './damageLog';
 import { isCompanionId, type CompanionPick } from './companions';
 import { isDifficultyId } from './difficulty';
 import { isSupplyId } from './economy/catalog';
@@ -227,6 +228,18 @@ function parseRun(raw: unknown): Run | null {
     totalDamage: Math.max(0, num(r.totalDamage)),
     maxCombo: whole(r.maxCombo),
     damageTaken: Math.max(0, num(r.damageTaken)),
+    // The hit log and its totals: coerced record by record, so a stale or hand-edited snapshot
+    // degrades to fewer lines rather than to a broken table. Old checkpoints without them
+    // simply resume with an empty log.
+    hits: Array.isArray(r.hits)
+      ? r.hits
+          .slice(-HIT_LOG_CAP)
+          .map(parseHitRecord)
+          .filter((one): one is NonNullable<typeof one> => one !== null)
+      : [],
+    takenBy: parseTaken(r.takenBy),
+    takenBySource: parseTakenSource(r.takenBySource),
+    dealtBy: parseDealt(r.dealtBy),
     history,
     reactions: Array.isArray(r.reactions)
       ? (r.reactions as unknown[]).filter((one): one is ReactionId => typeof one === 'string')

@@ -379,6 +379,24 @@ export class App implements UiActions {
       }
       return { hits, hp: world.hp, state: world.state };
     },
+    /** The run's hit log, raw — what the in-run panel and the results cause block read. */
+    hits: (): unknown[] => this.session.run.hits,
+    /**
+     * Lands one hit of a given channel on the paddle, so every log line and its colour can be
+     * exercised without waiting for the real attack: `hurt('beam')`, `hurt('bullet', 'fox/volley')`.
+     */
+    hurt: (kind: string, origin?: string): unknown => {
+      const world = this.session.world;
+      const slash = origin?.indexOf('/');
+      world.damagePlayer(1, {
+        kind: kind as 'bullet',
+        ...(origin && slash !== undefined && slash > 0
+          ? { origin: { boss: origin.slice(0, slash), move: origin.slice(slash + 1) } }
+          : {}),
+        x: world.paddle.x,
+      });
+      return { hp: world.hp, state: world.state };
+    },
     /**
      * Composes the share card from the current run without downloading it. Returns its metrics
      * and data URL so automation can inspect the picture; heavy use is only meant for tests.

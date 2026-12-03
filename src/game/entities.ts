@@ -1,5 +1,6 @@
 import { GRID } from './config';
 import type { BuffId } from './buffs/defs';
+import type { ShotOrigin } from './damageLog';
 
 let nextId = 1;
 export const allocId = (): number => nextId++;
@@ -347,6 +348,12 @@ export interface Bullet extends FlightSpec {
    * from what the blast itself takes.
    */
   detonate?: number;
+  /**
+   * Who threw it and what it was (`damageLog.ts`): set where the shot leaves a named attack, so
+   * a shot that slips past the paddle can be named in the hit log. Absent — the plain aimed
+   * shot of a wall with gunners — and the log then says only "danmaku".
+   */
+  origin?: ShotOrigin;
 }
 
 /** A temporary gravity well that chews bricks and bends ball trajectories. */

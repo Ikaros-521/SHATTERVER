@@ -29,6 +29,7 @@ import { RNG, randomSeed } from '../core/rng';
 import { UPGRADES } from '../game/upgrades/defs';
 import { demoLevel, demoStarter } from '../game/attract';
 import { settleFinishedRun } from '../game/finish';
+import { buildCause, diagnosticText } from '../ui/causeText';
 import { advanceSeason } from '../game/season';
 import { clearCheckpoint, loadCheckpoint } from '../game/checkpoint';
 import { APP_VERSION } from '../core/version';
@@ -678,6 +679,14 @@ function boot(): void {
       resultsReturn = true;
       openCloud();
     },
+    // The DOM results' copy button: the system clipboard, where the base library provides it.
+    copyDiag: (): void => {
+      const diag = resultsModel?.cause?.diag;
+      if (!diag) return;
+      if (typeof wx.setClipboardData === 'function') {
+        wx.setClipboardData({ data: diag });
+      }
+    },
   };
   const settingsActions = {
     back: (): void => {
@@ -826,6 +835,32 @@ function boot(): void {
         const result = settleFinishedRun(save, finished.session, won, scoring, lastRun?.starter.id ?? null);
         // The final build is read before the session is let go of.
         const build = Object.entries(finished.session.run.upgrades).map(([id, level]) => ({ id, level }));
+        // The loss, in words, read off the session while it still stands (`ui/causeText.ts`,
+        // the one builder the DOM results and this screen share). A won run carries none.
+        // The log's clock is run time — the same one the hits recorded.
+        const run = finished.session.run;
+        const cause = won
+          ? null
+          : (() => {
+              const data = buildCause(run, run.time, true);
+              const lines: string[] = [];
+              if (data.last) {
+                lines.push(`${t('over.causeLast')}  ${data.last.text}  ${data.last.prev}→${data.last.hp}`);
+              }
+              for (const row of data.timeline) lines.push(`${row.when}  ${row.text}`);
+              if (data.taken.length > 0) {
+                lines.push(
+                  `${t('over.causeTaken')}  ${data.taken.map((share) => `${share.label} ${share.amount}`).join(' · ')}`,
+                );
+              }
+              if (data.dealt.length > 0) {
+                lines.push(
+                  `${t('over.causeDealt')}  ${data.dealt.map((share) => `${share.label} ${Math.round(share.pct * 100)}%`).join(' · ')}`,
+                );
+              }
+              if (data.tip) lines.push(data.tip);
+              return { heading: t('over.causeTitle'), lines, quote: data.quote, diag: diagnosticText(run, run.time, true) };
+            })();
         finished.dispose();
         world = null;
         resultsReturn = false;
@@ -838,6 +873,7 @@ function boot(): void {
           uploadLine: null,
           uploadOk: false,
           build,
+          cause,
         };
         current = { kind: 'results' };
         ui.markDirty();

@@ -32,6 +32,8 @@ import {
   bossCodexTitle,
 } from '../game/bossCodex';
 import { bossPortraitSrc } from './bossPortrait';
+import { DEALT_COLORS, hitColor } from '../game/damageColors';
+import { buildCause, diagnosticText, type CauseData } from './causeText';
 import { BUFFS } from '../game/buffs/defs';
 import { buffColor } from '../game/buffs/present';
 import { difficultyOf, DIFFICULTIES, type DifficultyId } from '../game/difficulty';
@@ -270,6 +272,8 @@ export class UI implements HudHost {
   private banAsk: { def: UpgradeDef; keyboard: boolean } | null = null;
   /** Last shown results, same purpose; `showResults` is sound-free so it can simply re-run. */
   private lastResults: Parameters<UI['showResults']> | null = null;
+  /** The diagnostics readout of the run on screen, for the copy button. */
+  private lastDiag = '';
 
   private readonly tooltip = byId('tooltip');
   private readonly bannerHost = byId('banner');
@@ -371,6 +375,7 @@ export class UI implements HudHost {
       byId('draft-build').scrollIntoView({ block: 'nearest' });
     });
     on('shot', () => void this.takeScorecard());
+    on('diag', () => this.copyDiagnostics());
     // The on-screen prompt is a button too, so touch players have a way to fire overdrive.
     byId('od-hint').addEventListener('click', () => this.actions.overdrive());
     // Touch players have no Esc/P, so the pause button piggybacks on the keyboard path: it
@@ -536,6 +541,8 @@ export class UI implements HudHost {
       portrait || layout.ax >= 300,
       portrait || layout.ax >= 220,
       !portrait && layout.ax >= 220,
+      // The shield log rides the left column on desktop; on a phone it has the band under the arena.
+      portrait || layout.ax >= 220,
     );
   }
 
@@ -1203,6 +1210,7 @@ export class UI implements HudHost {
 
   showPause(session: Session): void {
     setText(byId('pause-seed'), String(session.run.seed));
+    this.renderLegend();
     this.show('pause');
   }
 
@@ -1284,6 +1292,12 @@ export class UI implements HudHost {
     } else {
       dust.hidden = true;
     }
+
+    // The loss, in words — the last hit, the ten seconds before it, the run's totals, one
+    // coping tip and one narrator line. Rebuilt from the run itself, so a language switch
+    // re-renders it whole (`applyLanguage` re-runs this method with cached args).
+    this.renderCause(session, won);
+    this.lastDiag = diagnosticText(run, run.time, won);
 
     const owned = this.hud.ownedUpgrades(run.upgrades);
     byId('over-build').replaceChildren(...owned.map(({ def, level: lv }) => this.hud.tile(def, lv, true)));
@@ -2225,6 +2239,219 @@ export class UI implements HudHost {
     window.setTimeout(() => {
       label.textContent = original;
     }, 1800);
+  }
+
+  // ───────────────────────────── the loss, in words ─────────────────────────────
+
+  /** The dealt legend, hue and dictionary key, in display order. */
+  private static readonly LEGEND_DEALT: [number, string][] = [
+    [0xffffff, 'ball'],
+    [DEALT_COLORS.secondary, 'proc'],
+    [DEALT_COLORS.area, 'zone'],
+    [DEALT_COLORS.dot, 'dot'],
+    [0xffd24a, 'crit'],
+    [0xd9a6ff, 'execute'],
+  ];
+
+  /** Fills the cause block of the results screen from the run's hit log. */
+  private renderCause(session: Session, won: boolean): CauseData {
+    const run = session.run;
+    // The log's clock is run time — the same one the hits recorded — never the level's own.
+    const cause = buildCause(run, run.time, !won);
+    const host = byId('over-cause');
+    const parts: HTMLElement[] = [];
+
+    // A won run keeps the composition rows only; a spotless one says so in one line.
+    if (cause.last) {
+      parts.push(
+        el(
+          'div',
+          { class: 'cause-last' },
+          el('span', { class: 'cause-cap', text: t('over.causeLast') }),
+          el('b', { class: 'cause-who', style: `--c:${hexCss(cause.last.color)}`, text: cause.last.text }),
+          el('span', {
+            class: 'cause-hp',
+            text: `${formatNumber(cause.last.prev)}→${formatNumber(cause.last.hp)}`,
+          }),
+        ),
+      );
+    }
+    if (!won && cause.timeline.length > 0) {
+      parts.push(el('div', { class: 'cause-eyebrow', text: t('over.causeTimeline') }));
+      parts.push(
+        el(
+          'ul',
+          { class: 'cause-timeline' },
+          ...cause.timeline.map((row) =>
+            el(
+              'li',
+              { style: `--c:${hexCss(row.color)}` },
+              el('i', { class: 'dot' }),
+              el('span', { class: 'when', text: row.when }),
+              el('span', { class: 'who', text: row.label }),
+              el('span', { class: 'cost', text: `-${formatNumber(row.amount)}` }),
+              el('span', {
+                class: 'hp',
+                text: `${formatNumber(row.prev)}→${formatNumber(row.hp)}`,
+              }),
+            ),
+          ),
+        ),
+      );
+    }
+    const takenTotal = cause.taken.reduce((sum, share) => sum + share.amount, 0);
+    if (takenTotal > 0) {
+      parts.push(
+        el(
+          'div',
+          { class: 'cause-share' },
+          el('span', { class: 'cause-cap', text: t('over.causeTaken') }),
+          el(
+            'span',
+            { class: 'cause-bar' },
+            ...cause.taken.map((share) =>
+              el('i', {
+                style: `--c:${hexCss(share.color)};flex:${(share.amount / takenTotal).toFixed(3)}`,
+              }),
+            ),
+          ),
+          el('span', {
+            class: 'cause-counts',
+            text: cause.taken.map((share) => `${share.label} ${formatNumber(share.amount)}`).join(' · '),
+          }),
+        ),
+      );
+    } else {
+      parts.push(
+        el(
+          'div',
+          { class: 'cause-share' },
+          el('span', { class: 'cause-cap', text: t('over.causeTaken') }),
+          el('span', { class: 'cause-counts clean', text: t('over.causeClean') }),
+        ),
+      );
+    }
+    const dealtTotal = cause.dealt.reduce((sum, share) => sum + share.pct, 0);
+    if (dealtTotal > 0) {
+      parts.push(
+        el(
+          'div',
+          { class: 'cause-share' },
+          el('span', { class: 'cause-cap', text: t('over.causeDealt') }),
+          el(
+            'span',
+            { class: 'cause-bar' },
+            ...cause.dealt.map((share) =>
+              el('i', { style: `--c:${hexCss(share.color)};flex:${share.pct.toFixed(3)}` }),
+            ),
+          ),
+          el('span', {
+            class: 'cause-counts',
+            text: cause.dealt.map((share) => `${share.label} ${Math.round(share.pct * 100)}%`).join(' · '),
+          }),
+        ),
+      );
+    }
+    if (cause.tip) parts.push(el('p', { class: 'cause-tip', text: cause.tip }));
+    if (cause.quote) parts.push(el('p', { class: 'over-quote', text: `「${cause.quote}」` }));
+
+    host.replaceChildren(...parts);
+    host.hidden = parts.length === 0;
+    return cause;
+  }
+
+  /** Copies the run's diagnostics; clipboard API, then a hidden textarea, then a manual box. */
+  private async copyDiagnostics(): Promise<void> {
+    const text = this.lastDiag;
+    const button = byId<HTMLButtonElement>('btn-diag');
+    const label = button.querySelector<HTMLElement>('span') ?? button;
+    const flash = (message: string): void => {
+      label.textContent = message;
+      window.setTimeout(() => {
+        label.textContent = t('over.copyDiag');
+      }, 1800);
+    };
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        flash(t('over.diagCopied'));
+        return;
+      }
+    } catch {
+      // Sandboxed iframes refuse the API; the execCommand path or the manual box takes over.
+    }
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    let ok: boolean;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    area.remove();
+    if (ok) {
+      flash(t('over.diagCopied'));
+      return;
+    }
+    this.showDiagManual(text);
+  }
+
+  /** The manual box: a read-only field with the text in it, for a sandboxed clipboard. */
+  private showDiagManual(text: string): void {
+    const section = el(
+      'section',
+      { class: 'screen diag-manual' },
+      el(
+        'div',
+        { class: 'dialog dialog-narrow' },
+        el(
+          'header',
+          { class: 'dialog-head' },
+          el('div', { class: 'eyebrow', text: 'DIAGNOSTICS' }),
+          el('h2', { text: t('over.copyDiag') }),
+        ),
+        el('p', { class: 'dialog-sub', text: t('over.diagManual') }),
+        el('textarea', { class: 'diag-text', readonly: true }, text),
+        el('footer', { class: 'dialog-foot' }),
+      ),
+    );
+    section.querySelector('textarea')?.addEventListener('focus', (event) => {
+      (event.target as HTMLTextAreaElement).select();
+    });
+    // A tap anywhere on the box dismisses it: it is a fallback, not a screen to navigate to.
+    section.addEventListener('click', () => section.remove());
+    byId('ui').append(section);
+  }
+
+  /** The pause screen's colour guide: rebuilt on every open, in the reading language. */
+  private renderLegend(): void {
+    const dealt = byId('legend-dealt');
+    const taken = byId('legend-taken');
+    dealt.replaceChildren(
+      ...UI.LEGEND_DEALT.map(([color, key]) =>
+        el(
+          'li',
+          { style: `--c:${hexCss(color)}` },
+          el('i', { class: 'dot' }),
+          el('span', { text: t(`log.legend.${key}`) }),
+        ),
+      ),
+    );
+    taken.replaceChildren(
+      ...(['bullet', 'beam', 'strike', 'breach'] as const).map((kind) =>
+        el(
+          'li',
+          { style: `--c:${hexCss(hitColor(kind))}` },
+          el('i', { class: 'dot' }),
+          el('span', { text: t(`log.legend.${kind === 'beam' ? 'beamTaken' : kind === 'strike' ? 'strikeTaken' : kind}`) }),
+        ),
+      ),
+    );
   }
 
   showSettings(): void {

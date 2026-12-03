@@ -1,4 +1,5 @@
 import { MAX_HP_BASE } from './config';
+import { emptyDealt, emptyTaken, type DealtBy, type HitRecord, type TakenBy } from './damageLog';
 import type { DifficultyId } from './difficulty';
 import type { ReactionId } from './levels/definitions';
 import { defaultStats, type BuildStats } from './upgrades/stats';
@@ -39,6 +40,18 @@ export interface Run {
   totalDamage: number;
   maxCombo: number;
   damageTaken: number;
+  /**
+   * The run's hit log (`damageLog.ts`): every shield loss, newest last, in a ring capped at 120
+   * entries. What the in-run panel, the results cause block and the diagnostics readout all
+   * read. Plain data, so a checkpoint carries it like any other field.
+   */
+  hits: HitRecord[];
+  /** Shields lost, by kind (`HitKind`), over the whole run. Keeps counting past the ring's cap. */
+  takenBy: TakenBy;
+  /** Shields lost, by source — `boss/move` keys — so the head source can be named. */
+  takenBySource: Record<string, number>;
+  /** Damage dealt, by the `DamageSource` categories, folded from each level as it ends. */
+  dealtBy: DealtBy;
   history: LevelRecord[];
   /** Elemental reactions discovered this run. */
   reactions: ReactionId[];
@@ -76,6 +89,10 @@ export function createRun(mode: RunMode, seed: number): Run {
     totalDamage: 0,
     maxCombo: 0,
     damageTaken: 0,
+    hits: [],
+    takenBy: emptyTaken(),
+    takenBySource: {},
+    dealtBy: emptyDealt(),
     history: [],
     reactions: [],
     perfects: 0,

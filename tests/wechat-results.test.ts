@@ -286,4 +286,68 @@ describe('resultsTree', () => {
     expect(texts).toContain(t('over.titleLost'));
     expect(texts.some((line) => line.includes(t('over.tileScore')))).toBe(false);
   });
+
+  it('shows the cause lines, the quote and the copy button when the shell carries a cause', () => {
+    const texts: string[] = [];
+    const btns: ButtonWidget[] = [];
+    const walk = (w: Widget): void => {
+      if (w.kind === 'label' || w.kind === 'paragraph') texts.push(w.text);
+      if (w.kind === 'button') btns.push(w);
+      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+      if (w.kind === 'scroll') walk(w.child);
+    };
+    walk(
+      resultsTree(
+        {
+          won: false,
+          record: recordOf(),
+          fresh: [],
+          rank: null,
+          payout: null,
+          uploadLine: null,
+          uploadOk: false,
+          build: [],
+          cause: {
+            heading: t('over.causeTitle'),
+            lines: [`${t('over.causeLast')}  焰狐·灼华 · 连发  3→2`, `${t('over.causeTaken')}  弹幕 5`],
+            quote: '试语录',
+            diag: 'SHATTERVERSE diag',
+          },
+        },
+        { ...acts, copyDiag(): void {} },
+        400,
+        800,
+        m,
+      ),
+    );
+    expect(texts).toContain(t('over.causeTitle'));
+    expect(texts.some((line) => line.includes('焰狐·灼华 · 连发'))).toBe(true);
+    expect(texts).toContain('「试语录」');
+    // The copy button joins the scroll body; the pinned footer keeps its own three.
+    expect(btns.map((b) => b.text)).toContain(t('over.copyDiag'));
+    expect(btns.filter((b) => b.text === t('over.backToMenu'))).toHaveLength(1);
+  });
+
+  it('renders no cause block when the shell carries none', () => {
+    const texts: string[] = [];
+    const walk = (w: Widget): void => {
+      if (w.kind === 'label') texts.push(w.text);
+      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+      if (w.kind === 'scroll') walk(w.child);
+    };
+    walk(
+      tree({
+        won: false,
+        record: recordOf(),
+        fresh: [],
+        rank: null,
+        payout: null,
+        uploadLine: null,
+        uploadOk: false,
+        build: [],
+        cause: null,
+      }),
+    );
+    expect(texts).not.toContain(t('over.causeTitle'));
+  });
 });

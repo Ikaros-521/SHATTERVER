@@ -161,6 +161,7 @@ export function applyDamage(world: World, brick: Brick, amount: number, ctx: Dam
   brick.scale = Math.min(1.35, brick.scale + 0.16);
 
   world.totalDamage += dealt;
+  world.countDealt(ctx.source, dealt);
   // Score counts the damage a brick is worth and shrinks the rest, so it grows with what was
   // cleared rather than with the raw HP numbers of deep levels (`SCORE_BRICK_CAP`).
   const worth = SCORE_BRICK_CAP * (brick.bossRole ? BOSS_HP[brick.bossRole] : BRICK_HP[brick.type]);

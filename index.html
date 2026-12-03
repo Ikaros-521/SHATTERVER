@@ -113,12 +113,28 @@
           <span id="hud-character-line" class="hud-character-line"></span>
         </div>
 
-        <aside id="panel-build" class="panel">
-          <h3 class="panel-title">BUILD<span data-i18n="hud.build">构筑</span></h3>
-          <div id="build-icons" class="build-icons"></div>
-          <p id="build-empty" class="build-empty" data-i18n="hud.buildEmpty">每通过一关，三选一。</p>
-          <div id="build-reactions" class="chips" hidden></div>
-        </aside>
+        <!-- The left column: the build panel above, the shield log pinned to the arena's foot.
+             One wrapper keeps the two together through every layout, so neither can ever cross
+             the arena's edge; the portrait query dissolves it and re-pins each panel itself. -->
+        <div id="side-left" class="side-left">
+          <aside id="panel-build" class="panel">
+            <h3 class="panel-title">BUILD<span data-i18n="hud.build">构筑</span></h3>
+            <div id="build-icons" class="build-icons"></div>
+            <p id="build-empty" class="build-empty" data-i18n="hud.buildEmpty">每通过一关，三选一。</p>
+            <div id="build-reactions" class="chips" hidden></div>
+          </aside>
+          <!-- The run's hit log (`damageLog.ts`): hidden until the first shield loss, expanded a
+               beat after each one, folded to its head line between. Never interactive, so it
+               never stands between the paddle and an input. -->
+          <div id="panel-log" class="panel panel-log" hidden>
+            <div class="log-head">
+              <span class="log-title" data-i18n="log.title">护盾记录</span>
+              <span id="log-taken" class="log-taken"></span>
+            </div>
+            <ul id="log-lines" class="log-lines"></ul>
+            <p id="log-tip" class="log-tip" hidden></p>
+          </div>
+        </div>
 
         <div id="side-right" class="side-right">
           <div id="toasts" class="toasts"></div>
@@ -311,6 +327,20 @@
             <div class="eyebrow">PAUSED</div>
             <h2 data-i18n="pause.title">已暂停</h2>
           </header>
+          <!-- The colour guide: folded by default, one glance when a number's hue is unclear. -->
+          <details class="legend">
+            <summary data-i18n="log.legendTitle">颜色说明</summary>
+            <div class="legend-cols">
+              <div>
+                <b data-i18n="log.legendDealt">打出的伤害</b>
+                <ul id="legend-dealt" class="legend-list"></ul>
+              </div>
+              <div>
+                <b data-i18n="log.legendTaken">受到的打击</b>
+                <ul id="legend-taken" class="legend-list"></ul>
+              </div>
+            </div>
+          </details>
           <nav class="menu-list compact">
             <button class="menu-item" type="button" data-action="resume">
               <span class="menu-label"><span data-i18n="pause.resume">继续</span><em>RESUME</em></span>
@@ -339,6 +369,8 @@
           </header>
           <div id="over-stats" class="tiles"></div>
           <p id="over-stardust" class="over-stardust" hidden></p>
+    <!-- The loss, in words: last hit, the ten seconds before it, the run's totals, a tip, a line. -->
+    <div id="over-cause" class="over-cause" hidden></div>
           <p id="over-cloud" class="over-cloud" hidden></p>
           <div class="results-build">
             <div class="eyebrow">FINAL BUILD</div>
@@ -351,6 +383,9 @@
             </button>
             <button id="btn-shot" class="btn btn-ghost" type="button" data-action="shot">
               <span class="shot-text" data-i18n="over.saveShot">保存战绩截图</span>
+            </button>
+            <button id="btn-diag" class="btn btn-ghost" type="button" data-action="diag">
+              <span data-i18n="over.copyDiag">复制诊断信息</span>
             </button>
             <button class="btn btn-ghost" type="button" data-action="history" data-i18n="over.viewHistory">
               查看战绩

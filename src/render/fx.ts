@@ -1,5 +1,6 @@
 import { formatNumber, TAU, clamp, hexToRgb, lerp, mixHex } from '../core/math';
 import { AEGIS_Y, ARENA_H, ARENA_W, DANGER_Y, PADDLE_H, PADDLE_Y } from '../game/config';
+import { DEALT_COLORS, hitColor } from '../game/damageColors';
 import type { Brick, PickupKind } from '../game/entities';
 import type { BuffId } from '../game/buffs/defs';
 import { buffColor } from '../game/buffs/present';
@@ -63,7 +64,8 @@ export interface Popup {
   precise: boolean;
   /**
    * Draw in this popup's own `color` instead of the scene's white. Attribute-coloured numbers
-   * (corrosion's green, burn's ember, an execute's violet) set it; ordinary damage stays white.
+   * (corrosion's green, burn's ember, an execute's violet, a proc's teal, a zone's violet-blue)
+   * set it; ordinary damage stays white.
    */
   tint: boolean;
 }
@@ -111,6 +113,9 @@ const MAX_POPUPS = 150;
  */
 const CORROSION_COLOR = REACTIONS.find((r) => r.id === 'venom')?.color ?? 0x8dff5a;
 const BURN_COLOR = 0xff6b14;
+/** Procs and zones wear the dealt table's hues, the same ones the run report and legend name. */
+const PROC_COLOR = DEALT_COLORS.secondary;
+const AREA_COLOR = DEALT_COLORS.area;
 
 /** Corrosion ticks read with a decimal — "0.4" is the mechanic working, "0" is it vanishing. */
 const formatCorrode = (v: number): string => (Math.abs(v) < 10 ? v.toFixed(1) : formatNumber(v));
@@ -232,7 +237,7 @@ export class Fx {
         this.ring(e.x, e.y, 30, 3.4, lightOf(e.color), 0.9, 0.4);
         this.sparks(e.x, e.y, 12, e.color, 300, 0.5);
       }),
-      on('hurt', () => this.onHurt()),
+      on('hurt', (e) => this.onHurt(e)),
       on('pickup', (e) => this.onPickup(e.x, e.y, e.kind)),
       on('bolt', (e) => this.onBolt(e.x0, e.y0, e.x1, e.y1, e.color)),
       on('laser', (e) => this.onLaser(e.x0, e.y0, e.x1, e.y1, e.color)),
@@ -396,6 +401,12 @@ export class Fx {
         if (onBoss || (this.popups.length < 60 && Math.random() < 0.35)) {
           this.popup(e.x, e.y, e.poison, CORROSION_COLOR, 17, false, true, true, true);
         }
+        // A tick that carried both ailments reads both: the burn's share keeps its ember hue,
+        // beside the corrosion's green — one mixed number would hide half the mechanic.
+        const burned = e.dmg - e.poison;
+        if (burned > 0 && Math.random() < 0.08) {
+          this.popup(e.x, e.y, burned, BURN_COLOR, 15, false, true, false, true);
+        }
         return;
       }
       if (Math.random() < 0.08) this.popup(e.x, e.y, e.dmg, BURN_COLOR, 15, false, true, false, true);
@@ -411,11 +422,14 @@ export class Fx {
       this.camera.shake(crit ? 0.03 : 0.012);
       return;
     }
-    // Secondary and area damage share one number per neighbourhood.
-    if (Math.random() < (e.source === 'secondary' ? 0.34 : 0.1) * this.quality()) {
-      this.popup(e.x, e.y, e.dmg, color, 17, false, true);
+    // Procs and zones wear their own hues now, the way the attribute ticks do: a build's
+    // explosions, lightning, lasers and shards read teal, its lingering ground reads violet-blue
+    // — what the player did and what the build did on its own tell apart at a glance.
+    const proc = e.source === 'secondary';
+    if (Math.random() < (proc ? 0.34 : 0.1) * this.quality()) {
+      this.popup(e.x, e.y, e.dmg, proc ? PROC_COLOR : AREA_COLOR, 17, false, true, false, true);
     }
-    if (e.source === 'secondary') this.sparks(e.x, e.y, 2, color, 180, 0.3, 1.6);
+    if (proc) this.sparks(e.x, e.y, 2, color, 180, 0.3, 1.6);
   }
 
   private onKill(brick: Brick, big: boolean): void {
@@ -533,7 +547,7 @@ export class Fx {
     this.flashEdge(0xff2a4a, 0.2);
   }
 
-  private onHurt(): void {
+  private onHurt(e: WorldEvents['hurt']): void {
     this.frameEvents += 4;
     this.flashScreen(0xff1f3d, 0.3);
     this.flashEdge(0xff1f3d, 1);
@@ -542,6 +556,10 @@ export class Fx {
     this.post.zoomBlur = Math.max(this.post.zoomBlur, 0.55);
     this.post.aberration = Math.max(this.post.aberration, 8);
     this.post.glitch = Math.max(this.post.glitch, 0.5);
+    // What the loss was, said where it was felt: the count rises over the paddle in the source's
+    // colour, and rapid losses from the same source pool into one growing figure.
+    const x = this.world?.paddle.x ?? ARENA_W / 2;
+    this.popup(x, PADDLE_Y - PADDLE_H - 26, -e.amount, hitColor(e.kind), 22, false, true, false, true);
   }
 
   private onPickup(x: number, y: number, kind: PickupKind): void {
@@ -841,11 +859,24 @@ export class Fx {
     precise = false,
     tint = false,
   ): void {
+    const rgb = hexToRgb(color);
     // Splash always pools; once the screen is crowded, crits pool with neighbouring crits too.
+    // Pools are per hue: a teal proc and a violet zone standing side by side grow as two
+    // numbers, never blend into one.
     const crowded = this.popups.length > 48;
     if (merge || (crit && crowded)) {
       for (const p of this.popups) {
-        if (p.crit !== crit || p.precise !== precise || p.tint !== tint || Math.abs(p.x - x) >= 46 || Math.abs(p.y - y) >= 34) continue;
+        if (
+          p.crit !== crit ||
+          p.precise !== precise ||
+          p.tint !== tint ||
+          p.color[0] !== rgb[0] ||
+          p.color[1] !== rgb[1] ||
+          p.color[2] !== rgb[2] ||
+          Math.abs(p.x - x) >= 46 ||
+          Math.abs(p.y - y) >= 34
+        )
+          continue;
         p.value += value;
         p.text = (p.precise ? formatCorrode(p.value) : formatNumber(p.value)) + (crit ? '!' : '');
         p.life = p.maxLife;
@@ -865,7 +896,7 @@ export class Fx {
       maxLife: crit ? 0.85 : 0.6,
       age: 0,
       size,
-      color: hexToRgb(color),
+      color: rgb,
       text: (precise ? formatCorrode(value) : formatNumber(value)) + (crit ? '!' : ''),
       value,
       crit,

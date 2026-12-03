@@ -265,6 +265,68 @@ export const zh = {
     pauseAria: '暂停',
     wave: '波次 {n}/{total}',
   },
+  // 护盾受损的记录与说明：来源标签、应对提示与颜色图例（`ui/causeText.ts` 组装，HUD 与结算页显示）。
+  log: {
+    title: '护盾记录',
+    taken: '受创 {n}',
+    // 受损渠道的名字；`debug` 不进任何可见文案，只是调试钩子的占位。
+    kinds: { bullet: '弹幕', beam: '光束', strike: '光域打击', breach: '越线', debug: '调试' },
+    bossTurret: '炮台',
+    breachLabel: '砖块越线',
+    from: '{boss} · {move}',
+    // 招式名：图案注册表的键对应的中文名，沿用图鉴与规则页的用词。
+    moves: {
+      aimed: '瞄准弹幕',
+      volley: '连发',
+      orb: '重球',
+      rain: '散落',
+      ring: '环射',
+      sweep: '横幕',
+      lanterns: '悬停骤落',
+      fan: '扇形',
+      arc: '弧线',
+      spiral: '螺旋',
+      bloom: '绽放',
+      laser: '光束',
+      stream: '连射',
+      song: '光域打击',
+      plunge: '跃斩',
+      arrow: '光矢',
+      jam: '干扰',
+      steal: '夺取',
+    },
+    // 带喊招名的四招，直接显示招名（图鉴同款）。
+    skills: {
+      skillUranus: '乌拉诺斯系统',
+      skillApollo: '阿波罗',
+      skillSong: 'Paradise Song',
+      skillPlunge: '跃斩',
+    },
+    // 打出伤害的四个分类（`DamageSource`），结算页的伤害构成用。
+    dealt: { ball: '球体直击', trigger: '触发', dot: '持续伤害', area: '区域' },
+    // 每个受损渠道的第一条应对提示，一局只出现一次。
+    tips: {
+      bullet: '弹幕漏到底部会受损。用挡板拦截，或用球与激光清掉它们。',
+      beam: '预告光柱亮起后离开光道，就不会受损。',
+      strike: '亮起的地面会连续打击：挡板顶在光下可以接住每一击；挡板不在光下，每一击都会受损。',
+      breach: '砖块沉过红色警戒线会击穿护盾。优先拆掉最低的一排。',
+    },
+    legendTitle: '颜色说明',
+    legendDealt: '打出的伤害',
+    legendTaken: '受到的打击',
+    legend: {
+      ball: '球体直击',
+      proc: '触发 · 爆炸、闪电、光束、碎片',
+      zone: '区域 · 黑洞、火池',
+      dot: '腐蚀（绿）/ 灼烧（橙）',
+      crit: '暴击',
+      execute: '终结',
+      bullet: '弹幕漏接',
+      beamTaken: '光束',
+      strikeTaken: '光域打击',
+      breach: '砖块越线',
+    },
+  },
   // A character boss, each by the name her fight knows her by (`game/character.ts`).
   characterBoss: characterBossCopy,
   // What each companion throws on the player's side (`game/companions.ts`), by boss id. She
@@ -373,6 +435,30 @@ export const zh = {
     newRecord: '新纪录',
     rankNote: '历史第 {rank} 名 · 共 {total} 局',
     timelineTip: '{level} {name} · {time} 秒 · 受创 {n}',
+    causeTitle: '击穿原因',
+    causeLast: '最后一击',
+    causeTimeline: '击穿前 10 秒',
+    causeTaken: '本局受创',
+    causeDealt: '伤害构成',
+    causeTip: '应对：{tip}',
+    causeClean: '护盾未受损',
+    copyDiag: '复制诊断信息',
+    diagCopied: '已复制诊断信息 ✓',
+    diagManual: '复制未成功，请手动复制下方文本',
+    quotes: [
+      '护盾碎了，板还在。下一颗，从站稳开始。',
+      '有的光要接，有的光要让开——认出它，就是全部的功夫。',
+      '碎掉的是护盾，不是手感。手感还在板上。',
+      '漏掉的每一颗都记着数——现在你知道要防的是哪一路了。',
+      '警戒线不催人。砖沉得再低，也等你先站稳。',
+      '再打一局，光还会来的。它一向如此。',
+      '这不是终点，只是一次没接住。板还在，就还没完。',
+      '看清楚是谁的那一招——下一次，你就站在它到不了的地方。',
+      '深的路是一颗一颗接出来的。这一局，也数进去了。',
+      '把记录多看一眼。敌人的招式，都会先预告。',
+      '慢一点，稳一点。场会沉，光会落，板会等你。',
+      '每一局都算数——包括这一局。',
+    ],
     retry: '再来一局',
     saveShot: '保存战绩截图',
     shotSaved: '已请求保存 ✓',
@@ -689,6 +775,25 @@ export const zh = {
     // play, in the words the game itself uses for things, and within the platform review vocabulary
     // (no combat-flavoured terms, no inflated numbers, nothing that points off-platform).
     versions: [
+      {
+        version: '0.15.0',
+        date: '2026-12-03',
+        title: '受创追溯：护盾记录与击穿原因',
+        notes: [
+          // 局内记录面板只在网页版与平台包里（微信壳这轮没带），构建期按端裁掉这一条。
+          ...(__WECHAT__
+            ? []
+            : [
+                '<b>护盾记录</b>：局内新增受创记录——每次护盾受损都会记下来自哪位对手的哪一招，受损后短暂展开，平时收成一行，不遮挡场地。',
+              ]),
+          '<b>受创反馈</b>：护盾受损时挡板上方会浮现损失的护盾数，并按来源显示不同颜色——弹幕、光束、光域打击、越线各有一种颜色，护盾格同步闪同色。',
+          '<b>伤害配色</b>：构筑自动打出的伤害（爆炸、闪电、光束、碎片等）改为青色数字，区域伤害（黑洞、火池）为蓝紫色，与直击的白、暴击的金、腐蚀的绿、灼烧的橙区分。',
+          '<b>击穿原因</b>：对局结束页新增击穿原因——最后一击的来源、击穿前的受创时间线、本局受创构成、伤害构成，与一条对应的应对提示。',
+          '<b>诊断信息</b>：结算页新增「复制诊断信息」——种子、关卡、构筑与完整受创记录一键复制，反馈问题更方便。',
+          '<b>颜色说明</b>：暂停页新增颜色说明，随时查看各种颜色数字的含义。',
+          '<b>更正</b>：Paradise Song 的光可以用挡板顶住、把每一击都接住（0.14.0 说明有误）；飞进光波里的球仍会被吞掉。',
+        ],
+      },
       {
         version: '0.14.0',
         date: '2026-12-02',

@@ -51,6 +51,8 @@ export interface CompanionCast {
   self: boolean;
   /** The most hits the cast may land. */
   cap: number;
+  /** Per-hit multiplier relative to `basePower(world)`. */
+  power: number;
   landed: number;
 }
 
@@ -327,9 +329,11 @@ export function landCompanionHit(
     world.events.emit('bulletPop', { x, y, blocked: false });
     return false;
   }
-  const power = basePower(world);
-  if (brick) applyDamage(world, brick, power, makeCtx(x, y, power, 'secondary'));
-  else if (disc) world.strikeCharacterDisc(disc, power, 0, 1, x, y);
+  const s = world.live;
+  const crit = world.rng.chance(s.critChance);
+  const power = basePower(world) * cast.power * (crit ? s.critMult : 1);
+  if (brick) applyDamage(world, brick, power, makeCtx(x, y, power, 'secondary', { crit }));
+  else if (disc) world.strikeCharacterDisc(disc, power, 0, 1, x, y, crit);
   world.companionHits++;
   return true;
 }
@@ -337,12 +341,14 @@ export function landCompanionHit(
 /** The bookkeeping a cast opens with: whose, how hard, and whether it is her it will be landing on. */
 function openCast(world: World, id: string, boosted: boolean): CompanionCast {
   const companion = COMPANION_MAP[id];
+  const skill = companion?.skill ?? { kind: 'seek' as const, hits: 0, power: 1 };
   return {
     id,
     color: companion?.def.color ?? 0xffffff,
     boosted,
     self: world.character?.def.id === id,
-    cap: castHits(companion?.skill ?? { kind: 'seek', hits: 0 }, boosted),
+    cap: castHits(skill, boosted),
+    power: skill.power,
     landed: 0,
   };
 }

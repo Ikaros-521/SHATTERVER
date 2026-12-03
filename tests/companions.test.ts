@@ -104,10 +104,15 @@ describe('companions: the roster', () => {
     expect(COMPANIONS.length).toBeGreaterThan(0);
     for (const companion of COMPANIONS) {
       expect(companion.skill.hits, companion.id).toBeGreaterThan(0);
+      expect(companion.skill.power, companion.id).toBeGreaterThan(0);
       expect(companion.home).toBeGreaterThan(0);
       expect(companion.price).toBeGreaterThan(0);
       expect(COMPANION_MAP[companion.id]).toBe(companion);
     }
+    // Narrower / fewer-hit casts hit harder per strike than the widest field-wide AoE.
+    expect(COMPANION_MAP.knight!.skill.power).toBeGreaterThan(COMPANION_MAP.flore!.skill.power);
+    expect(COMPANION_MAP.fox!.skill.power).toBeGreaterThan(COMPANION_MAP.flore!.skill.power);
+    expect(COMPANION_MAP.ikaros!.skill.power).toBeGreaterThan(COMPANION_MAP.flore!.skill.power);
     expect(isCompanionId('nobody')).toBe(false);
     expect(isCompanionId(COMPANIONS[0]!.id)).toBe(true);
   });
@@ -118,10 +123,10 @@ describe('companions: the roster', () => {
   });
 
   it('gives a boosted cast a quarter more hits, rounded to a whole one', () => {
-    expect(castHits({ kind: 'seek', hits: 6 }, false)).toBe(6);
-    expect(castHits({ kind: 'seek', hits: 6 }, true)).toBe(8);
-    expect(castHits({ kind: 'beam', hits: 5 }, true)).toBe(6);
-    expect(castHits({ kind: 'burst', hits: 9 }, true)).toBe(11);
+    expect(castHits({ kind: 'seek', hits: 6, power: 1 }, false)).toBe(6);
+    expect(castHits({ kind: 'seek', hits: 6, power: 1 }, true)).toBe(8);
+    expect(castHits({ kind: 'beam', hits: 5, power: 1 }, true)).toBe(6);
+    expect(castHits({ kind: 'burst', hits: 9, power: 1 }, true)).toBe(11);
   });
 });
 
@@ -449,11 +454,13 @@ describe('the casts', () => {
     expect(totalWear(world) - wear).toBe(world.companionHits);
   });
 
-  it('hits a brick as one standard hit: the power a plain ball carries, once per light', () => {
+  it('scales brick damage with skill power, attack power upgrades, and critical hits', () => {
     const world = makeWorld([FOX]);
     startPlaying(world);
     parkUnderLowest(world);
     world.balls.length = 0;
+    // Exact baseline formula without random crit variance: hits * basePower * skill.power.
+    world.live.critChance = 0;
     wind(world);
     const before = world.bricks.map((brick) => brick.hp);
     const power = basePower(world);
@@ -461,7 +468,30 @@ describe('the casts', () => {
     step(world, 2.5);
     const lost = world.bricks.reduce((sum, brick, at) => sum + (before[at]! - brick.hp), 0);
     expect(world.companionHits).toBeGreaterThan(0);
-    expect(lost).toBeCloseTo(world.companionHits * power, 6);
+    expect(lost).toBeCloseTo(world.companionHits * power * COMPANION_MAP.fox!.skill.power, 6);
+
+    // Attack-power multiplier and guaranteed crit both amplify companion brick damage.
+    const buffed = makeWorld([FOX]);
+    startPlaying(buffed);
+    parkUnderLowest(buffed);
+    buffed.balls.length = 0;
+    buffed.live.damageMult = 2.5;
+    buffed.live.critChance = 1;
+    buffed.live.critMult = 2.2;
+    wind(buffed);
+    const crits: boolean[] = [];
+    buffed.events.on('hit', (ev) => crits.push(ev.crit));
+    const beforeBuffed = buffed.bricks.map((brick) => brick.hp);
+    const buffedBase = basePower(buffed);
+    expect(buffed.castCompanion()).toBe(true);
+    step(buffed, 2.5);
+    const lostBuffed = buffed.bricks.reduce((sum, brick, at) => sum + (beforeBuffed[at]! - brick.hp), 0);
+    expect(crits.length).toBe(buffed.companionHits);
+    expect(crits.every(Boolean)).toBe(true);
+    expect(lostBuffed).toBeCloseTo(
+      buffed.companionHits * buffedBase * COMPANION_MAP.fox!.skill.power * buffed.live.critMult,
+      6,
+    );
   });
 
   it('every companion skill clears enemy shots it meets without spending hits or touching stolen balls', () => {

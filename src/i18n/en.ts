@@ -228,35 +228,35 @@ export const en: UiDict & { content: ContentOverrides } = {
   companion: {
     fox: {
       name: 'Hanging Lanterns',
-      desc: 'Hangs six azure foxfires in an arc over the paddle for a beat before dashing one by one towards the lowest bricks or parts, clearing any enemy shots they hit.',
+      desc: 'Hangs six azure foxfires in an arc over the paddle for a beat before dashing one by one towards the lowest bricks or parts, dealing 230% attack power each and clearing enemy shots they hit.',
     },
     vesper: {
       name: 'Star Lamps',
-      desc: 'Eight star lamps fan up from over the paddle, clearing enemy shots in their path; where the paddle stands is where they go.',
+      desc: 'Eight star lamps fan up from over the paddle, dealing 170% attack power each and clearing enemy shots in their path.',
     },
     hiyou: {
       name: 'Petal Burst',
-      desc: "A core light climbs the paddle's column and bursts where it lands into eight petals, each finding a neighbour while clearing enemy shots in reach.",
+      desc: "A core light climbs the paddle's column and bursts where it lands into eight petals, dealing 130% attack power per hit while clearing enemy shots in reach.",
     },
     knight: {
       name: 'Oath Ribbon',
-      desc: 'For 2.5 seconds a ribbon of light follows the paddle, striking the lowest target in its lane every 0.5 seconds and clearing the shots it crosses.',
+      desc: 'For 2.5 seconds a narrow ribbon of light follows the paddle, striking the lowest target in its lane every 0.5 seconds for 300% attack power and clearing shots it crosses.',
     },
     flore: {
       name: 'Bloom',
-      desc: 'Five marks are laid across the densest parts of the field and bloom one after another, each striking targets and clearing enemy shots within.',
+      desc: 'Five marks are laid across the densest parts of the field and bloom one after another, dealing 100% attack power per strike (up to 10 hits) and clearing enemy shots within.',
     },
     ikaros: {
       name: 'Apollon',
-      desc: 'One giant violet arrow from over the paddle, bursting where her shots crowd: every shot of hers in reach is swept away, and the mark and its neighbour are struck.',
+      desc: 'One giant violet arrow from over the paddle, bursting where enemy shots crowd: every shot in reach is swept away, and the mark and its neighbour are struck for 350% attack power each.',
     },
     nymph: {
       name: 'Paradise Song',
-      desc: 'Pours a green cone of light from over the paddle to a patch on the field, sweeping away enemy shots inside it and striking targets within on the beat up to 8 times.',
+      desc: 'Pours a green cone of light from over the paddle to a patch on the field, sweeping away enemy shots inside it and striking targets within on the beat for 125% attack power up to 8 times.',
     },
     astraea: {
       name: 'Super-Vibrating Photon Sword',
-      desc: 'Thrusts a broad blue-white photon blade straight through bricks and the boss, clearing enemy shots in its lane and striking targets along it on the beat up to 8 times.',
+      desc: 'Thrusts a broad blue-white photon blade straight through bricks and the boss, clearing enemy shots in its lane and striking targets along it on the beat for 150% attack power up to 8 times.',
     },
     boost: 'Momentum',
     boostNote: 'Throw within 2 seconds of a perfect catch or a parry for +25% effect.',

@@ -1478,8 +1478,16 @@ export class World {
    * and the blow counts all the same. Her parts take hurt by the blow, not by the point, so every
    * source that reaches her is worth exactly what a ball's contact is worth.
    */
-  strikeCharacterDisc(disc: BossDisc, power: number, nx: number, ny: number, cx: number, cy: number): void {
-    this.characterBlow(disc, power, false, 'secondary', nx, ny, cx, cy);
+  strikeCharacterDisc(
+    disc: BossDisc,
+    power: number,
+    nx: number,
+    ny: number,
+    cx: number,
+    cy: number,
+    crit = false,
+  ): void {
+    this.characterBlow(disc, power, crit, 'secondary', nx, ny, cx, cy);
   }
 
   /** One blow lands on a part of her: it scores, it flinches, and the fight knows. */

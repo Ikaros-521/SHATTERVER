@@ -41,6 +41,8 @@ export interface CompanionSkill {
   kind: CompanionSkillKind;
   /** The most hits one cast lands before the momentum bonus. A hard cap: never an estimate. */
   hits: number;
+  /** Damage multiplier per hit relative to `basePower(world)`: narrower or single-target casts hit harder. */
+  power: number;
 }
 
 export interface CompanionDef {
@@ -56,35 +58,26 @@ export interface CompanionDef {
 
 /** What each of them throws on the player's side, by boss id. A boss with no line here throws the default. */
 const SKILLS: Readonly<Record<string, CompanionSkill>> = {
-  // 焰狐·灼华: her signature lanterns — six azure foxfires hung in an arc overhead for a beat,
-  // then dashing home one by one towards the targets in most danger.
-  fox: { kind: 'lanterns', hits: 6 },
-  // 星炉占星师·薇斯珀: the lamp emptied in one wide burst — a fan of eight from where the paddle
-  // stands. Aimed by standing somewhere.
-  vesper: { kind: 'fan', hits: 8 },
-  // 樱之誓约·绯樱: her core's orb — one heavy light up the paddle's column, bursting where it
-  // lands into petals that each find a neighbour.
-  hiyou: { kind: 'burst', hits: 9 },
-  // 白银骑士·诺瓦: the chain that re-aims every wave — a column of cold light that follows the
-  // paddle for a moment, taking what it meets and clearing the shots it crosses.
-  knight: { kind: 'beam', hits: 5 },
-  // 繁花·苏棠: her blooms, told of where they will open — five marks across the field, opening
-  // one after another where the field is densest.
-  flore: { kind: 'bloom', hits: 10 },
-  // 空之女王·伊卡洛斯: her black bow turned round — one giant violet arrow up to where her shots
-  // crowd, bursting there and sweeping the sky about the landing clear of them. Two strikes on
-  // the mark; the clearing itself is the rest of the cast, and it is not counted as hits.
-  ikaros: { kind: 'arrow', hits: 2 },
-  // 电子之翼·妮姆芙: Paradise Song turned round — a green cone of light poured up from the
-  // paddle to a wide patch on the field, pulsing on the beat and striking what stands in reach.
-  nymph: { kind: 'song', hits: 8 },
-  // 黄金之翼·阿斯特蕾亚: Super-Vibrating Photon Sword turned round — a blue-white great sword
-  // thrusting up from below into the field, clearing shots in its blade and striking on the beat.
-  astraea: { kind: 'plunge', hits: 8 },
+  // 焰狐·灼华: single-target hanging lanterns with minimal bullet-clearing footprint → high per-hit power.
+  fox: { kind: 'lanterns', hits: 6, power: 2.3 },
+  // 星炉占星师·薇斯珀: wide fan that can miss outer rays unless aimed close → compensated per-hit power.
+  vesper: { kind: 'fan', hits: 8, power: 1.7 },
+  // 樱之誓约·绯樱: column core burst + 8 homing petals + blast clear.
+  hiyou: { kind: 'burst', hits: 9, power: 1.3 },
+  // 白银骑士·诺瓦: narrowest 36px column requiring active tracking → highest single-lane power.
+  knight: { kind: 'beam', hits: 5, power: 3.0 },
+  // 繁花·苏棠: widest auto-aimed AoE across the whole field → baseline 1.0x per hit across 10 strikes.
+  flore: { kind: 'bloom', hits: 10, power: 1.0 },
+  // 空之女王·伊卡洛斯: massive 180px defensive clear with only 2 direct hits → heavy single-strike burst.
+  ikaros: { kind: 'arrow', hits: 2, power: 3.5 },
+  // 电子之翼·妮姆芙: wide 124px cone clearing shots continuously with 8 guaranteed beat strikes.
+  nymph: { kind: 'song', hits: 8, power: 1.25 },
+  // 黄金之翼·阿斯特蕾亚: full-column piercing blade with lane clear across 8 strikes.
+  astraea: { kind: 'plunge', hits: 8, power: 1.5 },
 };
 
 /** What a boss throws for the player who has not been given a line of her own above. */
-const DEFAULT_SKILL: CompanionSkill = { kind: 'seek', hits: 6 };
+const DEFAULT_SKILL: CompanionSkill = { kind: 'seek', hits: 6, power: 2.0 };
 
 /** Stardust the shop asks for them, down the loop; whoever stands past the priced ones asks this much more each. */
 const PRICES = [500, 800, 1200, 1800, 2400];

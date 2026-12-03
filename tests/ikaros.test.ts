@@ -170,11 +170,11 @@ describe('伊卡洛斯 as a fight', () => {
     expect(world.level.boss!.id).toBe('solar');
   });
 
-  it('throws feathers, missiles and Artemis bolts, and nothing plain: the plumes of her wings, the bolts of her pod, her pursuit', () => {
+  it('throws feathers, missiles and Artemis bolts, and nothing plain: the plumes of her wings, the bolts of her pod, her scatter', () => {
     // The laser names no shot — it is the world's lane, not a projectile. Everything else is
     // one of her three looks: the feathers her wings shake loose, the missiles of the pod —
     // Herakles throws them from her third phase on, as the bursting orb and the salvo fans —
-    // and Artemis, the two-diamond pursuit missile of her homing fan and her last hose.
+    // and Artemis, the two-diamond scatter blade of her fan and her last hose.
     for (const attack of IKAROS.attacks) {
       if (attack.kind === 'laser') continue;
       // Apollo names no shot either — the bow's violet arrow is the pattern's own
@@ -198,20 +198,21 @@ describe('伊卡洛斯 as a fight', () => {
     const salvo = IKAROS.attacks.find((attack) => attack.kind === 'fan' && attack.waves)!;
     expect(salvo.waves).toBeGreaterThanOrEqual(2);
     expect(salvo.shots ?? 0).toBeLessThanOrEqual(4);
-    // And the pod's bolts steer only a breath, like everything of hers that pursues.
-    expect(salvo.shot?.seek ?? 0).toBeGreaterThan(0);
-    expect(salvo.shot?.seek ?? 0).toBeLessThanOrEqual(2);
   });
 
-  it('keeps Artemis a pursuit cut down to what a still paddle meets, and her rings at eight', () => {
-    // Artemis turns after the paddle for a breath, and no longer: a shot that never gave up
-    // could not be met by standing anywhere.
+  it('keeps Artemis straight once thrown — hers scatter, only the pod swarm steers — and her rings at eight', () => {
+    // A blade that steers after the paddle converges onto the one place a paddle blocks for
+    // free, so Artemis flies straight: the fan and the hose land as rhythm, not pursuit. The
+    // pod's swarm is the only steering she keeps, and it steers only a breath.
     for (const attack of IKAROS.attacks) {
-      const seek = attack.shot?.seek;
-      if (seek === undefined) continue;
-      expect(seek, `${attack.kind} of hers seeks`).toBeGreaterThan(0);
-      expect(seek, `${attack.kind} of hers gives up`).toBeLessThanOrEqual(2);
+      const artemis = attack.kind === 'stream' || (attack.kind === 'fan' && attack.waves === undefined);
+      if (!artemis) continue;
+      expect(attack.shot?.seek, `${attack.kind} of hers steers`).toBeUndefined();
+      expect(attack.shot?.turn, `${attack.kind} of hers curls`).toBeUndefined();
     }
+    const salvo = IKAROS.attacks.find((attack) => attack.kind === 'fan' && attack.waves)!;
+    expect(salvo.shot?.seek ?? 0).toBeGreaterThan(0);
+    expect(salvo.shot?.seek ?? 0).toBeLessThanOrEqual(2);
     // A ring is eight shots at every rung (`RING_SHOTS`): hers name no count of their own.
     for (const attack of IKAROS.attacks) {
       if (attack.kind !== 'ring') continue;

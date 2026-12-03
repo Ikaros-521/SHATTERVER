@@ -9,8 +9,9 @@ import type { CharacterDef, CharacterPart, DiscAt } from './character';
  * thirty-fifth level. She is the first of three who were never of the shattered world at all —
  * the sky cracked and she fell through it, into the starfall field — and her fight is what fell
  * with her: the oldest and heaviest of the winged arsenals. Everything the garden threw, she
- * throws harder and a beat slower; what is hers alone is that her shots do not give up (Artemis
- * turns after the paddle for a breath), that her launcher breaks open over the field into a
+ * throws harder and a beat slower; what is hers alone is that her volley scatters (Artemis, the
+ * red blades of her fan and hose that fly straight once thrown), that her launcher breaks open
+ * over the field into a
  * swarm that closes (Herakles, the pod and the salvo it scatters into), that her bow goes off
  * where the paddle stops it (Apollo, the violet arrow and the blast that clears about it), and
  * that her last stand is the mobile fortress the pictures show her wings becoming.
@@ -28,12 +29,12 @@ import type { CharacterDef, CharacterPart, DiscAt } from './character';
 /** Her pink feather: wing-light thrown as a soft dart that flutters a little on its course. */
 const FEATHER = { radius: 7, visual: 'feather', tint: 0xff9ad5 } as const;
 /**
- * Artemis: her pursuit missile — a slim red blade out of a tall ivory shield, traced off the
- * picture station by station (`render/scene.ts`) — that turns after the paddle for a breath
- * before it flies straight. The permanent pursuit of hers, cut down to what a paddle that
- * stands still still meets.
+ * Artemis: her scatter missile — a slim red blade out of a tall ivory shield, traced off the
+ * picture station by station (`render/scene.ts`). It flies straight once thrown: a blade that
+ * steers after the paddle only converges onto the one place a paddle blocks for free, so hers
+ * scatter instead — a fan and a hose of straight blades, met by reading where they land.
  */
-const ARTEMIS = { radius: 8, visual: 'artemis', tint: 0xff9ad5, seek: 1.4, turn: 1.8 } as const;
+const ARTEMIS = { radius: 8, visual: 'artemis', tint: 0xff9ad5 } as const;
 /**
  * Herakles: the pod itself — thrown slow, hung a beat, then dropping fast, and bursting into its
  * scatter of missiles mid-air, the way the launcher's salvo breaks open over the field.
@@ -72,7 +73,7 @@ const MISSILE = { ...FEATHER, radius: 8, visual: 'missile', seek: 0.8, turn: 1.2
  * The protocols strike her too — the laser's lane, the lance, the thunderhead, the blasts and
  * the shards a fight leaves behind (`combat.ts`) — so she asks for more blows than the ball-only
  * curve she stands on. The mark-up sits under the garden's, though: her barrage is the denser
- * (the Artemis pursuit, the lanes, the spiral), and a paddle that spends its time under it lands
+ * (the Artemis fan and hose, the lanes, the spiral), and a paddle that spends its time under it lands
  * fewer blows a second. Rebased with the cast when the knockback cap landed
  * (`characterBoss.ts`, 2026-11-30): her parts no longer walk off the field under fire, and at
  * her first cut the bots' median win fell to sixty-nine seconds. Rebased again on her own
@@ -153,8 +154,8 @@ export const IKAROS: CharacterDef = {
     { kind: 'volley', from: ['head'], shots: 2, shot: FEATHER },
     { kind: 'rain', from: ['body'], shots: 6, shot: FEATHER },
     { kind: 'orb', from: ['skirt', 'body'], scatter: 5, shot: HERAKLES },
-    // Artemis, from her second phase: the homing fan — four missiles that turn after the paddle
-    // for a breath. They close on whoever stands still, and are met by standing still.
+    // Artemis, from her second phase: the scatter fan — four blades fanned about the paddle's
+    // line, straight once thrown, so the seam between them is what a paddle has to hold.
     { kind: 'fan', from: ['head', ANY_PART], phase: 2, shots: 4, spread: 0.2, shot: ARTEMIS },
     { kind: 'volley', from: ['head'], shots: 2, shot: FEATHER },
     // The crescent her wings throw: a fan that curls back on its course into a cross —
@@ -190,7 +191,7 @@ export const IKAROS: CharacterDef = {
     { kind: 'spiral', from: ['body', ANY_PART], phase: 3, windup: 0.45, shot: FEATHER },
     // Her last stand opens with the Uranus System: three rings in a row, one pulse after
     // another, and never again. Then the Artemis hose follows on a short breath — a chain of
-    // missiles, re-aimed with every one of them — and the fight is all storm from there.
+    // blades, each aimed anew as it leaves — and the fight is all storm from there.
     {
       kind: 'ring',
       from: ['body', ANY_PART],

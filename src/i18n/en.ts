@@ -262,9 +262,11 @@ export const en: UiDict & { content: ContentOverrides } = {
     dealt: { ball: 'Ball hits', trigger: 'Procs', dot: 'Damage over time', area: 'Zones' },
     // Each channel's first coping tip, shown once per run.
     tips: {
-      bullet: 'Shots cost shield only when they slip past. Block them with the paddle, or clear them with balls and lasers.',
+      bullet:
+        'Shots cost shield only when they slip past. Block them with the paddle, or clear them with balls and lasers.',
       beam: 'Step out of a lit lane before it strikes, and it costs nothing.',
-      strike: 'Her lit ground strikes again and again: hold the light with the paddle to catch every blow; stand away and every blow costs.',
+      strike:
+        'Her lit ground strikes again and again: hold the light with the paddle to catch every blow; stand away and every blow costs.',
       breach: 'Bricks below the red warning line cost shield. Clear the lowest row first.',
     },
     legendTitle: 'Colour guide',
@@ -290,7 +292,7 @@ export const en: UiDict & { content: ContentOverrides } = {
   companion: {
     fox: {
       name: 'Hanging Lanterns',
-      desc: 'Hangs six azure foxfires in an arc over the paddle for a beat before dashing one by one towards the lowest bricks or parts, dealing 230% attack power each and clearing enemy shots they hit.',
+      desc: 'Hangs six azure lantern flames in an arc over the paddle for a beat before dashing one by one towards the lowest bricks or parts, dealing 230% attack power each and clearing enemy shots they hit.',
     },
     vesper: {
       name: 'Star Lamps',
@@ -318,7 +320,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     },
     astraea: {
       name: 'Super-Vibrating Photon Sword',
-      desc: 'Thrusts a broad blue-white photon blade straight through bricks and the boss, clearing enemy shots in its lane and striking targets along it on the beat for 150% attack power up to 8 times.',
+      desc: 'Raises a broad blue-white photon beam straight through bricks and the boss, clearing enemy shots in its lane and striking targets along it on the beat for 150% attack power up to 8 times.',
     },
     boost: 'Momentum',
     boostNote: 'Throw within 2 seconds of a perfect catch or a parry for +25% effect.',
@@ -411,18 +413,18 @@ export const en: UiDict & { content: ContentOverrides } = {
     diagCopied: 'Diagnostics copied ✓',
     diagManual: 'Copy failed — select the text below and copy it by hand',
     quotes: [
-      'The shield broke. The board remains. Next run, start from standing firm.',
-      'Some light you catch, some you step around — telling them apart is the whole craft.',
-      'What broke is the shield, not the touch. The touch is still on the board.',
+      'The shield broke. The board remains. Catch the next one from a firm stance.',
+      'Some light you catch, some you step around — tell the colours apart and pick your spot.',
+      'Only the shield broke; your build is intact. Catch the next one all the same.',
       'Every missed ball was counted — now you know which line to guard.',
-      'The warning line never hurries you. However low the bricks sink, it waits.',
-      'One more run and the light returns. It always has.',
-      'This is not the end, only one ball not caught. The board is here; nothing is over.',
-      'See whose move it was — next time, stand where it cannot reach.',
-      'The deep road is caught one ball at a time. This run counts too.',
-      'Read the log once more. Every attack announces itself first.',
-      'Slower, steadier. The wall sinks, the light falls, the board waits.',
-      'Every run counts — this one included.',
+      'A brick past the warning line cuts the shield — clear the lowest row first.',
+      'One more run. This run is saved in the record.',
+      'Only one ball missed. Check the cause of the loss and run it again.',
+      'See whose move it was — next time, stand out of its reach.',
+      'The deeper it gets, the more you catch one at a time — this run was practice.',
+      'Read the log once more — every attack announces itself first.',
+      'Slower, steadier. Catch the lowest bricks first.',
+      'Every run goes into the record.',
     ],
     retry: 'Run it back',
     saveShot: 'Save score card',
@@ -756,13 +758,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         date: '2026-12-03',
         title: 'Tracing the shield: the hit log and how it ended',
         notes: [
-          // The in-run log panel ships on the web and the platform package only (the WeChat
-          // shell does not carry it this round), so the note folds away there.
-          ...(__WECHAT__
-            ? []
-            : [
-                '<b>Shield log</b>: a new in-run record — every shield loss names who threw it and what it was, opens for a beat after each loss, then folds back to one line out of the play.',
-              ]),
+          '<b>Shield log</b>: a new in-run record — every shield loss names who threw it and what it was, opens for a beat after each loss, then folds back to one line out of the play.',
           '<b>Hit feedback</b>: a shield loss now shows its count above the paddle in the source\u2019s colour — barrage, beam, ground strike and sunken bricks each wear one hue, and the shield pips flash the same one.',
           '<b>Damage colours</b>: damage the build deals on its own — blasts, lightning, lasers, shards — now reads teal, and lingering zones read violet-blue, apart from white ball hits, gold crits, green corrosion and ember burns.',
           '<b>How it ended</b>: the results screen names the cause of a loss — the final hit, the ten seconds before it, the run\u2019s damage taken and dealt, and one coping tip.',

@@ -8,6 +8,7 @@ import {
 } from '../src/game/checkpoint';
 import { difficultyOf } from '../src/game/difficulty';
 import { Session } from '../src/game/session';
+import { STARTERS } from '../src/game/starters';
 
 const KEY = 'shatterverse.checkpoint.v1';
 const store = new Map<string, string>();
@@ -100,6 +101,22 @@ describe('checkpoint: playing-phase round trip', () => {
     // The restored run plays its own next wall: the loop works from where the snapshot stood.
     play(resumed, () => resumed.run.levelsCleared > cp.run.levelsCleared, 600);
     expect(resumed.run.levelsCleared).toBeGreaterThan(cp.run.levelsCleared);
+  });
+
+  it('keeps the opening protocol across a resume — the second checkpoint still names it', () => {
+    const starter = STARTERS.find((one) => one.id === 'blank')!;
+    const session = new Session('campaign', 4242, { bot: true, starter });
+    play(session, () => session.run.levelsCleared >= 1, 600);
+    if (session.phase === 'draft') session.choose(session.draft[0]!.id);
+    const first = roundTrip(session);
+    expect(first.options.starterId).toBe('blank');
+    const resumed = restored(first);
+    expect(resumed.starterId).toBe('blank');
+    // The checkpoint a *resumed* run writes is the one the app comes back to: it must still know.
+    const second = roundTrip(resumed);
+    expect(second.options.starterId).toBe('blank');
+    const twice = restored(second);
+    expect(twice.starterId).toBe('blank');
   });
 });
 

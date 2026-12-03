@@ -50,6 +50,16 @@ describe('level generation', () => {
     }
   });
 
+  it('holds the endless stack’s floor at the safe depth across seeds, not only the sampled ones', () => {
+    // Two random shapes stack: the pair’s deepest row is held where a capped `extraRows` stack is,
+    // so no seed’s stack crowds the danger line’s breathing room.
+    for (let seed = 1; seed <= 40; seed++) {
+      for (const level of [46, 47, 52, 61, 73, 89, 107, 131]) {
+        assertWellFormed(buildLevel(level, new RNG(seed * 977 + level)));
+      }
+    }
+  });
+
   it('schedules a boss every fifth level and nothing else', () => {
     for (let level = 1; level <= 40; level++) {
       const plan = buildLevel(level, new RNG(level));

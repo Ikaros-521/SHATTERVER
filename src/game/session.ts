@@ -128,7 +128,7 @@ export class Session {
   /** Whether a character boss stands on this run's boss levels. */
   readonly characterBoss: boolean;
   /** The run's opening protocol, by id, for the checkpoint; grants already live in the build. */
-  readonly starterId: string | null;
+  starterId: string | null;
   /** Who stands there when the training ground forces a cast; null in normal play. */
   private readonly bossDef?: CharacterDef;
   readonly difficulty: Difficulty;
@@ -216,6 +216,10 @@ export class Session {
     this.reward = cp.reward ? { ...cp.reward } : null;
     this.rewardPicks = cp.rewardPicks;
     this.draft = cp.draft.map((id) => UPGRADE_MAP[id]).filter((def) => def !== undefined);
+    // The protocol the run opened with rides in the checkpoint's options: a restore does not pass
+    // a starter through the constructor, so without this the second checkpoint of a resumed run
+    // would forget it — and with it the retry button and the starter-win tallies.
+    this.starterId = cp.options.starterId ?? null;
     this.restorePhase = cp.phase;
   }
 

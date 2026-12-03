@@ -184,7 +184,11 @@ export function botTarget(world: World): number {
     bullet = candidate;
   }
   // Shots that come down together a paddle's stride apart — a ring's pair, off the two side walls
-  // at once — are both met by standing between them; at the nearer one, only it.
+  // at once — are both met by standing between them; at the nearer one, only it. The reach kept
+  // from this is the block box the paddle really has, read again below where a catch and a block
+  // are straddled: judging that straddle by anything wider lets shots through that were promised
+  // a cover.
+  let blockReach = paddle.halfW + 8;
   if (bullet) {
     let from = bulletX;
     let to = bulletX;
@@ -195,6 +199,7 @@ export function botTarget(world: World): number {
       to = Math.max(to, due.x);
       reach = Math.min(reach, due.reach);
     }
+    if (Number.isFinite(reach)) blockReach = reach;
     if (to - from <= 2 * reach - 4) bulletX = (from + to) / 2;
   }
 
@@ -227,8 +232,12 @@ export function botTarget(world: World): number {
         : null;
   const catchDue = capsuleFirst ? capsuleT < 1.4 : ball !== null && ballT < 1.4;
   const bulletDue = bullet !== null && bulletT < 1.6;
-  // One paddle position can cover both when their landing spots are close enough to straddle.
-  const coverBoth = catchX !== null && blockX !== null && Math.abs(catchX - blockX) <= paddle.halfW * 2 - 24;
+  // One paddle position can cover both when a single spot between them is inside the catch's
+  // half-width and the block's reach alike — the narrower of the two decides, and no wider.
+  const coverBoth =
+    catchX !== null &&
+    blockX !== null &&
+    Math.abs(catchX - blockX) <= 2 * Math.min(paddle.halfW, blockReach) - 8;
 
   // Handle whatever reaches the paddle line first. The paddle closes ~95% of any gap in 0.1s,
   // so a bullet that lands clearly before the catch can be blocked and the catch still made.
@@ -238,8 +247,10 @@ export function botTarget(world: World): number {
       catchDue && coverBoth ? ((catchX as number) + (blockX as number)) / 2 : (blockX as number);
   else if (catchDue)
     chosen =
-      bulletDue && !coverBoth && Math.abs(bulletT - catchT) < 0.3
-        ? (blockX as number)
+      bulletDue && Math.abs(bulletT - catchT) < 0.3
+        ? coverBoth
+          ? ((catchX as number) + (blockX as number)) / 2
+          : (blockX as number)
         : (catchX as number);
   else if (bulletDue) chosen = blockX as number;
   else if (catchX !== null) chosen = catchX;

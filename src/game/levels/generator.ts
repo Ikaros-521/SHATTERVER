@@ -176,10 +176,22 @@ export const SAFE_MAX_ROW = Math.floor((DANGER_Y - 200 - GRID.y0 - GRID.brickH /
 function compose(level: number, rng: RNG): Cell[] {
   const recipe = CAMPAIGN[level];
   if (recipe) return recipe(rng);
-  // Endless: stack two random shapes with a gap between them.
+  // Endless: stack two random shapes with a gap between them. The stack's floor is held at the
+  // safe depth — where the gap would push the second shape past it, the shape is lifted instead
+  // and its cells that would land on the first are dropped, so the pair never crowds the danger
+  // line's breathing room the way a capped `extraRows` stack never does.
   const first = rng.pick(SHAPES)(rng);
   const second = rng.pick(SHAPES)(rng);
-  return [...first, ...P.offsetCells(second, 0, P.maxRow(first) + 2)];
+  const offset = Math.max(0, Math.min(P.maxRow(first) + 2, SAFE_MAX_ROW - P.maxRow(second)));
+  const cells = [...first];
+  const taken = new Set(first.map((cell) => cell.col * 100 + cell.row));
+  for (const cell of P.offsetCells(second, 0, offset)) {
+    const key = cell.col * 100 + cell.row;
+    if (taken.has(key)) continue;
+    taken.add(key);
+    cells.push(cell);
+  }
+  return cells;
 }
 
 /**

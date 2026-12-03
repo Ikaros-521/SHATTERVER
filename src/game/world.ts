@@ -38,6 +38,7 @@ import {
   OVERDRIVE_DURATION,
   OVERDRIVE_FILL_SECONDS,
   PADDLE_BOUNCE_SPREAD,
+  PADDLE_ENGLISH_MAX,
   PADDLE_H,
   PADDLE_W,
   PADDLE_Y,
@@ -680,7 +681,7 @@ export class World {
     const fightLevel = opts.characterDef ? homeLevelOf(opts.characterDef) : this.level.index;
     this.character =
       opts.character && this.level.boss !== null && cast
-        ? startCharacterBoss(cast, fightLevel)
+        ? startCharacterBoss(cast, fightLevel, this.diff.bulletMult)
         : null;
     this.buildBricks();
     this.spawnBalls();
@@ -1565,6 +1566,12 @@ export class World {
       this.jamList.length = 0;
       this.strikeList.length = 0;
       for (const ball of this.balls) ball.mark = 0;
+      // What she had poured and not yet settled goes with her: a fight already won never ends on
+      // bricks falling for a boss who can no longer defend them.
+      for (const brick of this.bricks) if (brick.poured) brick.dead = true;
+      // Her fall counts on the same tally a lattice boss's does: the daily charge, the milestones
+      // and the codex all read `bosses`, and a campaign of hers is a campaign of bosses.
+      this.bosses++;
       this.events.emit('character', {
         kind: 'line',
         phase: boss.state.phase,
@@ -1593,6 +1600,10 @@ export class World {
     if (boss.state.face === 'hurt' && boss.quietFor > 1.6) {
       boss.state.face = boss.state.phase >= 3 ? 'angry' : 'idle';
     }
+    // A fight she has lost is over. Her fallen pose keeps its sway, but nothing more leaves her:
+    // no fresh row of bricks, no attack. What she had already thrown flies on, and what she had
+    // already poured stays standing to be cleared — the level is hers no longer to hold.
+    if (boss.state.defeated) return;
     // Some of them pour bricks into the field, a row of it below where they stand; she does it
     // faster once her third phase has come.
     const forge = boss.def.reforge;
@@ -1641,6 +1652,7 @@ export class World {
       rng: this.rng,
       capacity: () => this.bullets.length < MAX_BULLETS,
       spawn: (bullet) => {
+        if (this.bullets.length >= MAX_BULLETS) return;
         this.bullets.push({ ...bullet, id: allocId() });
       },
       shootStandard: (x, y) => this.shoot(x, y),
@@ -2000,6 +2012,7 @@ export class World {
         seed: this.rng.next(),
       });
       brick.vy = 9 + this.level.index * 0.6;
+      brick.poured = true;
       this.bricks.push(brick);
       this.brickTotal++;
       count++;
@@ -2009,10 +2022,11 @@ export class World {
 
   /** The scatter shots a burst produces: a fan across the lower half, from where the orb burst. */
   private scatterFrom(bullet: Bullet, count: number): void {
-    const speed = 240 + this.level.index * 3;
+    const speed = (240 + this.level.index * 3) * (1 - this.live.slowField);
     for (let i = 0; i < count; i++) {
       if (this.bullets.length >= MAX_BULLETS) return;
-      const angle = Math.PI * (0.12 + (0.76 * i) / (count - 1));
+      // A lone fragment flies straight down the fan's middle; the share below guards the division.
+      const angle = count > 1 ? Math.PI * (0.12 + (0.76 * i) / (count - 1)) : Math.PI / 2;
       this.bullets.push({
         id: allocId(),
         x: bullet.x,
@@ -2572,7 +2586,11 @@ export class World {
     // Anti-stall: a ball that has been flying dry goes back with a visible angle, towards the nearest brick.
     if (ball.dryT > BALL_DRY_NUDGE) off = Math.max(Math.abs(off), 0.24) * this.sideWithBricks(ball.x);
     const angle = -Math.PI / 2 + off * PADDLE_BOUNCE_SPREAD;
-    ball.vx = Math.cos(angle) * ball.speed + paddle.vx * 0.15;
+    // The paddle's own motion lends the ball english — but only as much as a deliberate swipe can
+    // carry. A pointer that leaps across the screen in one frame would otherwise throw the ball
+    // sideways at an angle no catch ever aimed.
+    const english = clamp(paddle.vx * 0.15, -PADDLE_ENGLISH_MAX, PADDLE_ENGLISH_MAX);
+    ball.vx = Math.cos(angle) * ball.speed + english;
     ball.vy = Math.sin(angle) * ball.speed;
     const len = Math.hypot(ball.vx, ball.vy) || 1;
     ball.vx *= ball.speed / len;
@@ -2580,8 +2598,9 @@ export class World {
     ball.y = paddle.y - PADDLE_H / 2 - ball.radius - 0.5;
     ball.momentum = 0;
     ball.squash = 1;
-    // A fresh trip up: banked damage, floor bounces and guidance all start over.
+    // A fresh trip up: banked damage, floor bounces, dry time and guidance all start over.
     ball.floor = 0;
+    ball.dryT = 0;
     ball.guided = s.guidedCharges;
     ball.lock = 0;
     if (s.empowerBonus > 0) ball.emp = s.empowerDuration;

@@ -83,6 +83,8 @@ export interface Brick {
   cloaked: boolean;
   /** Self-descent speed for bricks that were summoned mid-level. */
   vy: number;
+  /** A character boss's poured brick: it goes with her when she falls, never the player's to chase. */
+  poured: boolean;
   shootCd: number;
   /** Turns it has fired since it stood up: every third is one of the small boss's patterns (`world.ts`). */
   shots: number;
@@ -137,6 +139,7 @@ export function makeBrick(init: BrickInit): Brick {
     dead: false,
     cloaked: false,
     vy: 0,
+    poured: false,
     shootCd: 1.5,
     shots: 0,
     boss: bossRole !== null,

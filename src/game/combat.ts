@@ -14,6 +14,7 @@ import {
   PRISM_DAMAGE,
   PRISM_RANGE,
   SCORE_BRICK_CAP,
+  WALL,
   WILDFIRE_RADIUS,
 } from './config';
 import { BOSS_HP, BRICK_HP, makeBall, MIN_FREE_BALLS, type Ball, type Brick, type Hole } from './entities';
@@ -413,7 +414,10 @@ export function tickStatuses(world: World, dt: number): void {
  */
 export function processDeath(world: World, brick: Brick, ctx: DamageCtx): void {
   const s = world.live;
-  const power = ctx.power || basePower(world);
+  // A blast that kills carries its own loudness as `ctx.power`; the bricks it fells react as to
+  // the strike behind the blast, never to the blast itself. Carrying the loudness forward would
+  // compound every chain, spread and burst hop over hop — the promise is no decay, not growth.
+  const power = ctx.explosion ? basePower(world) : ctx.power || basePower(world);
   world.killed++;
   world.dropLoot(brick);
   world.events.emit('kill', { brick, big: brick.tier >= 9 || brick.boss });
@@ -620,8 +624,20 @@ export function fireLasers(world: World): void {
         target = null;
       }
     }
+    // An empty lane is swept to the top of the wall — the beam is drawn the whole way up, not as
+    // a flash at the paddle's own height.
+    if (!target && !discTarget) reach = WALL;
+    // The beam burns only the lane it actually crosses — down to the paddle, up to whatever
+    // obstructed it. Her arrow is not swept either: the paddle alone sets it off, and it is never
+    // silently deleted without its blast.
     for (const bullet of world.bullets) {
-      if (!bullet.dead && bullet.y < paddle.y && Math.abs(bullet.x - x) < 12) {
+      if (
+        !bullet.dead &&
+        !bullet.detonate &&
+        bullet.y > reach &&
+        bullet.y < paddle.y &&
+        Math.abs(bullet.x - x) < 12
+      ) {
         bullet.dead = true;
         world.events.emit('bulletPop', { x: bullet.x, y: bullet.y, blocked: false });
       }

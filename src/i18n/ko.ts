@@ -1070,7 +1070,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
         name: '시정 필드',
         flavor: '세계여, 멈춰라.',
         describe: (lv) =>
-          `20초마다 자동으로 ${b((2.5 + 0.5 * lv).toFixed(1))}초의 ${b('시간 정지')}: 적은 모두 멈추고 공의 피해는 ${b('×2')}.`,
+          `자동으로 ${b((2.5 + 0.5 * lv).toFixed(1))}초의 ${b('시간 정지')}: 적은 모두 멈추고 공의 피해는 ${b('×2')}. 끝난 뒤 20초 후 다시 발동.`,
       },
       mirror: {
         name: '미러 버스',
@@ -1109,7 +1109,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
         name: '초신성',
         flavor: '별의 마지막 앙코르.',
         describe: () =>
-          `폭발 범위 ${b('×2')}. 폭발마다 ${b('25%')} 확률로 ${b('초신성')}으로 승화—범위 ×3.5, 피해 ×3, 화면 전체를 밝힙니다.`,
+          `폭발 범위 ${b('×2.6')}(멜트다운 범위 보너스 포함). 폭발마다 ${b('25%')} 확률로 ${b('초신성')}으로 승화—범위 ×3.5, 피해 ×3, 화면 전체를 밝힙니다.`,
       },
       eventhorizon: {
         name: '사상의 지평',
@@ -1225,7 +1225,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
         name: '핀포인트',
         flavor: '무너진 곳에서, 또 무너뜨린다.',
         describe: () =>
-          `표선이 갱신될 때 가장 최근에 깨진 블록의 ${b('열')}도 함께 표시(행과 같은 보너스): 교차하는 블록은 추가로 ${b('×' + MARK_CROSS_MULT)}.`,
+          `표선이 갱신될 때 가장 최근에 깨진 블록의 ${b('열')}도 함께 표시(행의 절반 보너스): 교차하는 블록은 추가로 ${b('×' + MARK_CROSS_MULT)}.`,
       },
       twinresonance: {
         name: '쌍공명',

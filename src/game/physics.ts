@@ -300,7 +300,10 @@ export function stepBall(
   let hitInside = false;
   const sweepList = useNear ? nearBricks : world.bricks;
 
-  for (let guard = 0; guard < 16 && remaining > 1e-6; guard++) {
+  // The sub-step budget scales with the frame it serves: sixteen sweeps carry a 60 Hz frame whole,
+  // and a long frame gets its share — a fast ball on a slow frame arrives late, never short.
+  const guardMax = Math.ceil(960 * dt);
+  for (let guard = 0; guard < guardMax && remaining > 1e-6; guard++) {
     const stepT = Math.min(remaining, Math.max(5, ball.radius * 0.7) / ball.speed);
     const x1 = ball.x + ball.vx * stepT;
     const y1 = ball.y + ball.vy * stepT;

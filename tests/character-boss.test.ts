@@ -6,11 +6,16 @@ import {
   characterMuzzlesOf,
   characterPhase,
   hitCharacterPart,
+  homeLevelOf,
   startCharacterBoss,
   stepCharacterBoss,
 } from '../src/game/characterBoss';
 import type { CharacterDef } from '../src/game/character';
 import { HIT_ORDER, HIYOU, HIYOU_PARTS, PART_WEIGHT } from '../src/game/hiyou';
+import { FLORE } from '../src/game/flore';
+import { IKAROS } from '../src/game/ikaros';
+import { NYMPH } from '../src/game/nymph';
+import { ASTRAEA } from '../src/game/astraea';
 // The def's parts are CharacterParts, so the blow counts come from the fight's own pace function.
 import { hitsPerState } from '../src/game/character';
 import type { BossPartId } from '../src/render/boss/types';
@@ -261,6 +266,47 @@ describe('her attacks', () => {
     boss.attackAt = 1;
     boss.attackCd = 0;
     expect(characterAttack(boss)).toMatchObject({ kind: 'orb', scatter: 10 });
+  });
+
+  it('keeps a burst through her late phases where its entry says nothing about widening', () => {
+    // An orb that names no `scatterLate` keeps the burst it always had: a late phase never takes
+    // a burst away — only an entry that says how wide widens.
+    for (const [def, home, burst] of [
+      [FLORE, 30, 5],
+      [IKAROS, 35, 5],
+      [NYMPH, 40, 6],
+      [ASTRAEA, 45, 4],
+    ] as [CharacterDef, number, number][]) {
+      const boss = startCharacterBoss(def, home);
+      const at = def.attacks.findIndex((attack) => attack.kind === 'orb');
+      expect(at).toBeGreaterThanOrEqual(0);
+      boss.state.phase = 2;
+      boss.attackAt = at;
+      boss.attackCd = 0;
+      expect(characterAttack(boss).scatter, def.id).toBe(burst);
+      boss.state.phase = 3;
+      boss.attackAt = at;
+      boss.attackCd = 0;
+      expect(characterAttack(boss).scatter, def.id).toBe(burst);
+      boss.state.phase = 4;
+      boss.attackAt = at;
+      boss.attackCd = 0;
+      expect(characterAttack(boss).scatter, def.id).toBe(burst);
+    }
+  });
+
+  it('shares the tier’s fire rate into her clock, the way the lattice’s turret shares it', () => {
+    const standard = startCharacterBoss(HIYOU);
+    const quick = startCharacterBoss(HIYOU, homeLevelOf(HIYOU), 1.4);
+    standard.attackCd = 0;
+    quick.attackCd = 0;
+    characterAttack(standard);
+    characterAttack(quick);
+    expect(quick.attackCd).toBeCloseTo(standard.attackCd / 1.4, 5);
+    const unset = startCharacterBoss(HIYOU);
+    unset.attackCd = 0;
+    characterAttack(unset);
+    expect(unset.attackCd).toBeCloseTo(standard.attackCd, 5);
   });
 
   it('brings out what she kept as her phases come: nothing of it whole, the closing cross and the darts from her second, the rest from her third', () => {

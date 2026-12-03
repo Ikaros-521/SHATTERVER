@@ -11,6 +11,7 @@ import {
   WALL,
 } from '../src/game/config';
 import { applyDamage, ballPower, basePower, explode, onBallHitBrick } from '../src/game/combat';
+import { stepBall } from '../src/game/physics';
 import type { Ball, Brick } from '../src/game/entities';
 import { buildLevel } from '../src/game/levels/generator';
 import { createRun } from '../src/game/run';
@@ -177,6 +178,50 @@ describe('world: paddle & balls', () => {
     ball.x = paddle.x - paddle.halfW * 0.9;
     world.paddleBounce(ball);
     expect(ball.vx).toBeLessThan(-ball.speed * 0.5);
+  });
+
+  it('starts a caught ball’s trip fresh — its dry clock zeroes at the paddle', () => {
+    const world = makeWorld({}, { bot: false });
+    startPlaying(world);
+    const ball = world.balls[0]!;
+    ball.dryT = 5;
+    ball.x = world.paddle.x;
+    world.paddleBounce(ball);
+    expect(ball.dryT).toBe(0);
+  });
+
+  it('lends the paddle’s motion to a return only as far as a deliberate swipe can carry it', () => {
+    const world = makeWorld({}, { bot: false });
+    startPlaying(world);
+    const ball = world.balls[0]!;
+    ball.dryT = 0;
+    ball.x = world.paddle.x;
+    const tilt = (): number => Math.abs(Math.atan2(ball.vx, -ball.vy));
+    world.paddle.vx = 1500; // a fast deliberate swipe
+    world.paddleBounce(ball);
+    const swipe = tilt();
+    world.paddle.vx = 60000; // a pointer that leapt across the screen in one frame
+    world.paddleBounce(ball);
+    const leap = tilt();
+    expect(leap).toBeGreaterThan(swipe); // the english still grows with the swipe…
+    expect(leap).toBeLessThan(Math.PI / 4 + 0.01); // …but a frame-long leap cannot flatline the return
+  });
+
+  it('travels a long frame whole — the sub-step budget scales with the frame it serves', () => {
+    const world = makeWorld({}, { level: 1, balls: 1, bot: false });
+    startPlaying(world);
+    clearCourt(world);
+    const ball = world.balls[0]!;
+    ball.docked = false;
+    ball.alive = true;
+    ball.x = ARENA_W / 2;
+    ball.y = 500;
+    ball.speed = 2500;
+    ball.vx = 0;
+    ball.vy = 2500;
+    stepBall(world, ball, 0.05, []);
+    expect(ball.y).toBeCloseTo(625, 1); // the whole 125 units of a 50 ms frame at 2500 u/s
+    expect(ball.x).toBeCloseTo(ARENA_W / 2, 5);
   });
 
   it('re-launches a lost ball instead of ending the run', () => {
@@ -504,6 +549,44 @@ describe('world: combat systems', () => {
     expect(world.state).toBe('clearing');
     expect(world.killed).toBe(total);
     expect(elapsed).toBeLessThan(30);
+  });
+
+  it('chain reactions hit every link as hard as the first — the damage never compounds hop over hop', () => {
+    const world = makeWorld({ explosive: 3, chainreaction: 1 }, { level: 1, balls: 0 });
+    startPlaying(world);
+    const [first, second, sentinel] = world.bricks;
+    expect(sentinel).toBeDefined();
+    for (const brick of world.bricks) brick.dead = true;
+    // Three bricks on a line, spaced by the blast's own reach: each neighbour inside the one
+    // before it, the sentinel outside the first blast but inside the second's.
+    const pad = Math.min(second.w, second.h) * 0.4;
+    const span = (world.live.explosionRadius + pad) * 0.6;
+    const blast = basePower(world) * 1.5; // explosive 3
+    for (const [brick, x] of [
+      [first, 200],
+      [second, 200 + span],
+      [sentinel, 200 + 2 * span],
+    ] as [Brick, number][]) {
+      Object.assign(brick, { dead: false, baseX: x, x, y: 500, hp: 1, maxHp: 1, type: 'normal' });
+    }
+    sentinel.hp = Math.ceil(blast * 1.2);
+    sentinel.maxHp = sentinel.hp;
+    // The ball fells the first; the chain does the rest.
+    applyDamage(world, first, 9999, {
+      x: first.x,
+      y: first.y,
+      power: 1,
+      source: 'ball',
+      ball: null,
+      crit: false,
+      explosion: false,
+    });
+    for (let i = 0; i < 10; i++) world.update(DT);
+    expect(first.dead).toBe(true);
+    expect(second.dead).toBe(true); // the chain ran
+    // The second link's blast is no louder than the first's: the sentinel survives it.
+    expect(sentinel.dead).toBe(false);
+    expect(sentinel.hp).toBeGreaterThan(0);
   });
 
   it('executes low-health bricks with Reaper, but never boss cores', () => {

@@ -1080,7 +1080,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Temporal Stasis',
         flavor: 'World, stop.',
         describe: (lv) =>
-          `Every 20s, an automatic ${b('time stop')} of ${b((2.5 + 0.5 * lv).toFixed(1))}s: everything hostile freezes and ball damage ${b('×2')}.`,
+          `An automatic ${b('time stop')} of ${b((2.5 + 0.5 * lv).toFixed(1))}s: everything hostile freezes and ball damage ${b('×2')}; it recharges for 20s after each stop ends.`,
       },
       mirror: {
         name: 'Mirror Verse',
@@ -1120,7 +1120,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Supernova',
         flavor: 'A star’s final encore.',
         describe: () =>
-          `Explosion radius ${b('×2')}; each explosion has a ${b('25%')} chance to bloom into a ${b('supernova')} — radius ×3.5, damage ×3, lights up the whole screen.`,
+          `Explosion radius ${b('×2.6')} (Meltdown's radius bonus included); each explosion has a ${b('25%')} chance to bloom into a ${b('supernova')} — radius ×3.5, damage ×3, lights up the whole screen.`,
       },
       eventhorizon: {
         name: 'Event Horizon',
@@ -1242,7 +1242,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Pinpoint',
         flavor: 'Where the wall broke, it breaks again.',
         describe: () =>
-          `Mark refreshes also pin the ${b('column of the most recently shattered brick')} (same bonus as the row); bricks at the crossing take ${b('×' + MARK_CROSS_MULT)}.`,
+          `Mark refreshes also pin the ${b('column of the most recently shattered brick')} (half the row's bonus); bricks at the crossing take ${b('×' + MARK_CROSS_MULT)}.`,
       },
       twinresonance: {
         name: 'Twin Resonance',

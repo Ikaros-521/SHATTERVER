@@ -307,6 +307,21 @@ describe('the walls', () => {
     }
   });
 
+  it('count a corner crossed in one step as one rebound, not two', () => {
+    // Into the top-left corner in a single step: both walls are met, but it is one contact —
+    // the turn off the ceiling belongs to the same rebound as the turn off the side.
+    const corner = shot({ x: 12, y: 12, vx: -100, vy: -100 });
+    expect(offWalls(corner, walls)).toBe(true);
+    expect(WALL_HIT.broken).toBe(false);
+    expect(corner.rebounds).toBe(1);
+    expect(corner.vx).toBeGreaterThan(0);
+    expect(corner.vy).toBeGreaterThan(0);
+    // And having spent its one rebound, the next wall it meets breaks it — corner or plain.
+    corner.x = walls.right - 4;
+    offWalls(corner, walls);
+    expect(WALL_HIT.broken).toBe(true);
+  });
+
   it('leave no shot flatter than the least descent off a side wall, and only one that is on its way down', () => {
     // Dead along the wall: it comes off it falling at half its pace — about 30 degrees — and so is
     // on its way to the floor rather than side to side for ever.

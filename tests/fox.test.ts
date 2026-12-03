@@ -17,6 +17,7 @@ import {
 import { makeBall } from '../src/game/entities';
 import { buildLevel } from '../src/game/levels/generator';
 import { createRun } from '../src/game/run';
+import { computeStats } from '../src/game/upgrades/stats';
 import { FOX } from '../src/game/fox';
 import { World } from '../src/game/world';
 
@@ -347,5 +348,61 @@ describe('what 灼华 says', () => {
   it('is who the cast says stands on the tenth level', () => {
     expect(characterFor(10)).toBe(FOX);
     expect(FOX.id).toBe('fox');
+  });
+});
+
+describe('灼华 fallen', () => {
+  it('fights no further once every part is gone: her poured bricks go with her, her fall a boss felled', () => {
+    const world = makeStand();
+    play(world);
+    world.hp = 20;
+    const boss = world.character!;
+    // She pours once while she stands, so the fallen field has something left on it.
+    boss.reforgeCd = 0.01;
+    for (let t = 0; t < 0.1; t += DT) world.update(DT);
+    expect(world.bricks.filter((brick) => !brick.dead).length).toBeGreaterThan(0);
+    // Every part torn off through the world's own strikes, as a ball or a blast would take them.
+    for (let guard = 0; !boss.state.defeated && guard < 4000; guard++) {
+      const discs = world.characterDiscs();
+      if (discs.length === 0) break;
+      world.strikeCharacterDisc(discs[0], 100, 0, 1, discs[0].x, discs[0].y);
+    }
+    expect(boss.state.defeated).toBe(true);
+    expect(world.bosses).toBe(1);
+    // What she poured goes with her — none of it is left to fall on a field she has lost.
+    expect(world.bricks.filter((brick) => !brick.dead).length).toBe(0);
+    // Her clocks forced due on the settling frame: nothing more is poured or thrown, and no
+    // breach charges a shield for bricks already swept.
+    boss.reforgeCd = 0;
+    boss.attackCd = 0;
+    for (let t = 0; t < 3 && world.state === 'playing'; t += DT) world.update(DT);
+    expect(world.state).not.toBe('playing');
+    expect(world.hp).toBe(20);
+    expect(world.bullets.length).toBe(0);
+  });
+});
+
+describe('灼华 slowed', () => {
+  it('slows every shot of hers by the field’s share — a hard-named speed included', () => {
+    const plain = makeStand();
+    const rng = new RNG(11);
+    const run = createRun('campaign', 11);
+    Object.assign(run.upgrades, { slowfield: 2 });
+    run.stats = computeStats(run.upgrades, 0);
+    const slowed = new World(run, buildLevel(10, new RNG(11)), rng.fork(), {
+      bot: true,
+      character: true,
+    });
+    for (const world of [plain, slowed]) {
+      play(world);
+      world.character!.attackCd = 0;
+      for (let t = 0; t < 1.0 && world.bullets.length === 0; t += DT) world.update(DT);
+      expect(world.bullets.length).toBeGreaterThan(0);
+    }
+    const speed = (world: World): number =>
+      Math.hypot(world.bullets[0]!.vx, world.bullets[0]!.vy);
+    // Lanterns name their own pace; the field takes its share of it the same as any other shot.
+    expect(slowed.live.slowField).toBeCloseTo(0.3, 5);
+    expect(speed(slowed) / speed(plain)).toBeCloseTo(0.7, 2);
   });
 });

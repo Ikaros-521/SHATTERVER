@@ -137,6 +137,12 @@ export interface CharacterBoss {
    * (`bossDurabilityAt`), 1 where she is home. Blows a state of a part takes stretch by it.
    */
   stretch: number;
+  /**
+   * The difficulty tier's fire-rate multiplier (`bulletMult`), 1 at standard: her attacks come
+   * round sooner by the same share the lattice boss's do. The lattice divides its shoot interval
+   * by it; her clock divides the same way.
+   */
+  rate: number;
   /** How long a change of picture takes, where she is shown one a stage: the two are cross-faded over it. */
   stageFade: number;
   /** 0..1, how far the change to the picture showing has come; 1 when it is settled. */
@@ -159,7 +165,7 @@ export const homeLevelOf = (def: CharacterDef): number => levelOf(def);
  * sector she stands on if none is given — so that she has just what she has there. A character
  * the loop does not know has every attack there is.
  */
-export function startCharacterBoss(def: CharacterDef = HIYOU, level = levelOf(def)): CharacterBoss {
+export function startCharacterBoss(def: CharacterDef = HIYOU, level = levelOf(def), rate = 1): CharacterBoss {
   const look = {} as Record<BossPartId, PartLookState>;
   const wear = {} as Record<BossPartId, number>;
   for (const part of def.parts) {
@@ -196,6 +202,7 @@ export function startCharacterBoss(def: CharacterDef = HIYOU, level = levelOf(de
     spent: def.attacks.map(() => false),
     reforgeCd: def.reforge?.every ?? 0,
     stretch,
+    rate,
     stageFade: 0.45,
     stageMix: 1,
   };
@@ -319,16 +326,22 @@ export function characterAttack(boss: CharacterBoss): CharacterAttack {
   }
   boss.attackAt = (at + 1) % Math.max(1, list.length);
   // She gets quicker as she loses parts — and waits longer only where the attack itself asks it.
-  boss.attackCd = Math.max(
-    boss.def.attackCd[boss.state.phase - 1] ?? boss.def.attackCd[0] ?? 2.5,
-    next.cd ?? 0,
-  );
+  // The tier's fire rate shares it out the way it does the lattice's turret clock.
+  boss.attackCd =
+    Math.max(
+      boss.def.attackCd[boss.state.phase - 1] ?? boss.def.attackCd[0] ?? 2.5,
+      next.cd ?? 0,
+    ) / boss.rate;
   // Nothing of hers is due — every one held back, not yet hers or spent: she throws nothing, at no cost.
   if ((next.phase ?? 1) > boss.state.phase || boss.spent[at] || !hasAtLevel(next, boss.level))
     return { ...next, kind: '' };
   if (next.once) boss.spent[at] = true;
-  // An orb scatters wider from the third phase on; an attack that names no burst bursts not at all.
-  return { ...next, scatter: boss.state.phase >= 3 ? (next.scatterLate ?? 0) : (next.scatter ?? 0) };
+  // An orb scatters wider from the third phase on where its entry says how wide; one that says
+  // nothing keeps the burst it always had — a late phase never takes a burst away.
+  return {
+    ...next,
+    scatter: boss.state.phase >= 3 ? (next.scatterLate ?? next.scatter ?? 0) : (next.scatter ?? 0),
+  };
 }
 
 /**

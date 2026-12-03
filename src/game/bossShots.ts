@@ -324,16 +324,16 @@ export interface PlungeSpec {
   color?: number;
 }
 
-/** The standard pace of an aimed shot, as the lattice's turret shots fly. */
-export const standardPace = (level: number, pace: number): number => Math.min(430, 230 + level * 6) * pace;
+/** The standard pace of an aimed shot, as the lattice's turret shots fly. The field's own pace is applied where the shot is thrown. */
+export const standardPace = (level: number): number => Math.min(430, 230 + level * 6);
 
 /** Where a shot at `x, y` aims at the paddle, with the standard jitter either side of true. */
 export function standardAngle(ctx: ShotContext, x: number, y: number, jitter = 0.22): number {
   return Math.atan2(ctx.paddle.y - y, ctx.paddle.x - x) + ctx.rng.range(-jitter, jitter);
 }
 
-/** The pace of a shot thrown on a course of its own: in no hurry — it is not chasing anybody — and a little quicker every boss level. */
-const shotPace = (ctx: ShotContext): number => Math.min(300, 190 + ctx.rank * 14) * ctx.pace;
+/** The pace of a shot thrown on a course of its own: in no hurry — it is not chasing anybody — and a little quicker every boss level. The field's own pace is applied where the shot is thrown. */
+const shotPace = (ctx: ShotContext): number => Math.min(300, 190 + ctx.rank * 14);
 
 /** Seconds between two waves of an attack where its entry says nothing. Never closer than a paddle can keep up. */
 const waveGap = (rank: number): number => Math.max(0.2, 0.37 - 0.03 * rank);
@@ -354,7 +354,10 @@ function heading(ctx: ShotContext, muzzle: { x: number; y: number }, attack: Cha
 
 /**
  * The projectile an attack throws: the spec's looks, its damage, and — where it names one — its
- * flight, started and slowed to the field's pace. No fuse: only the orb bursts, and it sets its own.
+ * flight, started and slowed to the field's pace. The speed given is the shot's own, whatever the
+ * entry named or the pattern reckoned; the field's pace (a Slow Field's share among it) is taken
+ * here and only here, so a hard-named speed yields to the field like any other. No fuse: only the
+ * orb bursts, and it sets its own.
  */
 function projectile(
   x: number,
@@ -368,8 +371,8 @@ function projectile(
     id: 0,
     x,
     y,
-    vx: Math.cos(angle) * speed,
-    vy: Math.sin(angle) * speed,
+    vx: Math.cos(angle) * speed * pace,
+    vy: Math.sin(angle) * speed * pace,
     r: spec.radius ?? 7,
     dead: false,
     visual: spec.visual,
@@ -427,7 +430,7 @@ const volleyWave: Wave = (ctx, parts, attack) => {
     }
     for (let i = 0; i < perPart && ctx.capacity(); i++) {
       const angle = standardAngle(ctx, x, y);
-      const speed = attack.shot.speed ?? standardPace(ctx.level, ctx.pace);
+      const speed = attack.shot.speed ?? standardPace(ctx.level);
       ctx.spawn(projectile(x, y, angle, speed, attack.shot, ctx.pace));
     }
   }
@@ -466,7 +469,7 @@ const rainWave: Wave = (ctx, parts, attack) => {
   if (!part) return;
   const count = attack.shots ?? 1;
   const spec = attack.shot ?? {};
-  const speed = spec.speed ?? Math.min(320, 230 + ctx.level * 2) * ctx.pace;
+  const speed = spec.speed ?? Math.min(320, 230 + ctx.level * 2);
   for (let i = 0; i < count; i++) {
     if (!ctx.capacity()) break;
     const x = part.x + ((i + 0.5) / count - 0.5) * part.radius * 4 + ctx.rng.range(-8, 8);
@@ -554,8 +557,7 @@ const arcWave: Wave = (ctx, parts, attack, at) => {
   const base = heading(ctx, { x, y }, attack) + at * (attack.rotate ?? 0);
   // Its pace before the field's own takes its share: the curl is scaled to the shot's by the
   // flight itself, so it is reckoned on the pace the entry names.
-  const cruise = spec.speed ?? shotPace(ctx) / ctx.pace;
-  const speed = cruise * ctx.pace;
+  const cruise = spec.speed ?? shotPace(ctx);
   // The fall it is reckoned over: how long a shot on the course takes to reach the paddle's line.
   const fall = Math.max(0.5, (ctx.paddle.y - y) / (cruise * Math.max(0.25, Math.sin(base))));
   for (let i = 0; i < count; i++) {
@@ -563,7 +565,7 @@ const arcWave: Wave = (ctx, parts, attack, at) => {
     const off = count === 1 ? 0 : (i / (count - 1) - 0.5) * spread;
     // Thrown `off` to one side, curling the other way at twice that over its fall.
     const turn = spec.turn ?? (off === 0 ? 0 : (-2 * off) / fall);
-    ctx.spawn(projectile(x, y, base + off, speed, { ...spec, turn }, ctx.pace));
+    ctx.spawn(projectile(x, y, base + off, cruise, { ...spec, turn }, ctx.pace));
   }
   ctx.announce(x, y);
 };
@@ -679,7 +681,7 @@ const bloom: Pattern = (ctx, parts, attack) => {
         for (let petal = 0; petal < BLOOM_PETALS; petal++) {
           if (!later.capacity()) return;
           const off = (petal / (BLOOM_PETALS - 1) - 0.5) * BLOOM_SPREAD;
-          const speed = (fall / (BLOOM_FALL * Math.cos(off))) * later.pace;
+          const speed = fall / (BLOOM_FALL * Math.cos(off));
           later.spawn(projectile(x, y, Math.PI / 2 + off, speed, spec, later.pace));
         }
         later.announce(x, y);
@@ -767,7 +769,7 @@ const lanternWave: Wave = (ctx, parts, attack, at) => {
   const spread = attack.spread ?? FAN_SPREAD;
   // Thrown slow — the dash comes later, from the shot's own `accel` — and never faster than a
   // drifting ember: this pattern's shots are in no hurry until their hold is spent.
-  const cruise = Math.min(spec.speed ?? shotPace(ctx) * 0.45, shotPace(ctx) * 0.55) * ctx.pace;
+  const cruise = Math.min(spec.speed ?? shotPace(ctx) * 0.45, shotPace(ctx) * 0.55);
   for (let i = 0; i < count; i++) {
     if (!ctx.capacity()) return;
     const angle = count === 1 ? base : base + (i / (count - 1) - 0.5) * spread;

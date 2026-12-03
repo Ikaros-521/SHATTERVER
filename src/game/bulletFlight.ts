@@ -201,7 +201,11 @@ export const WALL_HIT: {
   broken: boolean;
 } = { wall: 'none', x: 0, y: 0, nx: 0, ny: 0, broken: false };
 
-/** One wall met: turned away from, or broken on where it stands once its rebounds are spent. */
+/**
+ * One wall met: turned away from, or broken on where it stands once its rebounds are spent. A
+ * corner crossed in one step meets two walls as one contact — the turn off the ceiling belongs to
+ * the same rebound as the turn off the side, and neither counts the contact twice.
+ */
 function meet(
   bullet: Bullet,
   wall: 'left' | 'right' | 'top',
@@ -209,6 +213,7 @@ function meet(
   y: number,
   nx: number,
   ny: number,
+  sameContact = false,
 ): void {
   WALL_HIT.wall = wall;
   WALL_HIT.x = x;
@@ -217,9 +222,9 @@ function meet(
   WALL_HIT.ny = ny;
   bullet.x = x;
   bullet.y = y;
-  WALL_HIT.broken = (bullet.rebounds ?? 0) >= MAX_REBOUNDS;
+  WALL_HIT.broken = !sameContact && (bullet.rebounds ?? 0) >= MAX_REBOUNDS;
   if (WALL_HIT.broken) return;
-  bullet.rebounds = (bullet.rebounds ?? 0) + 1;
+  if (!sameContact) bullet.rebounds = (bullet.rebounds ?? 0) + 1;
   if (ny === 0) {
     bullet.vx = nx * Math.abs(bullet.vx);
     // A shot leaving a side wall no flatter than the least descent — unless it is on its way up
@@ -246,16 +251,19 @@ export function offWalls(bullet: Bullet, walls: Walls): boolean {
   WALL_HIT.broken = false;
   const r = bullet.r;
   let met = false;
+  let side = false;
   if (bullet.x < walls.left + r) {
     met = true;
+    side = true;
     meet(bullet, 'left', walls.left + r, bullet.y, 1, 0);
   } else if (bullet.x > walls.right - r) {
     met = true;
+    side = true;
     meet(bullet, 'right', walls.right - r, bullet.y, -1, 0);
   }
   if (!WALL_HIT.broken && bullet.y < walls.top + r) {
     met = true;
-    meet(bullet, 'top', bullet.x, walls.top + r, 0, 1);
+    meet(bullet, 'top', bullet.x, walls.top + r, 0, 1, side);
   }
   return met;
 }

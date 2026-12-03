@@ -4,6 +4,7 @@ import {
   LAST_STAND_BONUS,
   LAST_STAND_CAP,
   MARK_BONUS,
+  MARK_CROSS_MULT,
   MARK_INTERVAL,
   PARRY_DAMAGE,
   PARRY_REFILL,
@@ -605,7 +606,7 @@ export const UPGRADES: UpgradeDef[] = [
       s.timeStopDuration = 2.5 + 0.5 * lv;
     },
     describe: (lv) =>
-      `每 20 秒自动触发 ${b((2.5 + 0.5 * lv).toFixed(1))} 秒${b('时停')}：敌方全部静止，球体伤害 ${b('×2')}。`,
+      `自动触发 ${b((2.5 + 0.5 * lv).toFixed(1))} 秒${b('时停')}：敌方全部静止，球体伤害 ${b('×2')}；停时结束后 20 秒再次触发。`,
   }),
   def({
     id: 'mirror',
@@ -721,7 +722,7 @@ export const UPGRADES: UpgradeDef[] = [
       s.pinpoint = true;
     },
     describe: () =>
-      `标线刷新时，同时标记${b('最近被击碎砖块所在的一列')}（易伤幅度与行相同）；行与列交汇的砖块伤害再 ${b('×1.5')}。`,
+      `标线刷新时，同时标记${b('最近被击碎砖块所在的一列')}（易伤幅度为行的一半）；行与列交汇的砖块伤害再 ${b('×' + MARK_CROSS_MULT)}。`,
   }),
 
   // ───────────────────────────── LEGENDARY ─────────────────────────────
@@ -858,7 +859,7 @@ export const UPGRADES: UpgradeDef[] = [
       s.supernova = 0.25;
     },
     describe: () =>
-      `爆炸范围 ${b('×2')}；每次爆炸有 ${b('25%')} 概率升华为${b('超新星')}——范围 ×3.5，伤害 ×3，照亮整个屏幕。`,
+      `爆炸范围 ${b('×2.6')}（已含熔毁核心的范围加成）；每次爆炸有 ${b('25%')} 概率升华为${b('超新星')}——范围 ×3.5，伤害 ×3，照亮整个屏幕。`,
   }),
   def({
     id: 'eventhorizon',

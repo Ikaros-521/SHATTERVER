@@ -1006,6 +1006,39 @@ describe('upgrades: everything else that is new', () => {
     expect(damageByBrick({ laser: 1, prism: 1 })).toEqual([6, 5, 0]);
   });
 
+  it('sweeps only the lane it crosses — and never takes her arrow', () => {
+    const world = makeWorld({ laser: 1 }, { level: 1, bot: false });
+    startPlaying(world);
+    clearCourt(world);
+    parkBalls(world);
+    // An obstruction in the beam's lane, and three shots of hers in it: two below the brick, one
+    // above it — the beam stops at the brick, and so does its sweeping.
+    const blocker = world.bricks[0]!;
+    Object.assign(blocker, { baseX: 360, x: 360, y: 600, hp: 1000, maxHp: 1000 });
+    for (const brick of world.bricks.slice(1)) brick.dead = true;
+    const shots = [
+      { id: 1, x: 360, y: 700, vx: 0, vy: 100, r: 7, dead: false }, // below: swept
+      { id: 2, x: 360, y: 400, vx: 0, vy: 100, r: 7, dead: false }, // above: flies on
+      { id: 3, x: 360, y: 700, vx: 0, vy: 100, r: 7, dead: false, detonate: 1 }, // her arrow: never swept
+    ];
+    world.bullets.push(...shots);
+    world.paddle.x = 360;
+    fireLasers(world);
+    expect(shots[0]!.dead).toBe(true);
+    expect(shots[1]!.dead).toBe(false);
+    expect(shots[2]!.dead).toBe(false);
+
+    // An empty lane is swept to the top of the wall, not flashed at the paddle's own height.
+    blocker.dead = true;
+    const swept = { id: 4, x: 360, y: 200, vx: 0, vy: 100, r: 7, dead: false };
+    world.bullets.push(swept);
+    let tip = -1;
+    world.events.on('laser', (event) => (tip = event.y1));
+    fireLasers(world);
+    expect(swept.dead).toBe(true);
+    expect(tip).toBe(WALL);
+  });
+
   it('folds the plain stat upgrades into their numbers', () => {
     expect(computeStats({ recycler: 3 }, 0).crystalMult).toBeCloseTo(2.2);
     expect(computeStats({ antenna: 2 }, 0).buffRate).toBeCloseTo(1);

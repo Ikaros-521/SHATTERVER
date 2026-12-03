@@ -10,7 +10,7 @@ import {
   PADDLE_Y,
   WALL,
 } from '../src/game/config';
-import { applyDamage, ballPower, basePower, explode, onBallHitBrick } from '../src/game/combat';
+import { applyDamage, ballPower, basePower, explode, onBallHitBrick, tickStatuses } from '../src/game/combat';
 import { stepBall } from '../src/game/physics';
 import type { Ball, Brick } from '../src/game/entities';
 import { buildLevel } from '../src/game/levels/generator';
@@ -29,6 +29,7 @@ interface WorldOptions {
   hp?: number;
   /** Real balls on the field at the start of the level. */
   balls?: number;
+  character?: boolean;
 }
 
 function makeWorld(upgrades: Record<string, number>, options: WorldOptions = {}): World {
@@ -42,7 +43,10 @@ function makeWorld(upgrades: Record<string, number>, options: WorldOptions = {})
     run.maxHp = Math.max(run.maxHp, options.hp);
   }
   const rng = new RNG(seed * 31 + (options.level ?? 1));
-  return new World(run, buildLevel(options.level ?? 1, rng), rng.fork(), { bot: options.bot ?? true });
+  return new World(run, buildLevel(options.level ?? 1, rng), rng.fork(), {
+    bot: options.bot ?? true,
+    character: options.character,
+  });
 }
 
 /** Steps the world until `predicate` holds or `seconds` of game time pass. Returns the elapsed game time. */
@@ -739,5 +743,155 @@ describe('world: enemy bullets', () => {
       expect(bullet.x, 'bullet x').toBeGreaterThanOrEqual(WALL + bullet.r - 0.001);
       expect(bullet.x, 'bullet x').toBeLessThanOrEqual(ARENA_W - WALL - bullet.r + 0.001);
     }
+  });
+});
+
+describe('world: nerfed corrosion (深度腐蚀)', () => {
+  it('deals 2%/4%/6% per second for 3s on bricks, scales to 5% on lattice bosses, and caps by attack power', () => {
+    const world = makeWorld({ poison: 3 }, { level: 5, bot: false, balls: 1 });
+    clearCourt(world);
+    const ball = world.balls[0]!;
+    ball.docked = true;
+
+    const normal = world.bricks[0]!;
+    normal.boss = false;
+    normal.maxHp = 1000;
+    normal.hp = 1000;
+    normal.poisonRatio = 0;
+    onBallHitBrick(world, ball, normal, 0, -1, normal.x, normal.y);
+    expect(normal.poisonRatio).toBeCloseTo(0.06, 6);
+    expect(normal.poisonT).toBe(3);
+
+    const bossBrick = world.bricks[1]!;
+    bossBrick.boss = true;
+    bossBrick.maxHp = 1000;
+    bossBrick.hp = 1000;
+    bossBrick.poisonRatio = 0;
+    onBallHitBrick(world, ball, bossBrick, 0, -1, bossBrick.x, bossBrick.y);
+
+    // One DoT period (0.4s): normal loses 1000 * 0.06 * 0.4 = 24, boss loses 5% = 1.2.
+    const hpNormalBefore = normal.hp;
+    const hpBossBefore = bossBrick.hp;
+    tickStatuses(world, 0.4);
+    expect(hpNormalBefore - normal.hp).toBeCloseTo(24, 4);
+    expect(hpBossBefore - bossBrick.hp).toBeCloseTo(1.2, 4);
+
+    // Huge-HP brick is capped by attack power * 6 per second so endless scaling stays bound to builds.
+    const giant = world.bricks[2]!;
+    giant.boss = false;
+    giant.maxHp = 1_000_000;
+    giant.hp = 1_000_000;
+    giant.poisonT = 3;
+    giant.poisonRatio = 0.06;
+    giant.poisonPower = 10;
+    giant.tickT = 0;
+    const hpGiantBefore = giant.hp;
+    tickStatuses(world, 0.4);
+    expect(hpGiantBefore - giant.hp).toBeCloseTo(10 * 6 * 0.4, 4);
+  });
+
+  it('applies 5% corrosion to unshielded character boss parts, skips shielded core, and ticks without adding combo', () => {
+    const world = makeWorld({ poison: 3 }, { level: 20, bot: false, balls: 1, character: true });
+    startPlaying(world);
+    const boss = world.character!;
+    expect(boss).not.toBeNull();
+    const ball = world.balls[0]!;
+    ball.docked = true;
+
+    const discs = world.characterDiscs();
+    const core = discs.find((d) => d.id === boss.def.core)!;
+    const skirt = discs.find((d) => d.id !== boss.def.core && d.id !== boss.def.shield)!;
+
+    // Shielded core turns the hit away and takes no corrosion.
+    world.onCharacterPartHit(ball, core.key, 0, 1, core.x, core.y);
+    expect(boss.poison[core.id]).toBeUndefined();
+
+    // Unshielded part takes the hit and gains 3s corrosion.
+    world.onCharacterPartHit(ball, skirt.key, 0, 1, skirt.x, skirt.y);
+    expect(boss.poison[skirt.id]).toBeDefined();
+    expect(boss.poison[skirt.id]!.t).toBe(3);
+
+    const wearAfterHit = boss.wear[skirt.id]!;
+    const comboAfterHit = world.combo;
+    for (let i = 0; i < 60; i++) world.update(DT);
+    expect(boss.wear[skirt.id]!, 'corrosion ticks wear the part down over time').toBeGreaterThan(wearAfterHit);
+    expect(world.combo, 'dot ticks never inflate combo').toBeLessThanOrEqual(comboAfterHit);
+  });
+});
+
+describe('world: burn, chill and echo reach her parts', () => {
+  it('a ball hit applies burn and chill, the echo lands a quarter second on as a full blow', () => {
+    const world = makeWorld(
+      { poison: 3, fire: 2, frost: 2, echo: 3 },
+      { level: 20, bot: false, balls: 1, character: true },
+    );
+    startPlaying(world);
+    const boss = world.character!;
+    const s = world.live;
+    s.echoChance = 1;
+    s.freezeChance = 1;
+    const ball = world.balls[0]!;
+    ball.docked = true;
+    const discs = world.characterDiscs();
+    const target = discs.find((d) => d.id !== boss.def.core && d.id !== boss.def.shield)!;
+
+    const echoes: { x: number; y: number }[] = [];
+    world.events.on('echo', (e) => echoes.push(e));
+    world.onCharacterPartHit(ball, target.key, 0, 1, target.x, target.y);
+    // Burn rides at the boss dose: fire level × burnRatio × BOSS_DOT_SCALE blows per second.
+    expect(boss.burn[target.id]?.wear).toBeCloseTo(s.burnRatio * 2 * 0.05, 6);
+    expect(boss.chill[target.id]).toBe(1.6);
+
+    const wearAfterHit = boss.wear[target.id]!;
+    runUntil(world, () => echoes.length > 0, 1.5);
+    expect(echoes.length).toBeGreaterThan(0);
+    // The echo wears `echoDamage` of a blow — 60% of a hit, as its brick-side points are.
+    expect(boss.wear[target.id]!, 'the echo lands as a 60% blow of wear').toBeGreaterThanOrEqual(
+      wearAfterHit + 0.6,
+    );
+  });
+});
+
+describe('world: tearing a part off runs the death procs', () => {
+  it('explosive, shatter and void fire on the part, and contagion hands the corrosion around', () => {
+    const world = makeWorld({ poison: 3 }, { level: 20, bot: false, balls: 1, character: true });
+    startPlaying(world);
+    const boss = world.character!;
+    const s = world.live;
+    s.explosionDamage = 0.5;
+    s.explosionRadius = 85;
+    s.shatterCount = 3;
+    s.shatterDamage = 0.3;
+    s.voidChance = 1;
+    s.plague = true;
+    const ball = world.balls[0]!;
+    ball.docked = true;
+    const discs = world.characterDiscs();
+    const target = discs.find((d) => d.id !== boss.def.core && d.id !== boss.def.shield)!;
+
+    world.onCharacterPartHit(ball, target.key, 0, 1, target.x, target.y);
+    expect(boss.poison[target.id]).toBeDefined();
+    // Drive the corrosion to whole state-cycles per tick, so the next DoT tick tears the part off.
+    boss.poison[target.id]!.ratio = 100;
+
+    const blasts: { x: number; y: number }[] = [];
+    world.events.on('explode', (e) => blasts.push(e));
+    runUntil(world, () => boss.state.look[target.id].state === 'destroyed', 2);
+    expect(boss.state.look[target.id].state).toBe('destroyed');
+    expect(blasts.length, 'the explosive proc fires on the part').toBeGreaterThan(0);
+    expect(world.shards.length, 'shrapnel flies off the part').toBeGreaterThan(0);
+    expect(world.holes.length, 'the black hole opens where the part stood').toBeGreaterThan(0);
+
+    // Contagion: every standing part within the plague radius carries the corrosion onward.
+    const center = discs.find((d) => d.id === target.id)!;
+    // The shielded core is no spread target, same as it takes no direct corrosion.
+    const expected = discs.filter(
+      (d) =>
+        d.id !== target.id &&
+        !(d.id === boss.def.core && boss.state.shielded) &&
+        boss.state.look[d.id].state !== 'destroyed' &&
+        Math.hypot(d.x - center.x, d.y - center.y) <= 150,
+    ).length;
+    expect(Object.keys(boss.poison).length).toBe(expected);
   });
 });

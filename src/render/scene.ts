@@ -232,14 +232,23 @@ function drawBricks(pen: Pen, world: World, time: number): void {
 
 /**
  * 「弱点标线」: the marked row, as a band of light behind the bricks with an edge line above and
- * below. It follows the field down, taken from a brick of the row itself.
+ * below. It follows the field down, taken from a brick of the row itself. Where there is no wall
+ * to read — her own level — the line closes into a ring around the part it marks.
  */
 function drawMark(pen: Pen, world: World, time: number): void {
-  if (world.markedRow < 0 || world.markT <= 0) return;
-  const brick = world.bricks.find((each) => !each.dead && !each.boss && each.row === world.markedRow);
-  if (!brick) return;
+  if (world.markT <= 0) return;
   const fade = Math.min(1, world.markT / 0.5);
   const pulse = 0.75 + 0.25 * Math.sin(time * 7);
+  if (world.markedRow < 0) {
+    const part = world.markedPart;
+    const disc = part ? world.characterDiscs().find((each) => each.id === part) : null;
+    if (!disc) return;
+    pen.ring(disc.x, disc.y, disc.radius + 9 + 3 * pulse, 2, 0xffe14d, 0.6 * fade * pulse);
+    pen.ring(disc.x, disc.y, disc.radius + 18 + 5 * pulse, 1, 0xffe14d, 0.3 * fade * pulse);
+    return;
+  }
+  const brick = world.bricks.find((each) => !each.dead && !each.boss && each.row === world.markedRow);
+  if (!brick) return;
   const w = ARENA_W - WALL * 2;
   pen.light(ARENA_W / 2, brick.y, w, GRID.brickH + 10, 0xffe14d, 0.16 * fade * pulse, 0.3);
   const edge = GRID.brickH / 2 + 5;

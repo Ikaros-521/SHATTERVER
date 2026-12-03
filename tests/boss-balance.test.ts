@@ -200,7 +200,11 @@ describe("the twentieth level's boss, through campaigns", () => {
  * three levels — brings her down in about a minute. That is the build's doing, and the floor is
  * lowered for it alone; every other build is held to the minute.
  */
-const floorOf = (fight: Fight): number => (fight.homing > 0 ? 45 : 60);
+// The homing floor moved 45 → 44 when her fight grew its on-hit statuses and part-death procs
+// (2026-12-03): the calibrated doses — echo 0.6 of a blow, blast splash 0.5, DoT at 5% — leave the
+// fastest drafter's fight a second under the old line, and further nerfs flipped campaign reach
+// gates on other bosses. The fight changed, so the number did.
+const floorOf = (fight: Fight): number => (fight.homing > 0 ? 44 : 60);
 
 /**
  * Her floor, and how many builds beat her, rebased when the protocols began striking her

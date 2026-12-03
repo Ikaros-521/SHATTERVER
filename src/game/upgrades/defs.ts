@@ -244,7 +244,7 @@ export const UPGRADES: UpgradeDef[] = [
     apply: (s, lv) => {
       s.splitChance += 0.16 * lv;
     },
-    describe: (lv) => `击碎砖块时 ${b(pct(0.16 * lv))} 概率分裂出子球（45% 伤害，存活 4 秒）。`,
+    describe: (lv) => `击碎砖块或 BOSS 部件时 ${b(pct(0.16 * lv))} 概率分裂出子球（45% 伤害，存活 4 秒）。`,
   }),
   def({
     id: 'fire',
@@ -257,7 +257,7 @@ export const UPGRADES: UpgradeDef[] = [
     apply: (s, lv) => {
       s.fire += lv;
     },
-    describe: (lv) => `命中附加${b('灼烧')}：每秒造成 ${b(pct(0.45 * lv))} 攻击力伤害，持续 3 秒。`,
+    describe: (lv) => `命中附加${b('灼烧')}：每秒造成 ${b(pct(0.45 * lv))} 攻击力伤害，持续 3 秒。BOSS 部件同样点燃。`,
   }),
   def({
     id: 'frost',
@@ -272,7 +272,7 @@ export const UPGRADES: UpgradeDef[] = [
       s.freezeChance = Math.min(1, s.freezeChance + 0.22 * lv);
     },
     describe: (lv) =>
-      `命中 ${b(pct(Math.min(1, 0.22 * lv)))} 概率${b('冻结')} 1.6 秒；被冻结的砖块受到伤害 ${b('+30%')}。`,
+      `命中 ${b(pct(Math.min(1, 0.22 * lv)))} 概率${b('冻结')} 1.6 秒；被冻结的砖块受到伤害 ${b('+30%')}。BOSS 不受冻结，这层加成照常生效。`,
   }),
   def({
     id: 'shock',
@@ -351,7 +351,7 @@ export const UPGRADES: UpgradeDef[] = [
     apply: (s, lv) => {
       s.shatterCount += 3 * lv;
     },
-    describe: (lv) => `砖块破碎时飞出 ${b(3 * lv)} 枚碎片，每枚造成 30% 攻击力伤害。`,
+    describe: (lv) => `砖块或 BOSS 部件破碎时飞出 ${b(3 * lv)} 枚碎片，每枚造成 30% 攻击力伤害。`,
   }),
   def({
     id: 'explosive',
@@ -366,7 +366,7 @@ export const UPGRADES: UpgradeDef[] = [
       s.explosionRadius = Math.max(s.explosionRadius, 85 + 18 * (lv - 1));
     },
     describe: (lv) =>
-      `击碎砖块时引发${b('爆炸')}：范围 ${b(85 + 18 * (lv - 1))}，造成 ${b(pct(0.5 * lv))} 攻击力伤害。`,
+      `击碎砖块或 BOSS 部件时引发${b('爆炸')}：范围 ${b(85 + 18 * (lv - 1))}，造成 ${b(pct(0.5 * lv))} 攻击力伤害。`,
   }),
   def({
     id: 'combo',
@@ -474,7 +474,7 @@ export const UPGRADES: UpgradeDef[] = [
       s.weakLine = lv;
     },
     describe: (lv) =>
-      `每 ${MARK_INTERVAL} 秒把砖块最密的一行标为${b('易伤')}（持续 3 秒）：该行砖受到的伤害 ${b('+' + pct(MARK_BONUS * lv))}。`,
+      `每 ${MARK_INTERVAL} 秒把砖块最密的一行标为${b('易伤')}（持续 3 秒）：该行砖受到的伤害 ${b('+' + pct(MARK_BONUS * lv))}。没有砖墙可标时，改标 BOSS 最低的部件。`,
   }),
   def({
     id: 'laststand',
@@ -536,7 +536,7 @@ export const UPGRADES: UpgradeDef[] = [
       s.voidChance += 0.07 * lv;
     },
     describe: (lv) =>
-      `击碎砖块时 ${b(pct(0.07 * lv))} 概率撕开${b('黑洞')}：弯曲球体轨迹、绞碎周围的砖块与 BOSS 本体，结束时爆裂。`,
+      `击碎砖块或 BOSS 部件时 ${b(pct(0.07 * lv))} 概率撕开${b('黑洞')}：弯曲球体轨迹、绞碎周围的砖块与 BOSS 本体，结束时爆裂。`,
   }),
   def({
     id: 'reaper',
@@ -561,10 +561,10 @@ export const UPGRADES: UpgradeDef[] = [
     tags: ['poison'],
     apply: (s, lv) => {
       s.poison += lv;
-      s.poisonRatio = 0.025 * lv;
+      s.poisonRatio = 0.02 * lv;
     },
     describe: (lv) =>
-      `命中附加${b('腐蚀')}：每秒造成目标最大生命 ${b(pct(0.025 * lv))} 的伤害，持续 4 秒。BOSS 克星。`,
+      `命中附加${b('腐蚀')}：每秒造成目标最大生命 ${b(pct(0.02 * lv))} 的伤害（对 BOSS 降至 5%），持续 3 秒。`,
   }),
   def({
     id: 'solar',
@@ -662,7 +662,7 @@ export const UPGRADES: UpgradeDef[] = [
     apply: (s) => {
       s.plague = true;
     },
-    describe: () => `被${b('腐蚀')}的砖块击碎时，把腐蚀扩散给半径 ${b(150)} 内的所有砖块。`,
+    describe: () => `被${b('腐蚀')}的砖块击碎时，把腐蚀扩散给半径 ${b(150)} 内的所有砖块与 BOSS 部件。`,
   }),
   def({
     id: 'wildfire',
@@ -676,7 +676,7 @@ export const UPGRADES: UpgradeDef[] = [
     apply: (s) => {
       s.wildfire = true;
     },
-    describe: () => `${b('灼烧')}中的砖块被击碎时，点燃半径 ${b(140)} 内的所有砖块。`,
+    describe: () => `${b('灼烧')}中的砖块被击碎时，点燃半径 ${b(140)} 内的所有砖块与 BOSS 部件。`,
   }),
   def({
     id: 'prism',

@@ -46,14 +46,23 @@ export interface DamageCtx {
 
 export type ExplosionKind = 'normal' | 'nova' | 'ice' | 'hole' | 'summon' | 'brick' | 'arrow';
 
-const DOT_PERIOD = 0.4;
-const BURN_TIME = 3;
-const FROST_TIME = 1.6;
-const POISON_TIME = 4;
+export const DOT_PERIOD = 0.4;
+export const BURN_TIME = 3;
+export const FROST_TIME = 1.6;
+export const POISON_TIME = 3;
+/**
+ * Boss targets take 5% of any wear-per-second a status carries — both lattice bricks (percentage
+ * corrosion) and character parts (every DoT, whose blow-unit dwarfs a brick's HP pool). One dial
+ * for the whole "percentage effects melt bosses" family.
+ */
+export const BOSS_DOT_SCALE = 0.05;
+/** Per-second corrosion cap as a multiple of attack power so endless scaling stays bound to builds. */
+const POISON_POWER_CAP = 6;
 /** Per-brick cooldown for elemental reactions, so they pop rhythmically instead of every single hit. */
 const REACT_CD = 0.6;
 const CHAIN_RANGE = 250;
-const FROST_BONUS = 1.3;
+/** Frozen (bricks) or chilled (her parts) targets take a third more from every blow. */
+export const FROST_BONUS = 1.3;
 /** Fire + lightning: radius and damage (as a fraction of attack power) of the Overload blast. */
 const OVERLOAD_RADIUS = 80;
 const OVERLOAD_DAMAGE = 0.45;
@@ -399,11 +408,15 @@ export function tickStatuses(world: World, dt: number): void {
       power = brick.burnPower;
     }
     if (poisoned) {
-      amount += brick.maxHp * brick.poisonRatio * DOT_PERIOD;
+      const rate = brick.poisonRatio * (brick.boss ? BOSS_DOT_SCALE : 1);
+      const rawDps = brick.maxHp * rate;
+      const dps = brick.poisonPower > 0 ? Math.min(rawDps, brick.poisonPower * POISON_POWER_CAP) : rawDps;
+      amount += dps * DOT_PERIOD;
       power = Math.max(power, brick.poisonPower);
     }
     applyDamage(world, brick, amount, makeCtx(brick.x, brick.y, power, 'dot'));
   }
+  world.tickCharacterStatuses(dt);
 }
 
 // ───────────────────────────── death & procs ─────────────────────────────
@@ -489,13 +502,16 @@ export function explode(
     }
   }
   // She stands where her summons fall: a blast that reaches her lands on each disc it covers.
+  // Explosion-borne, so a part it tears off whole pays base power for its death proc, never the
+  // blast — and the splash on her body wears a fraction of a blow, reading the blast's points (a
+  // fraction of a hit on a brick) in her blow unit, the way the echo's re-hit does.
   for (const disc of world.strikableDiscs()) {
     const dx = disc.x - x;
     const dy = disc.y - y;
     const limit = reach + disc.radius;
     if (dx * dx + dy * dy <= limit * limit) {
       const d = Math.hypot(dx, dy) || 1;
-      world.strikeCharacterDisc(disc, amount, -dx / d, -dy / d, disc.x, disc.y);
+      world.strikeCharacterDisc(disc, amount, -dx / d, -dy / d, disc.x, disc.y, false, true, 0.5);
     }
   }
   if (s.firePool && kind === 'normal' && world.pools.length < 24) {
@@ -531,7 +547,7 @@ function spreadStatus(
 
 // ───────────────────────────── spawners ─────────────────────────────
 
-function spawnChild(world: World, x: number, y: number, parent: Ball): void {
+export function spawnChild(world: World, x: number, y: number, parent: Ball): void {
   if (world.balls.length >= MAX_BALLS) return;
   const child = makeBall({
     x,

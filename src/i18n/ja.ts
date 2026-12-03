@@ -971,18 +971,19 @@ export const ja: UiDict & { content: ContentOverrides } = {
         name: '分裂プロトコル',
         flavor: '細胞分裂、指数関数的成長。',
         describe: (lv) =>
-          `ブロック破壊時に ${b(pct(0.16 * lv))} の確率で子ボールが分裂（ダメージ45%、4秒生存）。`,
+          `ブロックかBOSS部位の破壊時に ${b(pct(0.16 * lv))} の確率で子ボールが分裂（ダメージ45%、4秒生存）。`,
       },
       fire: {
         name: '灼熱付与',
         flavor: 'すべてを燃やせ。',
-        describe: (lv) => `ヒットに${b('灼熱')}を付与：毎秒 ${b(pct(0.45 * lv))} の攻撃力ダメージ、3秒間。`,
+        describe: (lv) =>
+          `ヒットに${b('灼熱')}を付与：毎秒 ${b(pct(0.45 * lv))} の攻撃力ダメージ、3秒間。BOSS部位も灼熱。`,
       },
       frost: {
         name: '極冷付与',
         flavor: '絶対的な冷静。',
         describe: (lv) =>
-          `ヒットに ${b(pct(Math.min(1, 0.22 * lv)))} の確率で${b('凍結')} 1.6秒。凍結ブロックは被ダメージ ${b('+30%')}。`,
+          `ヒットに ${b(pct(Math.min(1, 0.22 * lv)))} の確率で${b('凍結')} 1.6秒。凍結ブロックは被ダメージ ${b('+30%')}。BOSSは凍結しないが、ダメージ増加は同じく効く。`,
       },
       shock: {
         name: '雷撃付与',
@@ -1017,13 +1018,14 @@ export const ja: UiDict & { content: ContentOverrides } = {
       shatter: {
         name: '破片ストーム',
         flavor: '破片はブロック本体より危険。',
-        describe: (lv) => `ブロック破壊時に破片 ${b(3 * lv)} 枚が飛散、1枚あたり攻撃力の30%ダメージ。`,
+        describe: (lv) =>
+          `ブロックかBOSS部位の破壊時に破片 ${b(3 * lv)} 枚が飛散、1枚あたり攻撃力の30%ダメージ。`,
       },
       explosive: {
         name: '爆裂コア',
         flavor: 'すべてのブロックは花火だ。',
         describe: (lv) =>
-          `ブロック破壊で${b('爆発')}：範囲 ${b(85 + 18 * (lv - 1))}、${b(pct(0.5 * lv))} の攻撃力ダメージ。`,
+          `ブロックかBOSS部位の破壊で${b('爆発')}：範囲 ${b(85 + 18 * (lv - 1))}、${b(pct(0.5 * lv))} の攻撃力ダメージ。`,
       },
       combo: {
         name: 'コンボオーバーロード',
@@ -1046,7 +1048,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
         name: '虚空侵食',
         flavor: 'ここの空間は少し不安定だ。',
         describe: (lv) =>
-          `ブロック破壊時に ${b(pct(0.07 * lv))} の確率で${b('ブラックホール')}が出現：ボールの軌道を曲げ、周囲のブロックとBOSS本体を挽き、最後に破裂する。`,
+          `ブロックかBOSS部位の破壊時に ${b(pct(0.07 * lv))} の確率で${b('ブラックホール')}が出現：ボールの軌道を曲げ、周囲のブロックとBOSS本体を挽き、最後に破裂する。`,
       },
       reaper: {
         name: '終焉の宣告',
@@ -1058,7 +1060,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
         name: '腐食',
         flavor: 'パーセンテージ。あらゆる防御を無視する。',
         describe: (lv) =>
-          `ヒットに${b('腐食')}を付与：毎秒、対象の最大ライフの ${b(pct(0.025 * lv))} 分のダメージ、4秒間。BOSSの天敵。`,
+          `ヒットに${b('腐食')}を付与：毎秒、対象の最大ライフの ${b(pct(0.02 * lv))} 分のダメージ（BOSSには5%に軽減）、3秒間。`,
       },
       solar: {
         name: 'プロミネンス',
@@ -1189,7 +1191,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
         name: '弱点標線',
         flavor: '線を見極めてから。',
         describe: (lv) =>
-          `${MARK_INTERVAL}秒ごとに最もブロックの密な列を3秒間${b('マーク')}：その列のブロックが受けるダメージ ${b('+' + pct(MARK_BONUS * lv))}。`,
+          `${MARK_INTERVAL}秒ごとに最もブロックの密な列を3秒間${b('マーク')}：その列のブロックが受けるダメージ ${b('+' + pct(MARK_BONUS * lv))}。ブロックのない階では、最も低いBOSS部位に映る。`,
       },
       laststand: {
         name: '背水の陣',
@@ -1212,12 +1214,12 @@ export const ja: UiDict & { content: ContentOverrides } = {
       plague: {
         name: '腐食拡散',
         flavor: '1つ腐食すれば、列ごと侵される。',
-        describe: () => `${b('腐食')}中のブロックが砕けると、半径 ${b(150)} 内の全ブロックに腐食を広げる。`,
+        describe: () => `${b('腐食')}中のブロックが砕けると、半径 ${b(150)} 内の全ブロックとBOSS部位に腐食を広げる。`,
       },
       wildfire: {
         name: '野火',
         flavor: '一度燃えれば止まらない。',
-        describe: () => `${b('灼熱')}中のブロックが砕けると、半径 ${b(140)} 内の全ブロックに着火する。`,
+        describe: () => `${b('灼熱')}中のブロックが砕けると、半径 ${b(140)} 内の全ブロックとBOSS部位に着火する。`,
       },
       prism: {
         name: 'プリズム',

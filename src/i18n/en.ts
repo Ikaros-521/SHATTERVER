@@ -978,18 +978,19 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Mitosis',
         flavor: 'Cell division, exponential growth.',
         describe: (lv) =>
-          `A shattered brick has a ${b(pct(0.16 * lv))} chance to split off a child ball (45% damage, lives 4s).`,
+          `A shattered brick or boss part has a ${b(pct(0.16 * lv))} chance to split off a child ball (45% damage, lives 4s).`,
       },
       fire: {
         name: 'Ignition',
         flavor: 'Set everything alight.',
-        describe: (lv) => `Hits apply ${b('burn')}: ${b(pct(0.45 * lv))} attack damage per second for 3s.`,
+        describe: (lv) =>
+          `Hits apply ${b('burn')}: ${b(pct(0.45 * lv))} attack damage per second for 3s. Boss parts ignite too.`,
       },
       frost: {
         name: 'Cryo',
         flavor: 'Absolutely calm.',
         describe: (lv) =>
-          `Hits have a ${b(pct(Math.min(1, 0.22 * lv)))} chance to ${b('freeze')} for 1.6s; frozen bricks take ${b('+30%')} damage.`,
+          `Hits have a ${b(pct(Math.min(1, 0.22 * lv)))} chance to ${b('freeze')} for 1.6s; frozen bricks take ${b('+30%')} damage. A character boss never freezes, but the bonus reaches her all the same.`,
       },
       shock: {
         name: 'Tesla',
@@ -1024,13 +1025,14 @@ export const en: UiDict & { content: ContentOverrides } = {
       shatter: {
         name: 'Shrapnel',
         flavor: 'The splinters are more dangerous than the brick.',
-        describe: (lv) => `A breaking brick flings ${b(3 * lv)} splinters, each dealing 30% attack damage.`,
+        describe: (lv) =>
+          `A breaking brick or boss part flings ${b(3 * lv)} splinters, each dealing 30% attack damage.`,
       },
       explosive: {
         name: 'Blast Core',
         flavor: 'Every brick is a firework.',
         describe: (lv) =>
-          `Shattered bricks ${b('explode')}: radius ${b(85 + 18 * (lv - 1))}, dealing ${b(pct(0.5 * lv))} attack damage.`,
+          `Shattered bricks and boss parts ${b('explode')}: radius ${b(85 + 18 * (lv - 1))}, dealing ${b(pct(0.5 * lv))} attack damage.`,
       },
       combo: {
         name: 'Combo Flow',
@@ -1053,7 +1055,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Void Touch',
         flavor: 'Space is a little unstable here.',
         describe: (lv) =>
-          `Shattered bricks have a ${b(pct(0.07 * lv))} chance to tear open a ${b('black hole')}: it bends ball paths, grinds nearby bricks and the boss alike, and bursts at the end.`,
+          `Shattered bricks or boss parts have a ${b(pct(0.07 * lv))} chance to tear open a ${b('black hole')}: it bends ball paths, grinds nearby bricks and the boss alike, and bursts at the end.`,
       },
       reaper: {
         name: 'Decree',
@@ -1065,7 +1067,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Corrosive',
         flavor: 'Percentage damage ignores every defense.',
         describe: (lv) =>
-          `Hits apply ${b('corrosion')}: damage per second equal to ${b(pct(0.025 * lv))} of the target's max health, for 4s. Built for the toughest targets.`,
+          `Hits apply ${b('corrosion')}: damage per second equal to ${b(pct(0.02 * lv))} of the target's max health (reduced to 5% on bosses), for 3s.`,
       },
       solar: {
         name: 'Prominence',
@@ -1197,7 +1199,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Weak Line',
         flavor: 'Read the line first.',
         describe: (lv) =>
-          `Every ${MARK_INTERVAL}s the densest brick row is marked ${b('vulnerable')} for 3s: damage to that row ${b('+' + pct(MARK_BONUS * lv))}.`,
+          `Every ${MARK_INTERVAL}s the densest brick row is marked ${b('vulnerable')} for 3s: damage to that row ${b('+' + pct(MARK_BONUS * lv))}. Where no wall stands, the line marks a character boss's lowest part instead.`,
       },
       laststand: {
         name: 'Last Stand',
@@ -1221,13 +1223,13 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Corrosion Bloom',
         flavor: 'One corrodes, the row follows.',
         describe: () =>
-          `A brick that shatters while ${b('corroded')} spreads its corrosion to every brick within ${b(150)}.`,
+          `A brick that shatters while ${b('corroded')} spreads its corrosion to every brick and boss part within ${b(150)}.`,
       },
       wildfire: {
         name: 'Wildfire',
         flavor: 'Once it catches, it does not stop.',
         describe: () =>
-          `A brick that shatters while ${b('burning')} sets every brick within ${b(140)} alight.`,
+          `A brick that shatters while ${b('burning')} sets every brick and boss part within ${b(140)} alight.`,
       },
       prism: {
         name: 'Prism',

@@ -154,7 +154,12 @@ describe('campaign balance (bot players)', () => {
 
   it('nightmare tier: perfect play still clears the tuning depth in a quarter of seeds', () => {
     let wins = 0;
-    for (const seed of SEEDS) {
+    // Same 24-seed window as hard tier above: an 8-seed window flips on a single knife-edge seed.
+    const NIGHTMARE_SEEDS = [
+      ...SEEDS,
+      9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+    ];
+    for (const seed of NIGHTMARE_SEEDS) {
       const result = simulate({ seed, policy: sensible, difficulty: 'nightmare', maxSeconds: 3000 });
       // Anchored at the twentieth sector — the campaign this tier's floors were tuned against,
       // and the depth a nightmare build still has to reach: brutal is fine, unwinnable is not.
@@ -164,9 +169,9 @@ describe('campaign balance (bot players)', () => {
         `[nightmare seed ${seed}] ${result.won ? 'WON' : 'lost at ' + result.session.run.level} · ${result.seconds.toFixed(0)}s`,
       );
     }
-    // At the sixty-two-card pool one seed in eight is where this drafter stands, matching the
-    // hard tier's rebase on the same longer road.
-    expect(wins / SEEDS.length, 'nightmare tier sensible wins').toBeGreaterThanOrEqual(0.125);
+    // At the sixty-two-card pool one seed in eight (3/24) is where this drafter stands, matching
+    // the hard tier's rebase on the same longer road.
+    expect(wins / NIGHTMARE_SEEDS.length, 'nightmare tier sensible wins').toBeGreaterThanOrEqual(0.125);
   }, 600_000);
 
   it('abyss tier: the road stays open — the deep runs are there, and a clear is a knife-edge', () => {

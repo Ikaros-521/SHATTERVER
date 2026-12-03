@@ -46,6 +46,7 @@ import {
   PERFECT_ENERGY,
   PERFECT_WINDOW,
   PERPETUUM_GAIN,
+  PLAGUE_RADIUS,
   PRESSURE_COVER,
   PRESSURE_OFFENCE,
   PRESSURE_TIMESTOP,
@@ -56,6 +57,7 @@ import {
   THUNDER_DAMAGE,
   THUNDER_INTERVAL,
   WALL,
+  WILDFIRE_RADIUS,
 } from './config';
 import { botTarget } from './bot';
 import { SECOND_WIND_HP } from './economy/catalog';
@@ -66,16 +68,24 @@ import {
   applyDamage,
   ballPower,
   basePower,
+  BOSS_DOT_SCALE,
+  BURN_TIME,
+  DOT_PERIOD,
   explode,
   fireLasers,
   fireOrbital,
+  FROST_TIME,
   HOLE_TICK,
   hitShard,
   LASER_INTERVAL,
   ORBITAL_INTERVAL,
+  POISON_TIME,
   POOL_TICK,
   processDeath,
   SOLAR_PERIOD,
+  spawnChild,
+  spawnHole,
+  spawnShards,
   strikeLightning,
   tickStatuses,
   type DamageCtx,
@@ -83,9 +93,13 @@ import {
   type ExplosionKind,
 } from './combat';
 import {
+  applyCharacterBurn,
+  applyCharacterChill,
+  applyCharacterCorrosion,
   characterAttack,
   characterDefeated,
   characterFor,
+  corrodeCharacterPart,
   homeLevelOf,
   startCharacterBoss,
   characterDiscsOf,
@@ -93,9 +107,13 @@ import {
   characterPhase,
   hitCharacterPart,
   stepCharacterBoss,
+  wearCharacterPart,
   type CharacterBoss,
   type LineMoment,
+  type PartBurn,
+  type PartCorrosion,
 } from './characterBoss';
+import type { BossPartId } from '../render/boss/types';
 import {
   fireAttack,
   type BeamSpec,
@@ -467,6 +485,31 @@ export function comboTierOf(combo: number): number {
 }
 
 /**
+ * What one blow on a part of hers rides in with: the death procs a shattered brick would run, so
+ * a part torn off whole is mourned by the same protocols that mourn a brick (`processDeath` is the
+ * wall's copy of this). Built by the caller — a ball hit knows its ball; a DoT tick knows neither.
+ */
+interface CharacterBlowRide {
+  /** Attack power behind the blow, before her defence — what her destruction procs scale from. */
+  power: number;
+  /** The ball behind the blow, when there was one: only a ball's kill splits children. */
+  ball: Ball | null;
+  /** True when the blow arrived inside an explosion: its proc pays base power, not the blast. */
+  fromExplosion: boolean;
+  /** Whether the part carried corrosion / burn before this blow landed — a Contagion trigger. */
+  corroded: boolean;
+  burning: boolean;
+}
+
+const BLOW_RIDE_NONE: CharacterBlowRide = {
+  power: 0,
+  ball: null,
+  fromExplosion: false,
+  corroded: false,
+  burning: false,
+};
+
+/**
  * One level of play: bricks, balls, hazards, the paddle and every rule that binds them.
  *
  * The world is plain data + logic with no rendering or DOM access, so it runs identically
@@ -601,6 +644,12 @@ export class World {
   markedRow = -1;
   /** 「精准标记」: the column marked alongside the row, −1 when none or without the upgrade. */
   markedCol = -1;
+  /**
+   * The part of hers the line falls on where there is no wall to read — a character boss's level
+   * has no rows, so the densest row of nothing is her lowest standing part. Null on a wall level.
+   * Public: the scene draws the ring, tests read it.
+   */
+  markedPart: BossPartId | null = null;
   /** Seconds the mark has left. */
   markT = 0;
   /** Countdown to the next mark. */
@@ -1465,12 +1514,55 @@ export class World {
     // The sweep keys her parts by negative number; the part they name is looked up here.
     const disc = this.characterDiscs().find((each) => each.key === key);
     if (!disc) return;
-    if (!(this.characterBlow(disc, power, crit, 'ball', nx, ny, cx, cy) > 0)) return;
+    const ride: CharacterBlowRide = {
+      power,
+      ball,
+      fromExplosion: false,
+      corroded: (boss.poison[disc.id]?.t ?? 0) > 0,
+      burning: (boss.burn[disc.id]?.t ?? 0) > 0,
+    };
+    if (!(this.characterBlow(disc, power, crit, 'ball', nx, ny, cx, cy, ride) > 0)) return;
+    // Her statuses ride the ball's contact exactly as a brick's ride `applyOnHit`, each at the
+    // boss-side dose the brick version's unit mismatch asks for.
+    if (s.poison > 0 && s.poisonRatio > 0) {
+      applyCharacterCorrosion(boss, disc.id, s.poisonRatio, power, POISON_TIME);
+    }
+    // Burn on her is counted in blows, not points: `fire × burnRatio` ball-hits' worth per second
+    // on a brick is `× BOSS_DOT_SCALE` blows' worth per second on a part.
+    if (s.fire > 0) {
+      applyCharacterBurn(boss, disc.id, s.burnRatio * s.fire * BOSS_DOT_SCALE, power, BURN_TIME);
+    }
+    // Frost reaches her as chill, not freeze — a boss who stopped throwing while chilled would
+    // chain-freeze herself out of every fight — so only the hurt-per-blow half crosses over.
+    if (s.frost > 0 && this.rng.chance(s.freezeChance)) {
+      applyCharacterChill(boss, disc.id, FROST_TIME);
+    }
+    if (s.echoChance > 0 && this.rng.chance(s.echoChance)) {
+      const echoId = disc.id;
+      const echoNx = nx;
+      const echoNy = ny;
+      this.after(s.echoDelay, () =>
+        this.characterEcho(boss, echoId, power * s.echoDamage, echoNx, echoNy),
+      );
+    }
 
     ball.dryT = 0;
     if (ball.guided > 0) ball.guided--;
     ball.lock = 0;
     if (s.momentumPerHit > 0) ball.momentum = Math.min(s.momentumMax, ball.momentum + s.momentumPerHit);
+  }
+
+  /** An echo re-hits one part a quarter second on — a secondary strike, as on a brick. */
+  private characterEcho(boss: CharacterBoss, id: BossPartId, power: number, nx: number, ny: number): void {
+    if (boss.state.defeated || !this.characterPartTargetable(boss, id)) return;
+    // The disc buffer is reused: a fresh read, used at once.
+    const disc = this.characterDiscs().find((each) => each.id === id);
+    if (!disc) return;
+    // On a brick the echo is 60% of a hit's points; on her a hit is a whole blow of wear, so the
+    // echo wears `echoDamage` of one — otherwise the re-hit alone would speed her up by half a
+    // blow a contact, far past what the card buys on the wall.
+    this.characterBlow(disc, power, false, 'secondary', nx, ny, disc.x, disc.y, BLOW_RIDE_NONE, 0.6);
+    this.events.emit('echo', { x: disc.x, y: disc.y });
   }
 
   /**
@@ -1486,8 +1578,16 @@ export class World {
     cx: number,
     cy: number,
     crit = false,
+    fromExplosion = false,
+    wearShare = 1,
   ): void {
-    this.characterBlow(disc, power, crit, 'secondary', nx, ny, cx, cy);
+    this.characterBlow(disc, power, crit, 'secondary', nx, ny, cx, cy, {
+      power,
+      ball: null,
+      fromExplosion,
+      corroded: false,
+      burning: false,
+    }, wearShare);
   }
 
   /** One blow lands on a part of her: it scores, it flinches, and the fight knows. */
@@ -1500,6 +1600,8 @@ export class World {
     ny: number,
     cx: number,
     cy: number,
+    ride: CharacterBlowRide = BLOW_RIDE_NONE,
+    wearShare = 1,
   ): number {
     const boss = this.character;
     if (!boss) return 0;
@@ -1509,14 +1611,113 @@ export class World {
     const id = disc.id;
     const look = boss.state.look[id as keyof typeof boss.state.look];
     const was = look.state;
-    const dealt = hitCharacterPart(boss, id, power * (crit ? s.critMult : 1), nx, ny);
+    // 「弱点标线」reaches her where the wall cannot: her marked part takes more of everything.
+    const amp = this.markedPart === id ? this.markMult : 1;
+    const dealt = hitCharacterPart(boss, id, power * amp * (crit ? s.critMult : 1), nx, ny, wearShare);
     if (!(dealt > 0)) return 0;
+    this.resolveCharacterImpact(boss, id, was, dealt, crit, source, cx, cy, before, ride);
+    return dealt;
+  }
+
+  /** Ticks active statuses — corrosion, burn, chill — on a character boss's standing parts. */
+  tickCharacterStatuses(dt: number): void {
+    const boss = this.character;
+    if (!boss || boss.state.defeated) return;
+    const due: { id: BossPartId; poison?: PartCorrosion; burn?: PartBurn }[] = [];
+    for (const part of boss.def.parts) {
+      const entry = boss.poison[part.id];
+      const burn = boss.burn[part.id];
+      if (!entry && !burn) continue;
+      if (!this.characterPartTargetable(boss, part.id) || ((entry?.t ?? 0) <= 0 && (burn?.t ?? 0) <= 0)) {
+        delete boss.poison[part.id];
+        delete boss.burn[part.id];
+        continue;
+      }
+      due.push({ id: part.id, poison: entry, burn });
+      if (entry) entry.t -= dt;
+      if (burn) burn.t -= dt;
+    }
+    // Chill only counts down: it amplifies blows in `hitCharacterPart` and holds nothing else.
+    for (const part of boss.def.parts) {
+      const left = boss.chill[part.id];
+      if (left === undefined) continue;
+      if (left <= 0 || !this.characterPartTargetable(boss, part.id)) delete boss.chill[part.id];
+      else boss.chill[part.id] = left - dt;
+    }
+    if (due.length === 0) {
+      boss.poisonTick = 0;
+      return;
+    }
+    boss.poisonTick -= dt;
+    if (boss.poisonTick <= 0) {
+      boss.poisonTick = DOT_PERIOD;
+      const before = this.characterDiscs();
+      for (const item of due) {
+        const look = boss.state.look[item.id];
+        if (!look || look.state === 'destroyed') continue;
+        const was = look.state;
+        const ride: CharacterBlowRide = { ...BLOW_RIDE_NONE };
+        let dealt = 0;
+        if (item.poison) {
+          ride.power = item.poison.power;
+          ride.corroded = true;
+          dealt += corrodeCharacterPart(
+            boss,
+            item.id,
+            item.poison.ratio * BOSS_DOT_SCALE,
+            item.poison.power,
+            DOT_PERIOD,
+          );
+        }
+        if (item.burn) {
+          ride.power = Math.max(ride.power, item.burn.power);
+          ride.burning = true;
+          dealt += wearCharacterPart(boss, item.id, item.burn.wear * DOT_PERIOD, item.burn.power);
+        }
+        if (!(dealt > 0)) continue;
+        const disc = before.find((each) => each.id === item.id);
+        this.resolveCharacterImpact(
+          boss,
+          item.id,
+          was,
+          dealt,
+          false,
+          'dot',
+          disc?.x ?? boss.state.x,
+          disc?.y ?? boss.state.y,
+          before,
+          ride,
+        );
+        if (boss.state.defeated) break;
+      }
+    }
+    for (const part of boss.def.parts) {
+      const entry = boss.poison[part.id];
+      if (entry && entry.t <= 0) delete boss.poison[part.id];
+      const burn = boss.burn[part.id];
+      if (burn && burn.t <= 0) delete boss.burn[part.id];
+    }
+  }
+
+  private resolveCharacterImpact(
+    boss: CharacterBoss,
+    id: BossPartId,
+    was: string,
+    dealt: number,
+    crit: boolean,
+    source: DamageSource,
+    cx: number,
+    cy: number,
+    before: readonly BossDisc[],
+    ride: CharacterBlowRide,
+  ): void {
+    const look = boss.state.look[id as keyof typeof boss.state.look];
     this.discCache = null;
 
     // Her armour is worth what a brick's is: score counts the damage dealt, as the lattice's does.
     this.totalDamage += dealt;
     this.run.score += dealt * (1 + this.combo * 0.01) * (1 + this.level.index * 0.25) * this.diff.scoreMult;
-    this.addCombo();
+    if (source !== 'dot') this.addCombo();
     this.events.emit('hit', {
       x: cx,
       y: cy,
@@ -1528,6 +1729,11 @@ export class World {
       brick: null as never,
       color: boss.def.color,
     });
+
+    // A part torn off whole is her shattered brick: the death proc family runs on her body too.
+    if (look.state === 'destroyed' && was !== 'destroyed') {
+      this.onCharacterPartDestroyed(cx, cy, ride);
+    }
 
     const { changed, fell } = characterPhase(boss);
     // Where a part sat as it was torn off, so the feedback lands on it where it sways.
@@ -1570,6 +1776,9 @@ export class World {
     }
     if (characterDefeated(boss) && !boss.state.defeated) {
       boss.state.defeated = true;
+      boss.poison = {};
+      boss.burn = {};
+      boss.chill = {};
       boss.state.face = 'defeated';
       boss.state.line = 'defeated';
       // Nothing more leaves her: the waves she had thrown are dropped with her, and the lanes she
@@ -1596,7 +1805,71 @@ export class World {
         color: boss.def.color,
       });
     }
-    return dealt;
+  }
+
+  /**
+   * Death procs for a part of hers torn off whole — the family a shattered brick runs, mapped onto
+   * the only body this level has. Her level carries no bricks at all, so without this the blast,
+   * shrapnel, mitosis, black-hole and contagion protocols would go quiet every boss level of hers;
+   * with it they read her states the way they read the wall. An explosion-borne destruction pays
+   * base power for its own proc, as a brick's death does — a blast's fallout never compounds the
+   * blast that felled it.
+   */
+  private onCharacterPartDestroyed(cx: number, cy: number, ride: CharacterBlowRide): void {
+    const s = this.live;
+    const power = ride.fromExplosion || !(ride.power > 0) ? basePower(this) : ride.power;
+    if (
+      ride.ball &&
+      s.splitChance > 0 &&
+      (!ride.ball.child || s.splitChildren) &&
+      this.rng.chance(s.splitChance)
+    ) {
+      spawnChild(this, cx, cy, ride.ball);
+    }
+    if (s.plague && ride.corroded) this.spreadCharacterCorrosion(cx, cy, power);
+    if (s.wildfire && ride.burning) this.spreadCharacterBurn(cx, cy, power);
+    if (s.explosionDamage > 0) {
+      const dmg = power * (ride.fromExplosion ? Math.max(1, s.explosionDamage) : s.explosionDamage);
+      explode(this, cx, cy, s.explosionRadius, dmg, 0xff5c2b, 'normal');
+    }
+    if (s.voidChance > 0 && this.rng.chance(s.voidChance * 3)) spawnHole(this, cx, cy, power);
+    if (s.shatterCount > 0) {
+      spawnShards(this, cx, cy, s.shatterCount, power * s.shatterDamage, this.character!.def.color);
+    }
+  }
+
+  /** 「腐蚀蔓延」: a corroded part torn off hands its corrosion to every standing part around it. */
+  private spreadCharacterCorrosion(cx: number, cy: number, power: number): void {
+    const s = this.live;
+    if (!(s.poisonRatio > 0)) return;
+    const r2 = PLAGUE_RADIUS * PLAGUE_RADIUS;
+    for (const disc of this.strikableDiscs()) {
+      const dx = disc.x - cx;
+      const dy = disc.y - cy;
+      if (dx * dx + dy * dy <= r2) {
+        applyCharacterCorrosion(this.character!, disc.id, s.poisonRatio, power, POISON_TIME);
+      }
+    }
+  }
+
+  /** 「野火」: a burning part torn off ignites every standing part around it. */
+  private spreadCharacterBurn(cx: number, cy: number, power: number): void {
+    const s = this.live;
+    if (!(s.fire > 0)) return;
+    const r2 = WILDFIRE_RADIUS * WILDFIRE_RADIUS;
+    for (const disc of this.strikableDiscs()) {
+      const dx = disc.x - cx;
+      const dy = disc.y - cy;
+      if (dx * dx + dy * dy <= r2) {
+        applyCharacterBurn(
+          this.character!,
+          disc.id,
+          s.burnRatio * s.fire * BOSS_DOT_SCALE,
+          power,
+          BURN_TIME,
+        );
+      }
+    }
   }
 
   /**
@@ -2781,11 +3054,16 @@ export class World {
         this.markT = 0;
         this.markedRow = -1;
         this.markedCol = -1;
-      } else if (!this.bricks.some((brick) => !brick.dead && !brick.boss && brick.row === this.markedRow)) {
+        this.markedPart = null;
+      } else if (
+        this.markedRow >= 0 &&
+        !this.bricks.some((brick) => !brick.dead && !brick.boss && brick.row === this.markedRow)
+      ) {
         // The marked row is gone: the line moves at once instead of burning out over empty space.
         this.markT = 0;
         this.markedRow = -1;
         this.markedCol = -1;
+        this.markedPart = null;
         this.markCd = 0;
       }
     }
@@ -2812,7 +3090,25 @@ export class World {
     }
     this.markedRow = best;
     this.markedCol = this.stats.pinpoint && best >= 0 ? this.lastBreakCol : -1;
-    this.markT = best >= 0 ? MARK_DURATION : 0;
+    // Where no row of the wall stands to be read — her own level — the line reads her instead:
+    // her lowest standing part, the same "closest to the danger line" rule the thunderhead uses.
+    this.markedPart = null;
+    if (best < 0 && this.character && !this.character.state.defeated) {
+      let lowest: BossDisc | null = null;
+      for (const disc of this.strikableDiscs()) {
+        if (!this.characterPartTargetable(this.character, disc.id)) continue;
+        if (!lowest || disc.y > lowest.y) lowest = disc;
+      }
+      this.markedPart = lowest?.id ?? null;
+    }
+    this.markT = best >= 0 || this.markedPart ? MARK_DURATION : 0;
+  }
+
+  /** Whether a part of hers may take a blow right now: standing, and her core only unshielded. */
+  private characterPartTargetable(boss: CharacterBoss, id: BossPartId): boolean {
+    const look = boss.state.look[id];
+    if (!look || look.state === 'destroyed') return false;
+    return !(id === boss.def.core && boss.state.shielded);
   }
 
   private respawn(ball: Ball): void {
@@ -2864,6 +3160,7 @@ export class World {
         }
       }
       // A shard that flies on past the field meets her, where a disc of hers stands in its way.
+      // A splinter is 30% of a hit's points on a brick, so it wears 30% of a blow on her.
       if (shard.dead) continue;
       for (const disc of discs) {
         const dx = shard.x - disc.x;
@@ -2871,7 +3168,7 @@ export class World {
         if (dx * dx + dy * dy <= (disc.radius + 3) ** 2) {
           shard.dead = true;
           const d = Math.hypot(dx, dy) || 1;
-          this.strikeCharacterDisc(disc, shard.power, -dx / d, -dy / d, shard.x, shard.y);
+          this.strikeCharacterDisc(disc, shard.power, -dx / d, -dy / d, shard.x, shard.y, false, false, 0.3);
           break;
         }
       }

@@ -12,8 +12,10 @@ import {
   type CharacterAttack,
   type CharacterDef,
   type CharacterBossState,
+  type CharacterPart,
   type PartLookState,
 } from './character';
+import { FROST_BONUS } from './combat';
 import { HIYOU } from './hiyou';
 import { VESPER } from './vesper';
 import { FOX } from './fox';
@@ -107,6 +109,20 @@ const KNOCK_LIMIT = 3 * KNOCK;
 /** Seconds into a phase before she throws what she held back for it. */
 const HELD_DELAY = 1.0;
 
+export interface PartCorrosion {
+  t: number;
+  ratio: number;
+  power: number;
+}
+
+/** Active burn on one standing part: fractional blows per second, and the power that scores it. */
+export interface PartBurn {
+  t: number;
+  /** Blows of wear per second — already scaled for her, so attack power falls out of the unit. */
+  wear: number;
+  power: number;
+}
+
 export interface CharacterBoss {
   /** Who she is: her parts, where she stands, what she throws. */
   def: CharacterDef;
@@ -118,6 +134,14 @@ export interface CharacterBoss {
   state: CharacterBossState;
   /** Hits taken per part, against its `hp`, since its last state change. */
   wear: Record<BossPartId, number>;
+  /** Active corrosion timers per standing part, ticked alongside brick DoTs. */
+  poison: Partial<Record<BossPartId, PartCorrosion>>;
+  /** Active burn per standing part — the same family as corrosion, power-scaled. */
+  burn: Partial<Record<BossPartId, PartBurn>>;
+  /** Seconds of chill left per standing part: blows on it land harder, but she never freezes. */
+  chill: Partial<Record<BossPartId, number>>;
+  /** Seconds until the next DoT tick on corroded parts. */
+  poisonTick: number;
   tilt: number;
   swayT: number;
   /** Seconds since her last line, so that two moments do not talk over each other. */
@@ -193,6 +217,10 @@ export function startCharacterBoss(def: CharacterDef = HIYOU, level = levelOf(de
       defeated: false,
     },
     wear,
+    poison: {},
+    burn: {},
+    chill: {},
+    poisonTick: 0,
     tilt: 0,
     swayT: 0,
     quietFor: 0,
@@ -257,8 +285,36 @@ function settle(boss: CharacterBoss): void {
   }
 }
 
+function advancePartWear(
+  boss: CharacterBoss,
+  part: CharacterPart,
+  look: PartLookState,
+  blows: number,
+): void {
+  boss.wear[part.id]! += blows;
+  const step = stretchedHits(part, boss.stretch);
+  while (boss.wear[part.id]! >= step && look.state !== 'destroyed') {
+    const at = WEAR.indexOf(look.state as 'intact' | 'damaged_1' | 'damaged_2');
+    if (at < 0 || at >= WEAR.length - 1) {
+      look.state = 'destroyed';
+      delete boss.poison[part.id];
+      delete boss.burn[part.id];
+      delete boss.chill[part.id];
+      break;
+    }
+    boss.wear[part.id]! -= step;
+    look.state = WEAR[at + 1]!;
+  }
+  // A shield torn off by blows opens the core as surely as the third phase does.
+  if (part.id === boss.def.shield && look.state === 'destroyed') boss.state.shielded = false;
+
+  settle(boss);
+}
+
 /**
  * One blow lands on a part. `power` is the ball's power before defence; crits are the caller's.
+ * `wearShare` is how much of a blow of wear the contact is worth — 1 for every ball and protocol
+ * strike, less for procs whose brick-side damage is a fraction of a hit (the echo's 60%).
  * Returns the damage her armour let through.
  */
 export function hitCharacterPart(
@@ -267,6 +323,7 @@ export function hitCharacterPart(
   power: number,
   nx: number,
   ny: number,
+  wearShare = 1,
 ): number {
   const part = boss.def.parts.find((each) => each.id === id);
   const look = boss.state.look[id];
@@ -274,7 +331,10 @@ export function hitCharacterPart(
   if (look.state === 'destroyed') return 0;
   if (id === boss.def.core && boss.state.shielded) return 0;
 
-  const dealt = power * (1 - part.defense);
+  // Chill is the frost protocol's half that reaches her: no freeze — a boss who stops throwing
+  // while chilled would chain-freeze herself out of every fight — but the hurt-per-blow half stays.
+  const chilled = (boss.chill[id] ?? 0) > 0 ? FROST_BONUS : 1;
+  const dealt = power * (1 - part.defense) * chilled;
   look.flash = 1;
   look.dx -= nx * KNOCK;
   look.dy -= ny * KNOCK;
@@ -286,21 +346,99 @@ export function hitCharacterPart(
   }
   // A part wears by the blow, not by the point of damage: its hp is how many blows a state takes,
   // and the armour shows up as less hurt per blow. The world scores what her armour let through.
-  boss.wear[id]! += 1;
-  while (boss.wear[id]! >= stretchedHits(part, boss.stretch) && look.state !== 'destroyed') {
-    const at = WEAR.indexOf(look.state as 'intact' | 'damaged_1' | 'damaged_2');
-    if (at < 0 || at >= WEAR.length - 1) {
-      look.state = 'destroyed';
-      break;
-    }
-    boss.wear[id]! -= stretchedHits(part, boss.stretch);
-    look.state = WEAR[at + 1]!;
-  }
-  // A shield torn off by blows opens the core as surely as the third phase does.
-  if (id === boss.def.shield && look.state === 'destroyed') boss.state.shielded = false;
-
-  settle(boss);
+  advancePartWear(boss, part, look, wearShare);
   return dealt;
+}
+
+/** Applies or refreshes corrosion on one standing, unshielded part of a character boss. */
+export function applyCharacterCorrosion(
+  boss: CharacterBoss,
+  id: BossPartId,
+  ratio: number,
+  power: number,
+  duration: number,
+): void {
+  if (boss.state.defeated || !(ratio > 0)) return;
+  if (!characterPartStands(boss, id)) return;
+  const prev = boss.poison[id];
+  boss.poison[id] = {
+    t: duration,
+    ratio: Math.max(prev?.ratio ?? 0, ratio),
+    power: Math.max(prev?.power ?? 0, power),
+  };
+}
+
+/** Applies or refreshes burn on one standing, unshielded part: fractional blows per second. */
+export function applyCharacterBurn(
+  boss: CharacterBoss,
+  id: BossPartId,
+  wearPerSec: number,
+  power: number,
+  duration: number,
+): void {
+  if (boss.state.defeated || !(wearPerSec > 0)) return;
+  if (!characterPartStands(boss, id)) return;
+  const prev = boss.burn[id];
+  boss.burn[id] = {
+    t: duration,
+    wear: Math.max(prev?.wear ?? 0, wearPerSec),
+    power: Math.max(prev?.power ?? 0, power),
+  };
+}
+
+/** Chills one standing part for `duration`: blows on it land harder while it lasts. She never freezes. */
+export function applyCharacterChill(boss: CharacterBoss, id: BossPartId, duration: number): void {
+  if (boss.state.defeated || !(duration > 0)) return;
+  if (!characterPartStands(boss, id)) return;
+  boss.chill[id] = duration;
+}
+
+/** Whether a part may take status or wear right now: standing, and the core only once her shield is down. */
+function characterPartStands(boss: CharacterBoss, id: BossPartId): boolean {
+  const look = boss.state.look[id];
+  if (!look || look.state === 'destroyed') return false;
+  if (id === boss.def.core && boss.state.shielded) return false;
+  return true;
+}
+
+/**
+ * Advances one part's wear by fractional `blows` — every DoT on her walks through here, as a ball
+ * blow walks through `hitCharacterPart`. Returns the damage equivalent the world scores: `power`
+ * per blow of wear, the same rate a blow of that power is scored at.
+ */
+export function wearCharacterPart(
+  boss: CharacterBoss,
+  id: BossPartId,
+  blows: number,
+  power: number,
+): number {
+  if (boss.state.defeated || !(blows > 0)) return 0;
+  const part = boss.def.parts.find((each) => each.id === id);
+  const look = boss.state.look[id];
+  if (!part || !look || look.state === 'destroyed') return 0;
+  if (id === boss.def.core && boss.state.shielded) return 0;
+
+  look.flash = Math.max(look.flash, 0.35);
+  advancePartWear(boss, part, look, blows);
+  return power * blows;
+}
+
+/**
+ * Ticks percentage corrosion on one part, converting `rate * dt` of its total durability into
+ * fractional wear. Returns the damage equivalent scored by the world.
+ */
+export function corrodeCharacterPart(
+  boss: CharacterBoss,
+  id: BossPartId,
+  rate: number,
+  power: number,
+  dt: number,
+): number {
+  if (!(rate > 0) || !(dt > 0)) return 0;
+  const part = boss.def.parts.find((each) => each.id === id);
+  if (!part) return 0;
+  const totalBlows = stretchedHits(part, boss.stretch) * WEAR.length;
+  return wearCharacterPart(boss, id, totalBlows * rate * dt, power);
 }
 
 /**

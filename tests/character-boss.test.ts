@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyCharacterBurn,
+  applyCharacterChill,
+  applyCharacterCorrosion,
   characterAttack,
   characterDefeated,
   characterDiscsOf,
   characterMuzzlesOf,
   characterPhase,
+  corrodeCharacterPart,
   hitCharacterPart,
   homeLevelOf,
   startCharacterBoss,
   stepCharacterBoss,
+  wearCharacterPart,
 } from '../src/game/characterBoss';
 import type { CharacterDef } from '../src/game/character';
 import { HIT_ORDER, HIYOU, HIYOU_PARTS, PART_WEIGHT } from '../src/game/hiyou';
@@ -496,5 +501,69 @@ describe('where she throws from', () => {
     }
     for (let i = 0; i < 27; i++) hitCharacterPart(boss, 'Head', 100, 0, 1);
     expect(characterMuzzlesOf(boss).map((disc) => disc.id)).not.toContain('Head');
+  });
+});
+
+describe('character boss corrosion', () => {
+  it('converts percentage corrosion into fractional wear, advances part states, and ignores shielded core', () => {
+    const boss = startCharacterBoss();
+    const head = fightPart('Head');
+    const totalBlows = hitsPerState(head) * 3;
+
+    // Core is shielded at phase 1: corrosion does not stick or wear it.
+    applyCharacterCorrosion(boss, 'Core', 0.06, 10, 3);
+    expect(boss.poison.Core).toBeUndefined();
+    expect(corrodeCharacterPart(boss, 'Core', 0.003, 10, 1)).toBe(0);
+
+    // 0.3%/s (5% of 6%/s) for 1s adds 0.3% of totalBlows.
+    applyCharacterCorrosion(boss, 'Head', 0.06, 10, 3);
+    expect(boss.poison.Head?.t).toBe(3);
+    const dealt = corrodeCharacterPart(boss, 'Head', 0.003, 10, 1);
+    expect(dealt).toBeCloseTo(10 * totalBlows * 0.003, 5);
+    expect(boss.wear.Head).toBeCloseTo(totalBlows * 0.003, 5);
+
+    // Enough corrosion can advance wear across states and destroy the part.
+    corrodeCharacterPart(boss, 'Head', 1, 10, 1);
+    expect(boss.state.look.Head.state).toBe('destroyed');
+    expect(boss.poison.Head).toBeUndefined();
+  });
+});
+
+describe('character boss burn and chill', () => {
+  it('burn wears a part by fractional blows per second, and a stronger application replaces the weaker', () => {
+    const boss = startCharacterBoss();
+    applyCharacterBurn(boss, 'Head', 0.1, 10, 3);
+    const dealt = wearCharacterPart(boss, 'Head', 0.1 * 0.4, 10);
+    // The world scores DoT wear at `power` per blow of wear, exactly as a ball's contact.
+    expect(dealt).toBeCloseTo(10 * 0.04, 5);
+    expect(boss.wear.Head).toBeCloseTo(0.04, 5);
+    // The clock is the world's: a direct wear call moves the wear, never the timer.
+
+    // A stronger burn dose replaces the weaker one; a weaker one leaves the stronger standing.
+    applyCharacterBurn(boss, 'Head', 0.05, 12, 3);
+    expect(boss.burn.Head?.wear).toBe(0.1);
+    applyCharacterBurn(boss, 'Head', 0.2, 8, 3);
+    expect(boss.burn.Head?.wear).toBe(0.2);
+    // The power that scores it stays the strongest application's, as corrosion's does.
+    expect(boss.burn.Head?.power).toBe(12);
+  });
+
+  it('chill makes blows on a part land a third harder, without ever freezing her, and decays away', () => {
+    const cold = startCharacterBoss();
+    applyCharacterChill(cold, 'Head', 1);
+    const warm = startCharacterBoss();
+    const chilled = hitCharacterPart(cold, 'Head', 10, 0, 1);
+    const plain = hitCharacterPart(warm, 'Head', 10, 0, 1);
+    expect(chilled).toBeCloseTo(plain * 1.3, 5);
+    // Counting down is the world tick's work; the application itself sets the full dose.
+    expect(cold.chill.Head).toBe(1);
+
+    // A destroyed part holds no chill, and a shielded core takes none.
+    applyCharacterChill(cold, 'Head', 1);
+    for (let i = 0; i < 27; i++) hitCharacterPart(cold, 'Head', 10, 0, 1);
+    expect(cold.state.look.Head.state).toBe('destroyed');
+    expect(cold.chill.Head).toBeUndefined();
+    applyCharacterChill(cold, cold.def.core!, 1);
+    expect(cold.chill[cold.def.core!]).toBeUndefined();
   });
 });

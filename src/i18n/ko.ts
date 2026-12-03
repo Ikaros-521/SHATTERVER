@@ -969,18 +969,20 @@ export const ko: UiDict & { content: ContentOverrides } = {
       split: {
         name: '분열 프로토콜',
         flavor: '세포 분열, 지수 성장.',
-        describe: (lv) => `블록 파괴 시 ${b(pct(0.16 * lv))} 확률로 자식 공이 분열(피해 45%, 4초 생존).`,
+        describe: (lv) =>
+          `블록이나 BOSS 부위 파괴 시 ${b(pct(0.16 * lv))} 확률로 자식 공이 분열(피해 45%, 4초 생존).`,
       },
       fire: {
         name: '작열 부여',
         flavor: '모든 것에 불을 지르세요.',
-        describe: (lv) => `명중에 ${b('작열')} 부여: 매초 ${b(pct(0.45 * lv))} 공격력 피해, 3초 지속.`,
+        describe: (lv) =>
+          `명중에 ${b('작열')} 부여: 매초 ${b(pct(0.45 * lv))} 공격력 피해, 3초 지속. BOSS 부위도 작열합니다.`,
       },
       frost: {
         name: '극냉 부여',
         flavor: '절대적인 침착.',
         describe: (lv) =>
-          `명중 시 ${b(pct(Math.min(1, 0.22 * lv)))} 확률로 ${b('빙결')} 1.6초. 빙결된 블록은 피해 ${b('+30%')}.`,
+          `명중 시 ${b(pct(Math.min(1, 0.22 * lv)))} 확률로 ${b('빙결')} 1.6초. 빙결된 블록은 피해 ${b('+30%')}. BOSS는 빙결되지 않지만 피해 증가는 그대로 적용됩니다.`,
       },
       shock: {
         name: '뇌격 부여',
@@ -1014,13 +1016,14 @@ export const ko: UiDict & { content: ContentOverrides } = {
       shatter: {
         name: '파편 폭풍',
         flavor: '파편이 블록 본체보다 위험합니다.',
-        describe: (lv) => `블록이 깨질 때 파편 ${b(3 * lv)}개가 흩날리며 각각 공격력의 30% 피해를 줍니다.`,
+        describe: (lv) =>
+          `블록이나 BOSS 부위가 깨질 때 파편 ${b(3 * lv)}개가 흩날리며 각각 공격력의 30% 피해를 줍니다.`,
       },
       explosive: {
         name: '폭렬 코어',
         flavor: '모든 블록은 폭죽입니다.',
         describe: (lv) =>
-          `블록 파괴 시 ${b('폭발')}: 범위 ${b(85 + 18 * (lv - 1))}, ${b(pct(0.5 * lv))} 공격력 피해.`,
+          `블록이나 BOSS 부위 파괴 시 ${b('폭발')}: 범위 ${b(85 + 18 * (lv - 1))}, ${b(pct(0.5 * lv))} 공격력 피해.`,
       },
       combo: {
         name: '콤보 오버로드',
@@ -1043,7 +1046,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
         name: '공허 침식',
         flavor: '이곳의 공간은 좀 불안정합니다.',
         describe: (lv) =>
-          `블록 파괴 시 ${b(pct(0.07 * lv))} 확률로 ${b('블랙홀')}이 찢어집니다: 공의 궤적을 휘게 하고 주변 블록과 BOSS 본체를 갈아버리며 끝에 파열합니다.`,
+          `블록이나 BOSS 부위 파괴 시 ${b(pct(0.07 * lv))} 확률로 ${b('블랙홀')}이 찢어집니다: 공의 궤적을 휘게 하고 주변 블록과 BOSS 본체를 갈아버리며 끝에 파열합니다.`,
       },
       reaper: {
         name: '종언 선고',
@@ -1055,7 +1058,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
         name: '부식',
         flavor: '퍼센트 피해. 모든 방어를 무시합니다.',
         describe: (lv) =>
-          `명중에 ${b('부식')} 부여: 매초 대상 최대 생명의 ${b(pct(0.025 * lv))}만큼 피해, 4초 지속. 보스의 천적.`,
+          `명중에 ${b('부식')} 부여: 매초 대상 최대 생명의 ${b(pct(0.02 * lv))}만큼 피해(보스에게는 5%로 감소), 3초 지속.`,
       },
       solar: {
         name: '프로미넌스',
@@ -1182,7 +1185,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
         name: '약점 표선',
         flavor: '먼저 선을 읽는다.',
         describe: (lv) =>
-          `${MARK_INTERVAL}초마다 가장 빽빽한 줄을 3초간 표시: 그 줄의 블록이 받는 피해 ${b('+' + pct(MARK_BONUS * lv))}.`,
+          `${MARK_INTERVAL}초마다 가장 빽빽한 줄을 3초간 표시: 그 줄의 블록이 받는 피해 ${b('+' + pct(MARK_BONUS * lv))}. 블록이 없는 층에서는 가장 낮은 BOSS 부위를 대신 표시합니다.`,
       },
       laststand: {
         name: '배수의 진',
@@ -1205,12 +1208,14 @@ export const ko: UiDict & { content: ContentOverrides } = {
       plague: {
         name: '부식 확산',
         flavor: '하나가 부식되면 한 줄이 물든다.',
-        describe: () => `${b('부식')} 중인 블록이 깨지면 반경 ${b(150)} 안의 모든 블록에 부식을 퍼뜨립니다.`,
+        describe: () =>
+          `${b('부식')} 중인 블록이 깨지면 반경 ${b(150)} 안의 모든 블록과 BOSS 부위에 부식을 퍼뜨립니다.`,
       },
       wildfire: {
         name: '들불',
         flavor: '한번 붙으면 멈추지 않는다.',
-        describe: () => `${b('작열')} 중인 블록이 깨지면 반경 ${b(140)} 안의 모든 블록에 불을 붙입니다.`,
+        describe: () =>
+          `${b('작열')} 중인 블록이 깨지면 반경 ${b(140)} 안의 모든 블록과 BOSS 부위에 불을 붙입니다.`,
       },
       prism: {
         name: '프리즘',

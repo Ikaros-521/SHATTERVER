@@ -42,6 +42,11 @@ export interface DamageCtx {
   crit: boolean;
   /** True when the damage came from an explosion. Gates Chain Reaction. */
   explosion: boolean;
+  /**
+   * The corrosion share of a DoT tick's damage, when the tick carried one — the part the HUD
+   * names with its own green number, since percentage damage is the one nobody can see land.
+   */
+  poison?: number;
 }
 
 export type ExplosionKind = 'normal' | 'nova' | 'ice' | 'hole' | 'summon' | 'brick' | 'arrow';
@@ -172,6 +177,7 @@ export function applyDamage(world: World, brick: Brick, amount: number, ctx: Dam
     execute,
     source: ctx.source,
     brick,
+    poison: ctx.poison !== undefined ? ctx.poison * (dealt / dmg) : undefined,
   });
 
   if (brick.hp <= 0) world.killBrick(brick, ctx);
@@ -405,6 +411,7 @@ export function tickStatuses(world: World, dt: number): void {
 
     let amount = 0;
     let power = 0;
+    let poisonShare: number | undefined;
     if (burning) {
       amount += brick.burnDps * DOT_PERIOD;
       power = brick.burnPower;
@@ -413,10 +420,17 @@ export function tickStatuses(world: World, dt: number): void {
       const rate = brick.poisonRatio * (brick.boss ? BOSS_DOT_SCALE : 1);
       const rawDps = brick.maxHp * rate;
       const dps = brick.poisonPower > 0 ? Math.min(rawDps, brick.poisonPower * POISON_POWER_CAP) : rawDps;
-      amount += dps * DOT_PERIOD;
+      const share = dps * DOT_PERIOD;
+      amount += share;
+      poisonShare = share;
       power = Math.max(power, brick.poisonPower);
     }
-    applyDamage(world, brick, amount, makeCtx(brick.x, brick.y, power, 'dot'));
+    applyDamage(
+      world,
+      brick,
+      amount,
+      makeCtx(brick.x, brick.y, power, 'dot', { poison: poisonShare }),
+    );
   }
   world.tickCharacterStatuses(dt);
 }

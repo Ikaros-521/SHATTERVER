@@ -384,6 +384,8 @@ export interface WorldEvents {
     brick: Brick;
     /** The colour to draw the impact in, when it is not the brick's own (a character boss's part). */
     color?: number;
+    /** The corrosion share of a DoT tick, when the tick carried one: the HUD names it in green. */
+    poison?: number;
   };
   kill: { brick: Brick; big: boolean };
   /** A brick sank past the danger line. */
@@ -499,6 +501,8 @@ interface CharacterBlowRide {
   /** Whether the part carried corrosion / burn before this blow landed — a Contagion trigger. */
   corroded: boolean;
   burning: boolean;
+  /** The corrosion share of a DoT tick's damage, for the HUD's green number. */
+  poison?: number;
 }
 
 const BLOW_RIDE_NONE: CharacterBlowRide = {
@@ -1661,13 +1665,15 @@ export class World {
         if (item.poison) {
           ride.power = item.poison.power;
           ride.corroded = true;
-          dealt += corrodeCharacterPart(
+          const corroded = corrodeCharacterPart(
             boss,
             item.id,
             item.poison.ratio * BOSS_DOT_SCALE,
             item.poison.power,
             DOT_PERIOD,
           );
+          ride.poison = corroded;
+          dealt += corroded;
         }
         if (item.burn) {
           ride.power = Math.max(ride.power, item.burn.power);
@@ -1728,6 +1734,7 @@ export class World {
       // No brick: the part is hers, and the impact draws in her colour.
       brick: null as never,
       color: boss.def.color,
+      poison: ride.poison,
     });
 
     // A part torn off whole is her shattered brick: the death proc family runs on her body too.

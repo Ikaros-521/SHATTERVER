@@ -774,9 +774,17 @@ describe('world: nerfed corrosion (深度腐蚀)', () => {
     // One DoT period (0.4s): normal loses 1000 * 0.06 * 0.4 = 24, boss loses 5% = 1.2.
     const hpNormalBefore = normal.hp;
     const hpBossBefore = bossBrick.hp;
+    const poisonShares: { dmg: number; poison?: number; boss: boolean }[] = [];
+    world.events.on('hit', (e) => {
+      if (e.source === 'dot') poisonShares.push({ dmg: e.dmg, poison: e.poison, boss: e.brick.boss });
+    });
     tickStatuses(world, 0.4);
     expect(hpNormalBefore - normal.hp).toBeCloseTo(24, 4);
     expect(hpBossBefore - bossBrick.hp).toBeCloseTo(1.2, 4);
+    // The tick names its corrosion share, so the HUD can print the green number.
+    expect(poisonShares).toHaveLength(2);
+    expect(poisonShares[0]!.poison).toBeCloseTo(24, 4);
+    expect(poisonShares[1]!.poison).toBeCloseTo(1.2, 4);
 
     // Huge-HP brick is capped by attack power * 6 per second so endless scaling stays bound to builds.
     const giant = world.bricks[2]!;
@@ -816,9 +824,16 @@ describe('world: nerfed corrosion (深度腐蚀)', () => {
 
     const wearAfterHit = boss.wear[skirt.id]!;
     const comboAfterHit = world.combo;
+    const partTicks: number[] = [];
+    world.events.on('hit', (e) => {
+      if (e.source === 'dot' && !e.brick) partTicks.push(e.poison ?? 0);
+    });
     for (let i = 0; i < 60; i++) world.update(DT);
     expect(boss.wear[skirt.id]!, 'corrosion ticks wear the part down over time').toBeGreaterThan(wearAfterHit);
     expect(world.combo, 'dot ticks never inflate combo').toBeLessThanOrEqual(comboAfterHit);
+    // Her ticks name the corrosion share too — that is the number the HUD prints in green.
+    expect(partTicks.length).toBeGreaterThan(0);
+    for (const share of partTicks) expect(share).toBeGreaterThan(0);
   });
 });
 

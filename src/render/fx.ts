@@ -59,6 +59,8 @@ export interface Popup {
   text: string;
   value: number;
   crit: boolean;
+  /** Corrosion and other fine-grain ticks keep a decimal: rounding them to "0" hides the mechanic. */
+  precise: boolean;
 }
 
 /** A soft bloom of light that swells and fades. World space, additive. */
@@ -96,6 +98,9 @@ const TRAIL_LENGTH = 14;
 /** World units of travel between trail samples: close enough that the tail reads as a continuous streak. */
 const TRAIL_SPACING = 5;
 const MAX_POPUPS = 150;
+
+/** Corrosion ticks read with a decimal — "0.4" is the mechanic working, "0" is it vanishing. */
+const formatCorrode = (v: number): string => (Math.abs(v) < 10 ? v.toFixed(1) : formatNumber(v));
 const MAX_BEAMS = 28;
 const MAX_BOLTS = 64;
 const SHOCK_LIFE = 0.55;
@@ -369,6 +374,17 @@ export class Fx {
     const color = e.color ?? e.brick?.color ?? 0xffffff;
 
     if (e.source === 'dot') {
+      // Corrosion is percentage damage — the quietest currency in the build, and the one a player
+      // can least afford to doubt. Its share of a tick always reads on her parts and boss bricks
+      // (few targets, and the fight's whole question), and on the wall often enough to follow
+      // without flooding; the venom green is the same family the corrosion effects wear.
+      if (e.poison !== undefined && e.poison > 0) {
+        const onBoss = !e.brick || e.brick.boss;
+        if (onBoss || (this.popups.length < 60 && Math.random() < 0.35)) {
+          this.popup(e.x, e.y, e.poison, 0x8dff5a, 17, false, true, true);
+        }
+        return;
+      }
       if (Math.random() < 0.08) this.popup(e.x, e.y, e.dmg, color, 15, false, true);
       return;
     }
@@ -809,14 +825,15 @@ export class Fx {
     size: number,
     crit: boolean,
     merge: boolean,
+    precise = false,
   ): void {
     // Splash always pools; once the screen is crowded, crits pool with neighbouring crits too.
     const crowded = this.popups.length > 48;
     if (merge || (crit && crowded)) {
       for (const p of this.popups) {
-        if (p.crit !== crit || Math.abs(p.x - x) >= 46 || Math.abs(p.y - y) >= 34) continue;
+        if (p.crit !== crit || p.precise !== precise || Math.abs(p.x - x) >= 46 || Math.abs(p.y - y) >= 34) continue;
         p.value += value;
-        p.text = formatNumber(p.value) + (crit ? '!' : '');
+        p.text = (p.precise ? formatCorrode(p.value) : formatNumber(p.value)) + (crit ? '!' : '');
         p.life = p.maxLife;
         p.size = Math.min(p.size + 1.5, crit ? 50 : 34);
         return;
@@ -835,9 +852,10 @@ export class Fx {
       age: 0,
       size,
       color: hexToRgb(color),
-      text: formatNumber(value) + (crit ? '!' : ''),
+      text: (precise ? formatCorrode(value) : formatNumber(value)) + (crit ? '!' : ''),
       value,
       crit,
+      precise,
     });
   }
 

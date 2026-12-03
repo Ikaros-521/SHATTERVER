@@ -9,9 +9,32 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_HP_BASE } from '../src/game/config';
 import { partyPicks } from '../src/game/companions';
+import { addTaken, recordHit, type HitRecord } from '../src/game/damageLog';
 import { SUPPLY_CRYSTALS } from '../src/game/economy/catalog';
 import { Session } from '../src/game/session';
-import { companionDockRects, hudSignature, statsPillRect } from '../src/wechat/hud';
+import { companionDockRects, hudSignature, shieldLogLine, statsPillRect } from '../src/wechat/hud';
+
+/** Writes one shield loss straight into the run's log (the world's own record shape). */
+function lose(
+  session: Session,
+  at: number,
+  kind: HitRecord['kind'],
+  amount: number,
+  boss: string,
+  move: string,
+): void {
+  recordHit(session.run.hits, {
+    t: at,
+    level: 1,
+    kind,
+    amount,
+    hp: Math.max(0, session.run.hp - amount),
+  });
+  session.run.hp = Math.max(0, session.run.hp - amount);
+  addTaken(session.run.takenBy, kind, amount);
+  void boss;
+  void move;
+}
 
 describe('gain systems (shared core, WeChat parity)', () => {
   it('carried supplies touch the run at construction: cache crystals, spare shield', () => {
@@ -98,9 +121,16 @@ describe('companion dock and shell extras', () => {
 
     // The shell-owned extras move the hash without touching the world.
     const bare = hudSignature(carried, 0);
-    expect(hudSignature(carried, 0, { statsOpen: true, banner: null, flash: null, arena: null })).not.toBe(bare);
+    expect(hudSignature(carried, 0, { statsOpen: true, banner: null, flash: null, arena: null })).not.toBe(
+      bare,
+    );
     expect(
-      hudSignature(carried, 0, { statsOpen: false, banner: { title: 'T', sub: 'S', color: 1 }, flash: null, arena: null }),
+      hudSignature(carried, 0, {
+        statsOpen: false,
+        banner: { title: 'T', sub: 'S', color: 1 },
+        flash: null,
+        arena: null,
+      }),
     ).not.toBe(bare);
     // And the same extras hash the same, so the repaint stays quiet between frames.
     expect(hudSignature(carried, 0, { statsOpen: true, banner: null, flash: null, arena: null })).toBe(
@@ -142,3 +172,41 @@ const HIT = {
   crit: false,
   explosion: false,
 } as const;
+
+describe('the band shield-log line', () => {
+  it('draws nothing before the first loss, then the newest source plus the running total', () => {
+    const session = new Session('endless', 777, { supplies: ['headstart'] });
+    session.start();
+    session.update(1.5); // past the intro beat
+    expect(shieldLogLine(session.run)).toBeNull();
+    lose(session, 1, 'bullet', 2, 'fox', 'aimed');
+    const line = shieldLogLine(session.run);
+    expect(line).not.toBeNull();
+    expect(line!.cost).toBe(2);
+    expect(line!.taken).toBe(2);
+    expect(line!.label).not.toBe(''); // the loss names its source in words
+  });
+
+  it('folds same-source hits into one xN line while a different source opens a new line', () => {
+    const session = new Session('endless', 777, { supplies: ['headstart'] });
+    session.start();
+    lose(session, 1, 'strike', 1, 'nymph', 'song');
+    lose(session, 2, 'strike', 1, 'nymph', 'song'); // within the merge window: one x2 line
+    const folded = shieldLogLine(session.run)!;
+    expect(folded.cost).toBe(2);
+    expect(folded.label).toContain('×2');
+    lose(session, 10, 'breach', 3, '', '');
+    const split = shieldLogLine(session.run)!;
+    expect(split.cost).toBe(3); // the newest line is the breach alone
+    expect(split.taken).toBe(5); // the total keeps counting across lines
+  });
+
+  it('repaints the overlay when a hit lands (the signature tracks the band line)', () => {
+    const session = new Session('endless', 777, { supplies: ['headstart'] });
+    session.start();
+    session.update(1.5);
+    const quiet = hudSignature(session, 0);
+    lose(session, 1, 'bullet', 2, 'fox', 'aimed');
+    expect(hudSignature(session, 0)).not.toBe(quiet);
+  });
+});

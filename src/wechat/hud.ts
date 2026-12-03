@@ -21,9 +21,12 @@ import { COMBO_TIME } from '../game/config';
 import { COMBO_TIERS } from '../game/levels/definitions';
 import { BUFF_MAP } from '../game/buffs/defs';
 import { COMPANION_MAP } from '../game/companions';
+import { groupHits } from '../game/damageLog';
+import { hitColor } from '../game/damageColors';
 import { UPGRADE_MAP } from '../game/upgrades/defs';
 import { RARITY_INFO, upgradeColor } from '../game/upgrades/present';
 import { bossName, comboTierLabel, levelName } from '../i18n/content';
+import { hitLabel } from '../ui/causeText';
 import { rgba } from '../ui/canvas/theme';
 import { sigilCanvas } from '../ui/sigil';
 import type { Session } from '../game/session';
@@ -106,6 +109,8 @@ export function hudSignature(session: Session, dps: number, extras: HudExtras = 
       .map(([id, lv]) => `${id}${lv}`)
       .join(','),
     world.buffs.map((buff) => `${buff.id}${Math.ceil(buff.t)}`).join(','),
+    // The shield log's head line: a new hit (or a folded run growing) is a repaint.
+    shieldLogLine(run) ? 'log' + run.hits.length : '-',
     // The shell-owned extras: the attribute card's fold state, the cast banner's text, and the
     // cut-in's animation bucket (ten repaints across its 0.85s slide).
     extras.statsOpen ? 'stats' : '-',
@@ -113,6 +118,37 @@ export function hudSignature(session: Session, dps: number, extras: HudExtras = 
     extras.flash ? `F${Math.floor(extras.flash.phase * 10)}` : '-',
     dock,
   ].join('|');
+}
+
+/** The one-line shield log's content, as the band draws it: the newest source plus the total. */
+export interface ShieldLogLine {
+  /** What took the shield, in words, with the folded run's `×n` when several landed together. */
+  label: string;
+  /** The source's colour (`damageColors.ts`) — the dot and the left bar's kin. */
+  color: number;
+  /** Shields this folded run cost. */
+  cost: number;
+  /** Shields lost over the whole run so far. */
+  taken: number;
+}
+
+/**
+ * The band's shield-log line (the DOM phone `.panel-log`, folded to its one phone line): the
+ * newest hit — who threw it, how many landed together, what they cost — and the run's running
+ * total. Null until the first loss; a hitless run draws nothing.
+ */
+export function shieldLogLine(run: Run): ShieldLogLine | null {
+  if (run.hits.length === 0) return null;
+  const groups = groupHits(run.hits);
+  const last = groups[groups.length - 1];
+  if (!last) return null;
+  const taken = Object.values(run.takenBy).reduce((sum, n) => sum + (n ?? 0), 0);
+  return {
+    label: hitLabel(last.rec) + (last.count > 1 ? ` ×${last.count}` : ''),
+    color: hitColor(last.rec.kind),
+    cost: last.rec.amount * last.count,
+    taken: Math.round(taken),
+  };
 }
 
 /** The pause button's hit rectangle, in the overlay's CSS px space. */
@@ -461,8 +497,65 @@ function drawBottomStrips(
   const dockCount = world.party.length;
   const dockW = dockCount > 0 ? dockCount * 44 + (dockCount - 1) * 8 : 0;
   const rightLimit = width - 16 - (dockW > 0 ? dockW + 10 : 0);
-  drawBuffChips(ctx, rightLimit, world, bandTop + 2, font);
+  // The shield log owns the band's first line from the first loss on (the DOM phone's one
+  // `.panel-log` line under the arena); the buff chips continue to its right until then.
+  const logW = drawShieldLog(ctx, run, bandTop + 2, font, rightLimit);
+  drawBuffChips(ctx, rightLimit, world, bandTop + 2, font, logW > 0 ? STRIP_X + logW + 10 : STRIP_X);
   drawBuildTiles(ctx, run, bandTop + 30, font, rightLimit, 3);
+}
+
+/**
+ * The shield log's one band line (see {@link shieldLogLine}): the danger-edged glass box the
+ * DOM phone pins under the arena, drawn here as the band's first line — source dot in the
+ * hit's colour, what took the shield, its cost, the run's running total. Answers the width it
+ * consumed (0 when there was nothing to draw), so the buff chips know where to begin.
+ */
+function drawShieldLog(
+  ctx: CanvasRenderingContext2D,
+  run: Run,
+  y: number,
+  font: string,
+  rightLimit: number,
+): number {
+  const line = shieldLogLine(run);
+  if (line === null) return 0;
+  ctx.font = `600 12px ${font}`;
+  const labelW = ctx.measureText(line.label).width;
+  const costText = `-${formatNumber(line.cost)}`;
+  ctx.font = `700 12px ${font}`;
+  const costW = ctx.measureText(costText).width;
+  const takenText = t('log.taken', { n: line.taken });
+  ctx.font = `400 11px ${font}`;
+  const takenW = ctx.measureText(takenText).width;
+  const w = Math.min(rightLimit - STRIP_X, 4 + 8 + 6 + 7 + labelW + 8 + costW + 10 + takenW + 10);
+  // The glass box with its danger edge (the DOM `.panel-log` phone style).
+  ctx.fillStyle = 'rgba(5, 6, 15, 0.55)';
+  ctx.fillRect(STRIP_X, y, w, CHIP_H);
+  ctx.fillStyle = 'rgba(255, 61, 90, 0.55)';
+  ctx.fillRect(STRIP_X, y, 2, CHIP_H);
+  // The source dot, the label, and the cost.
+  const dotY = y + CHIP_H / 2;
+  ctx.fillStyle = cssHex(line.color);
+  ctx.beginPath();
+  ctx.arc(STRIP_X + 4 + 2 + 1, dotY, 3, 0, Math.PI * 2);
+  ctx.fill();
+  let x = STRIP_X + 4 + 8 + 6 + 7;
+  ctx.font = `600 12px ${font}`;
+  ctx.fillStyle = '#eaf2ff';
+  ctx.textAlign = 'left';
+  ctx.fillText(line.label, x, y + 5);
+  x += labelW + 8;
+  ctx.font = `700 12px ${font}`;
+  ctx.fillText(costText, x, y + 5);
+  x += costW + 10;
+  // The running total rides along while there is room for it (the head line's half of the DOM
+  // panel); it drops first on a narrow band.
+  if (x + takenW <= STRIP_X + w - 6) {
+    ctx.font = `400 11px ${font}`;
+    ctx.fillStyle = 'rgba(159, 176, 207, 0.9)';
+    ctx.fillText(takenText, x, y + 6);
+  }
+  return w;
 }
 
 /** One owned upgrade as a compact chip: her sigil, its level at the right, rarity tint. */
@@ -584,8 +677,11 @@ function drawBuffChips(
   world: World,
   y: number,
   font: string,
+  /** Where the first chip starts; the shield log's line owns everything left of it. */
+  startX = STRIP_X,
 ): void {
-  let x = STRIP_X;
+  let x = startX;
+  const lineStart = startX;
   ctx.textAlign = 'left';
   for (const buff of world.buffs) {
     const def = BUFF_MAP[buff.id];
@@ -596,7 +692,7 @@ function drawBuffChips(
     const textW = ctx.measureText(text).width;
     const w = 3 + 16 + 3 + textW + 7;
     if (x + w > rightLimit) {
-      x = STRIP_X;
+      x = lineStart;
       y += CHIP_STEP;
     }
     drawChip(ctx, x, y, w, tint);
@@ -648,7 +744,11 @@ function drawCompanionDock(
     ctx.fill();
     ctx.beginPath();
     ctx.arc(cx, cy, r - 3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(charge, 0.02));
-    ctx.strokeStyle = boost ? 'rgba(255, 210, 74, 0.95)' : ready ? 'rgba(39, 224, 255, 0.95)' : rgba(color, 0.7);
+    ctx.strokeStyle = boost
+      ? 'rgba(255, 210, 74, 0.95)'
+      : ready
+        ? 'rgba(39, 224, 255, 0.95)'
+        : rgba(color, 0.7);
     ctx.lineWidth = 2.5;
     ctx.stroke();
     // Her sigil, dimmed while she charges and full-strength once ready.
@@ -677,13 +777,7 @@ function drawCompanionDock(
 }
 
 /** Shared chip backing: dark glass with a tinted stroke, so tiles read over the world. */
-function drawChip(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  tint: string,
-): void {
+function drawChip(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, tint: string): void {
   ctx.fillStyle = 'rgba(9, 13, 30, 0.72)';
   ctx.beginPath();
   if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, w, CHIP_H, 7);
@@ -704,20 +798,19 @@ export const FLASH_MS = 850;
  * picture, contain-fitted anchored top-right in a box half the arena tall at its right edge,
  * sliding in from +46px, holding a breath, drifting out to -18px as it fades.
  */
-function drawCompanionFlash(
-  ctx: CanvasRenderingContext2D,
-  flash: HudFlash,
-  arena: HudArena,
-): void {
+function drawCompanionFlash(ctx: CanvasRenderingContext2D, flash: HudFlash, arena: HudArena): void {
   const p = flash.portrait!;
   const boxH = arena.ah * 0.5;
   const boxW = arena.ah * 0.38;
   // The keyframes' shape: in over the first fifth, hold to almost two thirds, then out.
   const phase = Math.max(0, Math.min(1, flash.phase));
   const alpha =
-    phase < 0.2 ? (phase / 0.2) * 0.92 : phase < 0.64 ? 0.85 : Math.max(0, 0.85 * (1 - (phase - 0.64) / 0.36));
-  const drift =
-    phase < 0.2 ? 46 * (1 - phase / 0.2) : phase < 0.64 ? 0 : -18 * ((phase - 0.64) / 0.36);
+    phase < 0.2
+      ? (phase / 0.2) * 0.92
+      : phase < 0.64
+        ? 0.85
+        : Math.max(0, 0.85 * (1 - (phase - 0.64) / 0.36));
+  const drift = phase < 0.2 ? 46 * (1 - phase / 0.2) : phase < 0.64 ? 0 : -18 * ((phase - 0.64) / 0.36);
   const right = arena.ax + arena.aw - 18 + drift;
   const top = arena.ay + arena.ah * 0.14;
   const scale = Math.min(boxW / p.width, boxH / p.height);

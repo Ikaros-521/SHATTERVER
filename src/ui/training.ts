@@ -14,8 +14,10 @@ import { el, hexCss } from './dom';
 import { tr } from './trainingText';
 import {
   TRAINING_LEVELS,
+  campaignPicksAt,
   nativeBossIdAt,
   normalizeTrainingConfig,
+  randomTrainingBuild,
   trainingBossOptions,
   trainingStarters,
   type TrainingBossOption,
@@ -76,6 +78,8 @@ export class TrainingPanel {
   private readonly buildList: HTMLElement = el('div', { class: 'training-list' });
   private readonly buildHint: HTMLElement = el('p', { class: 'diff-detail' });
   private readonly buildCount: HTMLElement = el('span', { class: 'training-count' });
+  /** The build's foot — count and the deal/clear pair — refilled each render so its labels keep up. */
+  private readonly buildFoot: HTMLElement = el('div', { class: 'training-build-foot' });
   private readonly summaryHost: HTMLElement = el('div', { class: 'training-summary', hidden: true });
   readonly section: HTMLElement = el('section', { id: 'screen-training', class: 'screen', hidden: true });
 
@@ -108,17 +112,7 @@ export class TrainingPanel {
         this.labeled(tr('difficulty'), this.diffRow, this.diffDetail),
         this.labeled(tr('starter'), this.starterRow),
         this.labeled(tr('party'), this.partyRow, el('p', { class: 'diff-detail', text: tr('partyHint') })),
-        this.labeled(
-          tr('build'),
-          this.buildHint,
-          this.buildList,
-          el(
-            'div',
-            { class: 'training-build-foot' },
-            this.buildCount,
-            el('button', { class: 'sort-chip', type: 'button', text: tr('buildClear'), onClick: () => this.clearBuild() }),
-          ),
-        ),
+        this.labeled(tr('build'), this.buildHint, this.buildList, this.buildFoot),
       ),
       el(
         'footer',
@@ -348,8 +342,10 @@ export class TrainingPanel {
   }
 
   private renderBuild(): void {
-    this.buildCount.textContent = tr('buildCount', { n: Object.keys(this.config.upgrades).length });
-    this.buildHint.textContent = tr('buildHint');
+    // A build's size is its picks — levels summed — the same count a campaign run owes a sector.
+    const picks = Object.values(this.config.upgrades).reduce((sum, level) => sum + level, 0);
+    this.buildCount.textContent = tr('buildCount', { n: picks });
+    this.buildHint.textContent = tr('buildHint', { n: campaignPicksAt(this.config.level) });
     const groups = RARITY_ORDER.map((rarity) => ({
       rarity,
       cards: UPGRADES.filter((def) => def.rarity === rarity),
@@ -359,6 +355,16 @@ export class TrainingPanel {
         el('h4', { class: 'training-rarity', style: `--c:${hexCss(RARITY_INFO[rarity].color)}` }, rarityName(rarity)),
         ...cards.map((def) => this.buildRow(def)),
       ]),
+    );
+    this.buildFoot.replaceChildren(
+      this.buildCount,
+      el('button', {
+        class: 'sort-chip',
+        type: 'button',
+        text: tr('buildRandom', { n: campaignPicksAt(this.config.level) }),
+        onClick: () => this.randomBuild(),
+      }),
+      el('button', { class: 'sort-chip', type: 'button', text: tr('buildClear'), onClick: () => this.clearBuild() }),
     );
   }
 
@@ -392,6 +398,12 @@ export class TrainingPanel {
   /** Clears every picked upgrade, nothing else. */
   private clearBuild(): void {
     this.config = { ...this.config, upgrades: {} };
+    this.renderBuild();
+  }
+
+  /** Replaces the whole build with a fresh deal at the level's own count; the next press re-deals. */
+  private randomBuild(): void {
+    this.config = { ...this.config, upgrades: randomTrainingBuild(this.config.level) };
     this.renderBuild();
   }
 

@@ -24,7 +24,7 @@ import { BOSS_EVERY, CAMPAIGN_LENGTH, isBossLevel } from './levels/generator';
 import { STARTERS, type Starter } from './starters';
 import { isCompanionId, type CompanionPick } from './companions';
 import type { Session, SessionOptions } from './session';
-import { UPGRADE_MAP } from './upgrades/defs';
+import { UPGRADES, UPGRADE_MAP } from './upgrades/defs';
 
 /** The boss levels a training run may open on: every fifth sector, through the campaign's end. */
 export const TRAINING_LEVELS: readonly number[] = (() => {
@@ -149,6 +149,30 @@ export function trainingStarter(config: TrainingConfig): Starter {
     grants[id] = Math.min(def.maxLevel, Math.floor(level));
   }
   return { ...base, grants };
+}
+
+/** The picks a campaign run holds entering a sector: one draft per cleared sector, so the Nth
+ * sector opens on N-1 of them. The count the training ground's one-press deal dresses a build to.
+ */
+export function campaignPicksAt(level: number): number {
+  return Math.max(0, level - 1);
+}
+
+/**
+ * A whole build dealt at random: exactly {@link campaignPicksAt} picks spread over the card
+ * pool, one card at a time among those with room left, so no card crosses its own cap and the
+ * deal always lands on the count. The panel deals with one press and re-deals on the next;
+ * `rng` is injectable so a test can pin the deal.
+ */
+export function randomTrainingBuild(level: number, rng: () => number = Math.random): Record<string, number> {
+  const build: Record<string, number> = {};
+  for (let picks = campaignPicksAt(level); picks > 0; picks--) {
+    const open = UPGRADES.filter((def) => (build[def.id] ?? 0) < def.maxLevel);
+    if (open.length === 0) break;
+    const def = open[Math.floor(rng() * open.length)]!;
+    build[def.id] = (build[def.id] ?? 0) + 1;
+  }
+  return build;
 }
 
 /** The session options a training config opens: its level, its boss, its build, and nothing else. */

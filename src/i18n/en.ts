@@ -1265,7 +1265,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Perpetuum',
         flavor: 'Conservation of energy? Never heard of it.',
         describe: () =>
-          `While Overdrive runs, ${b('power-up countdowns pause')}; while a power-up runs, Overdrive energy gained ${b('×3')}.`,
+          `While Overdrive runs, ${b('power-up countdowns pause')} (each power-up can be stretched to at most ${b('twice')} its length); while a power-up runs, Overdrive energy gained ${b('×3')}.`,
       },
     },
     buffs: {

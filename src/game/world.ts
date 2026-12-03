@@ -3040,7 +3040,7 @@ export class World {
         running.t = Math.max(running.t, duration);
         running.max = Math.max(running.max, running.t);
       } else {
-        this.buffs.push({ id, t: duration, max: duration });
+        this.buffs.push({ id, t: duration, max: duration, held: 0 });
       }
       if (id === 'split') this.pendingSplit = true;
       this.refreshLive();
@@ -3114,12 +3114,20 @@ export class World {
     return weight;
   }
 
-  /** Counts every buff down. Under Perpetuum, Overdrive holds the clocks still. */
+  /**
+   * Counts every buff down. Under Perpetuum, Overdrive holds the clocks still — but only until a
+   * buff has been held for its own rolled length (`held` reaches `max`). Past that the countdown
+   * resumes even in Overdrive, so no buff, time-stop above all, can be kept alive forever.
+   */
   private tickBuffs(dt: number): void {
     if (this.buffs.length === 0) return;
-    if (this.stats.buffPerpetuum && this.odActive) return;
+    const hold = this.stats.buffPerpetuum && this.odActive;
     let expired = false;
     for (const buff of this.buffs) {
+      if (hold && buff.held < buff.max) {
+        buff.held = Math.min(buff.max, buff.held + dt);
+        continue;
+      }
       buff.t -= dt;
       if (buff.t > 0) continue;
       expired = true;

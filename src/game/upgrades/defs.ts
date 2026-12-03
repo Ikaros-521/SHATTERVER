@@ -905,7 +905,8 @@ export const UPGRADES: UpgradeDef[] = [
     apply: (s) => {
       s.buffPerpetuum = true;
     },
-    describe: () => `超载期间${b('增益倒计时暂停')}；增益生效期间，超载能量获取 ${b('×3')}。`,
+    describe: () =>
+      `超载期间${b('增益倒计时暂停')}（每个增益最多延长${b('一倍')}时长）；增益生效期间，超载能量获取 ${b('×3')}。`,
   }),
 ];
 

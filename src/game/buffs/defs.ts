@@ -59,6 +59,11 @@ export interface ActiveBuff {
   id: BuffId;
   t: number;
   max: number;
+  /**
+   * Seconds Perpetuum has held this buff's clock still. Capped at `max`, so Overdrive can stretch
+   * a buff to at most twice its rolled length — never indefinitely.
+   */
+  held: number;
 }
 
 /** 17 buffs: fifteen timed, two instant. Timed ones are listed first. */

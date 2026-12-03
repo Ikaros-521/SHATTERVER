@@ -111,14 +111,14 @@ const shatter = (world: World, brick: NonNullable<World['bricks'][number]>): voi
 
 describe('withBuffs', () => {
   const withOne = (id: BuffId): ReturnType<typeof withBuffs> =>
-    withBuffs(defaultStats(), [{ id, t: 1, max: 1 }]);
+    withBuffs(defaultStats(), [{ id, t: 1, max: 1, held: 0 }]);
 
   it('leaves the build block alone', () => {
     const base = defaultStats();
     const before = JSON.stringify(base);
     const live = withBuffs(
       base,
-      BUFFS.filter((def) => def.duration > 0).map((def) => ({ id: def.id, t: 1, max: 1 })),
+      BUFFS.filter((def) => def.duration > 0).map((def) => ({ id: def.id, t: 1, max: 1, held: 0 })),
     );
     expect(JSON.stringify(base)).toBe(before);
     expect(live).not.toBe(base);
@@ -155,19 +155,19 @@ describe('withBuffs', () => {
   it('stacks, and keeps whatever the build already had that is stronger', () => {
     const base = defaultStats();
     const live = withBuffs(base, [
-      { id: 'giant', t: 1, max: 1 },
-      { id: 'rage', t: 1, max: 1 },
-      { id: 'homing', t: 1, max: 1 },
+      { id: 'giant', t: 1, max: 1, held: 0 },
+      { id: 'rage', t: 1, max: 1, held: 0 },
+      { id: 'homing', t: 1, max: 1, held: 0 },
     ]);
     expect(live.damageMult).toBeCloseTo(base.damageMult * 1.6 * 2);
     expect(live.homing).toBe(7);
-    expect(withBuffs({ ...base, homing: 7.2 }, [{ id: 'homing', t: 1, max: 1 }]).homing).toBe(7.2);
+    expect(withBuffs({ ...base, homing: 7.2 }, [{ id: 'homing', t: 1, max: 1, held: 0 }]).homing).toBe(7.2);
   });
 
   it('reads Adrenaline only while something runs', () => {
     const base = { ...defaultStats(), buffDamage: 0.4, buffSpeed: 0.2 };
     // Split and time stop change no stat themselves, but they still count as "a buff is running".
-    const live = withBuffs(base, [{ id: 'split', t: 1, max: 1 }]);
+    const live = withBuffs(base, [{ id: 'split', t: 1, max: 1, held: 0 }]);
     expect(live.damageMult).toBeCloseTo(base.damageMult * 1.4);
     expect(live.ballSpeed).toBeCloseTo(base.ballSpeed * 1.2);
     expect(live.ballRadius).toBe(base.ballRadius);
@@ -903,6 +903,29 @@ describe('upgrades: everything else that is new', () => {
       7 * 1.3 * 3,
       4,
     );
+  });
+
+  it('Perpetuum holds a buff for at most its own length, then the countdown resumes', () => {
+    const world = makeWorld({ perpetuum: 1 }, { level: 4, bot: false });
+    startPlaying(world);
+    parkBalls(world);
+    clearCourt(world); // keep the level open for the whole wait
+    world.activateBuff('timestop'); // 4s base
+    world.energy = 100;
+    expect(world.tryOverdrive()).toBe(true);
+    // Overdrive never ends — the old infinite time-stop setup. The buff must still expire:
+    // 4s held still + 4s of countdown ≈ 8s.
+    const elapsed = runUntil(
+      world,
+      () => !world.hasBuff('timestop'),
+      12,
+      () => {
+        world.odT = 99;
+      },
+    );
+    expect(elapsed).toBeGreaterThan(7.9);
+    expect(elapsed).toBeLessThan(8.5);
+    expect(world.hasBuff('timestop')).toBe(false);
   });
 
   it('Afterglow sweeps the whole field when Overdrive runs its course', () => {

@@ -45,12 +45,6 @@ export const BALL_ANTI_STALL = 4;
 /** How far (radians) a paddle-edge hit deflects the return angle from vertical. */
 export const PADDLE_BOUNCE_SPREAD = 1.05;
 
-/**
- * The most sideways speed the paddle's own motion can lend a returned ball — a fast swipe's worth.
- * A pointer that jumps across the screen in one frame would otherwise spin the return almost flat.
- */
-export const PADDLE_ENGLISH_MAX = 360;
-
 /** Ceilings for how far buffs can stretch the paddle and swell the ball, on top of a maxed build. */
 export const MAX_PADDLE_HALF = 290;
 export const MAX_BALL_RADIUS = 34;

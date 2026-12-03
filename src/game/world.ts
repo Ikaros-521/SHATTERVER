@@ -38,7 +38,6 @@ import {
   OVERDRIVE_DURATION,
   OVERDRIVE_FILL_SECONDS,
   PADDLE_BOUNCE_SPREAD,
-  PADDLE_ENGLISH_MAX,
   PADDLE_H,
   PADDLE_W,
   PADDLE_Y,
@@ -2586,11 +2585,7 @@ export class World {
     // Anti-stall: a ball that has been flying dry goes back with a visible angle, towards the nearest brick.
     if (ball.dryT > BALL_DRY_NUDGE) off = Math.max(Math.abs(off), 0.24) * this.sideWithBricks(ball.x);
     const angle = -Math.PI / 2 + off * PADDLE_BOUNCE_SPREAD;
-    // The paddle's own motion lends the ball english — but only as much as a deliberate swipe can
-    // carry. A pointer that leaps across the screen in one frame would otherwise throw the ball
-    // sideways at an angle no catch ever aimed.
-    const english = clamp(paddle.vx * 0.15, -PADDLE_ENGLISH_MAX, PADDLE_ENGLISH_MAX);
-    ball.vx = Math.cos(angle) * ball.speed + english;
+    ball.vx = Math.cos(angle) * ball.speed + paddle.vx * 0.15;
     ball.vy = Math.sin(angle) * ball.speed;
     const len = Math.hypot(ball.vx, ball.vy) || 1;
     ball.vx *= ball.speed / len;

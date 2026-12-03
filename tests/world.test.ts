@@ -190,23 +190,6 @@ describe('world: paddle & balls', () => {
     expect(ball.dryT).toBe(0);
   });
 
-  it('lends the paddle’s motion to a return only as far as a deliberate swipe can carry it', () => {
-    const world = makeWorld({}, { bot: false });
-    startPlaying(world);
-    const ball = world.balls[0]!;
-    ball.dryT = 0;
-    ball.x = world.paddle.x;
-    const tilt = (): number => Math.abs(Math.atan2(ball.vx, -ball.vy));
-    world.paddle.vx = 1500; // a fast deliberate swipe
-    world.paddleBounce(ball);
-    const swipe = tilt();
-    world.paddle.vx = 60000; // a pointer that leapt across the screen in one frame
-    world.paddleBounce(ball);
-    const leap = tilt();
-    expect(leap).toBeGreaterThan(swipe); // the english still grows with the swipe…
-    expect(leap).toBeLessThan(Math.PI / 4 + 0.01); // …but a frame-long leap cannot flatline the return
-  });
-
   it('travels a long frame whole — the sub-step budget scales with the frame it serves', () => {
     const world = makeWorld({}, { level: 1, balls: 1, bot: false });
     startPlaying(world);

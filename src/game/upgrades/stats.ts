@@ -49,6 +49,8 @@ export interface BuildStats {
   shockChains: number;
   shockDamage: number;
   poisonRatio: number;
+  /** Chance a hit applies corrosion at all — the dose is percentage damage, so it lands sometimes. */
+  poisonChance: number;
   // --- explosions ---
   /** Explosion damage per kill as a fraction of attack power; 0 disables player explosions. */
   explosionDamage: number;
@@ -184,6 +186,7 @@ export function defaultStats(): BuildStats {
     shockChains: 0,
     shockDamage: 0.45,
     poisonRatio: 0,
+    poisonChance: 0,
 
     explosionDamage: 0,
     explosionRadius: 0,

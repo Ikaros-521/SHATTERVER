@@ -625,6 +625,7 @@ describe('world: fire pools', () => {
 
   it('leaves venom-reaction pools at full attack power, whatever the 爆裂核心 level', () => {
     const world = makeWorld({ fire: 1, poison: 1, explosive: 5, meltdown: 1 }, { bot: false, balls: 1 });
+    world.live.poisonChance = 1;
     // Park the whole field, then keep one tanky brick at centre court so only the reaction can fire.
     clearCourt(world);
     const brick = world.bricks.find((b) => b.type !== 'eraser')!;
@@ -749,6 +750,7 @@ describe('world: enemy bullets', () => {
 describe('world: nerfed corrosion (深度腐蚀)', () => {
   it('deals 2%/4%/6% per second for 3s on bricks, scales to 5% on lattice bosses, and caps by attack power', () => {
     const world = makeWorld({ poison: 3 }, { level: 5, bot: false, balls: 1 });
+    world.live.poisonChance = 1;
     clearCourt(world);
     const ball = world.balls[0]!;
     ball.docked = true;
@@ -792,6 +794,7 @@ describe('world: nerfed corrosion (深度腐蚀)', () => {
 
   it('applies 5% corrosion to unshielded character boss parts, skips shielded core, and ticks without adding combo', () => {
     const world = makeWorld({ poison: 3 }, { level: 20, bot: false, balls: 1, character: true });
+    world.live.poisonChance = 1;
     startPlaying(world);
     const boss = world.character!;
     expect(boss).not.toBeNull();
@@ -858,6 +861,7 @@ describe('world: tearing a part off runs the death procs', () => {
     startPlaying(world);
     const boss = world.character!;
     const s = world.live;
+    s.poisonChance = 1;
     s.explosionDamage = 0.5;
     s.explosionRadius = 85;
     s.shatterCount = 3;

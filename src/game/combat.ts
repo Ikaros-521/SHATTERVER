@@ -234,7 +234,9 @@ export function onBallHitBrick(
 
 function applyOnHit(world: World, brick: Brick, power: number): void {
   const s = world.live;
-  if (s.poison > 0) applyStatus(world, brick, 'poison', power);
+  // Corrosion is percentage damage, the strongest currency per point in the game: it lands by
+  // chance, not on every contact — a brick that shrugs it off can catch the next one.
+  if (s.poison > 0 && world.rng.chance(s.poisonChance)) applyStatus(world, brick, 'poison', power);
   if (brick.dead) return;
   if (s.fire > 0) applyStatus(world, brick, 'burn', power);
   if (brick.dead) return;

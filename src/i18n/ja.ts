@@ -1060,7 +1060,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
         name: '腐食',
         flavor: 'パーセンテージ。あらゆる防御を無視する。',
         describe: (lv) =>
-          `ヒットに${b('腐食')}を付与：毎秒、対象の最大ライフの ${b(pct(0.02 * lv))} 分のダメージ（BOSSには5%に軽減）、3秒間。`,
+          `ヒットに ${b(pct(0.3 + 0.15 * lv))} の確率で${b('腐食')}を付与：毎秒、対象の最大ライフの ${b(pct(0.02 * lv))} 分のダメージ（BOSSには5%に軽減）、3秒間。`,
       },
       solar: {
         name: 'プロミネンス',

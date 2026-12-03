@@ -1523,8 +1523,8 @@ export class World {
     };
     if (!(this.characterBlow(disc, power, crit, 'ball', nx, ny, cx, cy, ride) > 0)) return;
     // Her statuses ride the ball's contact exactly as a brick's ride `applyOnHit`, each at the
-    // boss-side dose the brick version's unit mismatch asks for.
-    if (s.poison > 0 && s.poisonRatio > 0) {
+    // boss-side dose the brick version's unit mismatch asks for — corrosion by the same chance.
+    if (s.poison > 0 && s.poisonRatio > 0 && this.rng.chance(s.poisonChance)) {
       applyCharacterCorrosion(boss, disc.id, s.poisonRatio, power, POISON_TIME);
     }
     // Burn on her is counted in blows, not points: `fire × burnRatio` ball-hits' worth per second

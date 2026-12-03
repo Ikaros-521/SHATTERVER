@@ -1,5 +1,5 @@
-import { PADDLE_H, PADDLE_Y, WALL, ARENA_W } from './config';
-import { clamp } from '../core/math';
+import { ARENA_H, ARENA_W, PADDLE_H, PADDLE_Y, WALL } from './config';
+import { clamp, easeInCubic } from '../core/math';
 import { applyDamage, basePower, makeCtx } from './combat';
 import type { BossDisc } from './character';
 import { COMPANION_MAP, SELF_FACTOR, castHits } from './companions';
@@ -75,6 +75,23 @@ export interface CompanionSong {
   cast: CompanionCast;
 }
 
+/** 阿斯特蕾亚's Super-Vibrating Photon Sword: a blue-white great sword thrusting up into the field and striking on the beat. */
+export interface CompanionPlunge {
+  x: number;
+  y: number;
+  width: number;
+  blade: number;
+  color: number;
+  age: number;
+  travel: number;
+  span: number;
+  every: number;
+  next: number;
+  beats: number;
+  landed: boolean;
+  cast: CompanionCast;
+}
+
 /** Seconds between two strikes of the beam: its hit count is how long it runs. */
 export const BEAM_TICK = 0.5;
 /** How wide the beam's column is: narrower than the paddle, so a shot aimed at its edge is not taken. */
@@ -85,6 +102,14 @@ export const SONG_DEPTH = 90;
 export const SONG_TRAVEL = 0.35;
 export const SONG_TICK = 0.28;
 export const SONG_FADE = 0.22;
+/** Super-Vibrating Photon Sword's lane width, blade breadth, thrust time, beat interval, fade tail, and colour. */
+export const PLUNGE_WIDTH = 110;
+export const PLUNGE_BLADE = 64;
+export const PLUNGE_DEPTH = 90;
+export const PLUNGE_TRAVEL = 0.25;
+export const PLUNGE_TICK = 0.24;
+export const PLUNGE_FADE = 0.22;
+export const PLUNGE_COLOR = 0x6cbcff;
 
 /** How fast a companion's light flies, and how long it may look for its mark. */
 const SHOT_SPEED = 600;
@@ -266,6 +291,17 @@ const distanceFrom =
   (mark: Mark): number =>
     Math.hypot(mark.x - x, mark.y - y);
 
+/** Clears enemy falling shots within `radius` of `(x, y)`, leaving stolen player balls alone. */
+function clearBulletsInCircle(world: World, x: number, y: number, radius: number): void {
+  for (const bullet of world.bullets) {
+    if (bullet.dead || bullet.vy <= 0 || bullet.stolen) continue;
+    if (Math.hypot(bullet.x - x, bullet.y - y) <= radius + bullet.r) {
+      bullet.dead = true;
+      world.events.emit('bulletPop', { x: bullet.x, y: bullet.y, blocked: false });
+    }
+  }
+}
+
 // ───────────────────────────── landing ─────────────────────────────
 
 /**
@@ -415,6 +451,7 @@ function castBurst(world: World, cast: CompanionCast): void {
   );
   orb.onArrive = () => {
     world.events.emit('explode', { x: place.x, y: place.y, radius: 70, color: cast.color, kind: 'normal' });
+    clearBulletsInCircle(world, place.x, place.y, 70);
     if (met) landCompanionHit(world, cast, met.mark, place.x, place.y);
     // The petals: neighbours of the burst, nearest first, the thing just struck left out.
     const near = marks(world)
@@ -498,13 +535,7 @@ function castArrow(world: World, cast: CompanionCast): void {
     });
     // The sky about the landing is emptied of her shots — the whole point of the cast, and not
     // counted among its hits. Stolen balls are the player's own, and are left alone.
-    for (const shot of world.bullets) {
-      if (shot.dead || shot.vy <= 0 || shot.stolen) continue;
-      if (Math.hypot(shot.x - landing.x, shot.y - landing.y) <= ARROW_BURST + shot.r) {
-        shot.dead = true;
-        world.events.emit('bulletPop', { x: shot.x, y: shot.y, blocked: false });
-      }
-    }
+    clearBulletsInCircle(world, landing.x, landing.y, ARROW_BURST);
     // The mark and its neighbour: two strikes besides the clearing, wherever something stands.
     const struck = marks(world)
       .filter((mark) => distanceFrom(landing.x, landing.y)(mark) <= ARROW_BURST)
@@ -543,6 +574,7 @@ function castBloom(world: World, cast: CompanionCast): void {
         color: cast.color,
         kind: 'normal',
       });
+      clearBulletsInCircle(world, where.x, where.y, BLOOM_RADIUS);
       // What was marked, if it still stands; then one brick beside it.
       landCompanionHit(world, cast, mark, where.x, where.y);
       const beside = all.find(
@@ -557,30 +589,63 @@ function castBloom(world: World, cast: CompanionCast): void {
   });
 }
 
+/** Picks the target zone along the paddle's column of width `width`, snapping to the nearest target if the column is empty. */
+function pickLaneTarget(world: World, fromX: number, width: number): { x: number; y: number } | null {
+  const all = marks(world);
+  if (all.length === 0) return null;
+  const half = width / 2;
+  const inLane = all.filter((mark) => Math.abs(mark.x - fromX) <= half);
+  if (inLane.length > 0) {
+    return {
+      x: clamp(fromX, WALL + half, ARENA_W - WALL - half),
+      y: inLane.reduce((low, mark) => Math.max(low, mark.y), -Infinity),
+    };
+  }
+  const nearest = [...all].sort(
+    (a, b) => Math.abs(a.x - fromX) - Math.abs(b.x - fromX) || b.y - a.y,
+  )[0]!;
+  return {
+    x: clamp(nearest.x, WALL + half, ARENA_W - WALL - half),
+    y: nearest.y,
+  };
+}
+
+/**
+ * Strikes across the lane `[x - width/2, x + width/2]` by stepping through targets from bottom
+ * to top (piercing past front bricks into rear bricks and the boss), falling back to the nearest mark.
+ */
+function strikeLanePierce(
+  world: World,
+  cast: CompanionCast,
+  x: number,
+  y: number,
+  width: number,
+  stepIndex: number,
+): boolean {
+  const all = marks(world);
+  if (all.length === 0) return false;
+  const half = width / 2;
+  const inLane = all
+    .filter((mark) => Math.abs(mark.x - x) <= half)
+    .sort((a, b) => b.y - a.y || Math.abs(a.x - x) - Math.abs(b.x - x));
+  const target =
+    inLane.length > 0
+      ? inLane[stepIndex % inLane.length]!
+      : all.sort((a, b) => distanceFrom(x, y)(a) - distanceFrom(x, y)(b))[0]!;
+  landCompanionHit(world, cast, target, target.x, target.y);
+  return true;
+}
+
 /** 妮姆芙's Paradise Song: a green cone of light poured up from the paddle to a patch on the field, striking on the beat. */
 function castSong(world: World, cast: CompanionCast): void {
-  const all = marks(world);
-  if (all.length === 0) return;
   const from = muzzle(world);
-  const half = SONG_WIDTH / 2;
-  const inLane = all.filter((mark) => Math.abs(mark.x - from.x) <= half);
-  let toX: number;
-  let toY: number;
-  if (inLane.length > 0) {
-    toX = clamp(from.x, WALL + half, ARENA_W - WALL - half);
-    toY = inLane.reduce((low, mark) => Math.max(low, mark.y), -Infinity);
-  } else {
-    const nearest = [...all].sort(
-      (a, b) => Math.abs(a.x - from.x) - Math.abs(b.x - from.x) || b.y - a.y,
-    )[0]!;
-    toX = clamp(nearest.x, WALL + half, ARENA_W - WALL - half);
-    toY = nearest.y;
-  }
+  const target = pickLaneTarget(world, from.x, SONG_WIDTH);
+  if (!target) return;
   world.companionSongs.push({
     fromX: from.x,
     fromY: from.y,
-    toX,
-    toY,
+    toX: target.x,
+    toY: target.y,
     width: SONG_WIDTH,
     age: 0,
     travel: SONG_TRAVEL,
@@ -588,6 +653,28 @@ function castSong(world: World, cast: CompanionCast): void {
     every: SONG_TICK,
     next: 0,
     beats: 0,
+    cast,
+  });
+}
+
+/** 阿斯特蕾亚's Super-Vibrating Photon Sword: a blue-white great sword thrusting up from below into the field. */
+function castPlunge(world: World, cast: CompanionCast): void {
+  const from = muzzle(world);
+  const target = pickLaneTarget(world, from.x, PLUNGE_WIDTH);
+  if (!target) return;
+  world.companionPlunges.push({
+    x: target.x,
+    y: target.y,
+    width: PLUNGE_WIDTH,
+    blade: PLUNGE_BLADE,
+    color: PLUNGE_COLOR,
+    age: 0,
+    travel: PLUNGE_TRAVEL,
+    span: cast.cap * PLUNGE_TICK + PLUNGE_FADE,
+    every: PLUNGE_TICK,
+    next: 0,
+    beats: 0,
+    landed: false,
     cast,
   });
 }
@@ -602,6 +689,7 @@ export function castCompanionSkill(world: World, id: string, boosted: boolean): 
   else if (kind === 'bloom') castBloom(world, cast);
   else if (kind === 'arrow') castArrow(world, cast);
   else if (kind === 'song') castSong(world, cast);
+  else if (kind === 'plunge') castPlunge(world, cast);
   else castSeek(world, cast);
   return cast;
 }
@@ -652,6 +740,7 @@ export function stepCompanionShots(world: World, dt: number): void {
       shot.x = tx;
       shot.y = ty;
       shot.dead = true;
+      clearBulletsInCircle(world, tx, ty, shot.r);
       if (shot.armed && (brick || disc))
         landCompanionHit(world, shot.cast, { brick, disc, x: tx, y: ty }, tx, ty);
       if (shot.onArrive) shot.onArrive();
@@ -661,6 +750,7 @@ export function stepCompanionShots(world: World, dt: number): void {
     shot.vy = (dy / dist) * shot.speed;
     shot.x += shot.vx * dt;
     shot.y += shot.vy * dt;
+    clearBulletsInCircle(world, shot.x, shot.y, shot.r);
     if (shot.ttl <= 0) {
       shot.dead = true;
       world.events.emit('bulletPop', { x: shot.x, y: shot.y, blocked: false });
@@ -678,7 +768,7 @@ export function stepCompanionBeam(world: World, dt: number): void {
   const paddle = world.paddle;
   const x = paddle.x;
   for (const bullet of world.bullets) {
-    if (bullet.dead || bullet.vy <= 0) continue;
+    if (bullet.dead || bullet.vy <= 0 || bullet.stolen) continue;
     if (bullet.y < paddle.y - PADDLE_H && Math.abs(bullet.x - x) < BEAM_WIDTH / 2 + bullet.r) {
       bullet.dead = true;
       world.events.emit('bulletPop', { x: bullet.x, y: bullet.y, blocked: false });
@@ -732,15 +822,7 @@ export function stepCompanionSongs(world: World, dt: number): void {
       while (song.next <= 0 && song.beats < song.cast.cap) {
         song.next += song.every;
         song.beats++;
-        const all = marks(world);
-        if (all.length > 0) {
-          const half = song.width / 2;
-          const inLane = all.filter((mark) => Math.abs(mark.x - song.toX) <= half);
-          const target =
-            inLane.length > 0
-              ? inLane.sort((a, b) => b.y - a.y || Math.abs(a.x - song.toX) - Math.abs(b.x - song.toX))[0]!
-              : all.sort((a, b) => distanceFrom(song.toX, song.toY)(a) - distanceFrom(song.toX, song.toY)(b))[0]!;
-          landCompanionHit(world, song.cast, target, target.x, target.y);
+        if (strikeLanePierce(world, song.cast, song.toX, song.toY, song.width, 0)) {
           world.events.emit('song', {
             x: song.toX,
             y: song.toY,
@@ -754,4 +836,61 @@ export function stepCompanionSongs(world: World, dt: number): void {
     if (song.age < song.travel + song.span) songs[keep++] = song;
   }
   songs.length = keep;
+}
+
+/** Super-Vibrating Photon Sword's step: thrusts through bricks and the boss to the top wall, clears enemy shots in its blade, and strikes on the beat. */
+export function stepCompanionPlunges(world: World, dt: number): void {
+  const plunges = world.companionPlunges;
+  if (plunges.length === 0) return;
+  const point = 110;
+  let keep = 0;
+  for (const plunge of plunges) {
+    plunge.age += dt;
+    const up = plunge.age >= plunge.travel ? 1 : easeInCubic(clamp(plunge.age / plunge.travel, 0, 1));
+    const tipY = ARENA_H + point - (ARENA_H + point - WALL) * up;
+    for (const bullet of world.bullets) {
+      if (bullet.dead || bullet.vy <= 0 || bullet.stolen) continue;
+      if (
+        bullet.y >= tipY - bullet.r &&
+        bullet.y <= ARENA_H + bullet.r &&
+        Math.abs(bullet.x - plunge.x) <= plunge.blade / 2 + bullet.r
+      ) {
+        bullet.dead = true;
+        world.events.emit('bulletPop', { x: bullet.x, y: bullet.y, blocked: false });
+      }
+    }
+    if (plunge.age >= plunge.travel) {
+      if (!plunge.landed) {
+        plunge.landed = true;
+        world.events.emit('plunge', {
+          x: plunge.x,
+          y: plunge.y,
+          width: plunge.width,
+          depth: PLUNGE_DEPTH,
+          moment: 'fall',
+          color: plunge.color,
+        });
+      }
+      if (plunge.beats < plunge.cast.cap) {
+        plunge.next -= dt;
+        while (plunge.next <= 0 && plunge.beats < plunge.cast.cap) {
+          plunge.next += plunge.every;
+          const idx = plunge.beats;
+          plunge.beats++;
+          if (strikeLanePierce(world, plunge.cast, plunge.x, plunge.y, plunge.width, idx)) {
+            world.events.emit('plunge', {
+              x: plunge.x,
+              y: plunge.y,
+              width: plunge.width,
+              depth: PLUNGE_DEPTH,
+              moment: 'beat',
+              color: plunge.color,
+            });
+          }
+        }
+      }
+    }
+    if (plunge.age < plunge.travel + plunge.span) plunges[keep++] = plunge;
+  }
+  plunges.length = keep;
 }

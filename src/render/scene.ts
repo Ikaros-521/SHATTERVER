@@ -778,6 +778,52 @@ function drawHazards(pen: Pen, world: World, time: number): void {
       pen.light(song.toX, song.toY, half * 0.5, 11, 0xffffff, (0.38 + 0.52 * strike) * fade, 0.4);
     }
   }
+  // 阿斯特蕾亚's Super-Vibrating Photon Sword: a blue-white great sword thrusting up from below
+  // into the field, trailed by its wake, flashing white at impact, and pulsing on each beat.
+  for (const plunge of world.companionPlunges) {
+    const blue = plunge.color;
+    const pale = 0xdff1ff;
+    const spent = plunge.age - plunge.travel;
+    const landed = spent >= 0;
+    const up = landed ? 1 : easeInCubic(clamp(plunge.age / plunge.travel, 0, 1));
+    const fade = spent <= 0 ? 1 : clamp((plunge.span - spent) / 0.22, 0, 1);
+    const beat = landed && plunge.beats < plunge.cast.cap ? clamp(1 - plunge.next / plunge.every, 0, 1) : 0;
+    const flare = Math.pow(beat, 3);
+    const slam = landed ? clamp(1 - spent / 0.16, 0, 1) : 0;
+    const flash = Math.max(slam, flare * 0.7);
+    const point = 110;
+    const tip = ARENA_H + point - (ARENA_H + point - WALL) * up;
+    const shoulder = tip + point;
+    const base = shoulder + ARENA_H;
+    const blade = (share: number, color: number, alpha: number, core: number, drop = 0): void => {
+      const w = plunge.blade * share;
+      const at = tip + drop;
+      const to = shoulder + drop;
+      pen.cone(plunge.x, base + drop, w, plunge.x, to, w, color, alpha, core, flash);
+      pen.cone(plunge.x, at, 0, plunge.x, to, w, color, alpha, core, flash);
+    };
+    if (!landed) {
+      blade(1, blue, 0.16 * fade, 0, 150 * up);
+      blade(1, blue, 0.3 * fade, 0, 70 * up);
+    }
+    blade(1, blue, 0.78 * fade, 0.45);
+    blade(0.62, pale, 0.62 * fade, 0.6);
+    blade(0.3, 0xffffff, 0.8 * fade, 0.9);
+    pen.light(plunge.x, (tip + ARENA_H) / 2, plunge.blade * 1.4, (ARENA_H - tip) / 2, blue, 0.2 * fade, 0.12);
+    if (landed) {
+      const half = plunge.width / 2;
+      pen.light(plunge.x, WALL + 8, half * 0.9, 18, blue, (0.45 + 0.45 * flare) * fade, 0.25);
+      pen.light(
+        plunge.x,
+        WALL + 8,
+        half * (0.45 + 0.45 * slam),
+        11 + 8 * slam,
+        0xffffff,
+        (0.4 + 0.6 * slam) * fade,
+        0.4,
+      );
+    }
+  }
 }
 
 /** How far a shot's dark rim stands out from it, in world units. */

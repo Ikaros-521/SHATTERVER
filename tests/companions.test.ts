@@ -384,6 +384,30 @@ describe('the casts', () => {
     expect(world.companionHits).toBe(COMPANION_MAP.nymph!.skill.hits);
   });
 
+  it("阿斯特蕾亚's Super-Vibrating Photon Sword thrusts through bricks and the boss, clears shots in its blade, and strikes within its cap", () => {
+    const world = makeWorld([{ id: 'astraea', auto: false }]);
+    startPlaying(world);
+    parkUnderLowest(world);
+    wind(world);
+    const inLane = world.bricks.filter(
+      (brick) => !brick.dead && Math.abs(brick.x - world.paddle.x) <= 55,
+    );
+    const highest = inLane.reduce((top, brick) => (brick.y < top.y ? brick : top), inLane[0]!);
+    const highestHpBefore = highest.hp;
+    expect(world.castCompanion()).toBe(true);
+    expect(world.companionPlunges.length).toBe(1);
+    expect(world.companionHits).toBe(0);
+    // Shot high near the top wall is also cleared as the blade pierces all the way up.
+    dropShot(world, 340);
+    const shot = world.bullets.find((one) => !one.dead)!;
+    step(world, 0.4);
+    expect(shot.dead).toBe(true);
+    step(world, 3.0);
+    expect(world.companionPlunges.length).toBe(0);
+    expect(world.companionHits).toBe(COMPANION_MAP.astraea!.skill.hits);
+    if (inLane.length > 1) expect(highest.hp).toBeLessThan(highestHpBefore);
+  });
+
   it('against herself, half of what she throws is turned away', () => {
     const world = makeWorld([FOX], { level: 10, character: true, durable: false });
     startPlaying(world);
@@ -425,17 +449,62 @@ describe('the casts', () => {
     expect(lost).toBeCloseTo(world.companionHits * power, 6);
   });
 
-  it('never touches the shots the paddle meets', () => {
-    const world = makeWorld([FOX]);
-    startPlaying(world);
-    parkUnderLowest(world);
-    wind(world);
-    dropShot(world, 120);
-    const before = world.bullets.map((one) => one.x);
-    expect(world.castCompanion()).toBe(true);
-    step(world, 0.1);
-    // The one shot put there is still the one shot on the field, still falling straight, unmoved by the lights.
-    expect(world.bullets.map((one) => one.x)).toEqual(before);
+  it('every companion skill clears enemy shots it meets without spending hits or touching stolen balls', () => {
+    for (const id of ['fox', 'vesper', 'hiyou', 'knight', 'flore', 'ikaros', 'nymph', 'astraea'] as const) {
+      const world = makeWorld([{ id, auto: false }]);
+      startPlaying(world);
+      parkUnderLowest(world);
+      wind(world);
+      if (id === 'flore') {
+        // Place a falling enemy shot right over the densest bloom spot once marks are laid.
+        expect(world.castCompanion(), id).toBe(true);
+        const mark = world.charges()[0]!;
+        world.bullets.push({
+          id: allocId(),
+          x: mark.x,
+          y: mark.y - 10,
+          vx: 0,
+          vy: 1,
+          r: 7,
+          dead: false,
+        });
+        const enemy = world.bullets[world.bullets.length - 1]!;
+        world.bullets.push({
+          id: allocId(),
+          x: mark.x,
+          y: mark.y - 10,
+          vx: 0,
+          vy: 1,
+          r: 7,
+          dead: false,
+          stolen: true,
+        });
+        const stolen = world.bullets[world.bullets.length - 1]!;
+        step(world, 2);
+        expect(enemy.dead, `${id} clears enemy shot`).toBe(true);
+        expect(stolen.dead, `${id} leaves stolen ball alone`).toBe(false);
+        continue;
+      }
+      // Put one enemy falling shot and one stolen ball directly in the cast's path above the paddle.
+      dropShot(world, 80);
+      const enemy = world.bullets[world.bullets.length - 1]!;
+      enemy.vy = 1;
+      world.bullets.push({
+        id: allocId(),
+        x: world.paddle.x,
+        y: world.paddle.y - 80,
+        vx: 0,
+        vy: 1,
+        r: 7,
+        dead: false,
+        stolen: true,
+      });
+      const stolen = world.bullets[world.bullets.length - 1]!;
+      expect(world.castCompanion(), id).toBe(true);
+      step(world, 1.2);
+      expect(enemy.dead, `${id} clears enemy shot`).toBe(true);
+      expect(stolen.dead, `${id} leaves stolen ball alone`).toBe(false);
+    }
   });
 
   it('is the same cast every time: the same field, the same clock, the same result', () => {

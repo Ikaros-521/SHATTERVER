@@ -226,11 +226,11 @@ export const ko: UiDict & { content: ContentOverrides } = {
   // What each companion throws on the player's side (`game/companions.ts`), by boss id. She
   // herself keeps the name her fight knows her by (`characterBoss.<id>.name`).
   companion: {
-    fox: { name: '불빛', desc: '불빛 6개를 쏘아 각각 장에서 가장 낮은 블록이나 부위로 날아갑니다.' },
-    vesper: { name: '별 등불', desc: '패들 위에서 부채꼴로 별 등불 8개. 패들 위치가 조준입니다.' },
+    fox: { name: '불빛', desc: '불빛 6개를 쏘아 각각 장에서 가장 낮은 블록이나 부위로 날아가며, 스친 적 광점을 지웁니다.' },
+    vesper: { name: '별 등불', desc: '패들 위에서 부채꼴로 별 등불 8개. 패들 위치가 조준이며, 지나간 적 광점을 지웁니다.' },
     hiyou: {
       name: '꽃잎 폭발',
-      desc: '코어 빛이 패들 열을 따라 올라가 맞은 자리에서 꽃잎 8장으로 흩어지고, 각자 근처의 대상을 찾습니다.',
+      desc: '코어 빛이 패들 열을 따라 올라가 맞은 자리에서 꽃잎 8장으로 흩어지며 범위와 경로의 적 광점을 지우고, 각자 근처의 대상을 찾습니다.',
     },
     knight: {
       name: '서약의 빛',
@@ -238,7 +238,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
     },
     flore: {
       name: '개화',
-      desc: '장에서 가장 빽빽한 곳에 광점 5개를 찍어 차례로 피어나며, 각각 범위 안의 대상을 칩니다.',
+      desc: '장에서 가장 빽빽한 곳에 광점 5개를 찍어 차례로 피어나며, 각각 범위 안의 대상을 치고 적 광점도 지웁니다.',
     },
     ikaros: {
       name: '아폴론',
@@ -249,8 +249,8 @@ export const ko: UiDict & { content: ContentOverrides } = {
       desc: '패들 위에서 초록빛 원뿔을 쏘아 올려 범위 안의 광점을 지우고, 목표 구역의 블록이나 부위를 박자에 맞춰 최대 8회 칩니다.',
     },
     astraea: {
-      name: '휘광',
-      desc: '빛 6개를 쏘아 각각 장에서 가장 낮은 블록이나 부위로 날아갑니다.',
+      name: '초진동 포톤소드',
+      desc: '아래에서 푸른빛 넓은 광검을 찔러 올려 블록과 보스를 관통하며 검날 안의 적 광점을 지우고, 열 안의 대상을 박자에 맞춰 최대 8회 칩니다.',
     },
     boost: '기세',
     boostNote: '퍼펙트 캐치나 받아치기 후 2초 안에 쓰면 효과 +25%.',

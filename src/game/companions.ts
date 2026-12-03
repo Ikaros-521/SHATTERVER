@@ -26,7 +26,7 @@ const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnPro
  */
 
 /** What a companion's cast does, in one word — which routine in `companionSkills.ts` throws it. */
-export type CompanionSkillKind = 'seek' | 'fan' | 'burst' | 'beam' | 'bloom' | 'arrow' | 'song';
+export type CompanionSkillKind = 'seek' | 'fan' | 'burst' | 'beam' | 'bloom' | 'arrow' | 'song' | 'plunge';
 
 export interface CompanionSkill {
   kind: CompanionSkillKind;
@@ -69,6 +69,9 @@ const SKILLS: Readonly<Record<string, CompanionSkill>> = {
   // 电子之翼·妮姆芙: Paradise Song turned round — a green cone of light poured up from the
   // paddle to a wide patch on the field, pulsing on the beat and striking what stands in reach.
   nymph: { kind: 'song', hits: 8 },
+  // 黄金之翼·阿斯特蕾亚: Super-Vibrating Photon Sword turned round — a blue-white great sword
+  // thrusting up from below into the field, clearing shots in its blade and striking on the beat.
+  astraea: { kind: 'plunge', hits: 8 },
 };
 
 /** What a boss throws for the player who has not been given a line of her own above. */

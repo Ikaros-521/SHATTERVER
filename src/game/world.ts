@@ -109,9 +109,11 @@ import {
   castCompanionSkill,
   companionMayCast,
   stepCompanionBeam,
+  stepCompanionPlunges,
   stepCompanionShots,
   stepCompanionSongs,
   type CompanionBeam,
+  type CompanionPlunge,
   type CompanionShot,
   type CompanionSong,
 } from './companionSkills';
@@ -614,6 +616,8 @@ export class World {
   companionBeam: CompanionBeam | null = null;
   /** 妮姆芙's Paradise Songs, while they pour and pulse. */
   companionSongs: CompanionSong[] = [];
+  /** 阿斯特蕾亚's Super-Vibrating Photon Swords, while they thrust and strike. */
+  companionPlunges: CompanionPlunge[] = [];
   /** Casts made and hits landed this level. Public: the HUD may say so, tests read them. */
   companionCasts = 0;
   companionHits = 0;
@@ -2238,6 +2242,7 @@ export class World {
       this.companionShots.length = 0;
       this.companionBeam = null;
       this.companionSongs.length = 0;
+      this.companionPlunges.length = 0;
       return;
     }
     const run = this.run;
@@ -2251,6 +2256,7 @@ export class World {
     stepCompanionShots(this, dt);
     stepCompanionBeam(this, dt);
     stepCompanionSongs(this, dt);
+    stepCompanionPlunges(this, dt);
     this.party.forEach((pick, at) => {
       if (!pick.auto || !this.companionReadyAt(at)) return;
       if (this.momentumT > 0 || (this.autoHold[at] ?? 0) >= AUTO_HOLD) this.castCompanion(at);

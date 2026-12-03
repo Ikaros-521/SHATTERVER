@@ -226,14 +226,17 @@ export const en: UiDict & { content: ContentOverrides } = {
   // What each companion throws on the player's side (`game/companions.ts`), by boss id. She
   // herself keeps the name her fight knows her by (`characterBoss.<id>.name`).
   companion: {
-    fox: { name: 'Emberlight', desc: 'Six embers, each flying to the lowest brick or part on the field.' },
+    fox: {
+      name: 'Emberlight',
+      desc: 'Six embers, each flying to the lowest brick or part on the field and clearing any enemy shots they hit.',
+    },
     vesper: {
       name: 'Star Lamps',
-      desc: 'Eight star lamps fan up from over the paddle; where the paddle stands is where they go.',
+      desc: 'Eight star lamps fan up from over the paddle, clearing enemy shots in their path; where the paddle stands is where they go.',
     },
     hiyou: {
       name: 'Petal Burst',
-      desc: "A core light climbs the paddle's column and bursts where it lands into eight petals, each finding a neighbour.",
+      desc: "A core light climbs the paddle's column and bursts where it lands into eight petals, each finding a neighbour while clearing enemy shots in reach.",
     },
     knight: {
       name: 'Oath Ribbon',
@@ -241,7 +244,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     },
     flore: {
       name: 'Bloom',
-      desc: 'Five marks are laid across the densest parts of the field and bloom one after another, each striking what lies within.',
+      desc: 'Five marks are laid across the densest parts of the field and bloom one after another, each striking targets and clearing enemy shots within.',
     },
     ikaros: {
       name: 'Apollon',
@@ -252,8 +255,8 @@ export const en: UiDict & { content: ContentOverrides } = {
       desc: 'Pours a green cone of light from over the paddle to a patch on the field, sweeping away enemy shots inside it and striking targets within on the beat up to 8 times.',
     },
     astraea: {
-      name: 'Radiance',
-      desc: 'Six lights, each flying to the lowest brick or part on the field.',
+      name: 'Super-Vibrating Photon Sword',
+      desc: 'Thrusts a broad blue-white photon blade straight through bricks and the boss, clearing enemy shots in its lane and striking targets along it on the beat up to 8 times.',
     },
     boost: 'Momentum',
     boostNote: 'Throw within 2 seconds of a perfect catch or a parry for +25% effect.',

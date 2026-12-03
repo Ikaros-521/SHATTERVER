@@ -226,11 +226,11 @@ export const ja: UiDict & { content: ContentOverrides } = {
   // What each companion throws on the player's side (`game/companions.ts`), by boss id. She
   // herself keeps the name her fight knows her by (`characterBoss.<id>.name`).
   companion: {
-    fox: { name: '焔', desc: '焔を6つ放ち、それぞれが場でいちばん低いブロックか部位へ飛びます。' },
-    vesper: { name: '星灯', desc: 'パドルの上から扇状に星灯を8つ。パドルの位置が狙いです。' },
+    fox: { name: '焔', desc: '焔を6つ放ち、それぞれが場でいちばん低いブロックか部位へ飛び、触れた光点を消します。' },
+    vesper: { name: '星灯', desc: 'パドルの上から扇状に星灯を8つ。パドルの位置が狙いで、通った光点を消します。' },
     hiyou: {
       name: '花弁の迸り',
-      desc: '芯の光がパドルの列を昇り、当たった場所で8枚の花弁に散ります。それぞれが近くの対象を探します。',
+      desc: '芯の光がパドルの列を昇り、当たった場所で8枚の花弁に散りつつ周囲と経路上の光点を消します。花弁はそれぞれ近くの対象を探します。',
     },
     knight: {
       name: '誓約の光帯',
@@ -238,7 +238,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
     },
     flore: {
       name: '開花',
-      desc: '場のいちばん密な場所に光点を5つ置き、順に開花。それぞれが範囲内の対象へ一撃します。',
+      desc: '場のいちばん密な場所に光点を5つ置き、順に開花。それぞれが範囲内の対象へ一撃し、敵の光点も消します。',
     },
     ikaros: {
       name: 'アポロン',
@@ -249,8 +249,8 @@ export const ja: UiDict & { content: ContentOverrides } = {
       desc: 'パドルの上から緑色の光の円錐を放ち、範囲内の光点を消しつつ、着地点のブロックや部位を拍に合わせて最大 8 回打ちます。',
     },
     astraea: {
-      name: '輝光',
-      desc: '光を6つ放ち、それぞれが場でいちばん低いブロックか部位へ飛びます。',
+      name: '超振動フォトンソード',
+      desc: '下から青白い幅広の光剣を突き上げ、ブロックやボスを貫いて刃内の光点を消しつつ、列内の対象を拍に合わせて最大 8 回打ちます。',
     },
     boost: '勢い',
     boostNote: 'パーフェクトキャッチか受け返しの2秒以内に放つと、効果 +25%。',

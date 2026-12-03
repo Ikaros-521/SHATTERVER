@@ -112,16 +112,16 @@ const characterBossCopy: CharacterBossCopy = {
       intro: 'Descent complete. Type Alpha, Ikaros, landing here. …You, then — are you my opponent?',
       phase2: 'Analysis complete. Raising output.',
       phase3: 'Wings deployed. Here, this is the sky.',
-      phase4: 'Sky Queen System, online.',
+      phase4: 'Starfall System, online.',
       partDown: 'Wing gear scuffed… logged. Flight is unaffected.',
       defeated: 'Battle over… my watermelon dropped. Next time — we share it.',
-      skillUranus: 'Rain down — the Sky Queen System!',
-      skillApollo: 'Target locked — Apollon!',
+      skillUranus: 'Rain down — the Starfall System!',
+      skillApollo: 'Target locked — Starfall Arrow!',
     },
   },
   nymph: {
     name: 'Nymph of the Signal Wings',
-    title: 'The intruder on the Cloud Course',
+    title: 'The uninvited guest on the Cloud Course',
     code: 'BETA',
     armor: 'Wing integrity',
     shieldUp: 'Signal live',
@@ -144,11 +144,11 @@ const characterBossCopy: CharacterBossCopy = {
     lines: {
       intro: 'Found you! By order of Synapse… uh, what was the order again? Never mind — fight first!',
       phase2: 'Huh, a crack in the shield? No big deal — it still holds!',
-      phase3: 'The shield— it broke! …It’s fine, it’s fine! I’ve still got my light slash!',
+      phase3: 'The shield— it broke! …It’s fine, it’s fine! I’ve still got my light beam!',
       phase4: 'Getting serious now — no holding back!',
       partDown: 'A plate came off… no matter. Still good to fight.',
       defeated: 'I’m hungry… the mission can wait! Food first — and the gate’s open, come back any time.',
-      skillPlunge: 'Watch this — the Super-Vibrating Photon Sword!',
+      skillPlunge: 'Watch this — the Super-Vibrating Photon Beam!',
     },
   },
 };
@@ -244,7 +244,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       desc: 'Five marks are laid across the densest parts of the field and bloom one after another, each striking what lies within.',
     },
     ikaros: {
-      name: 'Apollon',
+      name: 'Starfall Arrow',
       desc: 'One giant violet arrow from over the paddle, bursting where her shots crowd: every shot of hers in reach is swept away, and the mark and its neighbour are struck.',
     },
     nymph: {
@@ -505,11 +505,11 @@ export const en: UiDict & { content: ContentOverrides } = {
       flore:
         'One whole drawing that steps through five expressions — awake, serene, crying out, wincing, dizzy. Her signature is the bloom: marks of light low over the field, each bursting into a small shower of petals — step off a mark and it cannot touch you. The hung bud bursts into its scatter mid-air, and her petal fans sway home as they close; from her third phase a three-armed spiral and the foretold lanes of light, and her last stand re-aims a chain of nine. Her skirt takes the most blows and her head the fewest — aiming pays.',
       ikaros:
-        'One whole drawing that steps through six states — still, braced, at full span, wings broken, wings guttering, wings furled. Her signature is Artemis, the pursuit volley: light-feathers that turn after the paddle for a breath, so standing still catches every one. Herakles is the heavy pod: it hangs a beat, drops, and bursts into a swarm of bolts that turn just the same. The foretold lanes of light — step out of a lane and it cannot touch you. From her third phase a ring, the pod fans and a three-armed spiral join in; her last stand looses three rings at once, then a chain that re-aims with every feather. Her legs take the most blows and her head the fewest — aiming pays.',
+        'One whole drawing that steps through six states — still, braced, at full span, wings broken, wings guttering, wings furled. Her signature is the plume chase: light-feathers that turn after the paddle for a breath, so standing still catches every one. The heavy pod hangs a beat, drops, and bursts into a swarm of bolts that turn just the same. The foretold lanes of light — step out of a lane and it cannot touch you. From her third phase a ring, the pod fans and a three-armed spiral join in; her last stand looses three rings at once, then a chain that re-aims with every feather. Her legs take the most blows and her head the fewest — aiming pays.',
       nymph:
-        'One whole drawing that steps through six states — arms crossed, the intrusion, the song, wings lost, one grown back, the truce. She casts a field of interference: told of first, then standing as a dome of light — balls that fly through it come out with their course rewritten, spun and dragged down, so route around it. Her signature is Paradise Song: a green light, white at its core, poured from her mouth onto a patch of ground where the paddle stands, where it stays and strikes again and again. It is met like any attack — a paddle holding the light catches every beat and loses nothing, while a beat that lands where no paddle stands costs a shield. A ball that flies into the light is swallowed for a beat before it is back off the paddle. Aphrodite is the foretold lanes of light — step out of a lane and it cannot touch you. Everything of hers weaves on its course (the landing marks have the curve reckoned), and her drone terminals hang a breath before dashing down one after another. Her last stand lights six marks at once, each bursting where it stood, and takes the balls themselves: a few marked where they fly, falling again as shots of hers — block one and the ball comes straight back. Her skirt takes the most blows and her head the fewest — aiming pays.',
+        'One whole drawing that steps through six states — arms crossed, the uninvited visit, the song, wings lost, one grown back, the truce. She casts a field of interference: told of first, then standing as a dome of light — balls that fly through it come out with their course rewritten, spun and dragged down, so route around it. Her signature is Paradise Song: a green light, white at its core, poured from her mouth onto a patch of ground where the paddle stands, where it stays and strikes again and again. It is met like any attack — a paddle holding the light catches every beat and loses nothing, while a beat that lands where no paddle stands costs a shield. A ball that flies into the light is swallowed for a beat before it is back off the paddle. The jamming pillar is the foretold lanes of light — step out of a lane and it cannot touch you. Everything of hers weaves on its course (the landing marks have the curve reckoned), and her drone terminals hang a breath before dashing down one after another. Her last stand lights six marks at once, each bursting where it stood, and takes the balls themselves: a few marked where they fly, falling again as shots of hers — block one and the ball comes straight back. Her skirt takes the most blows and her head the fewest — aiming pays.',
       astraea:
-        'One whole drawing that steps through six states — arrival, stance, the shield cracking, the shield gone, the kneel, the rice ball. Hers is the quickest hand and the wildest aim: the Chrysaor light weaves as it falls, and her lunges hang a breath before they dart. Her signature is the leap: marks of light where the paddle stood, each falling there a beat later — step off a mark and it cannot touch you. From her third phase comes her great move: the ground where the paddle stands is lit first, blue-white, and hangs a breath; then a broad blue-white edge of light falls the whole lane and stands there, striking on the beat. It is no shot — nothing blocks, shreds or bats it back — and a ball that touches it is swallowed too, and is back from the paddle a beat later; step off the patch and it cannot touch you, stand on it and pay the beats. Her light shield is a breakable part, a hard one, and it breaks for sure as her third phase opens, into one ring of shards; from then her cleave and her shield throw are gone from her rounds. Her skirt takes the most blows and her head the fewest — aiming pays.',
+        'One whole drawing that steps through six states — arrival, stance, the shield cracking, the shield gone, the kneel, the rice ball. Hers is the quickest hand and the wildest aim: the golden light weaves as it falls, and her lunges hang a breath before they dart. Her signature is the leap: marks of light where the paddle stood, each falling there a beat later — step off a mark and it cannot touch you. From her third phase comes her great move: the ground where the paddle stands is lit first, blue-white, and hangs a breath; then a broad blue-white edge of light falls the whole lane and stands there, striking on the beat. It is no shot — nothing blocks, shreds or bats it back — and a ball that touches it is swallowed too, and is back from the paddle a beat later; step off the patch and it cannot touch you, stand on it and pay the beats. Her light shield is a breakable part, a hard one, and it breaks for sure as her third phase opens, into one ring of shards; from then her sweeping arc and her shield throw are gone from her rounds. Her skirt takes the most blows and her head the fewest — aiming pays.',
     },
     ruleCrystals: 'Crystals',
     ruleCrystalsBody:
@@ -672,9 +672,9 @@ export const en: UiDict & { content: ContentOverrides } = {
           '<b>Season</b>: every board opens a fresh season each calendar month; at rollover, rewards are issued automatically in tiers by each board’s ranking.',
           '<b>Achievements</b>: sixteen tiered achievements arrive, granted automatically as they are met — see the shop’s progress tab.',
           '<b>Echoes</b>: story fragments join the codex — six lines, twenty-three pieces; find one in a run and it stays in the codex.',
-          '<b>New move</b>: the level-35 boss gains Apollon — block her purple-flame arrow and it bursts, clearing the barrage around it; Ikaros’s companion skill becomes Apollon too.',
+          '<b>New move</b>: the level-35 boss gains the Starfall Arrow — block her purple-flame arrow and it bursts, clearing the barrage around it; Ikaros’s companion skill becomes the Starfall Arrow too.',
           '<b>Moves reworked</b>: the level-40 boss gains an interference field, and Paradise Song now pins one patch of ground, striking on and on — it cannot be blocked, and a ball that flies in is swallowed.',
-          '<b>New move</b>: the level-45 boss gains the Super-Vibrating Photon Sword — a blue-white mark first, then a broad edge of light falls the whole lane and strikes on the beat.',
+          '<b>New move</b>: the level-45 boss gains the Super-Vibrating Photon Beam — a blue-white mark first, then a broad edge of light falls the whole lane and strikes on the beat.',
           '<b>Heads-up</b>: a boss calls a new move’s name before she casts it.',
           '<b>Tuning</b>: the abyss difficulty steps up — harder, but clearable.',
         ],
@@ -1894,7 +1894,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       codex: 'Naturalist｜Upgrade kinds discovered in the codex',
       collection: 'The Shelf｜Skins, supplies and protocols owned',
       companions: 'Fellow Travelers｜Companions owned',
-      alltier: 'Five Tiers Conquered｜A campaign clear on every difficulty tier',
+      alltier: 'Five Tiers Cleared｜A campaign clear on every difficulty tier',
     },
     dailyTitle: 'Daily missions',
     dailyNote: 'Three missions a day: they settle as you finish them and reset tomorrow.',

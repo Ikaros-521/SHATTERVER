@@ -128,7 +128,7 @@ export const NYMPH: CharacterDef = {
     { kind: 'volley', from: ['head'], shots: 2, shot: BIT },
     { kind: 'rain', from: ['body'], shots: 6, shot: BIT },
     { kind: 'orb', from: ['skirt', 'body'], scatter: 6, shot: PACKET },
-    // From her second phase the interference begins in earnest: Aphrodite, her particle jamming —
+    // From her second phase the interference begins in earnest: the jamming pillar, her particle curtain —
     // two lanes of light told of where the paddle stands, struck where it stood; the leaving is
     // the defence. Beside it, the jamming dome proper — told of over where the paddle stands,
     // standing a while, and every ball that flies through it coming out with a rewritten course:

@@ -256,12 +256,12 @@ describe('伊卡洛斯 in words', () => {
   });
 
   it('calls her last stand by its name, in every language', () => {
-    // The Starfall System, named as each codex already says it — the en locale says Sky Queen.
+    // The Uranus System, named as each codex already says it — the en locale says Sky Queen.
     const names = new Map([
       ['zh-CN', '乌拉诺斯系统'],
-      ['en', 'Starfall System'],
-      ['ja', '落星システム'],
-      ['ko', '낙성 시스템'],
+      ['en', 'Sky Queen System'],
+      ['ja', 'ウラノスシステム'],
+      ['ko', '우라노스 시스템'],
     ]);
     for (const table of [zh, en, ja, ko]) {
       const cry = table.characterBoss.ikaros.lines.skillUranus ?? '';
@@ -273,13 +273,13 @@ describe('伊卡洛斯 in words', () => {
     expect(uranus.cry).toBe('skillUranus');
   });
 
-  it('calls the Starfall Arrow by its name, in every language, and the bow answers through the same cry key', () => {
-    // The Starfall Arrow, her bow — named as the codex of her weapons says it, in every locale.
+  it('calls Apollo by its name, in every language, and the bow answers through the same cry key', () => {
+    // Apollo, her black bow — named as the codex of her weapons says it, in every locale.
     const names = new Map([
       ['zh-CN', '阿波罗'],
-      ['en', 'Starfall Arrow'],
-      ['ja', '落星の矢'],
-      ['ko', '낙성 화살'],
+      ['en', 'Apollon'],
+      ['ja', 'アポロン'],
+      ['ko', '아폴론'],
     ]);
     for (const table of [zh, en, ja, ko]) {
       const cry = table.characterBoss.ikaros.lines.skillApollo ?? '';

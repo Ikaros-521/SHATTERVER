@@ -239,9 +239,9 @@ describe('阿斯特蕾亚 as a fight', () => {
     const cries = CRIES();
     for (const cry of cries) expect(cry.length, cry).toBeGreaterThan(0);
     expect(zh.characterBoss.astraea.lines.skillPlunge).toContain('超振动光子剑');
-    expect(en.characterBoss.astraea.lines.skillPlunge).toContain('Photon Beam');
-    expect(ja.characterBoss.astraea.lines.skillPlunge).toContain('フォトンビーム');
-    expect(ko.characterBoss.astraea.lines.skillPlunge).toContain('포톤 빔');
+    expect(en.characterBoss.astraea.lines.skillPlunge).toContain('Photon Sword');
+    expect(ja.characterBoss.astraea.lines.skillPlunge).toContain('フォトンソード');
+    expect(ko.characterBoss.astraea.lines.skillPlunge).toContain('포톤소드');
     // And every plate announces it through the same cry key the fight reads.
     for (const attack of ASTRAEA.attacks) {
       if (attack.kind !== 'plunge') continue;

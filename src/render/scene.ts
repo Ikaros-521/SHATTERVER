@@ -1185,11 +1185,11 @@ function drawZones(pen: Pen, world: World, time: number): void {
   for (const hole of world.holes) {
     if (hole.dead) continue;
     const grow = Math.min(1, (1 - hole.life / hole.maxLife) * 5);
-    const r = hole.r * (0.3 + 0.7 * grow);
-    pen.light(hole.x, hole.y, r * 2.8, r * 2.8, 0xb06bff, 0.3, 0.2);
-    pen.light(hole.x, hole.y, r * 1.05, r * 1.05, [-1.3, -1.3, -1.3], 1, 0.92);
-    pen.ring(hole.x, hole.y, r * (1.22 + 0.1 * Math.sin(time * 9)), 6, 0xe6d0ff, 0.95);
-    pen.ring(hole.x, hole.y, r * (1.55 + 0.18 * Math.sin(time * 9 + 2)), 3, 0xb06bff, 0.7);
+    const visR = Math.min(hole.r, 96) * (0.25 + 0.48 * grow);
+    pen.light(hole.x, hole.y, visR * 1.65, visR * 1.65, 0xb06bff, 0.26, 0.2);
+    pen.light(hole.x, hole.y, visR * 0.65, visR * 0.65, [-1.3, -1.3, -1.3], 1, 0.92);
+    pen.ring(hole.x, hole.y, visR * (0.92 + 0.08 * Math.sin(time * 9)), 5, 0xe6d0ff, 0.9);
+    pen.ring(hole.x, hole.y, visR * (1.2 + 0.12 * Math.sin(time * 9 + 2)), 2.5, 0xb06bff, 0.65);
   }
 
   if (world.singularity && world.state === 'playing') {

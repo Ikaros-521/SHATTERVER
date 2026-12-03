@@ -682,7 +682,8 @@ export class Fx {
   private onHole(x: number, y: number, r: number, phase: 'spawn' | 'end'): void {
     this.frameEvents += 2;
     if (phase !== 'spawn') return;
-    this.ring(x, y, r * 0.3, r * 2.6, 0xb06bff, 1, 0.45);
+    const vis = Math.min(r, 96);
+    this.ring(x, y, vis * 0.25, vis * 1.45, 0xb06bff, 0.85, 0.4);
     this.camera.punch(0.02);
   }
 
@@ -994,8 +995,8 @@ export class Fx {
         const grow = 1 - hole.life / hole.maxLife;
         this.lens.x = hole.x;
         this.lens.y = hole.y;
-        this.lens.r = Math.min(hole.r * (1.1 + 0.25 * grow), 165);
-        strength = Math.max(strength, clamp(grow * 6, 0, 0.34));
+        this.lens.r = Math.min(hole.r * (0.65 + 0.15 * grow), 84);
+        strength = Math.max(strength, clamp(grow * 6, 0, 0.24));
       }
       if (strength === 0 && world.singularity && world.state === 'playing') {
         const pos = world.singularityPos();

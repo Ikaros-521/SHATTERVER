@@ -1562,15 +1562,14 @@ function drawPopups(pen: Pen, fx: Fx): void {
     const scale = p.crit ? 1.9 - 0.9 * easeOutCubic(pop) : 1.4 - 0.4 * pop;
     const alpha = t < 0.3 ? t / 0.3 : 1;
     if (p.crit) pen.light(p.x, p.y, 58, 30, [1, 0.8, 0.3], 0.26 * alpha, 0.2);
-    pen.label(
-      p.text,
-      p.x,
-      p.y,
-      p.size * scale,
-      p.crit ? [1.7, 1.36, 0.42] : [1.05, 1.05, 1.1],
-      alpha,
-      p.crit ? -0.06 : 0,
-    );
+    // Crits read gold, attribute-coloured numbers (corrosion's green, burn's ember, an execute's
+    // violet) read in their own hue, and every ordinary number stays the near-white it always was.
+    const tint: [number, number, number] = p.crit
+      ? [1.7, 1.36, 0.42]
+      : p.tint
+        ? [p.color[0] * 1.15, p.color[1] * 1.15, p.color[2] * 1.15]
+        : [1.05, 1.05, 1.1];
+    pen.label(p.text, p.x, p.y, p.size * scale, tint, alpha, p.crit ? -0.06 : 0);
   }
 }
 

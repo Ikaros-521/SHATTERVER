@@ -61,6 +61,11 @@ export interface Popup {
   crit: boolean;
   /** Corrosion and other fine-grain ticks keep a decimal: rounding them to "0" hides the mechanic. */
   precise: boolean;
+  /**
+   * Draw in this popup's own `color` instead of the scene's white. Attribute-coloured numbers
+   * (corrosion's green, burn's ember, an execute's violet) set it; ordinary damage stays white.
+   */
+  tint: boolean;
 }
 
 /** A soft bloom of light that swells and fades. World space, additive. */
@@ -389,18 +394,18 @@ export class Fx {
       if (e.poison !== undefined && e.poison > 0) {
         const onBoss = !e.brick || e.brick.boss;
         if (onBoss || (this.popups.length < 60 && Math.random() < 0.35)) {
-          this.popup(e.x, e.y, e.poison, CORROSION_COLOR, 17, false, true, true);
+          this.popup(e.x, e.y, e.poison, CORROSION_COLOR, 17, false, true, true, true);
         }
         return;
       }
-      if (Math.random() < 0.08) this.popup(e.x, e.y, e.dmg, BURN_COLOR, 15, false, true);
+      if (Math.random() < 0.08) this.popup(e.x, e.y, e.dmg, BURN_COLOR, 15, false, true, false, true);
       return;
     }
     if (e.source === 'ball') {
       const crit = e.crit;
       const pop = crit ? 0xffd24a : e.execute ? 0xd9a6ff : 0xffffff;
       if (crit || this.popups.length < 90 || Math.random() < 0.3) {
-        this.popup(e.x, e.y, e.dmg, pop, crit ? 40 : e.execute ? 32 : 26, crit, false);
+        this.popup(e.x, e.y, e.dmg, pop, crit ? 40 : e.execute ? 32 : 26, crit, false, false, !crit);
       }
       this.sparks(e.x, e.y, crit ? 10 : 4, crit ? 0xffd24a : color, crit ? 420 : 260, 0.4, crit ? 3 : 2);
       this.camera.shake(crit ? 0.03 : 0.012);
@@ -834,12 +839,13 @@ export class Fx {
     crit: boolean,
     merge: boolean,
     precise = false,
+    tint = false,
   ): void {
     // Splash always pools; once the screen is crowded, crits pool with neighbouring crits too.
     const crowded = this.popups.length > 48;
     if (merge || (crit && crowded)) {
       for (const p of this.popups) {
-        if (p.crit !== crit || p.precise !== precise || Math.abs(p.x - x) >= 46 || Math.abs(p.y - y) >= 34) continue;
+        if (p.crit !== crit || p.precise !== precise || p.tint !== tint || Math.abs(p.x - x) >= 46 || Math.abs(p.y - y) >= 34) continue;
         p.value += value;
         p.text = (p.precise ? formatCorrode(p.value) : formatNumber(p.value)) + (crit ? '!' : '');
         p.life = p.maxLife;
@@ -864,6 +870,7 @@ export class Fx {
       value,
       crit,
       precise,
+      tint,
     });
   }
 

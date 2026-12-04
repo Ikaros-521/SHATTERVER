@@ -758,9 +758,9 @@ export const en: UiDict & { content: ContentOverrides } = {
         date: '2026-12-04',
         title: 'A new move for the level-35 opponent',
         notes: [
-          '<b>New move</b>: the opponent on level 35 gains a defensive move — a light shield she raises now and then.',
-          '<b>Shield move</b>: the light shield is a breakable part — it breaks after stopping 6 hits, and folds away on its own when no hits come.',
-          '<b>When it breaks</b>: pale shards scatter as it breaks.',
+          '<b>New move</b>: the level-35 opponent gains a defensive move, raising a hexagonal light shield now and then.',
+          '<b>Shield move</b>: the shield stops 6 hits, then breaks.',
+          '<b>When it breaks</b>: pale shards scatter.',
         ],
       },
       {

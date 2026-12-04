@@ -117,7 +117,7 @@ const characterBossCopy: CharacterBossCopy = {
       defeated: 'Battle over… my watermelon dropped. It is fine — still round.',
       skillUranus: 'Rain down — the Sky Queen System!',
       skillApollo: 'Target locked — Apollon!',
-      skillWard: 'Unfold — Aegis!',
+      skillWard: 'Unfold — the barrier!',
     },
   },
   nymph: {
@@ -141,7 +141,7 @@ const characterBossCopy: CharacterBossCopy = {
     title: 'The pursuer from the Sky Gate',
     code: 'DELTA',
     armor: 'Gold-gear integrity',
-    shieldUp: 'Aegis holding',
+    shieldUp: 'The barrier holds',
     lines: {
       intro: 'Found you! By order of Synapse… uh, what was the order again? Never mind — fight first!',
       phase2: 'Huh, a crack in the shield? No big deal — it still holds!',
@@ -755,14 +755,6 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuAria: 'Release notes',
     versions: [
       {
-        version: '0.16.0',
-        date: '2026-12-04',
-        title: 'A new defensive move for the level-35 opponent',
-        notes: [
-          '<b>New move</b>: the opponent on level 35 gains a defensive move — a dome she raises now and then, which breaks after stopping a few hits.',
-        ],
-      },
-      {
         version: '0.15.0',
         date: '2026-12-03',
         title: 'Tracing the shield: the hit log and how it ended',
@@ -948,7 +940,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         title: 'A bigger card pool: power-ups and the Resonance school',
         notes: [
           '<b>Upgrades 39 → 56</b>: a new Resonance school of five — Resonance Coil, Surge Antenna, Adrenaline, Twin Resonance and Perpetuum — plus Trampoline, Evade, Slow Field, Calibration, Capacitor, Recycler, Afterglow, Critical Mass, Thunderhead, Corrosion Bloom, Wildfire and Prism.',
-          '<b>17 power-ups</b>: bricks drop capsules from time to time. Caught on the paddle, one lasts a few seconds — for the current level only: Ball Split, Giant, Wide, Time Stop, Aegis… They follow the situation, with more offense as the wall nears the warning line and more repair when the shield runs low. The Codex gained a Power-ups tab.',
+          '<b>17 power-ups</b>: bricks drop capsules from time to time. Caught on the paddle, one lasts a few seconds — for the current level only: Ball Split, Giant, Wide, Time Stop, Barrier… They follow the situation, with more offense as the wall nears the warning line and more repair when the shield runs low. The Codex gained a Power-ups tab.',
           '<b>Difficulty tiers</b>: five to choose from before a run — Standard, Advanced, Hard, Nightmare and Abyss — with a higher score multiplier at each step. Higher tiers field ball-swallowing eraser bricks, and Abyss erases one surplus ball every 16 seconds.',
           '<b>Online leaderboard</b>: finished runs upload by themselves and a nickname can be set. Fixed enormous scores crowding out the nickname, and numbers folding in mid-digit.',
           '<b>How to play</b>: a six-page illustrated guide opens by itself on first launch and stays available from the main menu.',
@@ -1418,7 +1410,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         desc: 'Damage ×2.',
       },
       aegis: {
-        name: 'Aegis',
+        name: 'Barrier',
         desc: 'A barrier opens under the paddle and swallows every bullet.',
       },
       gold: {

@@ -117,7 +117,7 @@ const characterBossCopy: CharacterBossCopy = {
       defeated: '끝났다……수박이 떨어졌다. 괜찮다——아직 동그랗다.',
       skillUranus: '쏟아져라 — 우라노스 시스템!',
       skillApollo: '조준 고정 — 아폴론!',
-      skillWard: '펼쳐라 — 이지스!',
+      skillWard: '펼쳐라 — 방어막!',
     },
   },
   nymph: {
@@ -750,14 +750,6 @@ export const ko: UiDict & { content: ContentOverrides } = {
     menuLabel: '업데이트 내역',
     menuAria: '업데이트 내역 보기',
     versions: [
-      {
-        version: '0.16.0',
-        date: '2026-12-04',
-        title: '35레벨 상대의 새 방어 기술',
-        notes: [
-          '<b>새 기술</b>: 35레벨 상대에게 방어 기술이 추가되었습니다 — 가끔 펼쳐지는 방어막은 몇 번 막으면 부서집니다.',
-        ],
-      },
       {
         version: '0.15.0',
         date: '2026-12-03',

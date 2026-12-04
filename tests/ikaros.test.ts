@@ -221,7 +221,7 @@ describe('伊卡洛斯 as a fight', () => {
     }
   });
 
-  it('throws a ring twice a fight and never in the rounds: the Aegis pulse at her third, the Uranus rings at her last', () => {
+  it('throws a ring twice a fight and never in the rounds: the ward pulse at her third, the Uranus rings at her last', () => {
     // A ring in every round was a fight the paddle never got a blow in edgewise. Hers open
     // phases with one and are spent: a single pulse as her third comes, three in a row — never
     // again — as her fourth does; the hose after them comes round every round of her last.
@@ -295,12 +295,12 @@ describe('伊卡洛斯 in words', () => {
   });
 
   it('calls her ward by its name, in every language, and the clock answers through the same cry key', () => {
-    // Aegis, the hexagon ward — a proper noun like her other skills, in every locale.
+    // The ward (Barrier), a neutral noun in every locale (2026-12-04 review rename).
     const names = new Map([
-      ['zh-CN', '六角穹盾'],
-      ['en', 'Aegis'],
-      ['ja', 'イージス'],
-      ['ko', '이지스'],
+      ['zh-CN', '护罩'],
+      ['en', 'barrier'],
+      ['ja', '防御幕'],
+      ['ko', '방어막'],
     ]);
     for (const table of [zh, en, ja, ko]) {
       const cry = table.characterBoss.ikaros.lines.skillWard ?? '';

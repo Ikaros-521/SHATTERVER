@@ -163,7 +163,7 @@ const characterBossCopy: CharacterBossCopy = {
       defeated: '战斗结束……西瓜，掉在地上了。还好——还是圆的。',
       skillUranus: '坠落吧——乌拉诺斯系统！',
       skillApollo: '锁定——阿波罗！',
-      skillWard: '张开——六角穹盾！',
+      skillWard: '张开——护罩！',
     },
   },
   nymph: {
@@ -786,14 +786,6 @@ export const zh = {
     // play, in the words the game itself uses for things, and within the platform review vocabulary
     // (no combat-flavoured terms, no inflated numbers, nothing that points off-platform).
     versions: [
-      {
-        version: '0.16.0',
-        date: '2026-12-04',
-        title: '第 35 关对手的新防御招式',
-        notes: [
-          '<b>新招式</b>：第 35 关对手新增防御招式——周期性张开的护罩，挡下几次打击后碎裂。',
-        ],
-      },
       {
         version: '0.15.0',
         date: '2026-12-03',

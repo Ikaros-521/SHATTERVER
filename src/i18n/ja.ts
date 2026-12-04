@@ -117,7 +117,7 @@ const characterBossCopy: CharacterBossCopy = {
       defeated: 'これで終了……スイカが落ちました。大丈夫——まだ丸い。',
       skillUranus: '降り注げ——ウラノスシステム！',
       skillApollo: '照準、固定——アポロン！',
-      skillWard: '展開——イージス！',
+      skillWard: '展開——防御幕！',
     },
   },
   nymph: {
@@ -755,14 +755,6 @@ export const ja: UiDict & { content: ContentOverrides } = {
     menuLabel: '更新履歴',
     menuAria: '更新履歴を見る',
     versions: [
-      {
-        version: '0.16.0',
-        date: '2026-12-04',
-        title: '第 35 レベルの相手の新防御技',
-        notes: [
-          '<b>新技</b>：第 35 レベルの相手に防御技が追加——時々張られる防御幕は、数発防ぐと砕けます。',
-        ],
-      },
       {
         version: '0.15.0',
         date: '2026-12-03',

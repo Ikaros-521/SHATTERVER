@@ -294,6 +294,26 @@ describe('伊卡洛斯 in words', () => {
     expect(apollo.phase).toBe(2);
   });
 
+  it('calls her ward by its name, in every language', () => {
+    // Aegis, the hexagon ward — a proper noun like her other skills, in every locale.
+    const names = new Map([
+      ['zh-CN', '埃癸斯'],
+      ['en', 'Aegis'],
+      ['ja', 'イージス'],
+      ['ko', '이지스'],
+    ]);
+    for (const table of [zh, en, ja, ko]) {
+      const cry = table.characterBoss.ikaros.lines.skillWard ?? '';
+      expect(cry, table.meta.htmlLang).toContain(names.get(table.meta.htmlLang));
+    }
+    // The ward is not one of her attacks: it is a clock of her own, beside the arsenal — its
+    // wiring is `ikaros-ward.test.ts`'s. Four faces, so the counting player knows the price.
+    expect(IKAROS.ward).not.toBeNull();
+    expect(IKAROS.ward!.cry).toBe('skillWard');
+    expect(IKAROS.ward!.faces).toBe(6);
+    expect(IKAROS.ward!.dur).toBeGreaterThan(0);
+    expect(IKAROS.ward!.every).toBeGreaterThan(IKAROS.ward!.dur);
+  });
 
   it('keeps the platform review vocabulary (AGENTS.md §2.7): a descent and a duel, and nothing else', () => {
     // Read every line of hers out of context, the way a reviewer would: none of the flagged

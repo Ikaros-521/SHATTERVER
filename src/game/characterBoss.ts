@@ -49,6 +49,7 @@ export type LineMoment =
   | 'skillSong'
   | 'skillUranus'
   | 'skillApollo'
+  | 'skillWard';
 
 
 /**

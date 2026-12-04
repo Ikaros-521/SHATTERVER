@@ -117,6 +117,7 @@ const characterBossCopy: CharacterBossCopy = {
       defeated: '끝났다……수박이 떨어졌다. 괜찮다——아직 동그랗다.',
       skillUranus: '쏟아져라 — 우라노스 시스템!',
       skillApollo: '조준 고정 — 아폴론!',
+      skillWard: '펼쳐라 — 이지스!',
     },
   },
   nymph: {

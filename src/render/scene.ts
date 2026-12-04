@@ -504,6 +504,19 @@ function drawHazards(pen: Pen, world: World, time: number): void {
     );
     pen.light(beam.x, ARENA_H * 0.52, 1.6, ARENA_H * 0.55, beam.color, 0.1 + 0.45 * far, 0.55);
     pen.light(beam.x, world.paddle.y, beam.width * (0.55 + 0.45 * far), 3.5, beam.color, 0.3 + 0.55 * far, 0.6);
+    // The landing, told in the same red every flying shot's fall is told in: a bracket on the
+    // strike line as wide as the lane, brightening and quickening as the hanging runs out. The
+    // haze above says a lane is lit; this says exactly where not to be when it comes down.
+    pen.stroke(
+      beam.x,
+      world.paddle.y,
+      beam.width * 0.62 + 6,
+      3.2,
+      0xff3d5a,
+      1.6,
+      0.12 + 0.62 * far * (0.6 + 0.4 * pulse),
+      3,
+    );
   }
 
   // The interference fields she has cast: a dome of her light standing on the open field, drawn

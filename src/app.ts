@@ -2136,6 +2136,10 @@ export class App implements UiActions {
           +strike.age.toFixed(2),
           strike.form !== 'plunge' || strike.landed,
         ]),
+      /** The lanes told of and not yet struck, as [x, seconds left]: the beams' place in the barrage readout. */
+      beams: world
+        .beams()
+        .map((beam) => [Math.round(beam.x), +beam.left.toFixed(2)]),
       /** The line she is saying this step, if any: a phase's words, or a skill's cry. */
       line: world.character?.state.line ?? null,
       energy: +world.energy.toFixed(1),

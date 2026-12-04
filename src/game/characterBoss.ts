@@ -49,7 +49,7 @@ export type LineMoment =
   | 'skillSong'
   | 'skillUranus'
   | 'skillApollo'
-  | 'skillWard';
+
 
 /**
  * The campaign's boss loop, in the order a run meets them: one entry per character boss and the

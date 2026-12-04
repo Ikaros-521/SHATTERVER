@@ -4,7 +4,6 @@ import { bossScale, DANGER_Y, GRID, hpUnit } from '../src/game/config';
 import { rowToY } from '../src/game/entities';
 import { BOSSES, CHAPTERS, MODIFIERS } from '../src/game/levels/definitions';
 import {
-  BOSS_EVERY,
   buildLevel,
   CAMPAIGN_LENGTH,
   chapterOf,
@@ -94,11 +93,8 @@ describe('level generation', () => {
   });
 
   it('cycles bosses and scales them up on each endless lap', () => {
-    // One lap of the campaign's slots brings the roster round to its head again: the campaign
-    // runs the roster in slot order, and its length no longer divides by the roster's, so the
-    // head's return is the roster length of slots later.
     const first = buildLevel(5, new RNG(1));
-    const again = buildLevel(BOSS_EVERY * (BOSSES.length + 1), new RNG(1));
+    const again = buildLevel(30, new RNG(1));
     expect(first.boss?.id).toBe(BOSSES[0]?.id);
     expect(again.boss?.id).toBe(BOSSES[0]?.id);
     expect(again.hpUnit).toBeGreaterThan(first.hpUnit);

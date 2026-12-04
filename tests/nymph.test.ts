@@ -140,7 +140,7 @@ describe('妮姆芙 as a fight', () => {
     expect(world.character?.def.id).toBe('nymph');
     expect(world.boss).toBeNull();
     // The plan still names the lattice boss the Toy fallback would have met.
-    expect(world.level.boss!.id).toBe('solar');
+    expect(world.level.boss!.id).toBe('sovereign');
   });
 
   it('throws nothing but bits: every bullet of hers weaves, none of them pursues, and nothing is plain', () => {

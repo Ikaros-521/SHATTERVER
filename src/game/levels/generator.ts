@@ -130,18 +130,6 @@ const SPECIAL_COLORS: Record<string, number> = {
 const at = <T>(items: readonly T[], index: number): T =>
   items[((index % items.length) + items.length) % items.length] as T;
 
-/**
- * Which lap of the lattice roster a deep boss level stands on. Past the campaign the boss levels
- * alternate — hers, then the lattice's — so the lattice's own rungs step two levels at a time;
- * counting rungs (not levels) is what keeps every boss of a roster larger than that stride in
- * the cycle. The plan reads this on her rungs too (she takes the fight there), so it is defined
- * for every level past the campaign and simply pairs each character rung with the lattice rung
- * before it.
- */
-export function endlessBossOrdinal(level: number): number {
-  return Math.floor((level / BOSS_EVERY - 1 - CAMPAIGN_LENGTH / BOSS_EVERY) / 2);
-}
-
 export function chapterOf(level: number): number {
   return Math.floor((level - 1) / BOSS_EVERY) % CHAPTERS.length;
 }
@@ -309,13 +297,7 @@ export function buildLevel(
   const chapter = chapterOf(level);
   const cycle = cycleOf(level);
   const waves = wavesInLevel(level);
-  // The campaign's slots run the roster in order; past it the lattice counts its own rungs, so
-  // the alternating rhythm cannot swallow half the roster.
-  const boss = isBossLevel(level)
-    ? level <= CAMPAIGN_LENGTH
-      ? at(BOSSES, level / BOSS_EVERY - 1)
-      : at(BOSSES, endlessBossOrdinal(level))
-    : null;
+  const boss = isBossLevel(level) ? at(BOSSES, level / BOSS_EVERY - 1) : null;
   const modifier = !boss && level >= 3 && rng.chance(0.45) ? rng.pick(MODIFIERS) : null;
   const rush = modifier?.id === 'rush';
   const info = CHAPTERS[chapter] ?? CHAPTERS[0];

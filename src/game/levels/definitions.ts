@@ -138,7 +138,7 @@ export const MODIFIERS: ModifierDef[] = [
   { id: 'gold', name: '黄金潮', en: 'GOLD RUSH', desc: '碎晶掉落 ×2，金砖大量出现。', color: 0xffc93c },
 ];
 
-export type SummonKind = 'wings' | 'row' | 'cross' | 'fill';
+export type SummonKind = 'wings' | 'row' | 'cross';
 
 export interface BossDef {
   id: string;
@@ -359,47 +359,6 @@ export const BOSSES: BossDef[] = [
       { kind: 'sweep', shot: { radius: 8, visual: 'mote', tint: 0xbcd2ff } },
       { kind: 'fan', shots: 4, shot: { radius: 8, visual: 'mote', tint: 0xbcd2ff } },
       { kind: 'stream', level: 30, shot: { radius: 8, visual: 'mote', tint: 0xbcd2ff } },
-    ],
-  },
-  {
-    id: 'isles',
-    name: '星屑列岛',
-    en: 'STARDUST ISLES',
-    title: '深空散落的孤柱',
-    // Three island pillars held apart on purpose: two empty columns (177 world units edge to
-    // edge) between neighbours, so the splash family — status spread at 140–150, the blast
-    // protocol's reach at any rung the campaign offers — cannot cross, and the chain's long
-    // arc pays a whole jump for the bridge. The lattice's one sparse body: what the AoE
-    // builds meet, met at last by something their radius does not answer. The stub bridges
-    // (the lone cells jutting into the corridors at 177, never 118) keep every corridor
-    // broken without handing the spread a foothold.
-    rows: [
-      '##...@@.....',
-      '#t#..@@...##',
-      '##...@t..###',
-      '.#...@@...##',
-      '###..@@..#t#',
-      '#t...@@..###',
-      '.....@@...##',
-    ],
-    color: 0x58e8a8,
-    coreColor: 0xf2ffb8,
-    ampX: 120,
-    sway: 0.8,
-    ampY: 16,
-    bob: 2.0,
-    shootInterval: 1.7,
-    // The rhythm window: on this clock the isles call stardust into their own empty cells and
-    // stand whole for a breath — dense, and worth a blast's full reach again — until the
-    // fillers, plain bricks all, are knocked back out.
-    summonInterval: 12,
-    summon: 'fill',
-    enrage: 80,
-    attacks: [
-      { kind: 'ring', phase: 2, shot: { radius: 8, visual: 'mote', tint: 0x8ff2c6 } },
-      { kind: 'fan', shot: { radius: 8, visual: 'mote', tint: 0x8ff2c6 } },
-      { kind: 'laser', shot: { damage: 1 } },
-      { kind: 'bloom', shot: { radius: 6, visual: 'mote', tint: 0x8ff2c6 } },
     ],
   },
 ];

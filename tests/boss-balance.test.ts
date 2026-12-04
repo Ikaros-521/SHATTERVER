@@ -43,12 +43,8 @@ interface Fight {
 
 const toFight = (raw: BossFightData): Fight => ({ ...raw, visuals: new Set(raw.visuals) });
 
-async function runBossBatch(
-  seeds: readonly number[],
-  levels: readonly number[],
-  characterBoss = true,
-): Promise<Map<number, Fight>[]> {
-  const tasks: BossTask[] = seeds.map((seed) => ({ kind: 'boss', seed, levels, characterBoss }));
+async function runBossBatch(seeds: readonly number[], levels: readonly number[]): Promise<Map<number, Fight>[]> {
+  const tasks: BossTask[] = seeds.map((seed) => ({ kind: 'boss', seed, levels }));
   const rows = await runInPool<BossTask, BossTaskResult>('tests/sim-worker.ts', 'runSimTask', tasks, 6);
   return rows.map((row) => {
     const out = new Map<number, Fight>();
@@ -546,41 +542,5 @@ describe("the twenty-fifth level's boss, through campaigns", () => {
     expect(deep.length, 'fights that reached her third phase').toBeGreaterThanOrEqual(4);
     for (const [seed, fight] of deep)
       expect(fight.visuals.has('blade'), `seed ${seed}: her spiral`).toBe(true);
-  }, 300_000);
-});
-
-describe('the sparse isles, through lattice-only campaigns', () => {
-  // A build that shows no character meets the isles at the thirtieth — the campaign rung the
-  // Toy package hands it — and the dense warden one sector deeper, on the same sensible-drafter
-  // runs. 2026-12-04 first calibration, forty-eight seeds: 15 and 13 of them beat the two,
-  // medians ~37s both — the sparse body taxes the splash family (its gate stands beside the
-  // barrage), not the family average, so these only bound: no melt, no stall, and the fight
-  // the drafter actually wins.
-  const LATTICE_SEEDS = Array.from({ length: 48 }, (_, i) => 13 + i);
-  const LATTICE_LEVELS = [30, 35] as const;
-  let latticeRuns: Promise<Map<number, Fight>[]> | null = null;
-  const latticeFights = async (level: number): Promise<[number, Fight][]> => {
-    latticeRuns ??= runBossBatch(LATTICE_SEEDS, LATTICE_LEVELS, false);
-    const rows = await latticeRuns;
-    return LATTICE_SEEDS.map((seed, at) => [seed, rows[at]!.get(level)!]);
-  };
-
-  it('is beaten by the runs that reach it, inside four minutes, and never in a blink', async () => {
-    const rows = await latticeFights(30);
-    const won = rows.filter(([, fight]) => fight.cleared);
-    expect(won.length, 'fights that beat the isles').toBeGreaterThanOrEqual(6);
-    for (const [seed, fight] of won) {
-      expect(fight.time, `seed ${seed}: seconds`).toBeLessThan(240);
-      expect(fight.time, `seed ${seed}: not a blink`).toBeGreaterThan(6);
-    }
-  }, 300_000);
-
-  it('leaves the dense control standing: the warden one rung deeper keeps its own figures', async () => {
-    const rows = await latticeFights(35);
-    const won = rows.filter(([, fight]) => fight.cleared);
-    expect(won.length, 'fights that beat the warden').toBeGreaterThanOrEqual(5);
-    for (const [seed, fight] of won) {
-      expect(fight.time, `seed ${seed}: seconds`).toBeLessThan(240);
-    }
   }, 300_000);
 });

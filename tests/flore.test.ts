@@ -115,7 +115,7 @@ describe('苏棠 as a fight', () => {
     expect(world.character?.def.id).toBe('flore');
     expect(world.boss).toBeNull();
     // The plan still names the lattice boss the Toy fallback would have met.
-    expect(world.level.boss!.id).toBe('isles');
+    expect(world.level.boss!.id).toBe('warden');
   });
 
   it('throws nothing but petals: every bullet of hers drifts, and nothing is plain', () => {

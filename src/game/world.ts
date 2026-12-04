@@ -2520,15 +2520,8 @@ export class World {
   private summon(kind: SummonKind): void {
     const boss = this.boss;
     if (!boss || this.bricks.length > 150) return;
-    // The isles' rhythm window: stardust called into the body's own empty cells, corridors
-    // included, until it stands whole again — dense, and worth a blast's reach once more.
-    // The fillers ride the body (no sink of their own) so they stay its cells while they last.
-    const fillCells: [number, number][] = [];
-    boss.def.rows.forEach((line, r) => {
-      for (let c = 0; c < line.length; c++) if (line[c] === '.') fillCells.push([c, r + 1]);
-    });
     const top = boss.def.rows.length + 2;
-    const layout: Record<Exclude<SummonKind, 'fill'>, [number, number][]> = {
+    const layout: Record<SummonKind, [number, number][]> = {
       wings: [
         [0, top],
         [1, top],
@@ -2556,12 +2549,11 @@ export class World {
         [6, top + 2],
       ],
     };
-    const cells = kind === 'fill' ? fillCells : layout[kind];
     const palette = CHAPTERS[this.level.chapter]?.bricks ?? [0x27e0ff];
     let count = 0;
-    for (const [col, row] of cells) {
+    for (const [col, row] of layout[kind]) {
       if (this.bricks.some((b) => !b.dead && b.col === col && b.row === row)) continue;
-      const type: BrickType = kind !== 'fill' && this.rng.chance(0.2) ? 'gold' : 'normal';
+      const type: BrickType = this.rng.chance(0.2) ? 'gold' : 'normal';
       const brick = makeBrick({
         col,
         row,
@@ -2570,7 +2562,7 @@ export class World {
         color: type === 'gold' ? 0xffc93c : (palette[row % palette.length] ?? 0x27e0ff),
         seed: this.rng.next(),
       });
-      if (kind !== 'fill') brick.vy = 9 + this.level.index * 0.6;
+      brick.vy = 9 + this.level.index * 0.6;
       this.bricks.push(brick);
       this.brickTotal++;
       count++;

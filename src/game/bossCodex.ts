@@ -1,6 +1,6 @@
 import { dict } from '../core/i18n';
 import { bossName, bossTitle } from '../i18n/content';
-import { BOSS_LOOP } from './characterBoss';
+import { BOSS_LOOP, characterFor } from './characterBoss';
 import { BOSSES } from './levels/definitions';
 import { BOSS_EVERY, CAMPAIGN_LENGTH } from './levels/generator';
 
@@ -56,14 +56,14 @@ export function bossCodexEntries(): BossCodexEntry[] {
   }
 
   // What the campaign hid behind a character still stands in the endless mode: the first boss
-  // level past the campaign that is the lattice's own. The endless boss levels alternate, hers
-  // and the lattice's, and the lattice's rungs are what `endlessBossOrdinal` counts — so the
-  // roster's first hidden boss stands on the very first lattice rung, the next one rung of ten
-  // levels later, and so round the roster, whatever its size.
+  // level past the campaign that is the lattice's own — the endless boss levels alternate, hers
+  // and the lattice's (`characterFor`) — and whose plan names it.
   for (const [id, index] of hidden) {
     const def = BOSSES[index];
     if (!def) continue;
-    const level = CAMPAIGN_LENGTH + BOSS_EVERY * (2 + 2 * mod(index, BOSSES.length));
+    let level = BOSS_EVERY * (Math.floor(CAMPAIGN_LENGTH / BOSS_EVERY) + 1);
+    while (characterFor(level) !== null || mod(level / BOSS_EVERY - 1, BOSSES.length) !== index)
+      level += BOSS_EVERY;
     entries.push({ id, kind: 'lattice', level: null, endlessFrom: level, color: def.color });
   }
   return entries;

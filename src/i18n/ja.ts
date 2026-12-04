@@ -755,7 +755,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
     menuAria: '更新履歴を見る',
     versions: [
       {
-        version: '0.16.0',
+        version: '0.15.1',
         date: '2026-12-04',
         title: 'イカロスの新技：六角のバリア',
         notes: [

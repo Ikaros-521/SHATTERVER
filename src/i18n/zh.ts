@@ -785,7 +785,7 @@ export const zh = {
     // (no combat-flavoured terms, no inflated numbers, nothing that points off-platform).
     versions: [
       {
-        version: '0.16.0',
+        version: '0.15.1',
         date: '2026-12-04',
         title: '伊卡洛斯新招式：六角护盾',
         notes: [

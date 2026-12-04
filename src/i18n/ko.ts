@@ -750,7 +750,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
     menuAria: '업데이트 내역 보기',
     versions: [
       {
-        version: '0.16.0',
+        version: '0.15.1',
         date: '2026-12-04',
         title: '이카로스의 새 기술: 육각 방어막',
         notes: [

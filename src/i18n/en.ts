@@ -117,7 +117,6 @@ const characterBossCopy: CharacterBossCopy = {
       defeated: 'Battle over… my watermelon dropped. It is fine — still round.',
       skillUranus: 'Rain down — the Sky Queen System!',
       skillApollo: 'Target locked — Apollon!',
-      skillWard: 'Unfold — the barrier!',
     },
   },
   nymph: {

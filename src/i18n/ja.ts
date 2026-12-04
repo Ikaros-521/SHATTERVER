@@ -117,7 +117,6 @@ const characterBossCopy: CharacterBossCopy = {
       defeated: 'これで終了……スイカが落ちました。大丈夫——まだ丸い。',
       skillUranus: '降り注げ——ウラノスシステム！',
       skillApollo: '照準、固定——アポロン！',
-      skillWard: '展開——バリア！',
     },
   },
   nymph: {

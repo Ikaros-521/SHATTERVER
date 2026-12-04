@@ -212,5 +212,5 @@ export const IKAROS: CharacterDef = {
   // her — the player can spend it fast by landing blows, or wait the seven seconds out. She goes
   // on throwing either way: the ward guards, it does not stall. Its first second and a half is
   // the weave forming (`WARD_FORMING`): blows then cost no face.
-  ward: { first: 9, every: 14, dur: 7, faces: 6, cry: 'skillWard' },
+  ward: { first: 9, every: 14, dur: 7, faces: 6 },
 };

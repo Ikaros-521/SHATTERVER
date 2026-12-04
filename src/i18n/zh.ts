@@ -62,7 +62,6 @@ type CharacterBossPlate = {
     skillSong?: string;
     skillUranus?: string;
     skillApollo?: string;
-    skillWard?: string;
   };
 };
 
@@ -163,7 +162,6 @@ const characterBossCopy: CharacterBossCopy = {
       defeated: '战斗结束……西瓜，掉在地上了。还好——还是圆的。',
       skillUranus: '坠落吧——乌拉诺斯系统！',
       skillApollo: '锁定——阿波罗！',
-      skillWard: '张开——埃癸斯！',
     },
   },
   nymph: {

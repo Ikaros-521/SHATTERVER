@@ -755,6 +755,14 @@ export const ja: UiDict & { content: ContentOverrides } = {
     menuAria: '更新履歴を見る',
     versions: [
       {
+        version: '0.16.0',
+        date: '2026-12-04',
+        title: 'イカロスの新技：六角のバリア',
+        notes: [
+          '<b>新技</b>：第 35 レベルの相手に「六角のバリア」——パドルに6回受け止められると砕けます。', 
+        ],
+      },
+      {
         version: '0.15.0',
         date: '2026-12-03',
         title: '被弾の追跡：シールド記録と敗北の原因',

@@ -754,6 +754,14 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuAria: 'Release notes',
     versions: [
       {
+        version: '0.16.0',
+        date: '2026-12-04',
+        title: 'Ikaros’s new move: a hexagonal barrier',
+        notes: [
+          '<b>New move</b>: the level-35 boss gains a hexagonal barrier — block it six times and it shatters.', 
+        ],
+      },
+      {
         version: '0.15.0',
         date: '2026-12-03',
         title: 'Tracing the shield: the hit log and how it ended',

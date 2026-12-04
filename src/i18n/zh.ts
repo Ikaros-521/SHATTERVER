@@ -785,6 +785,14 @@ export const zh = {
     // (no combat-flavoured terms, no inflated numbers, nothing that points off-platform).
     versions: [
       {
+        version: '0.16.0',
+        date: '2026-12-04',
+        title: '伊卡洛斯新招式：六角护盾',
+        notes: [
+          '<b>新招式</b>：第 35 关对手新增「六角护盾」——青蓝色的六角护盾，被挡板挡下六次打击后破碎。', 
+        ],
+      },
+      {
         version: '0.15.0',
         date: '2026-12-03',
         title: '受创追溯：护盾记录与击穿原因',

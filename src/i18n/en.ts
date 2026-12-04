@@ -593,6 +593,8 @@ export const en: UiDict & { content: ContentOverrides } = {
         'The Silver Knight behind her lowered visor: nine pictures worn through in order — the weaker she stands, the deeper the tone. Her signature is the light stream, a chain that re-aims with every wave: standing still is how you catch it. The weight hangs, then drops; a cross of beams curls back in; her last stand is nine aimed beams, one chasing chain. Her skirt takes the most blows and her visor the fewest — aiming pays.',
       bastion:
         'The watcher of the grey ridge: curtains drop a column at a time with gaps to stand in, the turrets keep up their plinking, and deeper in a stream that re-aims with every shot. Follow the landing marks and stand under a gap; the walls are layered — grind it down.',
+      isles:
+        'The isles adrift in the deep: three pillars kept apart on purpose, each its own fight — status spread and every blast’s reach stop at the gaps between them, so a splash build takes them one pillar at a time; the chain still crosses, but it pays a whole jump for every crossing. A ball flown straight up a gap finds nothing; follow the landing marks. Now and then stardust fills the gaps and the isles stand whole for a breath — the one moment the splash answers. Catch that window.',
       flore:
         'One whole drawing that steps through five expressions — awake, serene, crying out, wincing, dizzy. Her signature is the bloom: marks of light low over the field, each bursting into a small shower of petals — step off a mark and it cannot touch you. The hung bud bursts into its scatter mid-air, and her petal fans sway home as they close; from her third phase a three-armed spiral and the foretold lanes of light, and her last stand re-aims a chain of nine. Her skirt takes the most blows and her head the fewest — aiming pays.',
       ikaros:
@@ -1719,6 +1721,10 @@ export const en: UiDict & { content: ContentOverrides } = {
       bastion: {
         name: 'Grey Watch',
         title: 'The watcher of the grey ridge',
+      },
+      isles: {
+        name: 'Stardust Isles',
+        title: 'The pillars adrift in the deep',
       },
     },
     reactions: {

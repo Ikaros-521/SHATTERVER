@@ -105,10 +105,24 @@ async function main() {
 
   // The boss-copy block ladder (AGENTS.md §2.9) is fully restored as of 2026-11-30: the codex's
   // barrage descriptions, all four character plates and the 0.6.0 / 0.7.0 notes each passed
-  // review one block per submission (rounds 20–23). No boss copy is gated any more, so there is
-  // no fold to prove here. Should a future surface need to stay out of the platform package,
-  // gate it with a foldable conditional (`__TOY__ ? {…} : {…}` — a runtime spread would not
-  // remove the literals) and re-add a probe list here that fails the build when it leaks.
+  // review one block per submission (rounds 20–23). Should a future surface need to stay out of
+  // the platform package, gate it with a foldable conditional (`__TOY__ ? {…} : {…}` — a runtime
+  // spread would not remove the literals) and re-add a probe list here that fails the build when
+  // it leaks. The isles barrage description is currently so gated (round 54): its body stays out
+  // of the platform package while gameplay and the codex name/title remain.
+  if (jsFile) {
+    const js = fs.readFileSync(path.join(assetsDir, jsFile), 'utf8');
+    const leaks = [
+      '各自为阵',
+      'kept apart on purpose',
+      'わざと隙間を隔てて',
+      '일부러 틈을 두고',
+    ].filter((needle) => js.includes(needle));
+    if (leaks.length > 0) {
+      console.error(`isles description leaked into the toy bundle: ${leaks.join(', ')}`);
+      process.exit(1);
+    }
+  }
 
   console.log('toy package built — removed:');
   for (const item of removed) console.log(`  ${item}`);

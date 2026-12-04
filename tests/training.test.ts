@@ -16,8 +16,10 @@ import { Session } from '../src/game/session';
 import {
   DEFAULT_TRAINING_LEVEL,
   TRAINING_LEVELS,
+  campaignPicksAt,
   nativeBossIdAt,
   normalizeTrainingConfig,
+  randomTrainingBuild,
   summarizeTraining,
   trainingBossOptions,
   trainingCharacterDef,
@@ -85,6 +87,46 @@ describe('normalizeTrainingConfig', () => {
   it('rejects a level that is not a boss level', () => {
     expect(normalizeTrainingConfig({ level: 7 }).level).toBe(DEFAULT_TRAINING_LEVEL);
     expect(normalizeTrainingConfig({ level: 25 }).level).toBe(25);
+  });
+});
+
+describe('the one-press deal', () => {
+  /** The picks a build holds, levels summed — the count the panel's button dresses to. */
+  const picksOf = (build: Record<string, number>): number =>
+    Object.values(build).reduce((sum, level) => sum + level, 0);
+  /** A tiny deterministic generator, so a test never leans on Math.random. */
+  const lcg = (seed: number) => (): number => ((seed = (seed * 48271) % 2147483647) / 2147483647);
+
+  it('owes a sector one pick per cleared sector', () => {
+    expect(campaignPicksAt(5)).toBe(4);
+    expect(campaignPicksAt(35)).toBe(34);
+    expect(campaignPicksAt(45)).toBe(44);
+  });
+
+  it('deals exactly the sector count, never past a card cap', () => {
+    for (const level of TRAINING_LEVELS) {
+      const build = randomTrainingBuild(level, lcg(level + 1));
+      expect(picksOf(build)).toBe(campaignPicksAt(level));
+      for (const [id, level_] of Object.entries(build)) {
+        const def = UPGRADE_MAP[id];
+        expect(def, id).toBeDefined();
+        expect(level_).toBeLessThanOrEqual(def!.maxLevel);
+      }
+    }
+  });
+
+  it('re-deals a fresh hand on the next press', () => {
+    expect(randomTrainingBuild(40, lcg(7))).not.toEqual(randomTrainingBuild(40, lcg(8)));
+  });
+
+  it('spills what a cap leaves onto the cards after it', () => {
+    // rng pinned to zero draws the pool's first card every time: it climbs to its own cap, then
+    // the deal moves on — and the count still lands.
+    const build = randomTrainingBuild(10, () => 0);
+    expect(picksOf(build)).toBe(9);
+    for (const [id, level_] of Object.entries(build)) {
+      expect(level_).toBeLessThanOrEqual(UPGRADE_MAP[id]!.maxLevel);
+    }
   });
 });
 

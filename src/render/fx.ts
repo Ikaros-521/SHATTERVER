@@ -175,6 +175,12 @@ export class Fx {
   private explosionAllowance = EXPLOSIONS_PER_FRAME;
   private lastNova = -10;
   private time = 0;
+  /**
+   * Catch visuals spend this budget, which halves on every catch and refills over time. A lone
+   * catch lands at full size; a steady rain of catches keeps only a small glint, so the paddle
+   * stays visible in builds with many balls in flight.
+   */
+  private paddleBudget = 1;
 
   constructor(capacity: number, settings: FxSettings) {
     this.particles = new ParticleSystem(capacity);
@@ -598,10 +604,14 @@ export class Fx {
     this.frameEvents++;
     const y = PADDLE_Y - PADDLE_H / 2;
     const color = perfect ? 0x7dffe0 : this.accent;
-    this.ring(x, y, 12, perfect ? 150 : 78, color, perfect ? 1 : 0.7, perfect ? 0.4 : 0.26);
-    this.flare(x, y, 16, 70, color, 0.14, 1.6);
-    this.sparks(x, y, Math.round((perfect ? 14 : 7) * this.quality()), color, 380, 0.4, 2.2);
-    this.camera.shake(perfect ? 0.07 : 0.032);
+    // Perfect catches keep a higher floor — they are the mechanic's own callout and must stay
+    // readable even when the screen is raining balls.
+    const s = perfect ? Math.max(0.55, this.paddleBudget) : this.paddleBudget;
+    this.paddleBudget = Math.max(0.16, this.paddleBudget * 0.5);
+    this.ring(x, y, 12, perfect ? 128 : 54, color, (perfect ? 1 : 0.7) * s, perfect ? 0.4 : 0.24);
+    if (s > 0.3) this.flare(x, y, 16, perfect ? 58 : 42, color, 0.12, 1.4 * s);
+    this.sparks(x, y, Math.round((perfect ? 12 : 5) * this.quality() * s), color, 340, 0.36, 2);
+    this.camera.shake((perfect ? 0.07 : 0.03) * s);
     if (perfect) {
       this.camera.punch(0.012);
       this.camera.stop(0.04);
@@ -984,6 +994,10 @@ export class Fx {
     this.time += dt;
     const timeScale = this.camera.update(dt);
     const fxDt = dt * lerp(1, timeScale, 0.8);
+
+    // The catch budget refills on real time, not slow-mo time: two catches half a second apart
+    // should feel just as routine regardless of what the world is doing.
+    this.paddleBudget = Math.min(1, this.paddleBudget + dt * 2);
 
     this.particles.update(fxDt);
 

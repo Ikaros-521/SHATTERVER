@@ -1,11 +1,13 @@
 /**
  * The starter screen (选择初始协议) as a widget tree.
  *
- * Mirrors the DOM dialog: mode eyebrow, the difficulty selector with its modifier line, the
- * carried-supply chips when the player owns any, the roster's sort chips once a shop protocol
- * joins, and the protocol cards — free starters first, then shop-unlocked ones in price order,
- * arranged by the chosen sort, same as `ui.ts`. Tapping a card is the start action (the DOM has
- * no separate start button either); the back button stays pinned below the scroll.
+ * Mirrors the DOM dialog piece by piece: the head (eyebrow, `h2`, the sub line), the difficulty
+ * chips with their modifier line, the carried-supply and companion rows when the save owns any,
+ * the roster's sort chips once a shop protocol joins, and the protocol cards — free starters
+ * first, then shop-unlocked ones in price order, arranged by the chosen sort, same as `ui.ts`.
+ * Two tall cards to a line, each a centred column (rarity, art, name, code, flavour, grant line);
+ * past the free four plus one, compact three-up tiles take over. Tapping a card is the start
+ * action (the DOM has no separate start button either).
  *
  * The difficulty and sort choices persist through the shell (settings + storeSave), matching
  * `ui.ts`'s `updateSettings({ ... })`.
@@ -41,12 +43,11 @@ import {
   panel,
   paragraph,
   row,
-  scroll,
   sigil,
   spacer,
-  type ScrollWidget,
   type Widget,
 } from '../../ui/canvas/widgets';
+import { cutChip, dialogHead, dialogPadX, dialogScreen, dialogWidth, type DialogFrame } from './frame';
 
 export interface StarterState {
   mode: RunMode;
@@ -75,8 +76,6 @@ export function starterTree(
   height: number,
   m: TextMeasurer = uniformMeasurer(1),
 ): Widget {
-  const pad = Math.max(16, Math.min(26, width * 0.045));
-
   // Free starters first, then shop-unlocked protocols in price order — the DOM order — then the
   // chosen sort arranges the whole roster.
   const roster: Starter[] = sortStarters(
@@ -89,61 +88,90 @@ export function starterTree(
   // description leaves the tile and the roster reads as compact tiles, same as the DOM.
   const compact = roster.length > STARTERS.length + 1;
 
-  // The DOM dialog's centred head and its segmented difficulty row: small two-line chips that
-  // wrap, the chosen one lit in its tier colour.
-  const children: Widget[] = [
-    label(state.mode === 'campaign' ? t('starter.campaignEyebrow') : t('starter.endlessEyebrow'), {
-      size: 11,
-      color: 'accent',
-      weight: '700',
-      alpha: 0.85,
-      align: 'center',
-      spacing: 3,
-    }),
-    label(t('starter.title'), { size: 24, weight: '900', align: 'center' }),
-    paragraph(t('starter.sub'), { size: 12, color: 'inkDim', align: 'center' }),
-    spacer(6),
+  const body: Widget[] = [
+    // The `.diff-row`: small two-line chips that wrap and centre, the chosen one lit in its
+    // tier colour (hairline, tinted glass, a halo and the name in the tier's own light).
     row(
       DIFFICULTIES.map((tier) => {
-        const selected = tier.id === state.difficulty;
-        return button(difficultyName(tier), () => actions.setDifficulty(tier.id), {
-          size: 14,
-          paddingH: 10,
-          sub: `${tier.en} · ×${tier.scoreMult}`,
-          chamfer: true,
-          ...(selected
-            ? { variant: 'primary', strokeOverride: rgba(tier.color, 1) }
-            : { variant: 'ghost' }),
-        });
+        const on = tier.id === state.difficulty;
+        return cutChip(
+          [
+            label(difficultyName(tier), {
+              size: 14,
+              weight: '800',
+              spacing: 14 * 0.12,
+              lineHeight: 19.2 / 14,
+              align: 'center',
+              ...(on
+                ? { colorOverride: rgba(tier.color, 1), glow: rgba(tier.color, 0.7), glowBlur: 12 }
+                : {}),
+            }),
+            label(`${tier.en} · ×${tier.scoreMult}`, {
+              size: 9,
+              weight: '700',
+              spacing: 9 * 0.14,
+              lineHeight: 10.4 / 9,
+              align: 'center',
+              color: on ? 'inkDim' : 'inkFaint',
+            }),
+          ],
+          {
+            paddingX: 14,
+            paddingTop: 7,
+            paddingBottom: 6,
+            gap: 1,
+            colour: tier.color,
+            on,
+            tint: 0.14,
+            glow: true,
+            onTap: () => actions.setDifficulty(tier.id),
+          },
+        );
       }),
-      // The DOM row wraps and centres its chips; a phone fits three or four to a line.
       { gap: 6, align: 'start', wrap: true, justify: 'center' },
     ),
-    paragraph(difficultyDetail(state.difficulty).join(' · '), { size: 12, color: 'inkFaint', align: 'center' }),
-    spacer(4),
+    // `.diff-detail`: one centred modifier line with its own floor, 10px under the chips and
+    // 16 above whatever comes next.
+    spacer(10),
+    paragraph(difficultyDetail(state.difficulty).join(' · '), {
+      size: 12,
+      color: 'inkFaint',
+      align: 'center',
+      lineHeight: 1.4,
+    }),
+    spacer(16),
   ];
 
-  // Carried supplies, only when the player owns any (the DOM hides the row otherwise).
+  // Carried supplies, only when the player owns any (the DOM hides the row otherwise): the
+  // `.loadout-row` — a quiet title, pill chips with a hairline (gold once carried), the slot count.
   if (save.economy.supplies.length > 0) {
     const clears = Object.values(save.economy.winsByDifficulty).some((n) => (n ?? 0) > 0) ? 1 : 0;
     const limit = slotLimit(save.records.runs, clears);
-    children.push(
-      label(t('shop.loadoutTitle'), { size: 13, color: 'inkDim', weight: '700' }),
+    body.push(
       row(
-        save.economy.supplies.map((id) =>
-          button(t(`shop.supply.${id}.name`), () => actions.toggleLoadout(id), {
-            variant: save.economy.loadout.includes(id) ? 'primary' : 'ghost',
-            size: 13,
-            paddingH: 12,
+        [
+          label(t('shop.loadoutTitle'), { size: 12.5, color: 'inkDim' }),
+          ...save.economy.supplies.map((id) => {
+            const carried = save.economy.loadout.includes(id);
+            return button(t(`shop.supply.${id}.name`), () => actions.toggleLoadout(id), {
+              variant: 'ghost',
+              pill: true,
+              size: 12.5,
+              paddingH: 12,
+              padV: 5,
+              fillOverride: 'rgba(0, 0, 0, 0)',
+              strokeOverride: carried ? 'rgba(255, 210, 74, 1)' : 'rgba(39, 224, 255, 0.26)',
+              textColor: carried ? 'gold' : 'inkDim',
+            });
           }),
-        ),
-        { gap: 8, align: 'start' },
+        ],
+        { gap: 8, align: 'start', wrap: true },
       ),
       label(t('shop.slots', { used: supplyCost(save.economy.loadout), limit }), {
-        size: 11,
+        size: 12,
         color: 'inkFaint',
       }),
-      spacer(4),
+      spacer(14),
     );
   }
 
@@ -154,64 +182,106 @@ export function starterTree(
   const available = companionsAvailable(save.economy.companions, save.records.bestCampaign, clears);
   if (available.length > 0) {
     const seats = partySeats(save.economy.companions, save.records.bestCampaign, clears);
-    children.push(
-      label(`${t('starter.partyTitle')} · ${t('shop.companion.seats', { used: save.economy.party.length, limit: seats })}`, {
-        size: 13,
-        color: 'inkDim',
-        weight: '700',
-      }),
+    body.push(
+      label(
+        `${t('starter.partyTitle')} · ${t('shop.companion.seats', { used: save.economy.party.length, limit: seats })}`,
+        {
+          size: 12.5,
+          color: 'inkDim',
+        },
+      ),
       ...available.map((companion) => {
         const at = save.economy.party.indexOf(companion.id);
         const carried = at >= 0;
         const manual = save.economy.partyManual.includes(companion.id);
         const parts: Widget[] = [
           button(t(`characterBoss.${companion.id}.name`), () => actions.toggleParty(companion.id), {
-            variant: carried ? 'primary' : 'ghost',
-            size: 13,
+            variant: 'ghost',
+            pill: true,
+            size: 12.5,
             paddingH: 12,
-            strokeOverride: rgba(companion.def.color, 1),
+            padV: 5,
+            fillOverride: 'rgba(0, 0, 0, 0)',
+            strokeOverride: carried ? rgba(companion.def.color, 1) : 'rgba(39, 224, 255, 0.26)',
+            textColor: carried ? 'gold' : 'inkDim',
+            ...(carried ? { colorOverride: rgba(companion.def.color, 1) } : {}),
           }),
         ];
         if (carried) {
           parts.push(
-            button('‹', () => actions.moveParty(companion.id, at - 1), { variant: 'ghost', size: 12, paddingH: 8 }),
-            label(String(at + 1), { size: 13, weight: '800', color: 'gold' }),
-            button('›', () => actions.moveParty(companion.id, at + 1), { variant: 'ghost', size: 12, paddingH: 8 }),
-            button(t(manual ? 'shop.companion.manual' : 'shop.companion.auto'), () => actions.setCompanionAuto(companion.id, manual), {
-              variant: manual ? 'ghost' : 'primary',
+            button('‹', () => actions.moveParty(companion.id, at - 1), {
+              variant: 'ghost',
               size: 12,
-              paddingH: 10,
+              paddingH: 8,
             }),
+            label(String(at + 1), { size: 13, weight: '800', color: 'gold' }),
+            button('›', () => actions.moveParty(companion.id, at + 1), {
+              variant: 'ghost',
+              size: 12,
+              paddingH: 8,
+            }),
+            button(
+              t(manual ? 'shop.companion.manual' : 'shop.companion.auto'),
+              () => actions.setCompanionAuto(companion.id, manual),
+              {
+                variant: manual ? 'ghost' : 'primary',
+                size: 12,
+                paddingH: 10,
+              },
+            ),
           );
         }
         return row(parts, { gap: 8, align: 'start', wrap: true });
       }),
-      spacer(4),
+      spacer(14),
     );
   }
 
-  // The roster's sort chips, once any shop protocol joins the four free starters.
+  // The roster's sort chips, once any shop protocol joins the four free starters: the
+  // `.sort-row` — a tracked caption, then the chips (accent-lit when chosen).
   if (roster.length > STARTERS.length) {
-    children.push(
+    body.push(
       row(
         [
-          label(t('starter.sort.label'), { size: 11, color: 'inkFaint' }),
-          ...STARTER_SORT_IDS.map((id) =>
-            button(t(`starter.sort.${id}`), () => actions.setSort(id), {
-              variant: state.sort === id ? 'primary' : 'ghost',
-              size: 12,
-              paddingH: 10,
-            }),
-          ),
+          label(t('starter.sort.label'), { size: 11, weight: '700', color: 'inkFaint', spacing: 11 * 0.18 }),
+          ...STARTER_SORT_IDS.map((id) => {
+            const on = state.sort === id;
+            return cutChip(
+              [
+                label(t(`starter.sort.${id}`), {
+                  size: 12,
+                  weight: '700',
+                  spacing: 12 * 0.08,
+                  align: 'center',
+                  ...(on
+                    ? {
+                        colorOverride: 'rgba(39, 224, 255, 1)',
+                        glow: 'rgba(39, 224, 255, 0.6)',
+                        glowBlur: 12,
+                      }
+                    : { color: 'inkDim' }),
+                }),
+              ],
+              {
+                paddingX: 13,
+                paddingTop: 5,
+                paddingBottom: 5,
+                cut: 7,
+                colour: 0x27e0ff,
+                on,
+                onTap: () => actions.setSort(id),
+              },
+            );
+          }),
         ],
-        { gap: 8, align: 'start' },
+        { gap: 6, align: 'start', wrap: true, justify: 'center' },
       ),
+      spacer(12),
     );
   }
 
-  // The roster as the DOM lays it out: a two-up grid of tall cards (three-up compact tiles once
-  // the roster outgrows the tall cards). Cards in a row share the tallest one's height, like
-  // `align-items: stretch`.
+  // The roster as the DOM lays it out: two tall cards to a line, three compact tiles past the
+  // threshold. Cards in a line share the tallest one's height, like `align-items: stretch`.
   const perRow = compact ? 3 : 2;
   const makeCard = (starter: Starter, index: number, minHeight: number): Widget => {
     const grants = Object.entries(starter.grants)
@@ -219,6 +289,8 @@ export function starterTree(
       .filter((text): text is string => text !== null);
     const grantLine = grants.length > 0 ? grants.join(' · ') : t('starter.crystals', { n: starter.crystals });
     const tint = rgba(starter.color, 1);
+    // The phone `.card-starter`: a centred column — PROTOCOL tag, 60px art, name, code, the
+    // flavour, and the grant line resting on the card's floor.
     const children: Widget[] = compact
       ? // The compact tile: art, name, grant line — the description rides on the shop screen.
         [
@@ -227,23 +299,55 @@ export function starterTree(
           label(grantLine, { size: 10.5, weight: '700', color: 'inkDim', align: 'center' }),
         ]
       : [
+          spacer(4),
           label(`PROTOCOL 0${index + 1}`, {
             size: 11,
             weight: '800',
             colorOverride: tint,
             align: 'center',
-            spacing: 3,
+            spacing: 3.3,
           }),
+          spacer(4),
           sigil(`starter:${starter.id}`, starter.color, 60),
-          label(starterName(starter), { size: 17, weight: '800', align: 'center', spacing: 1 }),
-          label(starter.en, { size: 10, weight: '700', color: 'inkFaint', align: 'center', spacing: 3 }),
-          paragraph(starterDesc(starter), { size: 11.5, color: 'ink', align: 'center', lineHeight: 1.5 }),
-          label(grantLine, { size: 11, weight: '800', color: 'inkDim', align: 'center', spacing: 1 }),
+          spacer(2),
+          label(starterName(starter), {
+            size: 17,
+            weight: '800',
+            align: 'center',
+            spacing: 1.36,
+            lineHeight: 1.2,
+          }),
+          label(starter.en, { size: 10, weight: '700', color: 'inkFaint', align: 'center', spacing: 3.2 }),
+          spacer(12),
+          paragraph(starterDesc(starter), { size: 11.5, color: 'inkDim', align: 'center', lineHeight: 1.5 }),
+          spacer(0, { flex: true }),
+          // `.card-level`: 14px of air over a 16px line box, never shorter than 30px; a long
+          // grant list wraps where the column ends.
+          panel(
+            [
+              paragraph(grantLine, {
+                size: 12,
+                weight: '800',
+                color: 'inkDim',
+                align: 'center',
+                lineHeight: 16 / 12,
+              }),
+            ],
+            {
+              paddingTop: 14,
+              paddingBottom: 4,
+              minHeight: 34,
+              bg: false,
+              stroke: false,
+            },
+          ),
         ];
     return panel(children, {
-      padding: compact ? 12 : 14,
-      gap: compact ? 4 : 6,
+      paddingX: compact ? 12 : 10,
+      paddingY: compact ? 12 : 14,
+      gap: compact ? 4 : 0,
       stretch: true,
+      centre: true,
       card: starter.color,
       onTap: () => actions.start(starter),
       minHeight,
@@ -253,44 +357,34 @@ export function starterTree(
     const line = roster.slice(i, i + perRow);
     // Measure the line's cards at their natural height, then re-make them at the tallest.
     const probeCards = line.map((starter, j) => makeCard(starter, i + j, 0));
-    layoutWidget(row(probeCards, { gap: 10, align: 'start' }), 0, 0, width - pad * 2, m);
+    const lineW = dialogWidth(width) - dialogPadX(width) * 2; // the dialog box's inner width (see dialogScreen)
+    layoutWidget(row(probeCards, { gap: 10, align: 'start' }), 0, 0, lineW, m);
     const tallest = Math.max(...probeCards.map((c) => c.h));
-    children.push(
+    body.push(
       row(
         line.map((starter, j) => makeCard(starter, i + j, tallest)),
         { gap: 10, align: 'start' },
       ),
     );
+    if (i + perRow < roster.length) body.push(spacer(10));
   }
 
-  const build = (viewportH: number): Widget =>
-    panel(
-      [
-        scroll(panel(children, { padding: 0, gap: 7, bg: false, stroke: false }), viewportH),
-        spacer(6),
-        button(t('common.back'), actions.back, { variant: 'ghost', size: 15, stretch: true }),
-      ],
-      { padding: pad, gap: 6, bg: false, stroke: false },
-    );
-
-  // Two-pass layout, same discipline as the history screen: measure, then fit the viewport.
-  const probe = build(height);
-  layoutWidget(probe, 0, 0, width, m);
-  const scroller = findScroll(probe);
-  const overhead = probe.h - scroller.viewportH;
-  const root = build(Math.max(120, height - overhead));
-  layoutWidget(root, 0, 0, width, m);
-  return root;
-}
-
-function findScroll(root: Widget): ScrollWidget {
-  const found: ScrollWidget[] = [];
-  const walk = (w: Widget): void => {
-    if (w.kind === 'scroll') found.push(w);
-    if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
-    if (w.kind === 'scroll') walk(w.child);
+  const frame: DialogFrame = {
+    head: dialogHead(
+      state.mode === 'campaign' ? t('starter.campaignEyebrow') : t('starter.endlessEyebrow'),
+      t('starter.title'),
+      { sub: t('starter.sub'), viewportH: height },
+    ),
+    body: panel(body, { padding: 0, gap: 0, bg: false, stroke: false }),
+    foot: [
+      button(t('common.back'), actions.back, {
+        variant: 'ghost',
+        size: 15,
+        paddingH: 10,
+        padV: 12,
+        stretch: true,
+      }),
+    ],
   };
-  walk(root);
-  if (found.length === 0) throw new Error('starter screen has no scroll region');
-  return found[0] as ScrollWidget;
+  return dialogScreen(frame, width, height, m);
 }

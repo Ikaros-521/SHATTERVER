@@ -10,9 +10,13 @@
  * Everything is pure and takes the measurer as an argument, so tests run without a canvas.
  */
 
-/** Measures one string at one px size. Backed by `measureText` in production. */
+/**
+ * Measures one string at one px size. Backed by `measureText` in production. The weight is
+ * optional: a measurer may ignore it (weights barely move most faces), but rich text asks with
+ * the run's real weight so a bold run neither overflows its line nor leaves a gap.
+ */
 export type TextMeasurer = {
-  measure: (text: string, size: number) => number;
+  measure: (text: string, size: number, weight?: string) => number;
 };
 
 /** A measurer where every character costs half its em — deterministic for tests. */
@@ -20,6 +24,19 @@ export function uniformMeasurer(ratio = 0.5): TextMeasurer {
   return {
     measure: (text, size) => [...text].length * size * ratio,
   };
+}
+
+/** One styled run of a rich-text paragraph (the DOM `<b>` inside a card's rule text). */
+export interface RichRun {
+  text: string;
+  /** CSS font-weight digits; unset reads the paragraph's own. */
+  weight?: string;
+}
+
+/** A stretch of one laid-out line: which run it came from, and the characters on this line. */
+export interface RichSegment {
+  run: number;
+  text: string;
 }
 
 /**
@@ -45,7 +62,90 @@ export function breakableAfter(char: string): boolean {
   return false;
 }
 
+/**
+ * True for the punctuation a CJK line may not open with (the kinsoku rule the DOM's layout
+ * keeps): closing brackets, full stops, commas and the like never start a line, so the break
+ * before them is refused and they travel with the character in front.
+ */
+export function noLineStart(char: string | undefined): boolean {
+  if (!char) return false;
+  return '。，、；：！？）〕］｝》」』】〙〗〟’”％'.includes(char) || char === '　';
+}
+
 const HYPHEN_SLOP = 1; // rounding slack so a line exactly at the limit is not split
+
+/**
+ * Breaks styled runs into lines that each measure at most `maxWidth` px at `size` — the rules
+ * of {@link wrapText} carried across run boundaries. A line may end after any breakable
+ * character wherever the runs meet, and a boundary inside a Latin word never splits it; each
+ * run measures at its own weight. A line comes back as the segments its characters came from
+ * (consecutive characters of one run merged), trailing spaces dropped. Returns at least one
+ * line. All offsets are code-point based, so astral-plane characters never corrupt a breakpoint.
+ */
+export function wrapRich(runs: RichRun[], size: number, maxWidth: number, m: TextMeasurer): RichSegment[][] {
+  // The paragraph flattened: every character with the run it came from and its own width.
+  const chars: string[] = [];
+  const owner: number[] = [];
+  const widths: number[] = [];
+  runs.forEach((run, index) => {
+    for (const ch of [...run.text]) {
+      chars.push(ch);
+      owner.push(index);
+      widths.push(m.measure(ch, size, run.weight));
+    }
+  });
+  /** The characters [from, to) as merged segments, a trailing space left off the line. */
+  const segments = (from: number, to: number): RichSegment[] => {
+    let end = to;
+    while (end > from && chars[end - 1] === ' ') end--;
+    const out: RichSegment[] = [];
+    for (let k = from; k < end; k++) {
+      const last = out[out.length - 1];
+      const run = owner[k] as number;
+      if (last !== undefined && last.run === run) last.text += chars[k];
+      else out.push({ run, text: chars[k] as string });
+    }
+    return out;
+  };
+
+  const lines: RichSegment[][] = [];
+  let start = 0; // index of the current line's first character
+  let lineW = 0; // summed width of the characters on the current line
+  let breakAt = -1; // index just past the last breakpoint on the current line; -1 when none
+
+  let i = 0;
+  while (i < chars.length) {
+    const w = widths[i] as number;
+    if (lineW + w <= maxWidth + HYPHEN_SLOP) {
+      lineW += w;
+      if (breakableAfter(chars[i] as string) && !noLineStart(chars[i + 1])) breakAt = i + 1;
+      i++;
+      continue;
+    }
+    // The character overflows the line. Break at the last opportunity if there is one.
+    if (breakAt > start) {
+      lines.push(segments(start, breakAt));
+      start = breakAt;
+      // Re-scan the carried-over remainder for its own breakpoints.
+      lineW = 0;
+      breakAt = -1;
+      for (let k = start; k < i; k++) {
+        lineW += widths[k] as number;
+        if (breakableAfter(chars[k] as string) && !noLineStart(chars[k + 1])) breakAt = k + 1;
+      }
+      // The overflowing character may still not fit the new line; it is handled next loop.
+      continue;
+    }
+    // No opportunity on this line: hard-break here rather than overflow.
+    lines.push(segments(start, i));
+    start = i;
+    lineW = 0;
+    breakAt = breakableAfter(chars[i] as string) && !noLineStart(chars[i + 1]) ? i + 1 : -1;
+    i++;
+  }
+  lines.push(segments(start, chars.length));
+  return lines;
+}
 
 /**
  * Breaks `text` into lines that each measure at most `maxWidth` px at `size`.
@@ -56,48 +156,7 @@ const HYPHEN_SLOP = 1; // rounding slack so a line exactly at the limit is not s
  * offsets are code-point based, so astral-plane characters never corrupt a breakpoint.
  */
 export function wrapText(text: string, size: number, maxWidth: number, m: TextMeasurer): string[] {
-  const lines: string[] = [];
-  let line = '';
-  let lineLen = 0; // code points in `line`
-  let breakAt = -1; // code-point offset just past the last breakpoint on this line
-
-  const chars = [...text];
-  let i = 0;
-  while (i < chars.length) {
-    const candidate = line + (chars[i] as string);
-    if (m.measure(candidate, size) <= maxWidth + HYPHEN_SLOP) {
-      line = candidate;
-      lineLen++;
-      if (breakableAfter(chars[i] as string)) breakAt = lineLen;
-      i++;
-      continue;
-    }
-    // The character overflows the line. Break at the last opportunity if there is one.
-    if (breakAt > 0) {
-      const parts = [...line];
-      lines.push(parts.slice(0, breakAt).join('').trimEnd());
-      const rest = parts.slice(breakAt).join('');
-      line = rest;
-      lineLen = parts.length - breakAt;
-      breakAt = -1;
-      // Re-scan the carried-over remainder for its own breakpoints.
-      let scan = 0;
-      for (const ch of [...rest]) {
-        scan++;
-        if (breakableAfter(ch)) breakAt = scan;
-      }
-      // The overflowing character may still not fit the new line; it is handled next loop.
-      continue;
-    }
-    // No opportunity on this line: hard-break here rather than overflow.
-    lines.push(line.trimEnd());
-    line = chars[i] as string;
-    lineLen = 1;
-    breakAt = breakableAfter(chars[i] as string) ? 1 : -1;
-    i++;
-  }
-  lines.push(line.trimEnd());
-  return lines;
+  return wrapRich([{ text }], size, maxWidth, m).map((line) => line.map((segment) => segment.text).join(''));
 }
 
 /**

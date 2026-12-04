@@ -106,6 +106,28 @@ describe('settleFinishedRun', () => {
   });
 });
 
+/** A minimal structured readout for the cause panel: one last hit, one timeline entry, both shares. */
+function causeData() {
+  return {
+    last: { text: '焰狐·灼华 · 连发', color: 0xff3d5a, prev: 3, hp: 2 },
+    timeline: [
+      {
+        when: '12.4s',
+        label: '焰狐·灼华 · 连发',
+        color: 0xff3d5a,
+        amount: 1,
+        prev: 3,
+        hp: 2,
+        text: '焰狐·灼华 · 连发  -1  3→2',
+      },
+    ],
+    taken: [{ label: '弹幕', color: 0xff3d5a, amount: 5 }],
+    dealt: [{ label: '砖块', color: 0x27e0ff, pct: 1 }],
+    tip: null,
+    quote: '试语录',
+  };
+}
+
 describe('resultsTree', () => {
   const acts = {
     retry(): void {},
@@ -165,17 +187,17 @@ describe('resultsTree', () => {
     ]);
   });
 
-  it('lays the stat tiles three to a row, the score tile lit in the accent', () => {
+  it('lays the stat tiles two to a row, the score tile lit in the accent', () => {
     const save = defaultSave();
     const result = settleFinishedRun(save, session(), false, true, 'blank');
     const root = tree({ won: false, ...result, uploadLine: null, uploadOk: false, build: [] });
     layoutWidget(root, 0, 0, 400, m);
-    // Find the tile rows: each holds three stretch panels with a tracked caption.
+    // Find the tile rows: each holds two stretch panels with a tracked caption.
     const rows: RowWidget[] = [];
     const walk = (w: Widget): void => {
       if (
         w.kind === 'row' &&
-        w.children.length === 3 &&
+        w.children.length === 2 &&
         w.children.every((c) => c.kind === 'panel' && c.bg)
       ) {
         rows.push(w);
@@ -184,16 +206,16 @@ describe('resultsTree', () => {
       if (w.kind === 'scroll') walk(w.child);
     };
     walk(root);
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3); // six tiles, two to a line
     for (const line of rows) {
       const xs = line.children.map((c) => c.x);
-      expect(new Set(xs).size).toBe(3); // side by side, not stacked
-      const last = line.children[2]!;
+      expect(new Set(xs).size).toBe(2); // side by side, not stacked
+      const last = line.children[1]!;
       expect(last.x + last.w).toBeLessThanOrEqual(400.5);
     }
     // The first tile is the score, drawn in the accent with its glow.
-    const score = (rows[0]!.children[0] as PanelWidget).children[1] as LabelWidget;
-    expect(score.colorOverride).toBe('#27e0ff');
+    const score = (rows[0]!.children[0] as PanelWidget).children[2] as LabelWidget;
+    expect(score.colorOverride).toBe('rgba(39, 224, 255, 1)');
   });
 
   it('shows the final build as a sigil grid, and nothing when the run had no upgrades', () => {
@@ -312,6 +334,7 @@ describe('resultsTree', () => {
             lines: [`${t('over.causeLast')}  焰狐·灼华 · 连发  3→2`, `${t('over.causeTaken')}  弹幕 5`],
             quote: '试语录',
             diag: 'SHATTERVERSE diag',
+            data: causeData(),
           },
         },
         { ...acts, copyDiag(): void {} },
@@ -320,7 +343,7 @@ describe('resultsTree', () => {
         m,
       ),
     );
-    expect(texts).toContain(t('over.causeTitle'));
+    expect(texts).toContain(t('over.causeLast'));
     expect(texts.some((line) => line.includes('焰狐·灼华 · 连发'))).toBe(true);
     expect(texts).toContain('「试语录」');
     // The copy button joins the scroll body; the pinned footer keeps its own three.

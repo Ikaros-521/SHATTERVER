@@ -110,6 +110,19 @@ describe('historyTree', () => {
     return found;
   }
 
+  /** Every widget of the tree, overlays and scrollers included. */
+  function all(root: Widget): Widget[] {
+    const found: Widget[] = [];
+    const walk = (w: Widget): void => {
+      found.push(w);
+      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+      if (w.kind === 'panel' && w.overlay) walk(w.overlay);
+      if (w.kind === 'scroll') walk(w.child);
+    };
+    walk(root);
+    return found;
+  }
+
   it('builds tabs, a back button, and one row per matching run', () => {
     const save = withHistory([
       run({ score: 500, mode: 'campaign' }),
@@ -121,9 +134,8 @@ describe('historyTree', () => {
     const buttons = buttonsOf(tree);
     // Two tabs + back.
     expect(buttons).toHaveLength(3);
-    // Sorted best-first; the top row carries the gold headline.
-    const scrollBody = (tree as { children: Widget[] }).children.find((child) => child.kind === 'scroll');
-    expect(scrollBody).toBeDefined();
+    // Sorted best-first; the scroller carries the ranked rows.
+    expect(all(tree).some((w) => w.kind === 'scroll')).toBe(true);
   });
 
   it('shows the empty message for a mode with no runs', () => {
@@ -151,20 +163,18 @@ describe('historyTree', () => {
     expect(height).toBeGreaterThan(100);
     // The DOM `.rank-row`: every row sits on glass, and leads with a rank badge in its own
     // column beside the score line. The medals live on the badges, not on the row background.
-    const rootPanel = tree as { children: Widget[] };
-    const scroller = rootPanel.children.find((child) => child.kind === 'scroll') as {
-      child: { children: Widget[] };
-    };
-    const rows = scroller.child.children as PanelWidget[];
+    const rows = all(tree).filter(
+      (w): w is PanelWidget =>
+        w.kind === 'panel' && w.paddingX === 16 && w.paddingTop === 12 && w.children[0]?.kind === 'row',
+    );
     expect(rows).toHaveLength(4);
-    for (const r of rows) expect(r.bg).toBe(true);
-    const badges = rows.map((r) => {
-      const head = r.children[0] as RowWidget;
-      return head.children[0] as LabelWidget;
-    });
-    expect(badges.map((b) => b.text)).toEqual(['1', '2', '3', '4']);
-    expect(badges[0]?.colorOverride).toBe('#ffd24a'); // the champion's gold
-    expect(badges[3]?.colorOverride).toBeUndefined(); // past the podium, plain
+    for (const r of rows) expect(r.box).toBeDefined();
+    const badges = rows.map(
+      (r) => ((r.children[0] as RowWidget).children[0] as PanelWidget).children[0] as LabelWidget,
+    );
+    expect(badges.map((b) => b.text)).toEqual(['01', '02', '03', '04']);
+    expect(badges[0]?.colorOverride).toBe('rgba(255, 210, 74, 1)'); // the champion's gold
+    expect(badges[3]?.colorOverride).toBe('rgba(102, 119, 156, 1)'); // past the podium, plain steel
     // Each score sits beside its badge, on the same line.
     const firstHead = rows[0]!.children[0] as RowWidget;
     expect(firstHead.children[0]!.x).toBeLessThan(firstHead.children[1]!.x);

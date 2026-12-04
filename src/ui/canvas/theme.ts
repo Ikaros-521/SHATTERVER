@@ -71,3 +71,13 @@ export function rgba(hex: number, alpha = 1): string {
   const b = hex & 255;
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
+
+/**
+ * `color-mix(in srgb, b t%, a)`: `t` of `b` into `a`, channel by channel. The DOM cards tint
+ * their navy with a share of the rarity; the canvas blends the same two before the fill.
+ */
+export function mix(a: number, b: number, t: number): number {
+  const channel = (shift: number): number =>
+    Math.round(((a >> shift) & 255) * (1 - t) + ((b >> shift) & 255) * t);
+  return (channel(16) << 16) | (channel(8) << 8) | channel(0);
+}

@@ -104,8 +104,8 @@ describe('the DOM-aligned pieces', () => {
   it("measures the tab's tracking, so a shelf row never overflows its own count", () => {
     const tab = button('元素反应', () => undefined, { variant: 'tab', size: 14, paddingH: 14 });
     layoutWidget(tab, 0, 0, 300, m);
-    // Four glyphs at 7px, three 1.5px gaps, 14px either side.
-    expect(tab.w).toBeCloseTo(4 * 7 + 3 * 1.5 + 28, 5);
+    // Four glyphs at 7px, the DOM's 0.1em tracking after every one of them, 14px either side.
+    expect(tab.w).toBeCloseTo(4 * 7 + 4 * 1.4 + 28, 5);
   });
 
   it('answers a tap on the overlay before any flow child under the same point', () => {

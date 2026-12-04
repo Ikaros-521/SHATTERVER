@@ -1,12 +1,15 @@
 /**
- * The 星尘商店 as a widget tree: five tabs over one scroll body.
+ * The 星尘商店 as a widget tree: the DOM shop's dialog — a head with the wallet line, five
+ * shelf tabs, one scroll body and the back button — at canvas fidelity.
  *
- * Covers the DOM shop's shelves — protocols, supplies (with carry + the one-run free trial),
- * companions (buy + carry into the party), skins (grouped, with the free stock cards and equip
- * toggles) and progress (today's missions, then milestones, then the achievement ladders) — at
- * canvas fidelity. One generic row builder plays every role the DOM's `shopItem` does; the
- * verdicts come from the caller. Pure view: all mutations live in `shopactions.ts`, the shell
- * wires them.
+ * Covers the DOM shop's shelves — protocols, supplies (with carry and the one-run free trial),
+ * companions (buy, carry into the party), skins (the theme sets, then the three part shelves with
+ * their free stock cards and equip toggles) and progress (today's missions, the milestones, the
+ * achievement ladders). One card builder plays every role the DOM's `shopItem` does; the verdicts
+ * come from the caller. Pure view: all mutations live in `shopactions.ts`, the shell wires them.
+ *
+ * The DOM's theme try-on is not here: the mini-game package carries no theme scene to dress, so
+ * the set cards have no art strip and no 预览 door.
  */
 
 import { t } from '../../core/i18n';
@@ -23,21 +26,33 @@ import { THEME_PART_KINDS, type ThemePartKind } from '../../render/themes/ids';
 import { starterDesc, starterName } from '../../i18n/content';
 import { formatNumber } from '../../core/math';
 import type { SaveData } from '../../core/storage';
+import { mix, rgba } from '../../ui/canvas/theme';
 import type { TextMeasurer } from '../../ui/canvas/text';
 import { uniformMeasurer } from '../../ui/canvas/text';
 import {
   button,
   label,
   layoutWidget,
+  meter,
   panel,
   paragraph,
   row,
-  scroll,
+  rule,
   sigil,
   spacer,
-  type ScrollWidget,
+  type ButtonWidget,
   type Widget,
 } from '../../ui/canvas/widgets';
+import {
+  backButton,
+  dialogHead,
+  dialogScreen,
+  dialogPadX,
+  dialogWidth,
+  shelfTabs,
+  type DialogFrame,
+  type ShelfTab,
+} from './frame';
 
 export type ShopTab = 'protocols' | 'supplies' | 'companions' | 'skins' | 'progress';
 
@@ -65,13 +80,32 @@ export interface ShopCallbacks {
   setTrial(id: string): void;
 }
 
-const TABS: { id: ShopTab; label: string }[] = [
-  { id: 'protocols', label: t('shop.tabProtocols') },
-  { id: 'supplies', label: t('shop.tabSupplies') },
-  { id: 'companions', label: t('shop.tabCompanions') },
-  { id: 'skins', label: t('shop.tabSkins') },
-  { id: 'progress', label: t('shop.tabProgress') },
-];
+const ACCENT = 0x27e0ff;
+const GOLD = 0xffd24a;
+const INK_DIM = 0x9fb0cf;
+const INK_FAINT = 0x66779c;
+/** The DOM `--line`: the accent at 26%. */
+const LINE = rgba(ACCENT, 0.26);
+/** `.shop-item`: the near-black glass in a hairline, 10px corners; the caller adds its 3px tinted edge. */
+const CARD = { fill: 'rgba(10, 14, 24, 0.55)', stroke: LINE, strokeW: 1, radius: 10 };
+/** `.shop-ms` / `.shop-daily`: the same card a shade thinner. */
+const ROW_BOX = { fill: 'rgba(10, 14, 24, 0.5)', stroke: LINE, strokeW: 1, radius: 10 };
+/** `.history-body`'s `padding-right`. */
+const BODY_INSET = 8;
+/** The glyph's side and its gap to the copy (`.shop-glyph`, the item's `gap`). */
+const GLYPH = 40;
+const ITEM_GAP = 14;
+/** The `.shop-body`'s gap between whatever it stacks. */
+const SHELF_GAP = 10;
+
+/** What a card needs to know about the room it is laid out in. */
+interface Env {
+  /** The DOM's `max-width: 560px` query: items wrap their actions under the copy. */
+  phone: boolean;
+  /** A card's own width: the dialog less its padding and the body's inset. */
+  cardW: number;
+  m: TextMeasurer;
+}
 
 export function shopTree(
   save: SaveData,
@@ -81,74 +115,97 @@ export function shopTree(
   height: number,
   m: TextMeasurer = uniformMeasurer(1),
 ): Widget {
-  const pad = Math.max(16, Math.min(26, width * 0.045));
-  const econ = save.economy;
-  const children: Widget[] = [
-    label('STARDUST SHOP', { size: 11, color: 'accent', weight: '700', alpha: 0.85 }),
-    label(t('shop.title'), { size: 24, weight: '900' }),
-    paragraph(t('shop.sub'), { size: 12, color: 'inkDim' }),
-    // The wallet on its own line under the blurb, as the DOM shop lays it out.
-    label(`✦ ${formatNumber(econ.stardust)}`, { size: 15, color: 'gold', weight: '900' }),
-    spacer(4),
-    // The DOM `.tabs`: bare text tabs, the shelf on screen underlined in the accent.
-    row(
-      TABS.map((tab) =>
-        button(tab.label, () => cb.setTab(tab.id), {
-          variant: 'tab',
-          selected: state.tab === tab.id,
-          size: 14,
-          paddingH: 16,
-        }),
-      ),
-      { gap: 2, align: 'start', justify: 'start', wrap: true },
-    ),
-    ...tabBody(save, state, cb),
+  const env: Env = { phone: width <= 560, cardW: dialogWidth(width) - dialogPadX(width) * 2 - BODY_INSET, m };
+  const tabs: ShelfTab[] = [
+    { id: 'protocols', label: t('shop.tabProtocols') },
+    { id: 'supplies', label: t('shop.tabSupplies') },
+    { id: 'companions', label: t('shop.tabCompanions') },
+    { id: 'skins', label: t('shop.tabSkins') },
+    { id: 'progress', label: t('shop.tabProgress') },
   ];
-
-  const build = (viewportH: number): Widget =>
-    panel(
-      [
-        scroll(panel(children, { padding: 0, gap: 7, bg: false, stroke: false }), viewportH),
-        spacer(6),
-        button(t('common.back'), cb.back, { variant: 'ghost', size: 15, stretch: true }),
-      ],
-      { padding: pad, gap: 6, bg: false, stroke: false },
-    );
-
-  // Two-pass layout, same discipline as the other screens.
-  const probe = build(height);
-  layoutWidget(probe, 0, 0, width, m);
-  const scroller = (probe as { children: Widget[] }).children[0] as ScrollWidget;
-  const overhead = probe.h - scroller.viewportH;
-  const root = build(Math.max(120, height - overhead));
-  layoutWidget(root, 0, 0, width, m);
-  return root;
+  const head: Widget[] = [
+    ...dialogHead('STARDUST SHOP', t('shop.title'), { sub: t('shop.sub'), viewportH: height }),
+    // The wallet on its own line under the blurb (its 4px margin, a 1.5 line box), as the DOM
+    // shop lays it out.
+    spacer(4),
+    label(t('shop.stardustLine', { n: formatNumber(save.economy.stardust) }), {
+      size: 18,
+      weight: '700',
+      color: 'gold',
+      lineHeight: 1.5,
+    }),
+    // `.dialog-head`'s 20px, then the tabs with their 14px.
+    spacer(20),
+    shelfTabs(tabs, state.tab, (id) => cb.setTab(id as ShopTab), env.cardW + BODY_INSET, m),
+    spacer(14),
+  ];
+  const frame: DialogFrame = {
+    head,
+    headGap: 0,
+    // The body column runs 8px short on the right, so its cards end where the DOM's do.
+    body: panel(tabBody(save, state, cb, env), {
+      padding: 0,
+      bleed: -BODY_INSET,
+      gap: 0,
+      bg: false,
+      stroke: false,
+    }),
+    foot: [backButton(t('common.back'), cb.back)],
+  };
+  return dialogScreen(frame, width, height, m);
 }
 
-function tabBody(save: SaveData, state: ShopState, cb: ShopCallbacks): Widget[] {
+/**
+ * The body as a column of `[air above, part]` pairs: the shelf's 10px between cards, whatever
+ * margin the DOM gives a heading. The leading empty pair lets the first part carry its own air.
+ */
+function shelf(...parts: [number, Widget][]): Widget[] {
+  const out: Widget[] = [];
+  for (const [before, part] of parts) {
+    if (out.length > 0 && before > 0) out.push(spacer(before));
+    out.push(part);
+  }
+  return out;
+}
+
+/** Every part at the shelf's own gap. */
+function cards(list: Widget[]): [number, Widget][] {
+  return list.map((part) => [SHELF_GAP, part] as [number, Widget]);
+}
+
+function tabBody(save: SaveData, state: ShopState, cb: ShopCallbacks, env: Env): Widget[] {
   switch (state.tab) {
     case 'protocols':
-      return PROTOCOLS.map((protocol) =>
-        shopRow(save, {
-          id: protocol.id,
-          tint: protocol.color,
-          // The protocol's own mark — the same sigil its starter card shows.
-          glyph: `starter:${protocol.id}`,
-          name: starterName(protocol),
-          en: protocol.en,
-          desc: starterDesc(protocol),
-          price: protocol.price,
-          owned: save.economy.protocols.includes(protocol.id),
-          onBuy: () => cb.buyProtocol(protocol.id),
-          onWish: () => cb.toggleWishlist(protocol.id),
-        }),
+      return shelf(
+        [0, spacer(0)],
+        ...cards(
+          PROTOCOLS.map((protocol) =>
+            shopCard(
+              save,
+              {
+                id: protocol.id,
+                tint: protocol.color,
+                // The protocol's own mark — the same sigil its starter card shows.
+                glyph: `starter:${protocol.id}`,
+                name: starterName(protocol),
+                en: protocol.en,
+                desc: starterDesc(protocol),
+                price: protocol.price,
+                owned: save.economy.protocols.includes(protocol.id),
+                onBuy: () => cb.buyProtocol(protocol.id),
+                onWish: () => cb.toggleWishlist(protocol.id),
+              },
+              env,
+            ),
+          ),
+        ),
       );
     case 'supplies':
-      return suppliesBody(save, cb);
+      return suppliesBody(save, cb, env);
     case 'companions':
-      return companionsBody(save, cb);
+      return companionsBody(save, cb, env);
     case 'skins':
-      return skinsBody(save, cb);
+      return skinsBody(save, cb, env);
     default:
       return progressBody(save);
   }
@@ -159,32 +216,359 @@ function campaignClears(save: SaveData): number {
   return Object.values(save.economy.winsByDifficulty).some((n) => (n ?? 0) > 0) ? 1 : 0;
 }
 
+// ───────────────────────────── the small parts ─────────────────────────────
+
+/** The DOM `.btn` of the shop: 兑换 and its gold cost chip, 18px after the label; locked at 55% while unaffordable. */
+function buyButton(text: string, price: number, affordable: boolean, onTap: () => void): ButtonWidget {
+  return button(text, onTap, {
+    variant: 'primary',
+    size: 15,
+    paddingH: 28,
+    padV: 12,
+    chip: { text: t('shop.stardustLine', { n: formatNumber(price) }), colorOverride: rgba(GOLD, 1) },
+    chipGap: 18,
+    disabled: !affordable,
+    disabledOpacity: 0.55,
+  });
+}
+
+/** The `.shop-wish` / `.shop-trial` link: dim words under a dotted rule, gold while on. */
+function link(text: string, on: boolean, onTap: () => void): Widget {
+  const colour = on ? GOLD : INK_DIM;
+  return panel(
+    [
+      paragraph(text, { size: 12, weight: '400', colorOverride: rgba(colour, 1), lineHeight: 16 / 12 }),
+      rule(colour, true, 1, 2, 1),
+    ],
+    { padding: 0, gap: 0, fit: true, maxWidth: 110, bg: false, stroke: false, onTap },
+  );
+}
+
+/** The `.shop-owned` mark: faint words in a hairline pill. */
+function ownedChip(text: string): Widget {
+  return panel([label(text, { size: 12.5, weight: '400', color: 'inkFaint', lineHeight: 1.47 })], {
+    paddingX: 10,
+    paddingTop: 4,
+    paddingBottom: 4,
+    fit: true,
+    bg: false,
+    stroke: false,
+    box: { stroke: LINE, strokeW: 1, pill: true },
+  });
+}
+
+/** The `.shop-carry` / `.shop-equip` toggle: a gold outline pill, filled gold once on. */
+function goldPill(text: string, on: boolean, onTap: () => void): ButtonWidget {
+  return button(text, onTap, {
+    variant: 'ghost',
+    pill: true,
+    size: 12,
+    paddingH: 14,
+    padV: 3,
+    box: { fill: rgba(GOLD, on ? 1 : 0.08), stroke: rgba(GOLD, on ? 1 : 0.65), strokeW: 1, pill: true },
+    textOverride: on ? '#04060f' : rgba(GOLD, 1),
+  });
+}
+
+/** The `.shop-slot-note`: the slot weight a heavy supply states under its code, in a dashed gold pill. */
+function slotNote(text: string): Widget {
+  return panel([label(text, { size: 11.5, weight: '400', color: 'gold', lineHeight: 1.5 })], {
+    paddingX: 9,
+    paddingTop: 2,
+    paddingBottom: 2,
+    fit: true,
+    bg: false,
+    stroke: false,
+    box: { stroke: rgba(GOLD, 0.6), strokeW: 1, pill: true, dash: 3 },
+  });
+}
+
+/** The `.shop-gate`: a dashed pill that turns solid and bright once its condition is met. */
+function gate(text: string, met: boolean): Widget {
+  return panel([label(text, { size: 11.5, weight: '400', color: met ? 'ink' : 'inkDim', lineHeight: 1.5 })], {
+    paddingX: 9,
+    paddingTop: 2.5,
+    paddingBottom: 2.5,
+    fit: true,
+    bg: false,
+    stroke: false,
+    box: { stroke: LINE, strokeW: 1, pill: true, ...(met ? {} : { dash: 3 }) },
+  });
+}
+
+/** A theme part's 8px dot: hollow until it is owned, then lit in the theme's colour. */
+function dot(colour: number, owned: boolean): Widget {
+  return panel([], {
+    paddingX: 4,
+    paddingTop: 4,
+    paddingBottom: 4,
+    fit: true,
+    bg: false,
+    stroke: false,
+    box: owned
+      ? { fill: rgba(colour, 1), pill: true, glow: rgba(colour, 1), glowBlur: 8 }
+      : { stroke: rgba(INK_FAINT, 1), strokeW: 1, pill: true },
+  });
+}
+
+/** The `.shop-side` as a column against the right edge (the desktop row); its width is measured for the copy beside it. */
+function sideColumn(side: Widget[], env: Env): { widget: Widget; w: number } {
+  const column = panel(
+    side.map((item) => row([spacer(0, { flex: true }), item], { gap: 0, align: 'center' })),
+    { padding: 0, gap: 6, fit: true, bg: false, stroke: false },
+  );
+  // A throwaway row hands the column its content width (a lone panel would claim the offer).
+  layoutWidget(row([column], { gap: 0 }), 0, 0, env.cardW, env.m);
+  return { widget: column, w: column.w };
+}
+
+/** The `.shop-skin-head`: a small tracked heading over a part shelf. */
+function skinHead(text: string): Widget {
+  return panel(
+    [label(text.toUpperCase(), { size: 12, color: 'inkDim', spacing: 12 * 0.12, lineHeight: 1.5 })],
+    {
+      padding: 0,
+      paddingX: 4,
+      bg: false,
+      stroke: false,
+    },
+  );
+}
+
+/** The `.shop-progress-head` / `.shop-daily-head`: a title over its note. */
+function headBlock(title: string, titleStyle: { size: number; weight: string }, note: string): Widget {
+  return panel(
+    [
+      label(title, { ...titleStyle, lineHeight: 1.5 }),
+      spacer(2),
+      paragraph(note, { size: 12, color: 'inkFaint', lineHeight: 1.5 }),
+    ],
+    { padding: 0, gap: 0, bg: false, stroke: false },
+  );
+}
+
+// ───────────────────────────── the catalog card ─────────────────────────────
+
+interface CardSpec {
+  id: string;
+  tint: number;
+  glyph: string;
+  name: string;
+  en: string;
+  desc: string;
+  price: number;
+  owned: boolean;
+  ownedLabel?: string;
+  /** Slot-cost line under the code; supplies and companions heavier than one seat say so up front. */
+  slotNote?: string;
+  /** False hides the wishlist link (skins have their own shelf, no nudge). */
+  wishable?: boolean;
+  onBuy(): void;
+  onWish?(): void;
+  onTrial?(): void;
+  trialed?: boolean;
+  onCarry?(): void;
+  carried?: boolean;
+  onEquip?(): void;
+  equipped?: boolean;
+  equipLabel?: string;
+}
+
+/** The `.shop-side`'s contents, in the DOM's order. */
+function sideItems(save: SaveData, spec: CardSpec): Widget[] {
+  const out: Widget[] = [];
+  if (spec.owned) out.push(ownedChip(spec.ownedLabel ?? t('shop.owned')));
+  else out.push(buyButton(t('shop.buy'), spec.price, save.economy.stardust >= spec.price, spec.onBuy));
+  if (!spec.owned && spec.wishable !== false && spec.onWish) {
+    const wished = save.economy.wishlist === spec.id;
+    out.push(link(t(wished ? 'shop.wished' : 'shop.wish'), wished, spec.onWish));
+  }
+  if (spec.onTrial) {
+    out.push(
+      link(t(spec.trialed ? 'shop.supply.trialOn' : 'shop.supply.trial'), !!spec.trialed, spec.onTrial),
+    );
+  }
+  if (spec.onCarry)
+    out.push(goldPill(t(spec.carried ? 'shop.carried' : 'shop.carry'), !!spec.carried, spec.onCarry));
+  if (spec.onEquip) out.push(goldPill(spec.equipLabel ?? t('shop.equip'), !!spec.equipped, spec.onEquip));
+  return out;
+}
+
+/** The copy's unwrapped width: what decides whether it may stand beside the glyph. */
+function copyWidth(spec: CardSpec, m: TextMeasurer): number {
+  return Math.max(
+    m.measure(spec.name, 16, '700'),
+    m.measure(spec.en, 11) + Math.max(0, [...spec.en].length) * 11 * 0.14,
+    spec.slotNote ? m.measure(spec.slotNote, 11.5) + 18 : 0,
+    m.measure(spec.desc, 13),
+  );
+}
+
+/** The `.shop-body`: name, code, the slot note, the description — at its own width when `fit`. */
+function copyBlock(spec: CardSpec, fit: boolean, maxWidth?: number): Widget {
+  const body: Widget[] = [
+    label(spec.name, { size: 16, weight: '700', lineHeight: 1.5 }),
+    spacer(10),
+    label(spec.en, { size: 11, color: 'inkFaint', spacing: 11 * 0.14, lineHeight: 1.5 }),
+  ];
+  if (spec.slotNote) body.push(spacer(13), slotNote(spec.slotNote));
+  body.push(
+    spacer(14),
+    // Beside the glyph the copy is one line by construction; a label there keeps its own width.
+    fit
+      ? label(spec.desc, { size: 13, color: 'inkDim', lineHeight: 1.5 })
+      : paragraph(spec.desc, { size: 13, color: 'inkDim', lineHeight: 1.5 }),
+  );
+  return panel(body, {
+    padding: 0,
+    gap: 0,
+    bg: false,
+    stroke: false,
+    ...(fit ? { fit: true, maxWidth } : {}),
+  });
+}
+
+/** One catalog card, playing every role the DOM's `shopItem` does. */
+function shopCard(save: SaveData, spec: CardSpec, env: Env): Widget {
+  const box = { ...CARD, bar: rgba(spec.tint, 1) };
+  // `.shop-item.owned`: the whole card at 82%.
+  const opacity = spec.owned ? 0.82 : 1;
+  const mark = sigil(spec.glyph, spec.tint, GLYPH);
+  const side = sideItems(save, spec);
+  if (env.phone) {
+    // `flex-wrap: wrap`: the copy stands beside the glyph while its longest line fits there, and
+    // drops under it otherwise; the actions always take a line of their own, flush right.
+    const beside = GLYPH + ITEM_GAP + copyWidth(spec, env.m) <= env.cardW - 28;
+    return panel(
+      [
+        beside
+          ? row([mark, copyBlock(spec, true)], { gap: ITEM_GAP, align: 'center', justify: 'start' })
+          : panel([mark, copyBlock(spec, false)], { padding: 0, gap: ITEM_GAP, bg: false, stroke: false }),
+        row(side, { gap: 6, align: 'center', justify: 'end' }),
+      ],
+      { padding: 12, paddingLeft: 17, paddingRight: 15, gap: ITEM_GAP, box, opacity },
+    );
+  }
+  // The desktop row: the glyph, the copy at its own width (wrapping only once the actions'
+  // column leaves it no room), the actions in a column against the right edge.
+  const actions = sideColumn(side, env);
+  const room = Math.max(120, env.cardW - 28 - GLYPH - ITEM_GAP * 3 - actions.w);
+  // One flat row: a nested row would size to its content and leave the actions hugging the copy.
+  return panel(
+    [
+      row([mark, copyBlock(spec, true, room), spacer(0, { flex: true }), actions.widget], {
+        gap: ITEM_GAP,
+        align: 'center',
+        justify: 'start',
+      }),
+    ],
+    { padding: 12, paddingLeft: 17, paddingRight: 15, box, opacity },
+  );
+}
+
+// ───────────────────────────── the shelves ─────────────────────────────
+
+function suppliesBody(save: SaveData, cb: ShopCallbacks, env: Env): Widget[] {
+  const econ = save.economy;
+  const clears = campaignClears(save);
+  const header = row(
+    [
+      label(
+        t('shop.slots', { used: supplyCost(econ.loadout), limit: slotLimit(save.records.runs, clears) }),
+        {
+          size: 12.5,
+          color: 'inkDim',
+          lineHeight: 1.5,
+        },
+      ),
+      ...SLOT_GATES.map((gateDef) =>
+        gate(
+          gateDef.kind === 'runs' ? t('shop.gateRuns', { n: gateDef.count }) : t('shop.gateClear'),
+          (gateDef.kind === 'runs' ? save.records.runs : clears) >= gateDef.count,
+        ),
+      ),
+    ],
+    { gap: 8, align: 'center', wrap: true, justify: 'start' },
+  );
+  return shelf(
+    [0, spacer(0)],
+    [0, header],
+    ...cards(
+      SUPPLIES.map((supply) => {
+        const owned = econ.supplies.includes(supply.id);
+        const carried = econ.loadout.includes(supply.id);
+        return shopCard(
+          save,
+          {
+            id: supply.id,
+            tint: GOLD,
+            glyph: `supply:${supply.id}`,
+            name: t(`shop.supply.${supply.id}.name`),
+            en: supply.en,
+            desc: t(`shop.supply.${supply.id}.desc`),
+            // Anything heavier than one slot states its weight on the card: the counter alone
+            // only jumps after carrying, which reads as a bug rather than a price.
+            slotNote: supply.slots > 1 ? t('shop.slotCost', { n: supply.slots }) : undefined,
+            price: supply.price,
+            owned,
+            ownedLabel: carried ? t('shop.carried') : t('shop.owned'),
+            onBuy: () => cb.buySupply(supply.id),
+            onWish: () => cb.toggleWishlist(supply.id),
+            // An unowned supply can be tried free for one run; the mark rides on the trialed card.
+            onTrial: owned ? undefined : () => cb.setTrial(supply.id),
+            trialed: econ.trialSupply === supply.id,
+            onCarry: owned ? () => cb.toggleLoadout(supply.id) : undefined,
+            carried,
+          },
+          env,
+        );
+      }),
+    ),
+  );
+}
+
 /**
  * The companions' shelf: a companion is the player's once her own level has been cleared in any
  * run, or bought here by someone who cannot reach it — the card says which. Those carried toggle
  * in and out of the party, bounded by the earned seats (the DOM shelf, verdict-for-verdict).
  */
-function companionsBody(save: SaveData, cb: ShopCallbacks): Widget[] {
+function companionsBody(save: SaveData, cb: ShopCallbacks, env: Env): Widget[] {
   const econ = save.economy;
   const clears = campaignClears(save);
   const available = companionsAvailable(econ.companions, save.records.bestCampaign, clears);
   const owned = new Set(available.map((one) => one.id));
   const limit = partySeats(econ.companions, save.records.bestCampaign, clears);
-  const out: Widget[] = [
-    label(t('shop.companion.seats', { used: econ.party.length, limit }), { size: 12, color: 'inkFaint' }),
-    label(
-      `${available.length >= 3 ? '✓ ' : ''}${t('shop.companion.gateCompanions')} · ${clears >= 1 ? '✓ ' : ''}${t('shop.gateClear')}`,
-      { size: 11, color: available.length >= 3 && clears >= 1 ? 'accent' : 'inkFaint' },
-    ),
-    label(t('shop.companion.rule'), { size: 11, color: 'inkFaint' }),
-    spacer(4),
-  ];
-  for (const companion of COMPANIONS) {
+  const header = panel(
+    [
+      row(
+        [
+          label(t('shop.companion.seats', { used: econ.party.length, limit }), {
+            size: 12.5,
+            color: 'inkDim',
+            lineHeight: 1.5,
+          }),
+          gate(t('shop.companion.gateCompanions'), available.length >= 3),
+          gate(t('shop.gateClear'), clears >= 1),
+        ],
+        { gap: 8, align: 'center', wrap: true, justify: 'start' },
+      ),
+      // The `.shop-rule`: one line under the gates saying how the shared clock works.
+      panel([paragraph(t('shop.companion.rule'), { size: 12, color: 'inkFaint', lineHeight: 1.5 })], {
+        padding: 0,
+        paddingTop: 4,
+        bg: false,
+        stroke: false,
+      }),
+    ],
+    { padding: 0, gap: 8, bg: false, stroke: false },
+  );
+  const list = COMPANIONS.map((companion) => {
     const has = owned.has(companion.id);
     const carried = econ.party.includes(companion.id);
     const skill = t(`companion.${companion.id}.name`);
-    out.push(
-      shopRow(save, {
+    return shopCard(
+      save,
+      {
         id: companion.id,
         tint: companion.def.color,
         glyph: `companion:${companion.id}`,
@@ -194,7 +578,7 @@ function companionsBody(save: SaveData, cb: ShopCallbacks): Widget[] {
         slotNote: has ? undefined : t('shop.companion.unlockNote', { n: companion.home }),
         price: companion.price,
         owned: has,
-        ownedNote: carried
+        ownedLabel: carried
           ? t('shop.carried')
           : econ.companions.includes(companion.id)
             ? t('shop.owned')
@@ -202,68 +586,208 @@ function companionsBody(save: SaveData, cb: ShopCallbacks): Widget[] {
         onBuy: () => cb.buyCompanion(companion.id),
         onCarry: has ? () => cb.toggleParty(companion.id) : undefined,
         carried,
-      }),
+      },
+      env,
     );
-  }
-  return out;
+  });
+  return shelf([0, spacer(0)], [0, header], ...cards(list));
 }
 
-function suppliesBody(save: SaveData, cb: ShopCallbacks): Widget[] {
+/**
+ * A whole theme on one card: which of its three parts the wallet holds, and the set's one door —
+ * 兑换套装/补齐套装 while pieces are missing, 一键装备/套装已装备 once it is whole.
+ */
+function themeCard(save: SaveData, cb: ShopCallbacks, themeId: ThemeId, env: Env): Widget {
   const econ = save.economy;
-  const clears = Object.values(econ.winsByDifficulty).some((n) => (n ?? 0) > 0) ? 1 : 0;
-  const limit = slotLimit(save.records.runs, clears);
-  const out: Widget[] = [
-    label(t('shop.slots', { used: supplyCost(econ.loadout), limit }), { size: 12, color: 'inkFaint' }),
-  ];
-  for (const gate of SLOT_GATES) {
-    const value = gate.kind === 'runs' ? save.records.runs : clears;
-    const met = value >= gate.count;
-    out.push(
-      label(
-        `${met ? '✓ ' : ''}${gate.kind === 'runs' ? t('shop.gateRuns', { n: gate.count }) : t('shop.gateClear')}`,
-        {
-          size: 11,
-          color: met ? 'accent' : 'inkFaint',
-        },
-      ),
+  const facts = THEME_FACTS.find((theme) => theme.id === themeId)!;
+  const primary = facts.colors.primary;
+  const owned = (kind: ThemePartKind): boolean => econ.skins.includes(themePartId(themeId, kind));
+  const missing = THEME_PART_KINDS.filter((kind) => !owned(kind));
+  const complete = missing.length === 0;
+  const worn =
+    complete &&
+    econ.skinPaddle === themePartId(themeId, 'paddle') &&
+    econ.skinBall === themePartId(themeId, 'ball') &&
+    econ.skinBg === themePartId(themeId, 'bg');
+  const left = themeRemainder(econ.skins, themeId);
+  const side: Widget[] = complete
+    ? [
+        ownedChip(t('shop.owned')),
+        goldPill(t(worn ? 'shop.theme.worn' : 'shop.theme.wear'), worn, () =>
+          cb.equipTheme(worn ? null : themeId),
+        ),
+      ]
+    : // Nothing owned buys the set; something owned finishes it, for what is left of its price.
+      [
+        buyButton(
+          t(missing.length < THEME_PART_KINDS.length ? 'shop.theme.complete' : 'shop.theme.buySet'),
+          left,
+          econ.stardust >= left,
+          () => cb.buyTheme(themeId),
+        ),
+      ];
+  // The copy keeps its own width on a desktop (capped at the room the actions leave); on a
+  // phone it spans the card.
+  const copy = (fit: boolean, maxWidth?: number): Widget =>
+    panel(
+      [
+        label(t(`shop.theme.${themeId}.name`), { size: 16, weight: '700', lineHeight: 1.5 }),
+        spacer(10),
+        label(facts.en, { size: 11, color: 'inkFaint', spacing: 11 * 0.14, lineHeight: 1.5 }),
+        spacer(14),
+        paragraph(t(`shop.theme.${themeId}.desc`), { size: 13, color: 'inkDim', lineHeight: 1.5 }),
+        spacer(8),
+        row(
+          THEME_PART_KINDS.map((kind) => {
+            const has = owned(kind);
+            return row(
+              [
+                dot(primary, has),
+                label(t(`shop.theme.part.${kind}`), {
+                  size: 12,
+                  weight: '400',
+                  colorOverride: rgba(has ? INK_DIM : INK_FAINT, 1),
+                  lineHeight: 1.5,
+                }),
+              ],
+              { gap: 6, align: 'center', justify: 'start' },
+            );
+          }),
+          { gap: 16, align: 'center', justify: 'start' },
+        ),
+      ],
+      { padding: 0, gap: 0, bg: false, stroke: false, ...(fit ? { fit: true, maxWidth } : {}) },
     );
+  const box = {
+    // The DOM's radial wash of the theme's colour out of the top corner, read as a 135° gradient.
+    gradient: [rgba(mix(0x0a0e18, primary, 0.22), 0.64), 'rgba(10, 14, 24, 0.55)'] as [string, string],
+    gradientDeg: 135,
+    gradientStop: 0.62,
+    // Worn as a whole set: the theme's own colour runs round the card.
+    ...(worn ? { stroke: rgba(primary, 1), strokeW: 2 } : { stroke: LINE, strokeW: 1 }),
+    radius: 10,
+    bar: rgba(facts.colors.accent, 1),
+  };
+  // `.shop-theme`: 10px of padding, 10px between the copy and its actions.
+  if (env.phone) {
+    return panel([copy(false), row(side, { gap: 6, align: 'center', justify: 'end' })], {
+      paddingY: 10,
+      paddingLeft: 13,
+      paddingRight: 15,
+      gap: 10,
+      box,
+    });
   }
-  out.push(spacer(4));
-  for (const supply of SUPPLIES) {
-    const owned = econ.supplies.includes(supply.id);
-    const carried = econ.loadout.includes(supply.id);
-    out.push(
-      shopRow(save, {
-        id: supply.id,
-        tint: 0xffd24a,
-        glyph: `supply:${supply.id}`,
-        name: t(`shop.supply.${supply.id}.name`),
-        en: supply.en,
-        desc: t(`shop.supply.${supply.id}.desc`),
-        // Anything heavier than one slot states its weight on the card: the counter alone only
-        // jumps after carrying, which reads as a bug rather than a price.
-        slotNote: supply.slots > 1 ? t('shop.slotCost', { n: supply.slots }) : undefined,
-        price: supply.price,
-        owned,
-        ownedNote: carried ? t('shop.carried') : t('shop.owned'),
-        onBuy: () => cb.buySupply(supply.id),
-        onWish: () => cb.toggleWishlist(supply.id),
-        // An unowned supply can be tried free for one run; the mark rides on the trialed card.
-        onTrial: owned ? undefined : () => cb.setTrial(supply.id),
-        trialed: econ.trialSupply === supply.id,
-        onCarry: owned ? () => cb.toggleLoadout(supply.id) : undefined,
-        carried,
+  const actions = sideColumn(side, env);
+  const room = Math.max(120, env.cardW - 26 - actions.w - ITEM_GAP);
+  return panel(
+    [
+      row([copy(true, room), spacer(0, { flex: true }), actions.widget], {
+        gap: ITEM_GAP,
+        align: 'center',
+        justify: 'start',
       }),
-    );
-  }
-  return out;
+    ],
+    { paddingY: 10, paddingLeft: 13, paddingRight: 15, box },
+  );
 }
 
-function skinsBody(save: SaveData, cb: ShopCallbacks): Widget[] {
+/** A part of a theme on its shelf: bought and worn exactly like a recolouring, drawn by its theme. */
+function partCard(save: SaveData, cb: ShopCallbacks, part: (typeof THEME_PARTS)[number], env: Env): Widget {
   const econ = save.economy;
-  const out: Widget[] = [];
-  const classicCard = (id: string, kind: 'ball' | 'paddle', nameKey: string, descKey: string): Widget =>
-    shopRow(save, {
+  const theme = THEME_FACTS.find((one) => one.id === part.theme)!;
+  const owned = econ.skins.includes(part.id);
+  const equipped =
+    (part.kind === 'ball' && econ.skinBall === part.id) ||
+    (part.kind === 'paddle' && econ.skinPaddle === part.id) ||
+    (part.kind === 'bg' && econ.skinBg === part.id);
+  return shopCard(
+    save,
+    {
+      id: part.id,
+      tint: theme.colors.accent,
+      glyph: `skin:${part.id}`,
+      name: t(`shop.skin.${part.id}.name`),
+      en: part.en,
+      desc: t(`shop.skin.${part.id}.desc`),
+      price: part.price,
+      owned,
+      onBuy: () => cb.buySkin(part.id),
+      wishable: false,
+      // A background clears by being equipped again, as the backdrop theme does; paddle and ball
+      // parts clear through their free 「原色」 card.
+      onEquip: owned
+        ? () =>
+            part.kind === 'bg'
+              ? cb.equipSkin(equipped ? null : part.id, 'bg')
+              : cb.equipSkin(part.id, part.kind)
+        : undefined,
+      equipped,
+      equipLabel:
+        part.kind === 'bg'
+          ? t(equipped ? 'shop.unequip' : 'shop.equip')
+          : t(equipped ? 'shop.equipped' : 'shop.equip'),
+    },
+    env,
+  );
+}
+
+/** A recolouring (a stock `SKINS` entry): bought and worn on its own slot. */
+function skinCard(save: SaveData, cb: ShopCallbacks, skin: (typeof SKINS)[number], env: Env): Widget {
+  const econ = save.economy;
+  const owned = econ.skins.includes(skin.id);
+  // Ball and paddle skins wear their glow; the backdrop theme previews itself on chapter one.
+  const tint =
+    skin.kind === 'bg' ? applyBgSkin(CHAPTERS[0]!.bg, CHAPTERS[0]!.accent, skin).accent : skin.colors.glow;
+  const equipped =
+    (skin.kind === 'ball' && econ.skinBall === skin.id) ||
+    (skin.kind === 'paddle' && econ.skinPaddle === skin.id) ||
+    (skin.kind === 'bg' && econ.skinBg === skin.id);
+  return shopCard(
+    save,
+    {
+      id: skin.id,
+      tint,
+      glyph: `skin:${skin.id}`,
+      name: t(`shop.skin.${skin.id}.name`),
+      en: skin.en,
+      desc: t(`shop.skin.${skin.id}.desc`),
+      price: skin.price,
+      owned,
+      onBuy: () => cb.buySkin(skin.id),
+      wishable: false,
+      // The theme has no stock card of its own, so equipping it again clears it; ball and
+      // paddle looks clear through their free 「原色」 card instead.
+      onEquip: owned
+        ? () =>
+            skin.kind === 'bg'
+              ? cb.equipSkin(equipped ? null : skin.id, 'bg')
+              : cb.equipSkin(skin.id, skin.kind)
+        : undefined,
+      equipped,
+      equipLabel:
+        skin.kind === 'bg'
+          ? t(equipped ? 'shop.unequip' : 'shop.equip')
+          : t(equipped ? 'shop.equipped' : 'shop.equip'),
+    },
+    env,
+  );
+}
+
+/** The free 「原色」 card: always owned, it clears its slot's look. */
+function classicCard(
+  save: SaveData,
+  cb: ShopCallbacks,
+  id: string,
+  kind: 'ball' | 'paddle',
+  equipped: boolean,
+  nameKey: string,
+  descKey: string,
+  env: Env,
+): Widget {
+  return shopCard(
+    save,
+    {
       id,
       tint: 0xe6faff,
       glyph: `skin:${id}`,
@@ -273,216 +797,158 @@ function skinsBody(save: SaveData, cb: ShopCallbacks): Widget[] {
       price: 0,
       owned: true,
       onBuy: () => undefined,
-      equipped: kind === 'ball' ? econ.skinBall === null : econ.skinPaddle === null,
       onEquip: () => cb.equipSkin(null, kind),
-    });
-  // The theme shelf leads: one set card per theme, then the part rows inside their kind groups
-  // (the DOM shop's order, minus its try-on preview).
-  out.push(label(t('shop.skinGroup.themes'), { size: 14, color: 'accent', weight: '700' }));
-  for (const theme of THEME_FACTS) out.push(themeCard(save, cb, theme.id));
-  out.push(label(t('shop.skinGroup.ball'), { size: 14, color: 'accent', weight: '700' }));
-  out.push(classicCard('classic', 'ball', 'shop.skin.classic.name', 'shop.skin.classic.desc'));
-  out.push(...byKind(save, cb, 'ball'));
-  out.push(label(t('shop.skinGroup.paddle'), { size: 14, color: 'accent', weight: '700' }));
-  out.push(
-    classicCard('classicPaddle', 'paddle', 'shop.skin.classicPaddle.name', 'shop.skin.classicPaddle.desc'),
+      equipped,
+      equipLabel: equipped ? t('shop.equipped') : t('shop.equip'),
+    },
+    env,
   );
-  out.push(...byKind(save, cb, 'paddle'));
-  out.push(label(t('shop.skinGroup.bg'), { size: 14, color: 'accent', weight: '700' }));
-  out.push(...byKind(save, cb, 'bg'));
-  return out;
 }
 
-/**
- * A whole theme on one card: which of its three parts the wallet holds, and the set's one door —
- * 兑换套装/补齐套装 while pieces are missing, 一键装备/套装已装备 once it is whole.
- */
-function themeCard(save: SaveData, cb: ShopCallbacks, themeId: ThemeId): Widget {
-  const econ = save.economy;
-  const owned = (kind: ThemePartKind): boolean => econ.skins.includes(themePartId(themeId, kind));
-  const missing = THEME_PART_KINDS.filter((kind) => !owned(kind));
-  const worn =
-    owned('paddle') &&
-    owned('ball') &&
-    owned('bg') &&
-    econ.skinPaddle === themePartId(themeId, 'paddle') &&
-    econ.skinBall === themePartId(themeId, 'ball') &&
-    econ.skinBg === themePartId(themeId, 'bg');
-  const facts = THEME_FACTS.find((theme) => theme.id === themeId)!;
-  // Nothing owned buys the set; something owned finishes it, for what is left of its price.
-  const action =
-    missing.length > 0
-      ? button(
-          `${t(begunLabel(missing.length))} · ✦ ${formatNumber(themeRemainder(econ.skins, themeId))}`,
-          () => cb.buyTheme(themeId),
-          {
-            variant: econ.stardust >= themeRemainder(econ.skins, themeId) ? 'primary' : 'ghost',
-            size: 13,
-            stretch: true,
-          },
-        )
-      : button(t(worn ? 'shop.theme.worn' : 'shop.theme.wear'), () => cb.equipTheme(worn ? null : themeId), {
-          variant: worn ? 'ghost' : 'primary',
-          size: 13,
-          stretch: true,
-        });
-  const partChip = (kind: ThemePartKind): Widget =>
-    label(`${owned(kind) ? '✓ ' : ''}${t(`shop.theme.part.${kind}`)}`, {
-      size: 11,
-      weight: owned(kind) ? '700' : '500',
-      color: owned(kind) ? 'accent' : 'inkFaint',
-    });
+/** The cosmetic shelf: themes first, each as one card, then the three part shelves with their stock cards. */
+function skinsBody(save: SaveData, cb: ShopCallbacks, env: Env): Widget[] {
+  const byKind = (kind: 'ball' | 'paddle' | 'bg'): Widget[] => [
+    ...SKINS.filter((skin) => skin.kind === kind).map((skin) => skinCard(save, cb, skin, env)),
+    ...THEME_PARTS.filter((part) => part.kind === kind).map((part) => partCard(save, cb, part, env)),
+  ];
+  // `.shop-skin-head`: 14px above it, 2px below — the card that follows adds the shelf's 10px.
+  return shelf(
+    [0, spacer(0)],
+    [14, skinHead(t('shop.skinGroup.themes'))],
+    ...THEME_FACTS.map(
+      (theme, index) =>
+        [index === 0 ? 12 : SHELF_GAP, themeCard(save, cb, theme.id, env)] as [number, Widget],
+    ),
+    [14, skinHead(t('shop.skinGroup.ball'))],
+    [
+      12,
+      classicCard(
+        save,
+        cb,
+        'classic',
+        'ball',
+        save.economy.skinBall === null,
+        'shop.skin.classic.name',
+        'shop.skin.classic.desc',
+        env,
+      ),
+    ],
+    ...cards(byKind('ball')),
+    [14, skinHead(t('shop.skinGroup.paddle'))],
+    [
+      12,
+      classicCard(
+        save,
+        cb,
+        'classicPaddle',
+        'paddle',
+        save.economy.skinPaddle === null,
+        'shop.skin.classicPaddle.name',
+        'shop.skin.classicPaddle.desc',
+        env,
+      ),
+    ],
+    ...cards(byKind('paddle')),
+    [14, skinHead(t('shop.skinGroup.bg'))],
+    ...cards(byKind('bg')),
+  );
+}
+
+// ───────────────────────────── progress ─────────────────────────────
+
+/** The narrow column a row's ✓ stands in, whether or not it is there (the DOM keeps the space). */
+function mark(done: boolean): Widget {
+  return panel(
+    [label(done ? '✓' : '', { size: 15, weight: '700', color: 'gold', align: 'center', lineHeight: 1.5 })],
+    {
+      padding: 0,
+      fit: true,
+      minWidth: 18,
+      bg: false,
+      stroke: false,
+    },
+  );
+}
+
+/** A `.shop-ms` row: the mark, the body, the reward flush right; the hairline turns gold once done. */
+function progressRow(done: boolean, body: Widget[], reward: string): Widget {
   return panel(
     [
-      label(t(`shop.theme.${themeId}.name`), { size: 15, weight: '800' }),
-      paragraph(t(`shop.theme.${themeId}.desc`), { size: 12, color: 'inkDim' }),
-      row(THEME_PART_KINDS.map(partChip), { gap: 14, align: 'start' }),
-      spacer(2),
-      action,
+      row(
+        [
+          mark(done),
+          panel(body, { padding: 0, gap: 0, bg: false, stroke: false, stretch: true }),
+          label(reward, { size: 12.5, color: 'gold', align: 'right', lineHeight: 1.5 }),
+        ],
+        { gap: 12, align: 'center' },
+      ),
     ],
-    { padding: 12, gap: 5, bg: true, stroke: true, bar: facts.colors.accent },
+    { padding: 9, paddingX: 12, box: { ...ROW_BOX, stroke: done ? rgba(GOLD, 1) : LINE } },
   );
 }
 
-/** 补齐套装 once a part is held, 兑换套装 from scratch — the DOM shop's wording. */
-function begunLabel(missingCount: number): string {
-  return missingCount < THEME_PART_KINDS.length ? 'shop.theme.complete' : 'shop.theme.buySet';
-}
-
-function byKind(save: SaveData, cb: ShopCallbacks, kind: 'ball' | 'paddle' | 'bg'): Widget[] {
-  const econ = save.economy;
-  const out: Widget[] = [];
-  SKINS.forEach((skin) => {
-    if (skin.kind !== kind) return;
-    const owned = econ.skins.includes(skin.id);
-    // Ball and paddle skins wear their glow; the backdrop theme previews itself on chapter one.
-    const tint =
-      skin.kind === 'bg' ? applyBgSkin(CHAPTERS[0]!.bg, CHAPTERS[0]!.accent, skin).accent : skin.colors.glow;
-    const equipped =
-      (skin.kind === 'ball' && econ.skinBall === skin.id) ||
-      (skin.kind === 'paddle' && econ.skinPaddle === skin.id) ||
-      (skin.kind === 'bg' && econ.skinBg === skin.id);
-    out.push(
-      shopRow(save, {
-        id: skin.id,
-        tint,
-        glyph: `skin:${skin.id}`,
-        name: t(`shop.skin.${skin.id}.name`),
-        en: skin.en,
-        desc: t(`shop.skin.${skin.id}.desc`),
-        price: skin.price,
-        owned,
-        onBuy: () => cb.buySkin(skin.id),
-        // The theme has no stock card of its own, so equipping it again clears it; ball and
-        // paddle looks clear through their free 「原色」 card instead.
-        onEquip: owned
-          ? () =>
-              skin.kind === 'bg'
-                ? cb.equipSkin(equipped ? null : skin.id, 'bg')
-                : cb.equipSkin(skin.id, skin.kind)
-          : undefined,
-        equipped,
-      }),
-    );
-  });
-  // A theme's parts share the shelf: bought and equipped as skins, drawn by the theme layer.
-  for (const part of THEME_PARTS) {
-    if (part.kind !== kind) continue;
-    const owned = econ.skins.includes(part.id);
-    const equipped =
-      (part.kind === 'ball' && econ.skinBall === part.id) ||
-      (part.kind === 'paddle' && econ.skinPaddle === part.id) ||
-      (part.kind === 'bg' && econ.skinBg === part.id);
-    const theme = THEME_FACTS.find((one) => one.id === part.theme)!;
-    out.push(
-      shopRow(save, {
-        id: part.id,
-        tint: theme.colors.accent,
-        glyph: `skin:${part.id}`,
-        name: t(`shop.skin.${part.id}.name`),
-        en: part.en,
-        desc: t(`shop.skin.${part.id}.desc`),
-        price: part.price,
-        owned,
-        onBuy: () => cb.buySkin(part.id),
-        // Equipping it again clears the slot; ball and paddle looks clear through 「原色」 too.
-        onEquip: owned
-          ? () =>
-              part.kind === 'bg'
-                ? cb.equipSkin(equipped ? null : part.id, 'bg')
-                : cb.equipSkin(part.id, part.kind)
-          : undefined,
-        equipped,
-      }),
-    );
-  }
-  return out;
-}
-
-/** Today's missions at the top, then the lifetime milestones. */
+/** Today's missions at the top, then the lifetime milestones, then the achievement ladders. */
 function progressBody(save: SaveData): Widget[] {
   const econ = save.economy;
   const today = dayKey();
   const live = econ.daily.date === today;
-  const out: Widget[] = [
-    label(t('shop.dailyTitle'), { size: 14, color: 'accent', weight: '700' }),
-    label(t('shop.dailyNote'), { size: 11, color: 'inkFaint' }),
+  // The missions head sits 8px under the body's top with 18px under it; each mission keeps its
+  // own 6px margin above the shelf's gap.
+  const parts: [number, Widget][] = [
+    [0, spacer(0)],
+    [8, headBlock(t('shop.dailyTitle'), { size: 13.5, weight: '700' }, t('shop.dailyNote'))],
   ];
-  for (const mission of dailyMissionsFor(today)) {
-    const state = live ? econ.daily.missions.find((m) => m.id === mission.id) : undefined;
+  dailyMissionsFor(today).forEach((mission, index) => {
+    // The state is only written when a run settles, so the shop shows the fresh draw with zeroed
+    // progress instead of yesterday's leftovers — the same read the DOM makes.
+    const state = live ? econ.daily.missions.find((one) => one.id === mission.id) : undefined;
     const progress = Math.min(state?.progress ?? 0, mission.target);
     const done = state?.done ?? false;
-    out.push(
-      panel(
+    parts.push([
+      index === 0 ? 18 : 16,
+      progressRow(
+        done,
         [
-          row(
-            [
-              label(done ? '✓' : '', { size: 16, color: 'accent', weight: '900' }),
-              label(t(`shop.daily.${mission.id}`, { n: `${progress}/${mission.target}` }), {
-                size: 13,
-                color: 'inkDim',
-              }),
-              label(`✦ ${DAILY_MISSION_REWARD}`, { size: 12, color: 'gold', align: 'right' }),
-            ],
-            { gap: 10, align: 'start' },
-          ),
-          // Progress bar: track with a fill at the row's width.
-          panel([spacer(0)], { padding: 0, gap: 0, bg: false, stroke: false, stretch: true }),
+          label(t(`shop.daily.${mission.id}`, { n: `${progress}/${mission.target}` }), {
+            size: 13.5,
+            weight: '700',
+            color: done ? 'gold' : 'ink',
+            lineHeight: 1.5,
+            ellipsize: true,
+          }),
+          spacer(5),
+          meter([{ color: GOLD, share: 1 }], 4, progress / mission.target),
         ],
-        { padding: 10, gap: 3, bg: done, stroke: false },
+        t('shop.stardustLine', { n: DAILY_MISSION_REWARD }),
       ),
-    );
-  }
-  out.push(spacer(6));
-  out.push(
-    label(t('shop.progressLine', { n: econ.milestones.length, total: MILESTONES.length }), {
-      size: 14,
-      color: 'accent',
-      weight: '700',
-    }),
-  );
-  out.push(label(t('shop.progressNote'), { size: 11, color: 'inkFaint' }));
-  for (const milestone of MILESTONES) {
+    ]);
+  });
+  parts.push([
+    16,
+    headBlock(
+      t('shop.progressLine', { n: econ.milestones.length, total: MILESTONES.length }),
+      { size: 15, weight: '400' },
+      t('shop.progressNote'),
+    ),
+  ]);
+  MILESTONES.forEach((milestone, index) => {
     const done = econ.milestones.includes(milestone.id);
     const [name, desc] = t(`shop.ms.${milestone.id}`).split('｜');
-    out.push(
-      panel(
+    parts.push([
+      // The heading's own 4px margin, then the shelf's gap.
+      index === 0 ? 14 : SHELF_GAP,
+      progressRow(
+        done,
         [
-          row(
-            [
-              label(done ? '✓' : '', { size: 16, color: 'accent', weight: '900' }),
-              label(name ?? milestone.id, { size: 14, weight: '700' }),
-              label(`✦ ${milestone.reward}`, { size: 12, color: 'gold', align: 'right' }),
-            ],
-            { gap: 10, align: 'start' },
-          ),
-          paragraph(desc ?? '', { size: 12, color: 'inkFaint' }),
+          label(name ?? milestone.id, { size: 13.5, weight: '700', lineHeight: 1.5 }),
+          spacer(2),
+          paragraph(desc ?? '', { size: 12, color: 'inkDim', lineHeight: 1.5 }),
         ],
-        { padding: 10, gap: 2, bg: done, stroke: false },
+        t('shop.stardustLine', { n: milestone.reward }),
       ),
-    );
-  }
-  return [...out, ...achievementRows(save)];
+    ]);
+  });
+  return shelf(...parts, ...achievementRows(save));
 }
 
 /**
@@ -490,145 +956,47 @@ function progressBody(save: SaveData): Widget[] {
  * the ladder stands and the next tier's line; tier numbers render from the def tables, so the
  * panel can never promise a payout the settlement would not make.
  */
-function achievementRows(save: SaveData): Widget[] {
+function achievementRows(save: SaveData): [number, Widget][] {
   const econ = save.economy;
   const records = save.records;
   const completeCount = ACHIEVEMENTS.filter(
     (def) => (econ.achievements[def.id] ?? 0) >= def.tiers.length,
   ).length;
-  const out: Widget[] = [
-    spacer(6),
-    label(t('shop.achTitle'), { size: 14, color: 'accent', weight: '700' }),
-    label(t('shop.progressLine', { n: completeCount, total: ACHIEVEMENTS.length }), {
-      size: 11,
-      color: 'inkFaint',
-    }),
+  const out: [number, Widget][] = [
+    [
+      SHELF_GAP,
+      headBlock(
+        t('shop.achTitle'),
+        { size: 15, weight: '400' },
+        t('shop.progressLine', { n: completeCount, total: ACHIEVEMENTS.length }),
+      ),
+    ],
   ];
-  for (const def of ACHIEVEMENTS) {
+  ACHIEVEMENTS.forEach((def, index) => {
     const reached = econ.achievements[def.id] ?? 0;
     const complete = reached >= def.tiers.length;
     const [name, desc] = t(`shop.ach.${def.id}`).split('｜');
     const next = complete ? null : def.tiers[reached];
-    out.push(
-      panel(
+    out.push([
+      // The heading's own 4px margin, then the shelf's gap.
+      index === 0 ? 14 : SHELF_GAP,
+      progressRow(
+        complete,
         [
-          row(
-            [
-              label(complete ? '✓' : '', { size: 16, color: 'accent', weight: '900' }),
-              label(name ?? def.id, { size: 14, weight: '700' }),
-              label(complete ? '' : `✦ ${next!.reward}`, { size: 12, color: 'gold', align: 'right' }),
-            ],
-            { gap: 10, align: 'start' },
-          ),
-          paragraph(desc ?? '', { size: 12, color: 'inkFaint' }),
+          label(name ?? def.id, { size: 13.5, weight: '700', lineHeight: 1.5 }),
+          spacer(2),
+          paragraph(desc ?? '', { size: 12, color: 'inkDim', lineHeight: 1.5 }),
+          spacer(2),
           paragraph(
             complete
               ? t('shop.achMaxed')
-              : t('shop.achNext', {
-                  v: formatNumber(def.value(records, econ)),
-                  at: formatNumber(next!.at),
-                }),
-            { size: 11, color: 'inkFaint' },
+              : t('shop.achNext', { v: formatNumber(def.value(records, econ)), at: formatNumber(next!.at) }),
+            { size: 12, color: 'inkFaint', lineHeight: 1.5 },
           ),
         ],
-        { padding: 10, gap: 2, bg: complete, stroke: false },
+        complete ? '' : t('shop.stardustLine', { n: next!.reward }),
       ),
-    );
-  }
-  return out;
-}
-
-/** One catalog row, playing every role the DOM's `shopItem` does. */
-function shopRow(
-  save: SaveData,
-  opts: {
-    id: string;
-    tint: number;
-    name: string;
-    en: string;
-    desc: string;
-    price: number;
-    owned: boolean;
-    ownedNote?: string;
-    /** Slot-cost line under the code; supplies and companions heavier than one seat say so up front. */
-    slotNote?: string;
-    onBuy: () => void;
-    onWish?: () => void;
-    onTrial?: () => void;
-    trialed?: boolean;
-    onCarry?: () => void;
-    carried?: boolean;
-    onEquip?: () => void;
-    equipped?: boolean;
-    /** The sigil's identity; defaults to a shop glyph of `id`. */
-    glyph?: string;
-  },
-): Widget {
-  const affordable = save.economy.stardust >= opts.price;
-  const wished = save.economy.wishlist === opts.id;
-  // The DOM's bare text links under the buy button (wish / carry / trial / equip). Carry and
-  // equip are the DOM's gold buttons now: a gold outline until on, gold fill once it is.
-  const links: Widget[] = [];
-  const link = (text: string, onTap: () => void, on = false): Widget =>
-    button(text, onTap, { variant: 'tab', selected: on, size: 12, paddingH: 8 });
-  const gold = (text: string, onTap: () => void, on: boolean): Widget =>
-    button(text, onTap, {
-      variant: on ? 'primary' : 'ghost',
-      size: 12,
-      paddingH: 10,
-      strokeOverride: '#ffd24a',
-    });
-  if (opts.owned) {
-    links.push(link(opts.ownedNote ?? t('shop.owned'), () => undefined, true));
-  } else if (opts.onWish) {
-    links.push(link(t(wished ? 'shop.wished' : 'shop.wish'), opts.onWish, wished));
-  }
-  if (opts.onTrial) {
-    links.push(
-      link(t(opts.trialed ? 'shop.supply.trialOn' : 'shop.supply.trial'), opts.onTrial, !!opts.trialed),
-    );
-  }
-  if (opts.onCarry) {
-    links.push(gold(t(opts.carried ? 'shop.carried' : 'shop.carry'), opts.onCarry, !!opts.carried));
-  }
-  if (opts.onEquip) {
-    links.push(gold(t(opts.equipped ? 'shop.equipped' : 'shop.equip'), opts.onEquip, !!opts.equipped));
-  }
-  const body: Widget[] = [
-    label(opts.name, { size: 16, weight: '700' }),
-    label(opts.en, { size: 11, color: 'inkFaint', weight: '700', spacing: 1.5 }),
-    ...(opts.slotNote ? [label(opts.slotNote, { size: 11, color: 'gold', weight: '700' })] : []),
-    paragraph(opts.desc, { size: 13, color: 'inkDim', lineHeight: 1.5 }),
-  ];
-  // The DOM row: a 40px glyph, the text block, and the buy button at the far right — the glyph
-  // and the button centred against the text; on a phone the actions wrap to their own
-  // right-aligned line under everything.
-  const head: Widget[] = [
-    row(
-      [
-        sigil(opts.glyph ?? `shop:${opts.id}`, opts.tint, 40),
-        panel(body, { padding: 0, gap: 2, bg: false, stroke: false, stretch: true }),
-        ...(opts.owned
-          ? []
-          : [
-              button(t('shop.buy'), opts.onBuy, {
-                variant: affordable ? 'primary' : 'ghost',
-                size: 13,
-                paddingH: 12,
-                sub: `✦ ${formatNumber(opts.price)}`,
-                disabled: !affordable,
-              }),
-            ]),
-      ],
-      { gap: 12, align: 'center' },
-    ),
-  ];
-  if (links.length > 0) head.push(row(links, { gap: 2, align: 'center', justify: 'end' }));
-  return panel(head, {
-    padding: 12,
-    gap: 0,
-    bg: true,
-    stroke: true,
-    bar: opts.tint,
+    ]);
   });
+  return out;
 }

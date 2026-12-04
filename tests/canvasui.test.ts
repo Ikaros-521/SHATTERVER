@@ -86,7 +86,8 @@ describe('layoutWidget', () => {
     const b = button('开始', () => undefined, { size: 16 });
     const h = layoutWidget(b, 0, 0, 200, m);
     expect(b.h).toBe(BUTTON_MIN_H); // 16 * 2.2 = 35.2 < 44
-    expect(b.w).toBe(2 * 16 * 0.5 + 36);
+    // The label's glyphs, the `.btn`'s 0.08em tracking between them, and the 18px side padding.
+    expect(b.w).toBeCloseTo(2 * 16 * 0.5 + 16 * 0.08 + 36);
     expect(h).toBe(BUTTON_MIN_H);
   });
 
@@ -211,20 +212,21 @@ describe('drawWidget', () => {
     };
   }
 
-  it('paints a button as box plus centred text, dimmed when disabled', () => {
+  it('paints a button as box plus its label at the padding, dimmed when disabled', () => {
     const f = new FakeSurface();
     const theme = DEFAULT_THEME;
     const enabled = button('开始', () => undefined, { size: 10, paddingH: 10 });
     layoutWidget(enabled, 0, 0, 100, m);
     drawWidget(enabled, f.surface, theme);
     expect(f.boxes).toHaveLength(1);
-    expect(f.texts).toEqual([{ str: '开始', x: enabled.w / 2, y: (44 - 10) / 2, alpha: 1 }]);
+    // A content-sized `.btn` is an inline-flex row: the label starts at the padding, not centred.
+    expect(f.texts).toEqual([{ str: '开始', x: 10, y: (44 - 10) / 2, alpha: 1 }]);
 
     const disabled = button('开始', () => undefined, { disabled: true, size: 10, paddingH: 10 });
     layoutWidget(disabled, 0, 0, 100, m);
     const f2 = new FakeSurface();
     drawWidget(disabled, f2.surface, theme);
-    expect(f2.texts[0]?.alpha).toBe(0.4);
+    expect(f2.texts[0]?.alpha).toBe(0.38); // the DOM `.btn:disabled` opacity
   });
 
   it('clips scroll contents to the viewport', () => {

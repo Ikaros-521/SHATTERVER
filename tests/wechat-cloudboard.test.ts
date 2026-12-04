@@ -11,14 +11,26 @@ import { layoutWidget, type ButtonWidget, type Widget } from '../src/ui/canvas/w
 
 const m = uniformMeasurer(0.5);
 
-const MODEL = { nickname: '碎界玩家', tabs: FANOUT_BOARDS, message: null, messageOk: true };
+const MODEL = {
+  nickname: '碎界玩家',
+  tabs: FANOUT_BOARDS,
+  note: { text: t('cloud.currentNickname', { name: '碎界玩家' }), tone: 'ok' as const },
+  footLine: null,
+};
 
 function state(over: Partial<CloudBoardState> = {}): CloudBoardState {
   return { tab: 'all-time', views: {}, loaded: {}, ...over };
 }
 
 function tree(over: Partial<CloudBoardState> = {}): Widget {
-  return cloudBoardTree(MODEL, state(over), { back(): void {}, setTab(): void {}, rename(): void {} }, 400, 800, m);
+  return cloudBoardTree(
+    MODEL,
+    state(over),
+    { back(): void {}, setTab(): void {}, rename(): void {} },
+    400,
+    800,
+    m,
+  );
 }
 
 function texts(root: Widget): string[] {
@@ -66,8 +78,8 @@ describe('cloudBoardTree', () => {
         },
       }),
     );
-    // The rank is its own badge line now, not glued to the name.
-    expect(out).toContain('1');
+    // The rank is its own zero-padded badge, not glued to the name.
+    expect(out).toContain('01');
     expect(out.some((line) => line.includes('阿碎'))).toBe(true);
     expect(out.some((line) => line.includes('guest_7'))).toBe(true);
     expect(out.some((line) => line.includes(t('cloud.streak', { n: 99 })))).toBe(true);

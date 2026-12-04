@@ -1,6 +1,6 @@
 /**
- * The release-notes screen: newest first with the latest tag, the DOM bullets' markup stripped,
- * and the unseen check that opens them after an update.
+ * The release-notes screen: newest first with the latest tag, the bullets' emphasis kept as
+ * styled stretches, and the unseen check that opens them after an update.
  */
 import { describe, expect, it } from 'vitest';
 import { APP_VERSION } from '../src/core/version';
@@ -18,7 +18,7 @@ function tree(): Widget {
 function texts(root: Widget): string[] {
   const out: string[] = [];
   const walk = (w: Widget): void => {
-    if (w.kind === 'label' || w.kind === 'paragraph') out.push(w.text);
+    if (w.kind === 'label' || w.kind === 'paragraph' || w.kind === 'chip') out.push(w.text);
     if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
     if (w.kind === 'scroll') walk(w.child);
   };
@@ -40,9 +40,16 @@ describe('changelogTree', () => {
     expect(out.some((line) => line.includes(`v${APP_VERSION}`))).toBe(true);
   });
 
-  it('strips the DOM bullets markup the canvas cannot draw', () => {
-    const out = texts(tree());
-    for (const line of out) expect(line.includes('<b>')).toBe(false);
+  it("keeps the bullets' emphasis as bold stretches, with no markup left in the text", () => {
+    const spans: { weight?: string }[] = [];
+    const walk = (w: Widget): void => {
+      if (w.kind === 'paragraph' && w.spans !== undefined) spans.push(...w.spans);
+      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+      if (w.kind === 'scroll') walk(w.child);
+    };
+    walk(tree());
+    for (const line of texts(tree())) expect(line.includes('<')).toBe(false);
+    expect(spans.some((span) => span.weight === '700')).toBe(true);
   });
 
   it('fits a phone viewport and hands the close button back', () => {

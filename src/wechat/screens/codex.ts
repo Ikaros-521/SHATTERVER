@@ -1,12 +1,15 @@
 /**
- * The codex screen (强化图鉴) as a widget tree: six tabs over the same scroll body.
+ * The codex screen (图鉴) as a widget tree on the shared dialog frame: six tabs over one
+ * scrolling body.
  *
- * Mirrors the DOM dialog: upgrades grouped by rarity (undiscovered ones marked), the reactions
- * with their element recipes, the buff capsules, the Boss roster, the 拾遗 fragments grouped by
- * their story line, and the how-to-play rules. Descriptions come from the shared content
- * readers, so a language switch re-renders them. Every row is the DOM `.codex-row`: the entry's
- * own sigil in a leading column beside the text, a rarity bar down the left edge. Pure view —
- * the shell owns the save and the tab state.
+ * Mirrors the DOM dialog entry for entry: upgrades grouped by rarity (undiscovered ones marked,
+ * their requirement line and tag chips under the copy), the reactions with their element
+ * recipes, the buff capsules, the Boss roster, the 拾遗 fragments grouped by their story line
+ * (unowned ones locked), and the how-to-play rules. Every row is the DOM `.codex-row`: the
+ * entry's own sigil in a leading column beside the text, a rarity bar down the left edge. The
+ * copy keeps its inline emphasis as styled stretches. Descriptions come from the shared content
+ * readers, so a language switch re-renders them. Pure view — the shell owns the save and the
+ * tab state.
  */
 
 import { t } from '../../core/i18n';
@@ -32,6 +35,7 @@ import {
   reactionName,
   reactionRecipe,
   rarityName,
+  tagName,
   upgradeDescribe,
   upgradeName,
   upgradeNameById,
@@ -41,18 +45,18 @@ import type { TextMeasurer } from '../../ui/canvas/text';
 import { uniformMeasurer } from '../../ui/canvas/text';
 import {
   button,
+  chip,
   label,
-  layoutWidget,
   panel,
   paragraph,
   portrait,
   row,
-  scroll,
+  ruled,
   sigil,
   spacer,
-  type ScrollWidget,
   type Widget,
 } from '../../ui/canvas/widgets';
+import { backButton, dialogHead, dialogScreen, markupSpans, type DialogFrame } from './frame';
 
 export type CodexTab = 'upgrades' | 'reactions' | 'buffs' | 'bosses' | 'relics' | 'rules';
 
@@ -81,6 +85,116 @@ export const TABS: { id: CodexTab; label: string }[] = [
   { id: 'rules', label: t('codex.tabRules') },
 ];
 
+const GOLD = 0xffd24a;
+/** `.codex-body`'s `padding-right`. */
+const BODY_INSET = 8;
+/** `.codex-group`'s `margin-bottom`, its heading's, and `.codex-row`'s. */
+const GROUP_GAP = 22;
+const HEAD_GAP = 10;
+const ROW_GAP = 8;
+/** The DOM breakpoint that tightens the rows (a 44px art column 10px from the text). */
+const PHONE_MAX = 760;
+
+interface Env {
+  phone: boolean;
+  m: TextMeasurer;
+}
+
+/** A group: its heading, then its rows. */
+function group(head: Widget, rows: Widget[]): Widget {
+  return ruled([[0, head], ...rows.map((r, i) => [i === 0 ? HEAD_GAP : ROW_GAP, r] as [number, Widget])]);
+}
+
+/** The tab bodies: the groups 22px apart, the first flush with the body's top. */
+function groups(list: Widget[]): Widget {
+  return ruled(list.map((g, i) => [i === 0 ? 0 : GROUP_GAP, g] as [number, Widget]));
+}
+
+/** The `.desc`: 14px at a 1.7 line height, its `<b>`s in the entry's own colour. */
+function desc(html: string, emphasis: string, opts: { next?: boolean } = {}): Widget {
+  return paragraph('', {
+    size: opts.next ? 13 : 14,
+    color: opts.next ? 'inkDim' : 'ink',
+    lineHeight: 1.7,
+    spans: markupSpans(html, emphasis),
+  });
+}
+
+/** The `p.req`: 12px gold. */
+function req(text: string): Widget {
+  return paragraph(text, { size: 12, colorOverride: rgba(GOLD, 1), lineHeight: 1.5 });
+}
+
+/** A group heading: 12px at 800, tracked a third of an em, in the group's colour (plain ink when none). */
+function groupHead(text: string, colour: number = 0xeaf2ff): Widget {
+  return label(text, {
+    size: 12,
+    weight: '800',
+    spacing: 12 * 0.3,
+    lineHeight: 1.5,
+    colorOverride: rgba(colour, 1),
+  });
+}
+
+/**
+ * The row's `header`: the name over its code and notes (a level note, the undiscovered mark), on
+ * one line while they fit and wrapped onto the next otherwise, the small lines sitting on the
+ * name's baseline.
+ */
+function entryHead(name: string, code: string, ...notes: (string | null)[]): Widget {
+  const small = (text: string): Widget =>
+    label(text, { size: 10, weight: '700', color: 'inkFaint', spacing: 2.6, lineHeight: 1.5 });
+  return row(
+    [
+      label(name, { size: 17, weight: '800', spacing: 17 * 0.06, lineHeight: 1.5 }),
+      small(code),
+      ...notes.filter((note): note is string => note !== null).map(small),
+    ],
+    { gap: 10, rowGap: 10, align: 'baseline', wrap: true, justify: 'start' },
+  );
+}
+
+/**
+ * The DOM `.codex-row`: a leading art column (a sigil, or a Boss's own portrait), the text block
+ * beside it, and the 3px rarity bar down the left edge — a border in the DOM, so the padding
+ * sits inside it — over a faintly lit panel. The art stands at the top of the row, or centres
+ * against the text (the Boss rows).
+ */
+function codexRow(
+  art: Widget | null,
+  bar: number,
+  text: Widget[],
+  env: Env,
+  opts: { centre?: boolean; opacity?: number } = {},
+): Widget {
+  // The text block takes whatever the art column leaves (the grid's `minmax(0, 1fr)`).
+  const body = panel(text, { padding: 0, gap: 0, bg: false, stroke: false, stretch: true });
+  return panel(
+    [
+      art
+        ? row([art, body], {
+            gap: env.phone ? 10 : 14,
+            align: opts.centre ? 'center' : 'start',
+            justify: 'start',
+          })
+        : body,
+    ],
+    {
+      padding: 12,
+      paddingLeft: 17,
+      paddingRight: 15,
+      gap: 0,
+      box: {
+        fill: 'rgba(255, 255, 255, 0.025)',
+        stroke: 'rgba(255, 255, 255, 0.07)',
+        strokeW: 1,
+        bar: rgba(bar, 1),
+      },
+      opacity: opts.opacity,
+    },
+  );
+}
+
 export function codexTree(
   state: CodexState,
   actions: CodexActions,
@@ -88,48 +202,32 @@ export function codexTree(
   height: number,
   m: TextMeasurer = uniformMeasurer(1),
 ): Widget {
-  const pad = Math.max(16, Math.min(26, width * 0.045));
-
-  const children: Widget[] = [
-    label('CODEX', { size: 11, color: 'accent', weight: '700', alpha: 0.85 }),
-    label(t('codex.title'), { size: 24, weight: '900' }),
-    label(progressLine(state), { size: 12, color: 'inkDim' }),
-    spacer(6),
-    // The DOM `.tabs`: bare text tabs, the shelf on screen underlined in the accent.
-    row(
-      TABS.map((tab) =>
-        button(tab.label, () => actions.setTab(tab.id), {
-          variant: 'tab',
-          selected: state.tab === tab.id,
-          size: 14,
-          paddingH: 14,
-        }),
-      ),
-      // Wrapping, so a host too narrow for all five shelves flows the rest onto a second line
-      // rather than cutting the last one at the edge.
-      { gap: 2, align: 'start', justify: 'start', wrap: true },
+  const env: Env = { phone: width <= PHONE_MAX, m };
+  const tabs = row(
+    TABS.map((tab) =>
+      button(tab.label, () => actions.setTab(tab.id), {
+        variant: 'tab',
+        selected: state.tab === tab.id,
+        size: 14,
+        paddingH: env.phone ? 13 : 18,
+        padV: env.phone ? 7 : 8,
+      }),
     ),
-    ...tabBody(state),
-  ];
-
-  const build = (viewportH: number): Widget =>
-    panel(
-      [
-        scroll(panel(children, { padding: 0, gap: 7, bg: false, stroke: false }), viewportH),
-        spacer(6),
-        button(t('common.back'), actions.back, { variant: 'ghost', size: 15, stretch: true }),
-      ],
-      { padding: pad, gap: 6, bg: false, stroke: false },
-    );
-
-  // Two-pass layout, same discipline as the other screens.
-  const probe = build(height);
-  layoutWidget(probe, 0, 0, width, m);
-  const scroller = (probe as { children: Widget[] }).children[0] as ScrollWidget;
-  const overhead = probe.h - scroller.viewportH;
-  const root = build(Math.max(120, height - overhead));
-  layoutWidget(root, 0, 0, width, m);
-  return root;
+    // `#codex-tabs` wraps: every tab keeps its natural width, 4px apart, 2px between the lines.
+    { gap: 4, rowGap: 2, align: 'start', justify: 'start', wrap: true },
+  );
+  const frame: DialogFrame = {
+    head: [
+      ...dialogHead('CODEX', t('codex.title'), { sub: progressLine(state), viewportH: height }),
+      spacer(20),
+      tabs,
+      spacer(14),
+    ],
+    headGap: 0,
+    body: panel([tabBody(state, env)], { padding: 0, bleed: -BODY_INSET, gap: 0, bg: false, stroke: false }),
+    foot: [backButton(t('common.back'), actions.back)],
+  };
+  return dialogScreen(frame, width, height, m);
 }
 
 function progressLine(state: CodexState): string {
@@ -152,119 +250,99 @@ function progressLine(state: CodexState): string {
   }
 }
 
-function tabBody(state: CodexState): Widget[] {
+function tabBody(state: CodexState, env: Env): Widget {
   switch (state.tab) {
     case 'upgrades':
-      return upgradeGroups(state);
+      return groups(upgradeGroups(state, env));
     case 'reactions':
-      return REACTIONS.map((reaction) =>
-        codexRow(sigil(`reaction:${reaction.id}`, reaction.color, 56), reaction.color, [
-          entryHead(reactionName(reaction), reaction.en, null, rgba(reaction.color, 1)),
-          // The recipe reads as one big tinted line (the DOM `.recipe`).
-          label(reactionRecipe(reaction), {
-            size: 18,
-            weight: '800',
-            colorOverride: rgba(reaction.color, 1),
-          }),
-          paragraph(reactionDesc(reaction), { size: 14, color: 'inkDim' }),
-        ]),
-      );
+      // The one shelf with no heading of its own: the rows start flush with the body.
+      return groups([ruled(reactions(env).map((r) => [ROW_GAP, r] as [number, Widget]))]);
     case 'buffs':
-      return [
-        label(`POWER-UPS · ${t('codex.tabBuffs')} × ${BUFFS.length}`, {
-          size: 12,
-          color: 'accent',
-          weight: '800',
-          spacing: 3,
-        }),
-        ...BUFFS.map((def) =>
-          codexRow(sigil(`buff:${def.id}`, buffColor(def.id), 56), 0x9fb0cf, [
-            entryHead(
-              buffName(def),
-              def.code,
-              def.duration > 0 ? t('codex.buffTimed', { n: def.duration }) : t('codex.buffInstant'),
-              rgba(buffColor(def.id), 1),
-            ),
-            paragraph(buffDesc(def), { size: 13, color: 'inkDim' }),
-          ]),
+      // Buffs belong to the resonance school, so the group takes its colour.
+      return groups([
+        group(
+          groupHead(`POWER-UPS · ${t('codex.tabBuffs')} × ${BUFFS.length}`, TAG_INFO.resonance.color),
+          buffs(env),
         ),
-      ];
+      ]);
     case 'bosses':
-      return bossGroups(state);
+      return groups(bossGroups(state, env));
     case 'relics':
-      return relicGroups(state);
+      return groups(relicGroups(state, env));
     default:
       return rulesBody();
   }
 }
 
-/**
- * The 拾遗 tab: fragments grouped by their story line, the DOM dialog's order. An unowned
- * fragment shows only its locked shape — no title, no body, no count of what is missing.
- */
-function relicGroups(state: CodexState): Widget[] {
-  const widgets: Widget[] = [
-    label(`RELICS · ${t('codex.tabRelics')} × ${state.relics.size}/${RELICS.length}`, {
-      size: 12,
-      color: 'accent',
-      weight: '800',
-      spacing: 3,
-    }),
-  ];
-  for (const line of RELIC_LINES) {
-    const relics = RELICS.filter((relic) => relic.line === line);
-    const got = relics.filter((relic) => state.relics.has(relic.id)).length;
-    widgets.push(
-      label(`${t(`codex.relicLine.${line}`)} · ${got}/${relics.length}`, {
-        size: 12,
-        color: 'accent',
-        weight: '800',
-        spacing: 3,
-      }),
+function reactions(env: Env): Widget[] {
+  const art = env.phone ? 44 : 56;
+  return REACTIONS.map((reaction) =>
+    codexRow(
+      sigil(`reaction:${reaction.id}`, reaction.color, art),
+      reaction.color,
+      [
+        entryHead(reactionName(reaction), reaction.en, null),
+        // The recipe reads as one big tinted line (the DOM `.recipe`).
+        spacer(4),
+        paragraph(reactionRecipe(reaction), {
+          size: 20,
+          weight: '800',
+          colorOverride: rgba(reaction.color, 1),
+          lineHeight: 1.5,
+        }),
+        spacer(6),
+        desc(reactionDesc(reaction), rgba(reaction.color, 1)),
+      ],
+      env,
+    ),
+  );
+}
+
+function buffs(env: Env): Widget[] {
+  const art = env.phone ? 44 : 56;
+  return BUFFS.map((def) => {
+    const color = buffColor(def.id);
+    return codexRow(
+      sigil(`buff:${def.id}`, def.color, art),
+      color,
+      [
+        entryHead(
+          buffName(def),
+          def.code,
+          def.duration > 0 ? t('codex.buffTimed', { n: def.duration }) : t('codex.buffInstant'),
+        ),
+        spacer(6),
+        desc(buffDesc(def), rgba(color, 1)),
+      ],
+      env,
     );
-    for (const relic of relics) {
-      const has = state.relics.has(relic.id);
-      widgets.push(
-        codexRow(sigil(`relic:${relic.id}`, 0xffd24a, 56), 0xffd24a, [
-          entryHead(
-            has ? relicTitle(relic.id) : '？？？',
-            'RELIC',
-            null,
-            has ? 'rgba(255, 210, 74, 1)' : 'rgba(159, 176, 207, 0.6)',
-          ),
-          paragraph(has ? relicBody(relic.id) : t('codex.relicLocked'), {
-            size: 14,
-            color: 'inkDim',
-            lineHeight: 1.6,
-          }),
-        ]),
-      );
-    }
-  }
-  return widgets;
+  });
 }
 
 /**
  * The Boss roster: character bosses by their campaign sector, then the lattice bosses the
  * endless mode cycles through. A Boss's row carries her own art in the leading column — the DOM
- * codex's `.codex-portrait` at canvas fidelity: her stage picture, 绯樱 laid out whole, a brick
- * body for the lattice bosses — until it loads, the procedural sigil stands in. The roster
- * derives itself from the registries (`tests/boss-codex.test.ts` guards it), so a new boss
- * needs only its `codex.bossDesc` copy.
+ * codex's `.codex-portrait`: her stage picture, 绯樱 laid out whole, a brick body for the
+ * lattice bosses — until it loads, the procedural sigil stands in. The roster derives itself
+ * from the registries (`tests/boss-codex.test.ts` guards it), so a new boss needs only its
+ * `codex.bossDesc` copy.
  */
-function bossGroups(state: CodexState): Widget[] {
-  const widgets: Widget[] = [];
-  let group: 'character' | 'lattice' | null = null;
+function bossGroups(state: CodexState, env: Env): Widget[] {
+  const out: Widget[] = [];
+  let rows: Widget[] = [];
+  let kind: 'character' | 'lattice' | null = null;
+  let head: Widget | null = null;
+  const flush = (): void => {
+    if (head !== null) out.push(group(head, rows));
+  };
   for (const entry of bossCodexEntries()) {
-    if (entry.kind !== group) {
-      group = entry.kind;
-      widgets.push(
-        label(t(entry.kind === 'character' ? 'codex.bossGroupCharacter' : 'codex.bossGroupLattice'), {
-          size: 12,
-          color: 'accent',
-          weight: '800',
-          spacing: 3,
-        }),
+    if (entry.kind !== kind) {
+      flush();
+      kind = entry.kind;
+      rows = [];
+      head = groupHead(
+        t(entry.kind === 'character' ? 'codex.bossGroupCharacter' : 'codex.bossGroupLattice'),
+        entry.color,
       );
     }
     const where = [
@@ -277,121 +355,136 @@ function bossGroups(state: CodexState): Widget[] {
     const art =
       loaded && loaded.source
         ? portrait(loaded.source, loaded.width, loaded.height, 96, 128, rgba(entry.color, 0.4))
-        : sigil(`boss:${entry.id}`, entry.color, 56);
-    widgets.push(
+        : sigil(`boss:${entry.id}`, entry.color, env.phone ? 44 : 56);
+    rows.push(
       codexRow(
         art,
         entry.color,
         [
-          entryHead(bossCodexName(entry), bossCodexCode(entry), where, rgba(entry.color, 1)),
-          label(bossCodexTitle(entry), { size: 12, color: 'inkFaint' }),
-          paragraph(bossCodexDesc(entry), { size: 14, color: 'inkDim', lineHeight: 1.6 }),
+          entryHead(bossCodexName(entry), bossCodexCode(entry), where),
+          spacer(6),
+          req(bossCodexTitle(entry)),
+          spacer(6),
+          desc(bossCodexDesc(entry), rgba(entry.color, 1)),
         ],
-        true,
+        env,
+        { centre: true },
       ),
     );
   }
-  return widgets;
+  flush();
+  return out;
 }
 
 /**
- * The DOM `.codex-row`: a leading art column (a sigil, or a Boss's own portrait), the text
- * block beside it, and a 3px bar down the left edge in the row's rarity (group) colour over a
- * faintly lit panel. The column centres against the text, the way the DOM row does.
+ * The 拾遗 tab: fragments grouped by their story line, the DOM dialog's order. An unowned
+ * fragment shows only its locked shape — no title, no body — at 55%.
  */
-function codexRow(art: Widget, bar: number, text: Widget[], center = false): Widget {
-  return panel(
-    [
-      row([art, panel(text, { padding: 0, gap: 3, bg: false, stroke: false, stretch: true })], {
-        gap: 14,
-        // The Boss rows centre their tall portrait against the text (the DOM override);
-        // the sigil rows keep the art at the top like the base grid.
-        align: center ? 'center' : 'start',
+function relicGroups(state: CodexState, env: Env): Widget[] {
+  return RELIC_LINES.map((line) => {
+    const relics = RELICS.filter((relic) => relic.line === line);
+    const got = relics.filter((relic) => state.relics.has(relic.id)).length;
+    return group(
+      groupHead(`${t(`codex.relicLine.${line}`)} · ${got}/${relics.length}`),
+      relics.map((relic) => {
+        const has = state.relics.has(relic.id);
+        return codexRow(
+          null,
+          0xeaf2ff,
+          [
+            ruled([
+              [
+                0,
+                label(has ? relicTitle(relic.id) : '？？？', {
+                  size: 17,
+                  weight: '800',
+                  spacing: 17 * 0.06,
+                  lineHeight: 1.5,
+                }),
+              ],
+              [
+                6,
+                paragraph(has ? relicBody(relic.id) : t('codex.relicLocked'), { size: 14, lineHeight: 1.7 }),
+              ],
+            ]),
+          ],
+          env,
+          { opacity: has ? 1 : 0.55 },
+        );
       }),
-    ],
-    { padding: 12, gap: 0, bg: true, stroke: true, bar },
-  );
+    );
+  });
 }
 
 /** Upgrades grouped by rarity, legendary side first — the DOM order. */
-function upgradeGroups(state: CodexState): Widget[] {
-  const groups: Widget[] = [];
+function upgradeGroups(state: CodexState, env: Env): Widget[] {
+  const art = env.phone ? 44 : 56;
+  const out: Widget[] = [];
   for (const rarity of [...RARITY_ORDER].reverse()) {
     const defs = UPGRADES.filter((def) => def.rarity === rarity);
     if (defs.length === 0) continue;
     const info = RARITY_INFO[rarity as Rarity];
-    const tint = rgba(info.color, 1);
-    groups.push(
-      label(`${info.en} · ${rarityName(rarity)} × ${defs.length}`, {
-        size: 12,
-        colorOverride: tint,
-        weight: '800',
-        spacing: 3,
-      }),
-    );
-    for (const def of defs) {
-      const color = upgradeColor(def.tags, def.rarity);
-      const requires = def.requires
-        ? Object.entries(def.requires)
-            .map(([id, min]) => `${upgradeNameById(id) ?? id} Lv${min}`)
-            .join('、')
-        : '';
-      const undiscovered = !state.discovered.has(def.id);
-      groups.push(
-        codexRow(sigil(def.id, color, 56), info.color, [
-          entryHead(
-            upgradeName(def),
-            def.code,
-            def.maxLevel > 1 ? t('codex.maxLevel', { n: def.maxLevel }) : t('codex.unique'),
-            tint,
-          ),
-          // `upgradeDescribe` is HTML for the DOM cards; the canvas draws plain text.
-          paragraph(upgradeDescribe(def, 1).replace(/<[^>]+>/g, ''), {
-            size: 14,
-            color: undiscovered ? 'inkDim' : 'ink',
-            lineHeight: 1.6,
-          }),
-          ...(requires
-            ? [paragraph(t('codex.requires', { list: requires }), { size: 12, color: 'inkFaint' })]
-            : []),
-          row(
+    out.push(
+      group(
+        groupHead(`${info.en} · ${rarityName(rarity)} × ${defs.length}`, info.color),
+        defs.map((def) => {
+          const color = upgradeColor(def.tags, def.rarity);
+          const requires = def.requires
+            ? Object.entries(def.requires)
+                .map(([id, min]) => `${upgradeNameById(id)} Lv${min}`)
+                .join('、')
+            : '';
+          return codexRow(
+            sigil(def.id, color, art),
+            info.color,
             [
-              ...def.tags.map((tag) =>
-                label(TAG_INFO[tag]?.name ?? tag, {
-                  size: 11,
-                  weight: '700',
-                  colorOverride: rgba(color, 1),
-                }),
-              ),
-              ...(undiscovered
-                ? [label(t('codex.undiscovered'), { size: 11, weight: '700', color: 'inkFaint' })]
-                : []),
+              ruled([
+                [
+                  0,
+                  entryHead(
+                    upgradeName(def),
+                    def.code,
+                    def.maxLevel > 1 ? t('codex.maxLevel', { n: def.maxLevel }) : t('codex.unique'),
+                    state.discovered.has(def.id) ? null : t('codex.undiscovered'),
+                  ),
+                ],
+                [6, desc(upgradeDescribe(def, 1), rgba(color, 1))],
+                ...(def.maxLevel > 1
+                  ? [
+                      [
+                        2,
+                        desc(
+                          t('codex.maxedDesc', { desc: upgradeDescribe(def, def.maxLevel) }),
+                          rgba(color, 1),
+                          { next: true },
+                        ),
+                      ] as [number, Widget],
+                    ]
+                  : []),
+                ...(requires ? [[6, req(t('codex.requires', { list: requires }))] as [number, Widget]] : []),
+                [
+                  8,
+                  row(
+                    def.tags.map((tag) => chip(tagName(tag), TAG_INFO[tag]?.color ?? color)),
+                    { gap: 6, align: 'start', justify: 'start', wrap: true },
+                  ),
+                ],
+              ]),
             ],
-            { gap: 8, align: 'start' },
-          ),
-        ]),
-      );
-    }
+            env,
+          );
+        }),
+      ),
+    );
   }
-  return groups;
+  return out;
 }
 
-/** Name headline + code + level note, the name tinted by the row colour. */
-function entryHead(name: string, code: string, levelNote: string | null, tint: string): Widget {
-  return row(
-    [
-      label(name, { size: 17, weight: '800', colorOverride: tint }),
-      label(code, { size: 10, weight: '700', color: 'inkFaint', spacing: 2.5 }),
-      ...(levelNote !== null
-        ? [label(levelNote, { size: 10, weight: '700', color: 'inkFaint', spacing: 2.5 })]
-        : []),
-    ],
-    { gap: 10, align: 'start', wrap: true },
-  );
-}
-
-/** The how-to-play rules: heading + body pairs, straight from the shared i18n keys. */
-function rulesBody(): Widget[] {
+/**
+ * The how-to-play rules: the DOM `.rules` — a heading over its body for each rule, the bodies
+ * at 14px on a 1.8 line height in ink-dim, their `<b>`s in plain ink.
+ */
+function rulesBody(): Widget {
   const sections: [string, string][] = [
     [t('codex.ruleTarget'), t('codex.ruleTargetBody')],
     [t('codex.ruleCatch'), t('codex.ruleCatchBody')],
@@ -401,14 +494,22 @@ function rulesBody(): Widget[] {
     [t('codex.ruleBuffs'), t('codex.ruleBuffsBody')],
     [t('codex.ruleCrystals'), t('codex.ruleCrystalsBody')],
   ];
-  return sections.map(([heading, body]) =>
-    panel(
+  // `.rules`: an 18px margin over every heading but the first, 6px under it, 8px under a body.
+  return ruled(
+    sections.flatMap(([heading, body], i) => [
       [
-        label(heading, { size: 15, color: 'accent', weight: '700' }),
-        // The rule bodies carry <b>/<em> for the DOM; the canvas draws plain text.
-        paragraph(body.replace(/<[^>]+>/g, ''), { size: 14, color: 'inkDim', lineHeight: 1.6 }),
+        i === 0 ? 0 : 18,
+        label(heading, { size: 13, weight: '700', color: 'accent', spacing: 13 * 0.26, lineHeight: 1.8 }),
       ],
-      { padding: 12, gap: 4, bg: true, stroke: true, bar: 0x27e0ff },
-    ),
+      [
+        6,
+        paragraph('', {
+          size: 14,
+          color: 'inkDim',
+          lineHeight: 1.8,
+          spans: markupSpans(body, 'rgba(234, 242, 255, 1)'),
+        }),
+      ],
+    ]),
   );
 }

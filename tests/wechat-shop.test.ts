@@ -26,13 +26,7 @@ import { ACHIEVEMENTS } from '../src/game/economy/achievements';
 import { themeFacts, themePartId, themeRemainder } from '../src/render/themes/catalog';
 import { shopTree, type ShopCallbacks } from '../src/wechat/screens/shop';
 import { uniformMeasurer } from '../src/ui/canvas/text';
-import {
-  layoutWidget,
-  type ButtonWidget,
-  type PanelWidget,
-  type RowWidget,
-  type Widget,
-} from '../src/ui/canvas/widgets';
+import { layoutWidget, type ButtonWidget, type PanelWidget, type Widget } from '../src/ui/canvas/widgets';
 
 const m = uniformMeasurer(0.5);
 
@@ -200,6 +194,19 @@ describe('shopTree', () => {
     return found;
   }
 
+  /** Every widget of the tree, overlays and scrollers included. */
+  function inside(root: Widget): Widget[] {
+    const found: Widget[] = [];
+    const walk = (w: Widget): void => {
+      found.push(w);
+      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+      if (w.kind === 'panel' && w.overlay) walk(w.overlay);
+      if (w.kind === 'scroll') walk(w.child);
+    };
+    walk(root);
+    return found;
+  }
+
   function tree(tab: Parameters<typeof shopTree>[1]['tab']): Widget {
     return shopTree(save, { tab }, noops, 400, 800, m);
   }
@@ -219,9 +226,12 @@ describe('shopTree', () => {
     save.economy.supplies = [SUPPLIES[0]!.id, SUPPLIES[1]!.id];
     save.economy.loadout = [SUPPLIES[0]!.id];
     const all = buttons(tree('supplies'));
-    expect(all.find((b) => b.text === t('shop.carried'))?.selected).toBe(true);
+    expect(all.find((b) => b.text === t('shop.carried'))?.textOverride).toBe('#04060f');
     expect(all.find((b) => b.text === t('shop.carry'))).toBeDefined();
-    expect(all.find((b) => b.text === t('shop.supply.trial'))).toBeDefined(); // unowned others
+    // The unowned others' trial link is dotted-rule words, not a button.
+    expect(
+      inside(tree('supplies')).some((w) => w.kind === 'paragraph' && w.text === t('shop.supply.trial')),
+    ).toBe(true);
     save.economy.supplies = [];
     save.economy.loadout = [];
   });
@@ -229,20 +239,17 @@ describe('shopTree', () => {
   it('lays each shelf item out like the DOM row: glyph, text, buy button, then the links', () => {
     const root = tree('protocols');
     // Every protocol row is a bar-tinted glass panel carrying a sigil and a buy button.
-    const rows: PanelWidget[] = [];
-    const walk = (w: Widget): void => {
-      if (w.kind === 'panel' && w.bar !== undefined) rows.push(w);
-      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
-      if (w.kind === 'scroll') walk(w.child);
-    };
-    walk(root);
+    const rows = inside(root).filter((w): w is PanelWidget => w.kind === 'panel' && w.box?.bar !== undefined);
     expect(rows).toHaveLength(PROTOCOLS.length);
     for (const r of rows) {
-      const head = r.children[0] as RowWidget;
-      expect(head.children[0]?.kind).toBe('sigil');
-      expect(head.children.some((c) => c.kind === 'button' && c.text === t('shop.buy'))).toBe(true);
-      // The wish link rides on its own line under the row's head.
-      expect(buttons(r).some((b) => b.variant === 'tab')).toBe(true);
+      expect(inside(r).some((c) => c.kind === 'sigil')).toBe(true);
+      expect(buttons(r).some((b) => b.text === t('shop.buy'))).toBe(true);
+      // The wish link: dim words under a dotted rule, its own tappable panel.
+      expect(
+        inside(r).some(
+          (w) => w.kind === 'panel' && w.onTap !== undefined && w.children.some((c) => c.kind === 'rule'),
+        ),
+      ).toBe(true);
     }
   });
 

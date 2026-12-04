@@ -1,21 +1,33 @@
 /**
- * The pause screen: resume, or abandon the run. Walking away forfeits the run — no settlement,
- * no cloud submit — the same rule the DOM's 放弃本局 applies. Below the buttons sits the colour
- * guide the DOM pause gained with the damage log (0.15.0): every hue the numbers wear, the
- * build's output and the paddle's losses side by side. The card renders full-width with
- * headroom: `CanvasUi.setTree` relayouts every root at (0,0,width), so hand-positioned frames
- * do not survive the install.
+ * The pause screen: resume, settings, or abandon the run — the DOM's narrow dialog over the
+ * frozen run. Under the title sits the colour guide the DOM pause gained with the damage log
+ * (0.15.0), folded until tapped: every hue the numbers wear, the build's output over the
+ * paddle's losses. Walking away forfeits the run — no settlement, no cloud submit — the same
+ * rule the DOM's 放弃本局 applies.
  */
 
 import { t } from '../../core/i18n';
 import { DEALT_COLORS, hitColor } from '../../game/damageColors';
 import type { TextMeasurer } from '../../ui/canvas/text';
 import { uniformMeasurer } from '../../ui/canvas/text';
-import { button, label, panel, row, spacer, type Widget } from '../../ui/canvas/widgets';
+import { rgba } from '../../ui/canvas/theme';
+import { button, label, mark, panel, row, spacer, type Widget } from '../../ui/canvas/widgets';
+import { dialogHead, dialogScreen, vh, type DialogFrame } from './frame';
+
+const ACCENT = 0x27e0ff;
+
+export interface PauseState {
+  /** True while the colour guide is unfolded (the DOM `details.legend[open]`). */
+  legendOpen: boolean;
+  /** The run's seed, shown in the footer. */
+  seed: number | string;
+}
 
 export interface PauseActions {
   resume(): void;
+  settings(): void;
   abandon(): void;
+  toggleLegend(): void;
 }
 
 /** The dealt side of the DOM legend (`UI.LEGEND_DEALT`): colour + `log.legend.*` key. */
@@ -38,57 +50,168 @@ const LEGEND_TAKEN: [string, string][] = [
 
 export function pauseTree(
   actions: PauseActions,
+  state: PauseState,
   width: number,
   height: number,
   m: TextMeasurer = uniformMeasurer(1),
 ): Widget {
-  void m;
-  const pad = Math.max(18, Math.min(30, width * 0.06));
-  // One legend entry: the coloured dot glyph and the words, on one quiet line.
-  const entry = (color: number, key: string): Widget =>
-    row(
+  // The DOM `.dialog-narrow` at its full `94vw`: its menu list is wider than the box's column
+  // and holds it open, where every other dialog shrinks to the screen's padding.
+  const boxW = width * 0.94;
+  const listW = Math.min(390, width * 0.88);
+  // Small phones drop the captions and shrink the label (the DOM's short-host query).
+  const small = width < 700 && height < 760;
+  const labelSize = small ? 13.5 : vh(14, 0.022, 19, height);
+
+  const body: Widget[] = [legend(state.legendOpen, actions.toggleLegend)];
+  // The list's top margin and the legend's bottom one collapse into the larger (the DOM blocks).
+  body.push(spacer(Math.max(vh(12, 0.03, 34, height), 14)));
+  body.push(
+    panel(
       [
-        label('●', { size: 11, colorOverride: `#${color.toString(16).padStart(6, '0')}` }),
-        label(t(`log.legend.${key}`), { size: 12, color: 'inkDim' }),
+        menuItem(t('pause.resume'), 'RESUME', labelSize, small, actions.resume),
+        spacer(vh(5, 0.01, 10, height)),
+        menuItem(t('pause.settings'), 'SETTINGS', labelSize, small, actions.settings),
+        spacer(vh(5, 0.01, 10, height)),
+        menuItem(t('pause.abandon'), 'ABANDON RUN', labelSize, small, actions.abandon),
       ],
-      { gap: 7, align: 'start' },
-    );
-  const group = (title: string, entries: Widget[]): Widget =>
-    panel([label(title, { size: 11, color: 'accent', weight: '700', alpha: 0.85 }), ...entries], {
-      padding: 0,
-      gap: 5,
-      bg: false,
-      stroke: false,
-    });
-  // Stacked, not side by side: the longest entry (触发 · 爆炸、闪电、光束、碎片) must fit a
-  // 360px phone's column, and the tall card still clears the small-phone viewport.
-  const legend = panel(
-    [
+      { padding: 0, bleed: Math.max(0, listW - (boxW - 40)), bg: false, stroke: false },
+    ),
+  );
+
+  const frame: DialogFrame = {
+    boxWidth: boxW,
+    head: dialogHead('PAUSED', t('pause.title'), { viewportH: height }),
+    body: panel(body, { padding: 0, gap: 0, bg: false, stroke: false }),
+    foot: [
+      row(
+        [
+          label('SEED', { size: 11, weight: '700', color: 'inkFaint', spacing: 11 * 0.24, lineHeight: 1.5 }),
+          label(String(state.seed), {
+            size: 11,
+            weight: '700',
+            color: 'inkDim',
+            spacing: 11 * 0.08,
+            lineHeight: 1.5,
+          }),
+        ],
+        { gap: 6, align: 'center', justify: 'start' },
+      ),
+    ],
+  };
+  return dialogScreen(frame, width, height, m);
+}
+
+/**
+ * The DOM `.menu-item`: its own translucent navy, a white hairline, the top-right corner cut
+ * off, the label over its small tracked caption — both left-aligned in an 18px inset.
+ */
+function menuItem(text: string, caption: string, size: number, small: boolean, onTap: () => void): Widget {
+  return button(text, onTap, {
+    size,
+    ...(small ? {} : { sub: caption, subSize: 10, subSpacing: 3 }),
+    letterSpacing: size * 0.06,
+    textColor: 'ink',
+    subColor: 'inkFaint',
+    // The DOM's 12px padding around a 1px border reads as 13 inside the kit's frame.
+    paddingV: 13,
+    paddingH: 19,
+    chamfer: true,
+    fillOverride: 'rgba(10, 14, 32, 0.66)',
+    strokeOverride: 'rgba(255, 255, 255, 0.12)',
+    stretch: true,
+  });
+}
+
+/**
+ * `details.legend`: an accent-edged box whose summary line folds the guide away. Only the
+ * summary toggles it — the list under it is reading, not a switch.
+ */
+function legend(open: boolean, toggle: () => void): Widget {
+  const children: Widget[] = [
+    panel(
+      [
+        row(
+          [
+            // The disclosure triangle, drawn rather than typed: the glyph is not on every host.
+            mark(
+              8,
+              open
+                ? [
+                    [0, 0.1],
+                    [1, 0.1],
+                    [0.5, 0.95],
+                  ]
+                : [
+                    [0.08, 0],
+                    [0.08, 1],
+                    [0.95, 0.5],
+                  ],
+              0x66779c,
+              1.4,
+            ),
+            label(t('log.legendTitle'), {
+              size: 12.5,
+              weight: '700',
+              color: 'inkFaint',
+              spacing: 12.5 * 0.16,
+              lineHeight: 1.5,
+            }),
+          ],
+          { gap: 7, align: 'center', justify: 'start' },
+        ),
+      ],
+      { padding: 0, bg: false, stroke: false, onTap: toggle },
+    ),
+  ];
+  if (open) {
+    children.push(
+      spacer(8),
       group(
         t('log.legendDealt'),
-        LEGEND_DEALT.map(([color, key]) => entry(color, key)),
+        LEGEND_DEALT.map(([color, key]) => entry(color, t(`log.legend.${key}`))),
       ),
+      spacer(6),
       group(
         t('log.legendTaken'),
-        LEGEND_TAKEN.map(([kind, key]) => entry(hitColor(kind), key)),
+        LEGEND_TAKEN.map(([kind, key]) => entry(hitColor(kind), t(`log.legend.${key}`))),
       ),
-    ],
-    { padding: 0, gap: 12, bg: false, stroke: false },
-  );
+    );
+  }
+  return panel(children, {
+    paddingX: 14,
+    paddingTop: 8,
+    paddingBottom: 8,
+    gap: 0,
+    box: { stroke: rgba(ACCENT, 0.2), strokeW: 1, radius: 8 },
+  });
+}
+
+/** One column of the guide: its tracked heading, 4px of air, the entries 3px apart. */
+function group(title: string, entries: Widget[]): Widget {
   return panel(
     [
-      spacer(Math.round(height * 0.08)),
-      label('PAUSED', { size: 11, color: 'accent', weight: '700', alpha: 0.85 }),
-      label(t('pause.title'), { size: 26, weight: '900' }),
-      spacer(16),
-      button(t('pause.resume'), actions.resume, { variant: 'primary', size: 16, stretch: true }),
+      label(title, { size: 11, weight: '700', color: 'inkFaint', spacing: 11 * 0.16, lineHeight: 1.5 }),
       spacer(4),
-      button(t('pause.abandon'), actions.abandon, { variant: 'danger', size: 15, stretch: true }),
-      spacer(12),
-      label(t('log.legendTitle'), { size: 13, color: 'inkDim', weight: '700', spacing: 1 }),
-      spacer(8),
-      legend,
+      panel(entries, { padding: 0, gap: 3, bg: false, stroke: false }),
     ],
-    { padding: pad, gap: 8, bg: false, stroke: false },
+    { padding: 0, gap: 0, bg: false, stroke: false },
+  );
+}
+
+/** One entry: the 7px dot in its own light, 7px of air, the words in ink-dim. */
+function entry(color: number, text: string): Widget {
+  return row(
+    [
+      panel([], {
+        paddingX: 3.5,
+        paddingTop: 3.5,
+        paddingBottom: 3.5,
+        fit: true,
+        box: { fill: rgba(color, 1), pill: true, glow: rgba(color, 0.7), glowBlur: 8 },
+      }),
+      label(text, { size: 12.5, color: 'inkDim', lineHeight: 1.5 }),
+    ],
+    { gap: 7, align: 'center', justify: 'start' },
   );
 }

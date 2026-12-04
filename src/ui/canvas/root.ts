@@ -8,18 +8,22 @@
  *
  * Gestures distinguish taps from scroll drags by a small slop: a press that moves less than
  * {@link TAP_SLOP} px and lands on the same button fires it; anything wider becomes a scroll
- * gesture on the scroll region under the point.
+ * gesture on the scroll region under the point. A press on a slider is neither: the thumb jumps
+ * to the finger at once and the whole gesture stays the slider's, whatever rebuilds follow.
  */
 
 import { DEFAULT_THEME } from './theme';
 import { rgba } from './theme';
 import type { Surface } from './surface';
 import type { Theme } from './theme';
-import { drawWidget, hitTest, isTapTarget, layoutWidget } from './widgets';
-import type { ScrollWidget, TapTarget, Widget } from './widgets';
+import { drawWidget, forEachWidget, hitTest, isTapTarget, layoutWidget } from './widgets';
+import type { ScrollWidget, SliderWidget, TapTarget, Widget } from './widgets';
 
 /** Movement past this many px turns a press into a drag. */
 const TAP_SLOP = 6;
+/** The slider's thumb radius and the range's `step`: the travel it loses at each end, the value's grain. */
+const THUMB = 8;
+const STEP = 100;
 
 export interface CanvasUiDeps {
   surface: Surface;
@@ -52,6 +56,8 @@ export class CanvasUi {
   lastProbe: { x: number; y: number; hit: string | null } | null = null;
   private scroller: ScrollWidget | null = null;
   private scrollStartOffset = 0;
+  /** The slider a gesture began on, by name — looked up afresh on every move, so it survives rebuilds. */
+  private draggingSlider: string | null = null;
 
   constructor(deps: CanvasUiDeps) {
     this.surface = deps.surface;
@@ -122,7 +128,15 @@ export class CanvasUi {
     this.release();
     this.scroller = null;
     this.scrollStartOffset = 0;
+    this.draggingSlider = null;
     if (!this.tree) return;
+    // A slider takes the whole gesture, and the thumb goes to the finger before anything else.
+    const slider = this.sliderUnder(x, y);
+    if (slider) {
+      this.draggingSlider = slider.id;
+      this.steerSlider(x);
+      return;
+    }
     const hit = hitTest(this.tree, x, y);
     // Automation probe (the shell's `__shell.ui` reads it): what this press actually landed on.
     const target = hit as { kind: string; text?: string } | null;
@@ -147,14 +161,25 @@ export class CanvasUi {
   }
 
   pointerMove(x: number, y: number): void {
+    if (this.draggingSlider !== null) {
+      this.steerSlider(x);
+      return;
+    }
     if (!this.tracking) return;
     if (!this.dragging && Math.hypot(x - this.downX, y - this.downY) > TAP_SLOP) {
       this.dragging = true;
       this.release(); // a drag never becomes a tap, and the finger has left the entry
     }
     if (this.dragging && this.scroller) {
-      const max = Math.max(0, this.scroller.contentH - this.scroller.viewportH);
-      const next = Math.min(max, Math.max(0, this.scrollStartOffset + (this.downY - y)));
+      // A horizontal strip scrolls along the finger's x, the page along its y.
+      const sideways = this.scroller.axis === 'x';
+      const max = sideways
+        ? Math.max(0, (this.scroller.contentW ?? 0) - this.scroller.w)
+        : Math.max(0, this.scroller.contentH - this.scroller.viewportH);
+      const next = Math.min(
+        max,
+        Math.max(0, this.scrollStartOffset + (sideways ? this.downX - x : this.downY - y)),
+      );
       if (next !== this.scroller.offset) {
         this.scroller.offset = next;
         this.relayout();
@@ -170,7 +195,38 @@ export class CanvasUi {
     // The highlight goes before the action: the rebuilt tree of most actions replaces this one.
     this.release();
     this.scroller = null;
+    this.draggingSlider = null;
     if (!wasDrag && pressed && hitTest(this.tree as Widget, x, y) === pressed) pressed.onTap();
+  }
+
+  /** The deepest slider whose frame contains the point, or null. */
+  private sliderUnder(x: number, y: number): SliderWidget | null {
+    let found: SliderWidget | null = null;
+    this.forEachUnder(x, y, (widget) => {
+      if (widget.kind === 'slider') found = widget;
+    });
+    return found;
+  }
+
+  /** Moves the dragged slider's thumb to `x` and reports the value, in the tree of the moment. */
+  private steerSlider(x: number): void {
+    if (this.draggingSlider === null) return;
+    const target = this.findSlider(this.draggingSlider);
+    if (!target) return;
+    const raw = (x - target.x - THUMB) / Math.max(1, target.w - THUMB * 2);
+    const value = Math.round(Math.max(0, Math.min(1, raw)) * STEP) / STEP;
+    if (value !== target.value) target.onInput(value);
+  }
+
+  /** The slider named `id` anywhere in the current tree, or null. */
+  private findSlider(id: string): SliderWidget | null {
+    let found: SliderWidget | null = null;
+    if (this.tree) {
+      forEachWidget(this.tree, (widget) => {
+        if (widget.kind === 'slider' && widget.id === id) found = widget;
+      });
+    }
+    return found;
   }
 
   /** Visits every widget whose frame contains the point, outermost first. */

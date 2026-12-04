@@ -12,20 +12,11 @@ import { starterTree, type StarterActions } from '../src/wechat/screens/starter'
 import { uniformMeasurer } from '../src/ui/canvas/text';
 import type { ButtonWidget, PanelWidget, Widget } from '../src/ui/canvas/widgets';
 import { layoutWidget } from '../src/ui/canvas/widgets';
-import type { DifficultyId } from '../src/game/difficulty';
+import { DIFFICULTIES, type DifficultyId } from '../src/game/difficulty';
+import { difficultyName } from '../src/i18n/content';
+import { rgba } from '../src/ui/canvas/theme';
 
 const m = uniformMeasurer(0.5);
-
-function buttonsOf(root: Widget): ButtonWidget[] {
-  const found: ButtonWidget[] = [];
-  const walk = (w: Widget): void => {
-    if (w.kind === 'button') found.push(w);
-    if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
-    if (w.kind === 'scroll') walk(w.child);
-  };
-  walk(root);
-  return found;
-}
 
 function paragraphsOf(root: Widget): number {
   let found = 0;
@@ -89,10 +80,28 @@ function tree(
   return root;
 }
 
-/** The three sort chips by their labels. */
-function sortChipsOf(root: Widget): ButtonWidget[] {
+/** The three sort chips by their labels: cutChip panels with an accent stroke while active. */
+function sortChipsOf(root: Widget): PanelWidget[] {
   const labels = [t('starter.sort.default'), t('starter.sort.frequent'), t('starter.sort.name')];
-  return buttonsOf(root).filter((b) => labels.includes(b.text));
+  return chipsOf(root, labels);
+}
+
+/** The tappable cutChips whose subtree says one of `labels`. */
+function chipsOf(root: Widget, labels: string[]): PanelWidget[] {
+  const found: PanelWidget[] = [];
+  const walk = (w: Widget): void => {
+    if (
+      w.kind === 'panel' &&
+      w.onTap !== undefined &&
+      w.children.some((c) => c.kind === 'label' && labels.includes(c.text))
+    ) {
+      found.push(w);
+    }
+    if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+    if (w.kind === 'scroll') walk(w.child);
+  };
+  walk(root);
+  return found;
 }
 
 function starterNameOf(id: string): string {
@@ -103,14 +112,22 @@ function starterNameOf(id: string): string {
 
 describe('starterTree', () => {
   it('lists the five difficulty tiers with the chosen one highlighted', () => {
-    const variants: string[] = [];
-    buttonsOf(tree(defaultSave()))
-      .filter((b) => b.sub?.includes('×'))
-      .forEach((b) => variants.push(b.variant));
-    expect(variants).toEqual(['primary', 'ghost', 'ghost', 'ghost', 'ghost']);
+    const names = DIFFICULTIES.map((tier) => difficultyName(tier));
+    const chips = chipsOf(tree(defaultSave()), names);
+    expect(chips).toHaveLength(DIFFICULTIES.length);
+    for (const tier of DIFFICULTIES) {
+      const chip = chips.find((c) =>
+        c.children.some((c2) => c2.kind === 'label' && c2.text === difficultyName(tier)),
+      );
+      expect(chip?.box?.stroke).toBe(
+        tier.id === 'standard' ? rgba(tier.color, 1) : 'rgba(255, 255, 255, 0.14)',
+      );
+    }
 
-    const abyss = buttonsOf(tree(defaultSave(), actions(), 'abyss')).find((b) => b.sub?.includes('ABYSS'));
-    expect(abyss?.variant).toBe('primary');
+    const abyss = chipsOf(tree(defaultSave(), actions(), 'abyss'), names).find((c) =>
+      c.children.some((c2) => c2.kind === 'label' && c2.text === difficultyName(DIFFICULTIES.at(-1)!)),
+    );
+    expect(abyss?.box?.stroke).toBe(rgba(DIFFICULTIES.at(-1)!.color, 1));
   });
 
   it('shows one big card per free starter, two to a row, each with its sigil and number', () => {
@@ -120,10 +137,10 @@ describe('starterTree', () => {
     expect(cards[0]?.y).toBe(cards[1]?.y);
     expect(cards[0]?.h).toBe(cards[1]?.h);
     expect(cards[0]?.w).toBeGreaterThan(150);
-    // Every card leads with its PROTOCOL number and carries the protocol's sigil.
+    // Every card carries its PROTOCOL number and the protocol's sigil.
     for (const [i, card] of cards.entries()) {
-      expect(card.children[0]?.kind).toBe('label');
-      expect((card.children[0] as { text: string }).text).toBe(`PROTOCOL 0${i + 1}`);
+      const number = card.children.find((c) => c.kind === 'label' && c.text.startsWith('PROTOCOL'));
+      expect((number as { text: string } | undefined)?.text).toBe(`PROTOCOL 0${i + 1}`);
       expect(card.children.some((c) => c.kind === 'sigil')).toBe(true);
     }
   });
@@ -163,7 +180,7 @@ describe('starterTree', () => {
     walk(tree(save));
     expect(texts.some((line) => line.includes(t('shop.loadoutTitle')))).toBe(true);
     const carried = chips.find((b) => b.text === t('shop.supply.cache.name'));
-    expect(carried?.variant).toBe('primary');
+    expect(carried?.textColor).toBe('gold');
   });
 
   it('hides the party row until the save may carry a companion, then shows her controls', () => {
@@ -192,9 +209,11 @@ describe('starterTree', () => {
     };
     walk2(tree(save));
     const seats = partySeats(save.economy.companions, save.records.bestCampaign, 0);
-    expect(texts.some((line) => line.includes(t('shop.companion.seats', { used: 1, limit: seats })))).toBe(true);
+    expect(texts.some((line) => line.includes(t('shop.companion.seats', { used: 1, limit: seats })))).toBe(
+      true,
+    );
     const name = chips.find((b) => b.text === t(`characterBoss.${COMPANIONS[0]!.id}.name`));
-    expect(name?.variant).toBe('primary'); // carried
+    expect(name?.textColor).toBe('gold'); // carried
     expect(chips.some((b) => b.text === t('shop.companion.manual'))).toBe(true);
     expect(chips.some((b) => b.text === '‹' || b.text === '›')).toBe(true);
   });
@@ -205,7 +224,11 @@ describe('starterTree', () => {
     const save = defaultSave();
     save.economy.protocols = ['chrono'];
     const chips = sortChipsOf(tree(save));
-    expect(chips.map((b) => b.variant)).toEqual(['primary', 'ghost', 'ghost']);
+    expect(chips.map((b) => b.box?.stroke)).toEqual([
+      'rgba(39, 224, 255, 1)',
+      'rgba(255, 255, 255, 0.14)',
+      'rgba(255, 255, 255, 0.14)',
+    ]);
   });
 
   it('reorders the cards under the frequent sort by picks, catalog order breaking ties', () => {
@@ -238,10 +261,13 @@ describe('starterTree', () => {
       expect(card.children.some((c) => c.kind === 'label' && c.text.startsWith('PROTOCOL'))).toBe(false);
     }
 
-    // Five cards stay big: every card keeps its description paragraph and its number.
+    // Five cards stay big: every card keeps its description paragraph, its grant-line
+    // paragraph and its number.
     save.economy.protocols = PROTOCOLS.slice(0, 1).map((p) => p.id);
     const big = cardsOf(tree(save));
-    expect(paragraphsOf(tree(save))).toBe(2 + 5);
-    expect(big.filter((c) => c.children.some((k) => k.kind === 'label' && k.text.startsWith('PROTOCOL')))).toHaveLength(5);
+    expect(paragraphsOf(tree(save))).toBe(2 + 5 * 2);
+    expect(
+      big.filter((c) => c.children.some((k) => k.kind === 'label' && k.text.startsWith('PROTOCOL'))),
+    ).toHaveLength(5);
   });
 });

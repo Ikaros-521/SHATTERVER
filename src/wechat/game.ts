@@ -37,9 +37,10 @@ import type { DifficultyId } from '../game/difficulty';
 import type { RunMode } from '../game/run';
 import { WeChatChannel } from '../net/wechatchannel';
 import type { BoardInfo } from '../net/cheddaboards';
+import { formatNumber } from '../core/math';
 import { FANOUT_BOARDS } from '../net/cloud';
 import { buildMenuModel } from './menumodel';
-import { cloudBoardTree, type CloudBoardState } from './screens/cloudboard';
+import { cloudBoardTree, type CloudBoardState, type CloudTone } from './screens/cloudboard';
 import { codexTree, type CodexTab } from './screens/codex';
 import { changelogTree, changelogUnseen } from './screens/changelog';
 import { shopTree, type ShopTab } from './screens/shop';
@@ -63,7 +64,7 @@ import { draftTree } from './screens/draft';
 import { historyTree, type HistoryState } from './screens/history';
 import { pauseTree, type PauseActions } from './screens/pause';
 import { resultsTree, type ResultsModel } from './screens/results';
-import { settingsTree } from './screens/settings';
+import { settingsTree, type SettingsPerf, type SettingsPicker } from './screens/settings';
 import { starterTree } from './screens/starter';
 import { resumeTree } from './screens/resume';
 import { WorldBinding } from './world';
@@ -80,6 +81,8 @@ import {
 import { loadBossPortrait, type Portrait } from './portrait';
 import { bossCodexEntries } from '../game/bossCodex';
 import { UITextureLayer } from './uitexture';
+import { FrameTimes } from '../core/frametimes';
+import { NICKNAME_MAX, NICKNAME_MIN } from '../net/nickname';
 
 const DPR_CAP = 2;
 
@@ -92,7 +95,7 @@ type ShellScreen =
   | { kind: 'pause' }
   | { kind: 'draft' }
   | { kind: 'results' }
-  | { kind: 'settings' }
+  | { kind: 'settings'; picker: SettingsPicker | null }
   | { kind: 'codex'; tab: CodexTab }
   | { kind: 'shop'; tab: ShopTab }
   | { kind: 'tutorial'; page: number }
@@ -150,13 +153,29 @@ function boot(): void {
   let resultsModel: ResultsModel | null = null;
   /** True while a board is open on top of the results screen; its back button returns there. */
   let resultsReturn = false;
+  /** Where the settings screen hands back to: the pause it was opened from, or the menu (the DOM `returnTo`). */
+  let settingsReturn: 'menu' | 'pause' = 'menu';
+  /** The pause screen's colour guide, folded on every pause (the DOM `details.legend`). */
+  let pauseLegendOpen = false;
+  /** Frame times of the whole session, behind the settings readout (the DOM `App.frameTimes`). */
+  const frameTimes = new FrameTimes();
+  let perfTickAt = 0;
   /** The HUD's fold state and cast banner — the shell's half of {@link HudExtras}. */
   let statsOpen = false;
   let banner: { title: string; sub: string; color: number } | null = null;
   let bannerUntil = 0;
-  /** The rename outcome's line on the cloud board, held until the next open. */
-  let cloudMessage: string | null = null;
-  let cloudMessageOk = false;
+  /** The last rename's outcome on the cloud board, shown until the board is next opened. */
+  let cloudMessage: { text: string; tone: CloudTone } | null = null;
+  /**
+   * The board's helper line, the DOM `CloudPanel.refreshNotes`: the last rename's outcome, else
+   * the channel's standing — no name yet, a name waiting for its first score, or the current one.
+   */
+  const cloudNote = (): { text: string; tone: CloudTone } => {
+    if (cloudMessage) return cloudMessage;
+    if (cloud.nickname === '') return { text: t('cloud.noNickname', { min: NICKNAME_MIN, max: NICKNAME_MAX }), tone: 'info' };
+    if (cloud.nicknamePending) return { text: t('cloud.pendingNickname', { name: cloud.nickname }), tone: 'info' };
+    return { text: t('cloud.currentNickname', { name: cloud.nickname }), tone: 'ok' };
+  };
   /** Boss portraits, rendered once per session: absent = loading, null = failed. */
   const art: Record<string, Portrait | null> = {};
   /** The cast ceremony's cut-in; the shell times it on real time like the banner. */
@@ -289,9 +308,11 @@ function boot(): void {
     } else if (current.kind === 'results' && resultsModel) {
       ui.setTree(resultsTree(resultsModel, resultsActions, width, uiH, surface));
     } else if (current.kind === 'pause') {
-      ui.setTree(pauseTree(pauseActions, width, uiH, surface));
+      ui.setTree(
+        pauseTree(pauseActions, { legendOpen: pauseLegendOpen, seed: world ? String(world.session.run.seed) : '' }, width, uiH, surface),
+      );
     } else if (current.kind === 'settings') {
-      ui.setTree(settingsTree(save, settingsActions, width, uiH, surface));
+      ui.setTree(settingsTree(save, { picker: current.picker }, settingsActions, perfFigures(), width, uiH, surface));
     } else if (current.kind === 'codex') {
       if (current.tab === 'bosses') for (const entry of bossCodexEntries()) ensureArt(entry.id);
       ui.setTree(
@@ -412,7 +433,7 @@ function boot(): void {
     } else if (current.kind === 'cloud') {
       ui.setTree(
         cloudBoardTree(
-          { nickname: cloud.nickname, tabs: cloudTabs, message: cloudMessage, messageOk: cloudMessageOk },
+          { nickname: cloud.nickname, tabs: cloudTabs, note: cloudNote(), footLine: current.foot?.[current.tab] },
           { tab: current.tab, views: current.views, loaded: current.loaded },
           cloudActions,
           width,
@@ -455,7 +476,8 @@ function boot(): void {
       rebuild();
     },
     settings: (): void => {
-      current = { kind: 'settings' };
+      settingsReturn = 'menu';
+      current = { kind: 'settings', picker: null };
       rebuild();
     },
     cloud: (): void => {
@@ -648,9 +670,11 @@ function boot(): void {
     },
     discard: (id: string): void => {
       if (!world || current.kind !== 'draft') return;
-      armedDiscard = null;
       armedBan = null;
-      if (!world.session.discard(id)) rebuild(); // refused: a dependent stands on this level
+      // Refused — a dependent stands on this level: the question stays up and says so (the DOM's
+      // locked ask), instead of closing as if nothing had been asked.
+      armedDiscard = world.session.discard(id) ? null : id;
+      rebuild();
     },
     toggleBuild: (): void => {
       if (current.kind !== 'draft') return;
@@ -698,8 +722,29 @@ function boot(): void {
   };
   const settingsActions = {
     back: (): void => {
-      current = { kind: 'menu' };
+      closeKeyboard();
+      // Opened over a paused run, 完成 hands back to the pause (the DOM `returnTo`).
+      current = settingsReturn === 'pause' && paused && world ? { kind: 'pause' } : { kind: 'menu' };
       rebuild();
+    },
+    setPicker: (picker: SettingsPicker | null): void => {
+      if (current.kind !== 'settings') return;
+      current = { kind: 'settings', picker };
+      rebuild();
+    },
+    editSeed: (): void => {
+      openKeyboard({
+        defaultValue: save.settings.seed,
+        maxLength: 24,
+        submit: (value) => {
+          // The DOM trims what was typed; empty means "random every run".
+          const seed = value.trim().slice(0, 24);
+          if (seed === save.settings.seed) return;
+          save.settings.seed = seed;
+          storeSave(save);
+          if (current.kind === 'settings') rebuild();
+        },
+      });
     },
     update: (patch: Partial<Settings>): void => {
       Object.assign(save.settings, patch);
@@ -713,9 +758,17 @@ function boot(): void {
       save.settings.language = lang;
       setLang(lang); // the module state the rebuild's t() reads
       storeSave(save);
+      hudSig = ''; // over a paused run, the HUD's own words change too
       rebuild();
     },
   };
+  /** The settings readout's figures (the DOM `App.perf()` without its quality governor). */
+  const perfFigures = (): SettingsPerf => ({
+    fps: +frameTimes.fps.toFixed(1),
+    lowFps: +frameTimes.lowFps.toFixed(1),
+    jank: +frameTimes.jank.toFixed(3),
+    samples: frameTimes.count,
+  });
   let cloudTabs: readonly BoardInfo[] = FANOUT_BOARDS;
   /** The system keyboard's rename listeners, live only while a rename can still land. */
   let keyboardDetach: (() => void) | null = null;
@@ -730,46 +783,53 @@ function boot(): void {
       loadCurrentTab();
     },
     rename: (): void => {
-      openRename();
+      openKeyboard({
+        defaultValue: cloud.nickname,
+        maxLength: NICKNAME_MAX,
+        submit: (value) => {
+          // The server is the authority on the final spelling; its own words are the note's.
+          const outcome = cloud.rename(value);
+          void Promise.resolve(outcome).then((renamed) => {
+            cloudMessage = { text: renamed.message, tone: renamed.ok ? 'ok' : 'warn' };
+            if (current.kind === 'cloud') rebuild();
+          });
+        },
+      });
     },
   };
-  /** Shows the system keyboard and submits whatever is confirmed through the channel. */
-  const openRename = (): void => {
+  /**
+   * Shows the system keyboard and hands what is confirmed to `submit` (a board nickname, the
+   * fixed seed). One keyboard at a time: opening another retires the last one's listeners.
+   */
+  const openKeyboard = (opts: { defaultValue: string; maxLength: number; submit(value: string): void }): void => {
     if (typeof wx.showKeyboard !== 'function') return; // a host shim without the API stays read-only
-    keyboardDetach?.();
+    closeKeyboard();
     let submitted = false;
     const onConfirm = (res: { value?: string }): void => {
       if (submitted) return;
       submitted = true;
       wx.hideKeyboard();
-      const outcome = cloud.rename(typeof res.value === 'string' ? res.value : '');
-      void Promise.resolve(outcome).then((renamed) => {
-        cloudMessage = renamed.message;
-        cloudMessageOk = renamed.ok;
-        if (current.kind === 'cloud') rebuild();
-      });
+      opts.submit(typeof res.value === 'string' ? res.value : '');
     };
-    const onComplete = (): void => {
-      keyboardDetach?.();
-      keyboardDetach = null;
-    };
+    const onComplete = (): void => closeKeyboard();
     keyboardDetach = (): void => {
       wx.offKeyboardConfirm?.(onConfirm);
       wx.offKeyboardComplete?.(onComplete);
     };
     wx.onKeyboardConfirm(onConfirm);
     wx.onKeyboardComplete(onComplete);
-    wx.showKeyboard({ defaultValue: cloud.nickname, maxLength: 12 });
+    wx.showKeyboard({ defaultValue: opts.defaultValue, maxLength: opts.maxLength });
   };
-  /** Closes a rename keyboard left hanging when the board itself goes away. */
-  const closeRename = (): void => {
+  /** Closes a keyboard left hanging when the screen it was opened from goes away. */
+  const closeKeyboard = (): void => {
     keyboardDetach?.();
     keyboardDetach = null;
     if (typeof wx.hideKeyboard === 'function') wx.hideKeyboard();
   };
   /** Opens the cloud board on its first tab and starts its reads (from the menu or the results). */
   const openCloud = (): void => {
-    current = { kind: 'cloud', tab: 'all-time', views: {}, loaded: {} };
+    cloudMessage = null; // a fresh open shows the channel's standing, not the last attempt
+    current = { kind: 'cloud', tab: 'all-time', views: {}, loaded: {}, foot: {} };
     rebuild();
     loadCurrentTab();
     // The tab list itself is async on the channel; refresh the tabs row when it lands.
@@ -783,7 +843,7 @@ function boot(): void {
    * The results model is kept until a new run starts, so returning needs no re-settling.
    */
   const leaveBoard = (): void => {
-    closeRename(); // a rename keyboard left open would hang over whatever screen follows
+    closeKeyboard(); // a rename keyboard left open would hang over whatever screen follows
     if (resultsReturn && resultsModel) {
       resultsReturn = false;
       current = { kind: 'results' };
@@ -799,16 +859,29 @@ function boot(): void {
     const tab = current.tab;
     if (current.loaded[tab]) return;
     current.loaded[tab] = true;
-    void cloud.board(tab, 50).then((view) => {
+    // The DOM reads 100 rows, and asks for the player's own rank on the overall board (this
+    // channel has no season rank of its own to report).
+    const ranked = tab === 'all-time' ? cloud.myRank() : Promise.resolve(null);
+    void Promise.all([cloud.board(tab, 100), ranked]).then(([view, rank]) => {
       if (current.kind !== 'cloud' || current.tab !== tab) return;
+      // Name equality is the only key the boards return: the best-ranked match is the player's
+      // own row, lit and tagged — a same-named stranger further down never gets a second tag.
+      let matched = false;
       current.views[tab] = view
-        ? view.entries.map((entry) => ({
-            rank: entry.rank,
-            nickname: entry.nickname,
-            score: entry.score,
-            streak: entry.streak,
-          }))
+        ? view.entries.map((entry) => {
+            const mine = cloud.nickname !== '' && !matched && entry.nickname === cloud.nickname;
+            if (mine) matched = true;
+            return { rank: entry.rank, nickname: entry.nickname, score: entry.score, streak: entry.streak, ...(mine ? { mine } : {}) };
+          })
         : null;
+      // The count is only shown when the platform reports it: a "共 N 条" that counted the
+      // visible slice would be a lie.
+      const parts: string[] = [];
+      if (view && typeof view.totalEntries === 'number') parts.push(t('cloud.totalEntries', { n: formatNumber(view.totalEntries) }));
+      if (view && rank) {
+        parts.push(rank.totalPlayers > 0 ? t('cloud.myRankOf', { rank: rank.rank, total: rank.totalPlayers }) : t('cloud.myRank', { rank: rank.rank }));
+      }
+      current.foot = { ...(current.foot ?? {}), [tab]: view ? parts.join(' · ') : null };
       rebuild();
     });
   };
@@ -873,6 +946,7 @@ function boot(): void {
                 lines,
                 quote: data.quote,
                 diag: diagnosticText(run, run.time, true),
+                data,
               };
             })();
         finished.dispose();
@@ -1069,14 +1143,25 @@ function boot(): void {
   const pauseRun = (): void => {
     if (current.kind !== 'run' || !world) return;
     paused = true;
+    pauseLegendOpen = false;
     world.releasePointer();
     current = { kind: 'pause' };
     rebuild();
   };
   const pauseActions: PauseActions = {
     resume: resumeRun,
+    settings: (): void => {
+      settingsReturn = 'pause';
+      current = { kind: 'settings', picker: null };
+      rebuild();
+    },
+    toggleLegend: (): void => {
+      pauseLegendOpen = !pauseLegendOpen;
+      rebuild();
+    },
     abandon: (): void => {
       paused = false;
+      settingsReturn = 'menu';
       // Walking away forfeits the run: no settlement, no submit — the DOM's 放弃本局 rule.
       world?.dispose();
       world = null;
@@ -1208,6 +1293,7 @@ function boot(): void {
     const dt = Math.min(0.05, Math.max(0, (stamp - lastTime) / 1000));
     lastTime = stamp;
     clock += dt;
+    if (dt > 0) frameTimes.push(dt * 1000);
     // The watchdog compares against Date.now(), so the clock recorded here must be wall time
     // too — the rAF timestamp is page-relative and a difference across the two is meaningless.
     lastFrameAt = Date.now();
@@ -1252,9 +1338,18 @@ function boot(): void {
     // The menu family sits over the attract-mode demo, which plays on. A run's own pause and
     // draft screens keep the run's last frame frozen behind them (the DOM dialogs do the same);
     // the results screen has let its run go, so the demo is back under it.
-    const frozen = (current.kind === 'pause' || current.kind === 'draft') && world !== null;
+    // The settings opened from a pause keep the run's frame under them the same way.
+    const frozen =
+      (current.kind === 'pause' || current.kind === 'draft' || (current.kind === 'settings' && settingsReturn === 'pause' && paused)) &&
+      world !== null;
     const scene = frozen ? world : demo;
     if (scene === demo) demoTick(dt);
+    // The settings readout refills at the DOM's 500ms while it is still collecting — never
+    // under a finger, which a rebuild would pull the widget out from.
+    if (current.kind === 'settings' && frameTimes.count < 30 && clock - perfTickAt > 0.5 && !ui.isTracking) {
+      perfTickAt = clock;
+      rebuild();
+    }
     // The hero's glitch advances in steps, and a new step repaints the menu — unless a finger is
     // down on it: a rebuild under a press would swap the pressed entry and swallow the tap.
     if (

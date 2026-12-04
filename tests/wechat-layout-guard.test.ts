@@ -175,7 +175,21 @@ function screens(width: number, height: number): [string, Widget][] {
     ],
     [
       'settings',
-      settingsTree(save, { back(): void {}, update(): void {}, setLanguage(): void {} }, width, height, m),
+      settingsTree(
+        save,
+        { picker: null },
+        {
+          back(): void {},
+          update(): void {},
+          setLanguage(): void {},
+          setPicker(): void {},
+          editSeed(): void {},
+        },
+        null,
+        width,
+        height,
+        m,
+      ),
     ],
     [
       'shop',
@@ -202,14 +216,23 @@ function screens(width: number, height: number): [string, Widget][] {
         m,
       ),
     ],
-    ['pause', pauseTree({ resume(): void {}, abandon(): void {} }, width, height, m)],
+    [
+      'pause',
+      pauseTree(
+        { resume(): void {}, settings(): void {}, abandon(): void {}, toggleLegend(): void {} },
+        { legendOpen: false, seed: 1 },
+        width,
+        height,
+        m,
+      ),
+    ],
     [
       'cloud',
       cloudBoardTree(
         {
           nickname: '碎界玩家',
-          message: null,
-          messageOk: true,
+          note: { text: '云端通道正常', tone: 'ok' as const },
+          footLine: null,
           tabs: [
             { scoreboardId: 'all-time', name: '总榜' },
             { scoreboardId: 'weekly', name: '本周' },
@@ -245,20 +268,23 @@ function screens(width: number, height: number): [string, Widget][] {
  */
 function overflows(root: Widget, width: number, height: number): string[] {
   const bad: string[] = [];
-  const walk = (w: Widget, path: string, inScroll: boolean): void => {
-    if (w.x + w.w > width + 0.5) bad.push(`${path}:${w.kind} right=${Math.round(w.x + w.w)}>${width}`);
+  const walk = (w: Widget, path: string, inScroll: boolean, inSideScroll = false): void => {
+    // A sideways strip's children run past its edge by design too.
+    if (!inSideScroll && w.x + w.w > width + 0.5) {
+      bad.push(`${path}:${w.kind} right=${Math.round(w.x + w.w)}>${width}`);
+    }
     if (!inScroll && w.y + w.h > height + 0.5) {
       bad.push(`${path}:${w.kind} bottom=${Math.round(w.y + w.h)}>${height}`);
     }
     if (w.kind === 'panel' || w.kind === 'row') {
-      w.children.forEach((c, i) => walk(c, `${path}/${i}`, inScroll));
+      w.children.forEach((c, i) => walk(c, `${path}/${i}`, inScroll, inSideScroll));
     }
     if (w.kind === 'scroll') {
       if (w.y + w.h > height + 0.5) {
         bad.push(`${path}:${w.kind} bottom=${Math.round(w.y + w.h)}>${height}`);
       }
       if (w.x + w.w > width + 0.5) bad.push(`${path}:${w.kind} right=${Math.round(w.x + w.w)}>${width}`);
-      walk(w.child, `${path}/s`, true);
+      walk(w.child, `${path}/s`, true, inSideScroll || w.axis === 'x');
     }
   };
   walk(root, 'root', false);

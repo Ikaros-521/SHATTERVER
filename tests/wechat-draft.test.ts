@@ -1,23 +1,27 @@
 /**
- * The draft screen: card contents, level notes, rarity tints and the reroll/skip pair.
+ * The draft screen: card contents, level notes, rarity tints, the build strip and the footer.
  */
 import { describe, expect, it } from 'vitest';
 import { t } from '../src/core/i18n';
+import { formatNumber } from '../src/core/math';
 import { UPGRADES, UPGRADE_MAP } from '../src/game/upgrades/defs';
 import { RARITY_INFO } from '../src/game/upgrades/present';
 import type { UpgradeDef } from '../src/game/upgrades/types';
-import { rarityName, upgradeName } from '../src/i18n/content';
+import { rarityName, upgradeDescribe, upgradeName } from '../src/i18n/content';
+import { rgba } from '../src/ui/canvas/theme';
 import { uniformMeasurer } from '../src/ui/canvas/text';
 import {
   hitTest,
   isTapTarget,
   layoutWidget,
   type ButtonWidget,
+  type ChipWidget,
   type PanelWidget,
   type RowWidget,
+  type TileWidget,
   type Widget,
 } from '../src/ui/canvas/widgets';
-import { draftTree, type DraftActions, type DraftModel } from '../src/wechat/screens/draft';
+import { draftTree, ruleSpans, type DraftActions, type DraftModel } from '../src/wechat/screens/draft';
 
 const m = uniformMeasurer(0.5);
 
@@ -49,14 +53,28 @@ function model(over: Partial<DraftModel> = {}): DraftModel {
 
 function actions(): {
   acts: DraftActions;
-  state: { picked: string[]; rerolled: number; skipped: number; banned: string[]; toggles: number };
+  state: {
+    picked: string[];
+    rerolled: number;
+    skipped: number;
+    banned: string[];
+    toggles: number;
+    armed: (string | null)[];
+  };
 } {
-  const state = { picked: [] as string[], rerolled: 0, skipped: 0, banned: [] as string[], toggles: 0 };
+  const state = {
+    picked: [] as string[],
+    rerolled: 0,
+    skipped: 0,
+    banned: [] as string[],
+    toggles: 0,
+    armed: [] as (string | null)[],
+  };
   const acts: DraftActions = {
     pick: (id) => state.picked.push(id),
-    banArm: () => {},
+    banArm: (id) => state.armed.push(id),
     ban: (id) => state.banned.push(id),
-    discardArm: () => {},
+    discardArm: (id) => state.armed.push(id),
     discard: (id) => state.banned.push(id),
     reroll: () => state.rerolled++,
     skip: () => state.skipped++,
@@ -65,41 +83,62 @@ function actions(): {
   return { acts, state };
 }
 
-function buttons(root: Widget): ButtonWidget[] {
-  const found: ButtonWidget[] = [];
-  const walk = (w: Widget): void => {
-    if (w.kind === 'button') found.push(w);
-    if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
-    if (w.kind === 'scroll') walk(w.child);
+function walk(root: Widget, visit: (w: Widget) => void): void {
+  const step = (w: Widget): void => {
+    visit(w);
+    if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(step);
+    if (w.kind === 'panel' && w.overlay) step(w.overlay);
+    if (w.kind === 'scroll') step(w.child);
   };
-  walk(root);
+  step(root);
+}
+
+function ofKind<K extends Widget['kind']>(root: Widget, kind: K): Extract<Widget, { kind: K }>[] {
+  const found: Extract<Widget, { kind: K }>[] = [];
+  walk(root, (w) => {
+    if (w.kind === kind) found.push(w as Extract<Widget, { kind: K }>);
+  });
+  return found;
+}
+
+const buttons = (root: Widget): ButtonWidget[] => ofKind(root, 'button');
+const tiles = (root: Widget): TileWidget[] => ofKind(root, 'tile');
+const labels = (root: Widget): string[] => ofKind(root, 'label').map((l) => l.text);
+const chips = (root: Widget): ChipWidget[] => ofKind(root, 'chip');
+/** Every word on the screen: labels and paragraph stretches alike. */
+function words(root: Widget): string[] {
+  const found: string[] = [];
+  walk(root, (w) => {
+    if (w.kind === 'label' || w.kind === 'paragraph') found.push(w.text);
+  });
   return found;
 }
 
 /** The option cards: the DOM `.card` — rarity-tinted tappable panels, in offer order. */
 function cards(root: Widget): PanelWidget[] {
   const found: PanelWidget[] = [];
-  const walk = (w: Widget): void => {
-    // A card is a tappable tinted panel; the build strip's tiles are buttons, not panels.
+  walk(root, (w) => {
     if (w.kind === 'panel' && w.card !== undefined && w.onTap) found.push(w);
-    if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
-    if (w.kind === 'scroll') walk(w.child);
-  };
-  walk(root);
+  });
   return found;
 }
 
-/** Every label under a widget, depth-first. */
-function labels(root: Widget): string[] {
-  const found: string[] = [];
-  const walk = (w: Widget): void => {
-    if (w.kind === 'label') found.push(w.text);
-    if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
-    if (w.kind === 'scroll') walk(w.child);
-  };
-  walk(root);
-  return found;
-}
+describe('ruleSpans', () => {
+  it('turns the rule text’s <b> stretches into the DOM’s coloured bold, and strips any other tag', () => {
+    const color = 0xffe14d;
+    const spans = ruleSpans('命中释放<b>闪电链</b>，跳跃 <b>2</b> 个目标。<i>x</i>', color);
+    expect(spans.map((s) => s.text)).toEqual(['命中释放', '闪电链', '，跳跃 ', '2', ' 个目标。x']);
+    expect(spans[0]).toEqual({ text: '命中释放' });
+    expect(spans[1]).toEqual({
+      text: '闪电链',
+      colorOverride: rgba(color, 1),
+      weight: '800',
+      glow: rgba(color, 0.65),
+      glowBlur: 14,
+    });
+    expect(ruleSpans('没有标记', color)).toEqual([{ text: '没有标记' }]);
+  });
+});
 
 describe('draftTree', () => {
   it('builds one rarity-tinted card per option, laid out like the DOM phone card', () => {
@@ -109,37 +148,60 @@ describe('draftTree', () => {
     const optionCards = cards(tree);
     expect(optionCards).toHaveLength(3);
     const first = optionCards[0]!;
+    const def = options()[0]!;
+    const rarity = RARITY_INFO[def.rarity];
     // Tinted by its rarity, and the whole card is the pick target.
-    expect(first.card).toBe(RARITY_INFO[options()[0]!.rarity].color);
+    expect(first.card).toBe(rarity.color);
     expect(typeof first.onTap).toBe('function');
-    // One body row: the leading sigil beside the text column.
+    // One body row: the 76px art beside the text column, from the row's top (the grid's art row).
     expect(first.children).toHaveLength(1);
     const body = first.children[0] as RowWidget;
+    expect(body.align).toBe('start');
     expect(body.children[0]?.kind).toBe('sigil');
-    const text = labels(first);
-    expect(text[0]).toBe(`${rarityName(options()[0]!.rarity)} · ${RARITY_INFO[options()[0]!.rarity].en}`);
-    expect(text[1]).toBe(upgradeName(options()[0]!));
-    // The ban pill sits at the rarity line's right — the DOM corner pill's row.
-    const rarityRow = (body.children[1] as PanelWidget).children[0] as RowWidget;
-    const bans = buttons(rarityRow).filter((b) => b.text.startsWith(t('draft.ban')));
-    expect(bans).toHaveLength(1);
-    expect(bans[0]?.text).toContain('◆30');
-    // It sits at the row's right edge, not the left where the words are.
-    expect(bans[0]!.x).toBeGreaterThan(rarityRow.x + rarityRow.w / 2);
+    expect(body.children[0]!.w).toBe(76);
+    // The text column spans the rest of the card's width, not a centred block of its own.
+    const column = body.children[1] as PanelWidget;
+    expect(column.x).toBe(76 + 12 + body.x);
+    expect(column.x + column.w).toBe(first.x + first.w - 14);
+    // The rarity line: the name in the rarity's colour, the English in the faint ink, 10px apart.
+    const rarityLine = column.children[0] as RowWidget;
+    const [name, en] = rarityLine.children as unknown as [
+      { text: string; colorOverride?: string },
+      { text: string; color: string; colorOverride?: string },
+    ];
+    expect(name.text).toBe(rarityName(def.rarity));
+    expect(name.colorOverride).toBe(rgba(rarity.color, 1));
+    expect(en.text).toBe(rarity.en);
+    expect(en.color).toBe('inkFaint');
+    expect(en.colorOverride).toBeUndefined();
+    expect(rarityLine.gap).toBe(10);
+    // The name, then the rule text with its bold stretches, then the level jump.
+    expect(labels(column)[2]).toBe(upgradeName(def));
+    const rule = ofKind(column, 'paragraph')[0]!;
+    expect(rule.text).toBe(upgradeDescribe(def, 1).replace(/<[^>]+>/g, ''));
+    expect(rule.spans?.some((span) => span.weight === '800')).toBe(true);
+    expect(labels(column).at(-1)).toBe(t('draft.newUpgrade'));
   });
 
-  it('words the level jump, NEW and maxed states like the DOM cards', () => {
-    const texts = labels(draftTree(model(), actions().acts, 400, 800, m));
-    expect(texts).toContain(t('draft.newUpgrade')); // level 0
-    expect(texts.some((line) => line.includes('Lv 2 → 3'))).toBe(true); // mid-level
-    expect(texts.some((line) => line.includes(t('draft.maxed')))).toBe(true); // at maxLevel
+  it('lights the NEW note like the DOM (.card-level.new), and leaves a level jump unlit', () => {
+    const { acts } = actions();
+    const notes = cards(draftTree(model(), acts, 400, 800, m)).map((card) => ofKind(card, 'label').at(-1)!);
+    expect(notes[0]!.text).toBe(t('draft.newUpgrade'));
+    expect(notes[0]!.colorOverride).toBe('#7dffe0');
+    expect(notes[0]!.glow).toBe('rgba(125, 255, 224, 0.7)');
+    expect(notes[1]!.text).toBe('Lv 2 → 3');
+    expect(notes[1]!.glow).toBeUndefined();
+    expect(notes[1]!.color).toBe('inkDim');
+    // The max level says so.
+    const maxed = cards(draftTree(model({ levels: [0, 0, 99] }), acts, 400, 800, m));
+    expect(ofKind(maxed[2]!, 'label').at(-1)!.text).toContain(t('draft.maxed'));
   });
 
   it('disables reroll when the crystals cannot cover the cost, and wires the actions', () => {
     const { acts, state } = actions();
-    const all = buttons(draftTree(model({ crystals: 10 }), acts, 400, 800, m));
-    const reroll = all.find((b) => b.text === t('draft.reroll'));
-    const skip = all.find((b) => b.text === t('draft.skip'));
+    const poor = draftTree(model({ crystals: 10 }), acts, 400, 800, m);
+    const reroll = buttons(poor).find((b) => b.text === t('draft.reroll'));
+    const skip = buttons(poor).find((b) => b.text === t('draft.skip'));
     expect(reroll?.disabled).toBe(true);
     expect(skip?.disabled).toBe(false);
 
@@ -157,71 +219,90 @@ describe('draftTree', () => {
     expect(state.picked).toEqual([options()[0]?.id]);
   });
 
-  it('pressing the ban pill inside a card never falls through to the pick', () => {
+  it('pressing the ban tag in the card’s corner never falls through to the pick', () => {
     const { acts, state } = actions();
     const tree = draftTree(model(), acts, 400, 800, m);
     layoutWidget(tree, 0, 0, 400, m);
     const first = cards(tree)[0]!;
-    // The deepest tap target under the pill is the pill itself, not the card around it.
-    const pill = buttons(first).find((b) => b.text.startsWith(t('draft.ban')))!;
-    const hit = hitTest(tree, pill.x + 2, pill.y + 2);
-    expect(hit).toBe(pill);
+    // The tag is the card's overlay, pinned 6px in from its top-right corner (the DOM's
+    // `position: absolute; top: 6px; right: 6px`), over the corner of the text column.
+    const tag = first.overlay as ButtonWidget;
+    expect(tag.kind).toBe('button');
+    expect(tag.pill).toBe(true);
+    expect(tag.text).toBe(`${t('draft.ban')} ◆30`);
+    expect(tag.x + tag.w).toBe(first.x + first.w - 6);
+    expect(tag.y).toBe(first.y + 6);
+    expect(tag.x).toBeGreaterThan(first.x + first.w - 80);
+    // The deepest tap target under the tag is the tag itself, not the card around it.
+    const hit = hitTest(tree, tag.x + 2, tag.y + 2);
+    expect(hit).toBe(tag);
     if (isTapTarget(hit)) hit.onTap();
     expect(state.picked).toEqual([]); // the card did not pick
+    expect(state.armed).toEqual([options()[0]!.id]);
+    // Armed, the corner shows the confirm pair: the gold confirm, a ghost way back.
+    const asked = cards(draftTree(model({ armedBan: options()[0]!.id }), acts, 400, 800, m))[0]!;
+    const pair = buttons(asked.overlay as Widget);
+    expect(pair.map((b) => b.variant)).toEqual(['gold', 'ghost']);
+    expect(pair[0]!.text).toBe(`${t('draft.banConfirm')} ◆30`);
     // A press on the card's name — a leaf with no action of its own — bubbles to the card.
-    const nameY = (first.children[0] as RowWidget).y + 14;
-    const onName = hitTest(tree, first.x + 100, nameY);
+    const onName = hitTest(tree, first.x + 100, first.y + 60);
     expect(onName).toBe(first);
     if (isTapTarget(onName)) onName.onTap();
     expect(state.picked).toEqual([options()[0]?.id]);
   });
 
   it('uses the head-start eyebrow on the intro draft', () => {
-    const texts: string[] = [];
-    const walk = (w: Widget): void => {
-      if (w.kind === 'label') texts.push(w.text);
-      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
-      if (w.kind === 'scroll') walk(w.child);
-    };
-    walk(draftTree(model({ intro: true, code: '' }), actions().acts, 400, 800, m));
+    const texts = labels(draftTree(model({ intro: true, code: '' }), actions().acts, 400, 800, m));
     expect(texts).toContain(t('shop.headstartEyebrow'));
   });
 
   it('counts off a wave sector’s bonus on the drafts it granted, and nowhere else', () => {
-    const texts: string[] = [];
-    const walk = (w: Widget): void => {
-      if (w.kind === 'label') texts.push(w.text);
-      if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
-      if (w.kind === 'scroll') walk(w.child);
-    };
     const reward = { crystals: 150, shield: 1, picks: 3, pick: 2 };
-    const lines = (over: Partial<DraftModel>): string[] => {
-      texts.length = 0;
-      walk(draftTree(model(over), actions().acts, 400, 800, m));
-      return [...texts];
-    };
-    const bonus = (all: string[]): string | undefined =>
-      all.find((text) => text.startsWith(t('draft.rewardTitle')));
+    const chipsOf = (over: Partial<DraftModel>): string[] =>
+      chips(draftTree(model(over), actions().acts, 400, 800, m)).map((c) => c.text);
+    const textsOf = (over: Partial<DraftModel>): string[] =>
+      labels(draftTree(model(over), actions().acts, 400, 800, m));
 
-    const texts2 = lines({ code: '5-1', reward });
-    expect(texts2).toContain(t('draft.rewardEyebrow', { code: '5-1', n: 2, total: 3 }));
-    expect(bonus(texts2)).toContain(t('draft.rewardCrystals', { n: 150 }));
-    expect(bonus(texts2)).toContain(t('draft.rewardShield', { n: 1 }));
-    expect(bonus(texts2)).toContain(t('draft.rewardPicks', { n: 3 }));
+    expect(textsOf({ code: '5-1', reward })).toContain(
+      t('draft.rewardEyebrow', { code: '5-1', n: 2, total: 3 }),
+    );
+    expect(textsOf({ code: '5-1', reward })).toContain(t('draft.rewardTitle'));
+    expect(chipsOf({ code: '5-1', reward })).toEqual([
+      t('draft.rewardCrystals', { n: 150 }),
+      t('draft.rewardShield', { n: 1 }),
+      t('draft.rewardPicks', { n: 3 }),
+    ]);
+    // The chips wear their own colours: gold crystals, mint shield, accent picks.
+    const colours = ofKind(draftTree(model({ reward }), actions().acts, 400, 800, m), 'chip').map(
+      (c) => c.color,
+    );
+    expect(colours).toEqual([0xffc93c, 0x7dffe0, 0x27e0ff]);
 
     // A full shield restored nothing: the line leaves it out rather than promising "+0".
-    const full = lines({ reward: { ...reward, shield: 0 } });
-    expect(bonus(full)).toBeDefined();
-    expect(bonus(full)).not.toContain(t('draft.rewardShield', { n: 0 }));
+    expect(chipsOf({ reward: { ...reward, shield: 0 } })).toHaveLength(2);
 
     // Every other draft reads as it did.
-    const plain = lines({});
-    expect(plain).toContain(t('draft.eyebrow', { code: '2-3' }));
-    expect(bonus(plain)).toBeUndefined();
+    expect(textsOf({})).toContain(t('draft.eyebrow', { code: '2-3' }));
+    expect(chipsOf({})).toEqual([]);
     // So does the opening draft, whatever the model carries.
-    const intro = lines({ intro: true, code: '', reward });
-    expect(intro).toContain(t('shop.headstartEyebrow'));
-    expect(bonus(intro)).toBeUndefined();
+    expect(textsOf({ intro: true, code: '', reward })).toContain(t('shop.headstartEyebrow'));
+    expect(chipsOf({ intro: true, code: '', reward })).toEqual([]);
+  });
+
+  it('stands a short table in the middle of the viewport, and scrolls a tall one from the top', () => {
+    const short = draftTree(model(), actions().acts, 400, 800, m);
+    layoutWidget(short, 0, 0, 400, m);
+    const column = (short as { child: PanelWidget }).child;
+    expect(short.kind).toBe('scroll');
+    // The DOM `.screen > *` margin: auto — the block is centred while it fits.
+    expect(column.y).toBeCloseTo((800 - column.h) / 2, 0);
+    expect(column.h).toBeLessThan(800);
+    // Eighteen cards cannot fit: the column starts at the top edge and scrolls.
+    const many = draftTree(model({ options: UPGRADES.slice(0, 18) }), actions().acts, 400, 800, m);
+    layoutWidget(many, 0, 0, 400, m);
+    const tall = (many as { child: PanelWidget }).child;
+    expect(tall.y).toBe(0);
+    expect((many as { contentH: number }).contentH).toBeGreaterThan(800);
   });
 
   describe('the DOM phone draft parity', () => {
@@ -229,53 +310,124 @@ describe('draftTree', () => {
       const acts = actions();
       const root = draftTree(model({ build: [{ id: options()[0]!.id, level: 2 }] }), acts.acts, 400, 800, m);
       layoutWidget(root, 0, 0, 400, m);
-      // Folded: no tiles anywhere.
-      const tiles = buttons(root).filter((b) => b.sub?.startsWith('Lv'));
-      expect(tiles).toHaveLength(0);
-      // The footer's 丢弃 pill quotes the count and toggles.
-      const pill = buttons(root).find((b) => b.text.startsWith(t('draft.buildToggle')));
+      // Folded (quick-closed): no tiles anywhere.
+      expect(tiles(root)).toHaveLength(0);
+      // The footer's 丢弃 pill reads as the DOM's — the count rides in its tooltip, not its face.
+      const pill = buttons(root).find((b) => b.text === t('draft.buildToggle'));
       expect(pill).toBeDefined();
-      expect(pill!.text).toContain('1');
       pill!.onTap();
       expect(acts.state.toggles).toBe(1);
+      // Open: one 44px sigil tile per owned upgrade, each with its removal cross.
+      const open = draftTree(model({ buildOpen: true }), acts.acts, 400, 800, m);
+      layoutWidget(open, 0, 0, 400, m);
+      expect(tiles(open)).toHaveLength(1);
+      expect(tiles(open)[0]).toMatchObject({ id: options()[0]!.id, level: 2, size: 44, cross: true });
     });
 
-    it('styles the footer like the DOM: reroll primary, skip ghost', () => {
+    it('styles the footer like the DOM: reroll primary with its price chip, skip ghost with a gold gain', () => {
       const root = draftTree(model({ build: [] }), actions().acts, 400, 800, m);
       layoutWidget(root, 0, 0, 400, m);
       const reroll = buttons(root).find((b) => b.text === t('draft.reroll'))!;
       const skip = buttons(root).find((b) => b.text === t('draft.skip'))!;
       expect(reroll.variant).toBe('primary');
+      expect(reroll.chip?.text).toBe('◆ 25');
+      expect(reroll.padV).toBe(12);
       expect(skip.variant).toBe('ghost');
+      expect(skip.chip?.text).toBe('+◆ 15');
+      expect(skip.chip?.colorOverride).toBe(rgba(0xffd24a, 1));
+      // The three keep one line, centred, inside the column.
+      const foot = ofKind(root, 'row').at(-1)!;
+      expect(foot.w).toBe(400 - 28);
+      for (const b of buttons(root)) expect(b.y + b.h).toBeLessThanOrEqual(foot.y + foot.h + 0.5);
+      // An opening pick is forfeited when skipped, not traded: no promise of crystals.
+      const intro = buttons(draftTree(model({ intro: true, build: [] }), actions().acts, 400, 800, m));
+      expect(intro.find((b) => b.text === t('draft.skip'))!.chip).toBeUndefined();
       // No build: the 丢弃 pill stays out of the footer entirely.
-      expect(buttons(root).some((b) => b.text.startsWith(t('draft.buildToggle')))).toBe(false);
+      expect(buttons(root).some((b) => b.text === t('draft.buildToggle'))).toBe(false);
+    });
+
+    it('carries the header like the DOM: eyebrow, tracked title, the stone and count at the right', () => {
+      const { acts } = actions();
+      const root = draftTree(model({ crystals: 1234 }), acts, 400, 800, m);
+      layoutWidget(root, 0, 0, 400, m);
+      const [eyebrow, title] = ofKind(root, 'label');
+      expect(eyebrow.text).toBe('SECTOR 2-3 CLEAR');
+      expect(title.text).toBe(t('draft.title'));
+      // `.screen h2`: clamp(24px, 3.6vh, 38px) — 28.8px at 800 tall, tracked 0.08em.
+      expect(title.size).toBeCloseTo(28.8, 5);
+      expect(title.spacing).toBeCloseTo(28.8 * 0.08, 5);
+      const gem = ofKind(root, 'gem')[0]!;
+      const count = ofKind(root, 'label').find((l) => l.text === formatNumber(1234))!;
+      expect(gem.color).toBe(0xffd24a);
+      expect(gem.y + gem.h / 2).toBeCloseTo(count.y + count.h / 2, 5); // the pair is centred as one
+      expect(count.x + count.w).toBeCloseTo(400 - 14, 5); // at the column's right edge
     });
   });
 
   describe('draft build strip', () => {
-    it('wraps a long build onto several lines instead of crushing every tile onto one', () => {
-      // Eighteen owned upgrades: the old stretch-in-wrap row forced them all onto one line,
-      // each tile crushed to ~16px (names unreadable, Lv numerals overlapping).
+    it('runs a long build along one scrollable row, each tile keeping its 44px', () => {
+      // Eighteen owned upgrades: one row of 44px tiles that scrolls sideways past the strip's
+      // edge, as the DOM's overflow-x strip does — never crushed, never wrapped into a tall block.
       const roster = UPGRADES.slice(0, 18).map((def, i) => ({ id: def.id, level: (i % 3) + 1 }));
-      const acts = actions();
-      const root = draftTree(model({ build: roster, buildOpen: true }), acts.acts, 400, 800, m);
+      const root = draftTree(model({ build: roster, buildOpen: true }), actions().acts, 400, 800, m);
       layoutWidget(root, 0, 0, 400, m);
-      const tiles: ButtonWidget[] = [];
-      const walk = (w: Widget): void => {
-        if (w.kind === 'button' && w.sub?.startsWith('Lv')) tiles.push(w);
-        if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
-        if (w.kind === 'scroll') walk(w.child);
-      };
-      walk(root);
-      expect(tiles).toHaveLength(18);
-      // The tiles flowed onto more than one line...
-      const ys = new Set(tiles.map((tile) => tile.y));
-      expect(ys.size).toBeGreaterThan(1);
-      // ...and each kept room for its own name: no tile narrower than its measured text.
-      for (const tile of tiles) {
-        const nameW = m.measure(tile.text, 11) + 16; // paddingH 8 both sides
-        expect(tile.w).toBeGreaterThanOrEqual(nameW);
-      }
+      const found = tiles(root);
+      expect(found).toHaveLength(18);
+      expect(new Set(found.map((tile) => tile.y)).size).toBe(1);
+      for (const tile of found) expect(tile.w).toBe(44);
+      const strip = ofKind(root, 'scroll').find((s) => s.axis === 'x')!;
+      expect(strip.contentW).toBeGreaterThan(strip.w);
+      expect((strip.child as RowWidget).children[0]!.x).toBe(strip.x); // scrolled to its start
+      // Strongest first, as the DOM's owned list: by rarity, then by id.
+      const ranks = found.map((tile) => RARITY_INFO[UPGRADE_MAP[tile.id]!.rarity].rank);
+      expect([...ranks].sort((a, b) => b - a)).toEqual(ranks);
+    });
+
+    it('asks before a discard, and says why a level another upgrade stands on cannot go', () => {
+      const { acts, state } = actions();
+      // explosive Lv1 carries chainreaction, which requires it: explosive is locked.
+      const build = [
+        { id: 'explosive', level: 1 },
+        { id: 'chainreaction', level: 1 },
+      ];
+      const locked = draftTree(model({ build, buildOpen: true }), acts, 400, 800, m);
+      const byId = new Map(tiles(locked).map((tile) => [tile.id, tile]));
+      expect(byId.get('explosive')).toMatchObject({ locked: true, cross: false });
+      expect(byId.get('chainreaction')).toMatchObject({ locked: false, cross: true });
+
+      // Asking on explosive — the level chainreaction stands on — is refused before anything
+      // moves: the question stays up in gold, names the holder, and only offers its way back.
+      const lockedAsk = draftTree(
+        model({ build, buildOpen: true, armedDiscard: 'explosive' }),
+        acts,
+        400,
+        800,
+      );
+      const said = words(lockedAsk);
+      expect(said).toContain(
+        t('draft.discardLocked', {
+          name: upgradeName(UPGRADE_MAP['explosive']!),
+          deps: upgradeName(UPGRADE_MAP['chainreaction']!),
+        }),
+      );
+      const back = buttons(lockedAsk).filter((b) => b.text === t('draft.discardBack'));
+      expect(back).toHaveLength(1);
+      expect(buttons(lockedAsk).some((b) => b.variant === 'danger')).toBe(false);
+      // A free level asks its plain question and confirms the drop.
+      // A free level asks its plain question and confirms the drop.
+      const free = draftTree(
+        model({ build, buildOpen: true, armedDiscard: 'chainreaction' }),
+        acts,
+        400,
+        800,
+      );
+      expect(words(free).some((line) => line.includes(upgradeName(UPGRADE_MAP['chainreaction']!)))).toBe(
+        true,
+      );
+      const confirm = buttons(free).find((b) => b.text === t('draft.discardConfirm'))!;
+      expect(confirm.variant).toBe('danger');
+      confirm.onTap();
+      expect(state.banned).toEqual(['chainreaction']);
     });
   });
 });

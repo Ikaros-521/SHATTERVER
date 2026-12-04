@@ -1325,6 +1325,109 @@ function drawAegis(pen: Pen, time: number): void {
     pen.light(WALL + (i * span) / 12, AEGIS_Y, 2.4, 7 + 3 * pulse, color, 0.8, 0.6);
 }
 
+// Aegis, her ward: a dome of joined hexagons in pale cyan — the protocol/ice family on purpose,
+// so it never reads as her pink, the player's aegis green, or the log's teal. Faint fills and
+// thin edges only: the tonemapper plus bloom wash any brighter base to white, and hot light is
+// kept to the moments the FX layer spends on its own.
+const WARD_HEX = 0x4dd8ff;
+const WARD_EDGE = 0x9be8ff;
+const WARD_DEEP = 0x1b6a8f;
+
+/**
+ * Her ward while it stands: a dome about her, woven of hexagons joined edge to edge — one
+ * honeycomb over a breath of cyan, bounded by a bright rim. The weave is a true honeycomb, drawn
+ * so no seam can drift: each interior edge belongs to two cells and is drawn exactly once (the
+ * cell's north-east, south-east and west sides), from vertices the neighbouring cell shares.
+ * The pseudo-3D of a sphere is a fish-eye on top of that same weave — every vertex is pushed
+ * radially out from the dome's centre by a power curve — so cells about the crown read large and
+ * cells at the rim read squeezed, while the joining stays exact: a shared vertex warps the same
+ * way for both of its cells. The pen has no polygon, so each edge is a band off the cone, the
+ * way the arrow's bands are. The whole weave turns slowly about the dome's centre — a rigid
+ * turn, vertices and all, so the joining still holds — and is assembled in a sweep from the
+ * crown. A face the fight has lost is a patch of cells not drawn: the fight tells where the
+ * blows landed (`WardState.gone`) and the cells about each landing are the ones gone. Running
+ * out of seconds loosens the dome away rather than cutting it dead; running out of faces is the
+ * FX layer's shatter.
+ */
+function drawBossWard(pen: Pen, world: World, time: number): void {
+  const boss = world.character;
+  const ward = boss?.state.ward;
+  if (!boss || !ward || boss.state.defeated) return;
+  const cx = boss.state.x;
+  const cy = boss.state.y + 120;
+  const R = 260;
+  const cell = 34;
+  const age = ward.dur - ward.t;
+  const fade = ward.t < 0.5 ? Math.max(0, ward.t / 0.5) : 1;
+  const spin = time * 0.05;
+  const cosS = Math.cos(spin);
+  const sinS = Math.sin(spin);
+  // The dome itself: a breath of cyan for the lattice to hang in, and the bright rim about it.
+  pen.haze(cx, cy, R, R * 0.96, WARD_DEEP, 0.26 * fade);
+  pen.ring(cx, cy, R, 2.6, WARD_HEX, 0.55 * fade);
+  pen.ring(cx, cy, R - 6, 1, WARD_EDGE, 0.32 * fade);
+  // The fish-eye: a radius on the weave comes out pushed towards the rim, hardest held back at
+  // the very edge — cells about the centre swell, cells about the rim squeeze shut.
+  const warp = (r: number): number => R * Math.pow(Math.min(1, r / R), 0.78);
+  // One vertex of the weave, from its grid-space place: the rigid turn about the dome's centre,
+  // then the fish-eye on the turned radius. A vertex both cells share goes through this once.
+  const vertex = (vx: number, vy: number): [number, number] => {
+    const dx = vx - cx;
+    const dy = vy - cy;
+    const rx = dx * cosS - dy * sinS;
+    const ry = dx * sinS + dy * cosS;
+    const r = Math.hypot(rx, ry);
+    const scale = r > 0.001 ? warp(r) / r : 0;
+    return [cx + rx * scale, cy + ry * scale];
+  };
+  // The honeycomb: pointy-top cells stepped half a width on every other row.
+  const w = Math.sqrt(3) * cell;
+  const span = Math.ceil((R * 2) / (1.5 * cell)) + 1;
+  for (let j = -span; j <= span; j++) {
+    for (let i = -span; i <= span; i++) {
+      const x0 = i * w + (j & 1 ? w / 2 : 0);
+      const y0 = j * 1.5 * cell;
+      const gx = cx + x0;
+      const gy = cy + y0;
+      if (Math.hypot(gx - cx, gy - cy) > R - cell * 0.5) continue;
+      // The cell's six corners, pointy-top, carried through the shared vertex transform.
+      const corner = (k: number): [number, number] => vertex(gx + Math.sin((k * Math.PI) / 3) * cell, gy - Math.cos((k * Math.PI) / 3) * cell);
+      const v0 = corner(0);
+      const v1 = corner(1);
+      const v2 = corner(2);
+      const v3 = corner(3);
+      const v4 = corner(4);
+      const v5 = corner(5);
+      // Where the warped cell sits: the mean of its corners — the holes and the sweep read there.
+      const mx = (v0[0] + v1[0] + v2[0] + v3[0] + v4[0] + v5[0]) / 6;
+      const my = (v0[1] + v1[1] + v2[1] + v3[1] + v4[1] + v5[1]) / 6;
+      // A face the ward lost: the cells about where the blow landed are the ones gone.
+      let gone = false;
+      for (const spot of ward.gone) {
+        if (Math.hypot(spot.x - mx, spot.y - my) < cell * 1.2) {
+          gone = true;
+          break;
+        }
+      }
+      if (gone) continue;
+      // The weave sweeps down from the dome's crown as it is raised.
+      const born = Math.max(0, Math.min(1, (age * 2.4 - Math.hypot(mx - cx, my - cy + R) * 0.0045) / 0.45));
+      if (born <= 0) continue;
+      const ease = 1 - (1 - born) * (1 - born);
+      // Rim cells sit edge-on to the pseudo-sphere: they read a little quieter.
+      const shrink = 1 - 0.3 * Math.pow(Math.min(1, Math.hypot(mx - cx, my - cy) / R), 2);
+      const alpha = (0.44 + 0.08 * Math.sin(time * 2.2 + x0 * 0.05 + y0 * 0.05)) * ease * fade * shrink;
+      // Each interior edge exactly once: this cell's north-east, south-east and west sides.
+      const band = (a: [number, number], b: [number, number]): void => {
+        pen.cone(a[0], a[1], 2.2, b[0], b[1], 2.2, WARD_EDGE, alpha);
+      };
+      band(v0, v1);
+      band(v2, v3);
+      band(v4, v5);
+    }
+  }
+}
+
 function drawZones(pen: Pen, world: World, time: number): void {
   // Fire pools left by Meltdown.
   for (const pool of world.pools) {
@@ -1713,6 +1816,7 @@ export function drawScene(
   drawMark(pen, world, time);
   drawTransients(pen, fx, time);
   if (world.live.aegis && world.state !== 'dead') drawAegis(pen, time);
+  drawBossWard(pen, world, time);
   drawBalls(pen, world, fx, tint, time, ballSkin, theme);
   drawHazards(pen, world, time);
   drawParticles(pen, fx, time);

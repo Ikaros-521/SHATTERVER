@@ -93,6 +93,24 @@ export interface CharacterDef {
   color: number;
   /** Her hold over the brick field: every so many seconds she pours bricks into a row of it. */
   reforge: { every: number; late: number; row: number; count: number } | null;
+  /**
+   * Her hexagon ward, if she has one: every so many seconds she raises it, and while it stands a
+   * blow against her breaks a face of it instead of hurting her (`bossWardAbsorb`). She keeps
+   * throwing while it holds — it is not one of her attacks, it is of her, and runs on its own
+   * clock the way `reforge` does.
+   */
+  ward?: {
+    /** Seconds into the fight of the first raising. */
+    first: number;
+    /** Seconds from a ward falling — spent or timed out — to the next raising. */
+    every: number;
+    /** Seconds a ward holds when no blow spends its faces faster. */
+    dur: number;
+    /** The faces it opens with: one goes for every blow the ward takes for her. */
+    faces: number;
+    /** The line said as it goes up (`characterBoss.<id>.lines.<cry>`). */
+    cry?: string;
+  } | null;
 }
 
 /**
@@ -123,6 +141,23 @@ export interface BossDisc {
   defense: number;
 }
 
+/**
+ * Her ward while it stands: what is left of it, and where its faces were broken, so the renderer
+ * shatters the tiles the blows actually landed on rather than whichever it likes.
+ */
+export interface WardState {
+  /** Seconds of the ward left; it breaks at none. */
+  t: number;
+  /** How long a ward holds: the renderer reads the ward's age off it. */
+  dur: number;
+  /** Faces left, of `max`. */
+  faces: number;
+  /** The faces it opened with. */
+  max: number;
+  /** Where the blows that broke faces landed, in world units, one a broken face. */
+  gone: { x: number; y: number }[];
+}
+
 /** What the fight says about her at one moment — the whole contract with the renderer. */
 export interface CharacterBossState {
   /** Where her anchor stands, in world units. */
@@ -136,6 +171,8 @@ export interface CharacterBossState {
   phase: number;
   /** The shield is up while this is true: the core cannot be hurt. */
   shielded: boolean;
+  /** Her hexagon ward while it stands, if she has one; null when it does not. */
+  ward: WardState | null;
   /** 0..1, how much of her is still standing, by the parts' weights. */
   integrity: number;
   /**
@@ -260,4 +297,22 @@ export function integrityOf(
     whole += part.weight * Math.max(0, share);
   }
   return whole;
+}
+
+/** Seconds a ward spends weaving itself together: blows it takes while forming cost no face. */
+export const WARD_FORMING = 1.5;
+
+/**
+ * A blow against her while her ward stands: true when the ward takes it — one face gone — and
+ * she is not hurt by it. False where she has no ward up, or none of its faces left. While the
+ * weave is still forming, the ward takes the blow whole and spends nothing: it is only a shield
+ * once it stands whole. The world asks this before it hurts her anywhere, and tells the renderer
+ * where the blow landed.
+ */
+export function bossWardAbsorb(boss: { state: CharacterBossState }): boolean {
+  const ward = boss.state.ward;
+  if (!ward || ward.faces <= 0) return false;
+  if (ward.dur - ward.t < WARD_FORMING) return true;
+  ward.faces -= 1;
+  return true;
 }

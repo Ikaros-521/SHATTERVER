@@ -207,4 +207,10 @@ export const IKAROS: CharacterDef = {
   ],
   color: 0xff9ad5,
   reforge: { every: 12, late: 8, row: 18, count: 4 },
+  // Aegis, her ward: a dome of joined hexagon panels in pale cyan she raises beside her own
+  // arsenal. While it holds, a blow against her breaks one of its six faces instead of hurting
+  // her — the player can spend it fast by landing blows, or wait the seven seconds out. She goes
+  // on throwing either way: the ward guards, it does not stall. Its first second and a half is
+  // the weave forming (`WARD_FORMING`): blows then cost no face.
+  ward: { first: 9, every: 14, dur: 7, faces: 6, cry: 'skillWard' },
 };

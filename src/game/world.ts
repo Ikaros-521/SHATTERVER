@@ -146,7 +146,7 @@ import {
 } from './companions';
 import { isLive, isSpent, offWalls, stepFlight, WALL_HIT, type FlightDrift } from './bulletFlight';
 import { latticeAttack } from './latticeBoss';
-import type { BossDisc, CharacterDef } from './character';
+import { bossWardAbsorb, WARD_FORMING, type BossDisc, type CharacterDef } from './character';
 import { BUFFS, BUFF_MAP, COVER, OFFENCE, type ActiveBuff, type BuffDef, type BuffId } from './buffs/defs';
 import { withBuffs } from './buffs/live';
 import {
@@ -490,6 +490,11 @@ export interface WorldEvents {
   song: { x: number; y: number; width: number; depth: number; blocked: boolean };
   /** Her great sword came down, or struck its beat where it stands: the patch it fell on, in her light. */
   plunge: { x: number; y: number; width: number; depth: number; moment: 'fall' | 'beat'; color: number };
+  /**
+   * Her hexagon ward was raised, took a blow for her, or fell — `break` spent by blows, `fade`
+   * by its own clock. `faces` is how many it has left as of the moment.
+   */
+  ward: { kind: 'raise' | 'absorb' | 'break' | 'fade'; x: number; y: number; faces: number };
 }
 
 export function comboTierOf(combo: number): number {
@@ -1657,6 +1662,12 @@ export class World {
   ): number {
     const boss = this.character;
     if (!boss) return 0;
+    // Her ward takes what it still has faces for: the blow breaks one of them where it landed,
+    // and she does not feel it — no score, no flinch, no wear, no status riding the contact.
+    if (bossWardAbsorb(boss)) {
+      this.wardTook(boss, cx, cy);
+      return 0;
+    }
     const s = this.live;
     // Where every part sits is taken first: one this blow tears off is gone from the list after.
     const before = this.characterDiscs();
@@ -1669,6 +1680,22 @@ export class World {
     if (!(dealt > 0)) return 0;
     this.resolveCharacterImpact(boss, id, was, dealt, crit, source, cx, cy, before, ride);
     return dealt;
+  }
+
+  /**
+   * The ward took the blow: a face is broken where it landed, and the ward is gone the moment
+   * none are left — spent, not timed out, so its clock's `every` runs from here. While the weave
+   * is still forming the ward takes the blow whole: no face spent, no hole torn in the weave.
+   */
+  private wardTook(boss: CharacterBoss, x: number, y: number): void {
+    const ward = boss.state.ward!;
+    const formed = ward.dur - ward.t >= WARD_FORMING;
+    if (formed) ward.gone.push({ x, y });
+    this.events.emit('ward', { kind: 'absorb', x, y, faces: ward.faces });
+    if (!formed || ward.faces > 0) return;
+    boss.state.ward = null;
+    boss.wardCd = boss.def.ward?.every ?? 0;
+    this.events.emit('ward', { kind: 'break', x: boss.state.x, y: boss.state.y, faces: 0 });
   }
 
   /** Ticks active statuses — corrosion, burn, chill — on a character boss's standing parts. */
@@ -1707,6 +1734,13 @@ export class World {
       for (const item of due) {
         const look = boss.state.look[item.id];
         if (!look || look.state === 'destroyed') continue;
+        // The ward stands between her and the slow hurts too: a tick it takes for her is a face
+        // gone, and the tick itself is not hers to feel.
+        if (bossWardAbsorb(boss)) {
+          const hit = before.find((each) => each.id === item.id);
+          this.wardTook(boss, hit?.x ?? boss.state.x, hit?.y ?? boss.state.y);
+          continue;
+        }
         const was = look.state;
         const ride: CharacterBlowRide = { ...BLOW_RIDE_NONE };
         let dealt = 0;
@@ -1956,6 +1990,30 @@ export class World {
       if (boss.reforgeCd <= 0) {
         boss.reforgeCd = boss.state.phase >= 3 ? forge.late : forge.every;
         this.reforge(forge);
+      }
+    }
+    // Her ward runs on its own clock beside her attacks, the reforge's way: raised, it holds
+    // until its faces are spent or its seconds run out, and its cry is announced as it goes up.
+    const ward = boss.def.ward;
+    if (ward) {
+      if (boss.state.ward) {
+        const up = boss.state.ward;
+        up.t -= dt;
+        if (up.t <= 0) {
+          boss.state.ward = null;
+          boss.wardCd = ward.every;
+          this.events.emit('ward', { kind: 'fade', x: boss.state.x, y: boss.state.y, faces: up.faces });
+        }
+      } else {
+        boss.wardCd -= dt;
+        if (boss.wardCd <= 0) {
+          boss.state.ward = { t: ward.dur, dur: ward.dur, faces: ward.faces, max: ward.faces, gone: [] };
+          if (ward.cry) {
+            boss.state.line = ward.cry as LineMoment;
+            this.events.emit('character', { kind: 'line', phase: boss.state.phase, moment: boss.state.line, ...here });
+          }
+          this.events.emit('ward', { kind: 'raise', x: boss.state.x, y: boss.state.y, faces: ward.faces });
+        }
       }
     }
     // Her attacks fire from where her parts actually are this frame — drawn in the picture

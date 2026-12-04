@@ -48,7 +48,8 @@ export type LineMoment =
   | 'skillPlunge'
   | 'skillSong'
   | 'skillUranus'
-  | 'skillApollo';
+  | 'skillApollo'
+  | 'skillWard';
 
 /**
  * The campaign's boss loop, in the order a run meets them: one entry per character boss and the
@@ -156,6 +157,8 @@ export interface CharacterBoss {
   spent: boolean[];
   /** Seconds until she pours bricks into the field again, if she does. */
   reforgeCd: number;
+  /** Seconds until she raises her ward again, if she has one: its own clock, beside her attacks. */
+  wardCd: number;
   /**
    * How much tougher she stands here than on her own campaign level: the durability curve's ratio
    * (`bossDurabilityAt`), 1 where she is home. Blows a state of a part takes stretch by it.
@@ -211,6 +214,7 @@ export function startCharacterBoss(def: CharacterDef = HIYOU, level = levelOf(de
       look,
       phase: 1,
       shielded: def.shield !== null,
+      ward: null,
       integrity: 1,
       stage: stageOf(def, 1),
       line: null,
@@ -229,6 +233,7 @@ export function startCharacterBoss(def: CharacterDef = HIYOU, level = levelOf(de
     attackAt: 0,
     spent: def.attacks.map(() => false),
     reforgeCd: def.reforge?.every ?? 0,
+    wardCd: def.ward?.first ?? 0,
     stretch,
     rate,
     stageFade: 0.45,

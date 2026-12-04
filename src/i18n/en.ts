@@ -765,7 +765,7 @@ export const en: UiDict & { content: ContentOverrides } = {
           '<b>Diagnostics</b>: a new results button copies the seed, the level, the build and the full hit record, so a loss can be replayed and reported.',
           '<b>Colour guide</b>: the pause screen gained a folded guide to every hue the numbers wear.',
           '<b>Correction</b>: the light of Paradise Song can be held with the paddle to catch every beat (the 0.14.0 notes were wrong); balls flying into it are still swallowed.',
-          '<b>New move</b>: the level-35 boss gains a hexagonal barrier — block it six times and it shatters.',
+          '<b>New move</b>: the level-35 boss gains a barrier — block it six times and it shatters.',
         ],
       },
       {

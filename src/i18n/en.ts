@@ -754,6 +754,16 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuAria: 'Release notes',
     versions: [
       {
+        version: '0.16.0',
+        date: '2026-12-04',
+        title: 'A new move for the level-35 opponent',
+        notes: [
+          '<b>New move</b>: the opponent on level 35 gains a defensive move — a light shield she raises now and then.',
+          '<b>Shield move</b>: the light shield is a breakable part — it breaks after stopping 6 hits, and folds away on its own when no hits come.',
+          '<b>When it breaks</b>: pale shards scatter as it breaks.',
+        ],
+      },
+      {
         version: '0.15.0',
         date: '2026-12-03',
         title: 'Tracing the shield: the hit log and how it ended',

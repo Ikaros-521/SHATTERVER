@@ -785,6 +785,16 @@ export const zh = {
     // (no combat-flavoured terms, no inflated numbers, nothing that points off-platform).
     versions: [
       {
+        version: '0.16.0',
+        date: '2026-12-04',
+        title: '第 35 关对手的新招式',
+        notes: [
+          '<b>新招式</b>：第 35 关对手新增防御招式——周期性升起的一面光盾。',
+          '<b>光盾机制</b>：光盾是可以击破的部位——挡下 6 次打击后必定破碎，没有打击时会自行收起，之后重新升起。',
+          '<b>碎裂反馈</b>：光盾碎裂时散成淡色的碎片光效，缺口位置就是打击落点。',
+        ],
+      },
+      {
         version: '0.15.0',
         date: '2026-12-03',
         title: '受创追溯：护盾记录与击穿原因',

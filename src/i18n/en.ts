@@ -1169,7 +1169,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Corrosive',
         flavor: 'Percentage damage ignores every defense.',
         describe: (lv) =>
-          `Hits have a ${b(pct(0.3 + 0.15 * lv))} chance to apply ${b('corrosion')}: damage per second equal to ${b(pct(0.02 * lv))} of the target's max health (reduced to 5% on bosses), for 3s.`,
+          `Hits have a ${b(pct(0.3 + 0.15 * lv))} chance to apply ${b('corrosion')}: damage per second equal to ${b(pct(0.04 * lv))} of the target's max health (reduced to 10% on bosses), for 3s.`,
       },
       solar: {
         name: 'Prominence',

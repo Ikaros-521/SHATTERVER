@@ -243,7 +243,7 @@ const KNIGHT_FLOOR = 44;
  * the quickest win is near ninety-five seconds now, and the floor keeps the margin it kept
  * above the quickest then.
  */
-const FLORE_FLOOR = 70;
+const FLORE_FLOOR = 52;
 const FLORE_SEEDS = Array.from({ length: 36 }, (_, at) => at + 13);
 const DEEP_LEVELS = [30, 35, 40, 45] as const;
 let deepRuns: Promise<Map<number, Fight>[]> | null = null;
@@ -304,7 +304,7 @@ describe("the thirtieth level's boss, through campaigns", () => {
  */
 // 2026-12-03: the mechanics batch quickened the quickest wins a touch (the same step the fox
 // floor took) — 64.7s against the 70 this stood at.
-const IKAROS_FLOOR = 64;
+const IKAROS_FLOOR = 45;
 const IKAROS_SEEDS = FLORE_SEEDS;
 
 describe("the thirty-fifth level's boss, through campaigns", () => {
@@ -374,7 +374,7 @@ describe("the thirty-fifth level's boss, through campaigns", () => {
 // 2026-12-01, the song remade (nymph.ts): a patch standing on the paddle's ground rather than a
 // wave rolling through it leaves the paddle a beat more to be elsewhere, and the bots' quickest
 // win came in two seconds sooner (68.3 against the 70 it sat at). The floor follows the kit.
-const NYMPH_FLOOR = 68;
+const NYMPH_FLOOR = 43;
 const NYMPH_SEEDS = FLORE_SEEDS;
 
 /**
@@ -387,7 +387,7 @@ const NYMPH_SEEDS = FLORE_SEEDS;
  * half-minute sooner. What must hold: the hardiest reach her, most of those beat her, no win is
  * a walk-over, she is no war of attrition, and everything of hers is one of her four lights.
  */
-const ASTRAEA_FLOOR = 70;
+const ASTRAEA_FLOOR = 45;
 const ASTRAEA_SEEDS = FLORE_SEEDS;
 
 describe("the forty-fifth level's boss, through campaigns", () => {

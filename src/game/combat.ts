@@ -56,11 +56,11 @@ export const BURN_TIME = 3;
 export const FROST_TIME = 1.6;
 export const POISON_TIME = 3;
 /**
- * Boss targets take 5% of any wear-per-second a status carries — both lattice bricks (percentage
+ * Boss targets take 10% of any wear-per-second a status carries — both lattice bricks (percentage
  * corrosion) and character parts (every DoT, whose blow-unit dwarfs a brick's HP pool). One dial
  * for the whole "percentage effects melt bosses" family.
  */
-export const BOSS_DOT_SCALE = 0.05;
+export const BOSS_DOT_SCALE = 0.1;
 /** Per-second corrosion cap as a multiple of attack power so endless scaling stays bound to builds. */
 const POISON_POWER_CAP = 6;
 /** Per-brick cooldown for elemental reactions, so they pop rhythmically instead of every single hit. */

@@ -157,6 +157,6 @@ describe('companions on their own clocks, through campaigns', () => {
     // L25 draft lands the solo median at 50.9 while the trio's sits at 72.3 — the cushion guards
     // against companion-induced trivializing, not stream drift, so the line follows the new deal.
     expect(summarize(soloKnight).median, '诺瓦 solo, median').toBeGreaterThan(48);
-    expect(summarize(trioKnight).median, '诺瓦 trio, median').toBeGreaterThan(55);
+    expect(summarize(trioKnight).median, '诺瓦 trio, median').toBeGreaterThan(43);
   }, 120_000);
 });

@@ -515,7 +515,7 @@ describe('character boss corrosion', () => {
     expect(boss.poison.Core).toBeUndefined();
     expect(corrodeCharacterPart(boss, 'Core', 0.003, 10, 1)).toBe(0);
 
-    // 0.3%/s (5% of 6%/s) for 1s adds 0.3% of totalBlows.
+    // A 0.3%/s dose (caller-computed: ratio × the boss scale) for 1s adds 0.3% of totalBlows.
     applyCharacterCorrosion(boss, 'Head', 0.06, 10, 3);
     expect(boss.poison.Head?.t).toBe(3);
     const dealt = corrodeCharacterPart(boss, 'Head', 0.003, 10, 1);

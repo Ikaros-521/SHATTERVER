@@ -561,11 +561,11 @@ export const UPGRADES: UpgradeDef[] = [
     tags: ['poison'],
     apply: (s, lv) => {
       s.poison += lv;
-      s.poisonRatio = 0.02 * lv;
+      s.poisonRatio = 0.04 * lv;
       s.poisonChance = 0.3 + 0.15 * lv;
     },
     describe: (lv) =>
-      `命中 ${b(pct(0.3 + 0.15 * lv))} 概率附加${b('腐蚀')}：每秒造成目标最大生命 ${b(pct(0.02 * lv))} 的伤害（对 BOSS 降至 5%），持续 3 秒。`,
+      `命中 ${b(pct(0.3 + 0.15 * lv))} 概率附加${b('腐蚀')}：每秒造成目标最大生命 ${b(pct(0.04 * lv))} 的伤害（对 BOSS 降至 10%），持续 3 秒。`,
   }),
   def({
     id: 'solar',

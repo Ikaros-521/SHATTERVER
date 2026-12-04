@@ -10,7 +10,7 @@ import {
   PADDLE_Y,
   WALL,
 } from '../src/game/config';
-import { applyDamage, ballPower, basePower, explode, onBallHitBrick, tickStatuses } from '../src/game/combat';
+import { applyDamage, ballPower, basePower, BOSS_DOT_SCALE, explode, onBallHitBrick, tickStatuses } from '../src/game/combat';
 import { stepBall } from '../src/game/physics';
 import type { Ball, Brick } from '../src/game/entities';
 import { buildLevel } from '../src/game/levels/generator';
@@ -748,7 +748,7 @@ describe('world: enemy bullets', () => {
 });
 
 describe('world: nerfed corrosion (深度腐蚀)', () => {
-  it('deals 2%/4%/6% per second for 3s on bricks, scales to 5% on lattice bosses, and caps by attack power', () => {
+  it('deals 4%/8%/12% per second for 3s on bricks, scales to 10% on lattice bosses, and caps by attack power', () => {
     const world = makeWorld({ poison: 3 }, { level: 5, bot: false, balls: 1 });
     world.live.poisonChance = 1;
     clearCourt(world);
@@ -761,7 +761,7 @@ describe('world: nerfed corrosion (深度腐蚀)', () => {
     normal.hp = 1000;
     normal.poisonRatio = 0;
     onBallHitBrick(world, ball, normal, 0, -1, normal.x, normal.y);
-    expect(normal.poisonRatio).toBeCloseTo(0.06, 6);
+    expect(normal.poisonRatio).toBeCloseTo(0.12, 6);
     expect(normal.poisonT).toBe(3);
 
     const bossBrick = world.bricks[1]!;
@@ -771,7 +771,9 @@ describe('world: nerfed corrosion (深度腐蚀)', () => {
     bossBrick.poisonRatio = 0;
     onBallHitBrick(world, ball, bossBrick, 0, -1, bossBrick.x, bossBrick.y);
 
-    // One DoT period (0.4s): normal loses 1000 * 0.06 * 0.4 = 24, boss loses 5% = 1.2.
+    // One DoT period (0.4s): normal loses 1000 * 0.12 * 0.4 = 48, boss loses 10% = 4.8.
+    // Lift the power cap off the normal brick so the raw ratio flows (the giant below covers the cap).
+    normal.poisonPower = 1000;
     const hpNormalBefore = normal.hp;
     const hpBossBefore = bossBrick.hp;
     const poisonShares: { dmg: number; poison?: number; boss: boolean }[] = [];
@@ -779,12 +781,12 @@ describe('world: nerfed corrosion (深度腐蚀)', () => {
       if (e.source === 'dot') poisonShares.push({ dmg: e.dmg, poison: e.poison, boss: e.brick.boss });
     });
     tickStatuses(world, 0.4);
-    expect(hpNormalBefore - normal.hp).toBeCloseTo(24, 4);
-    expect(hpBossBefore - bossBrick.hp).toBeCloseTo(1.2, 4);
+    expect(hpNormalBefore - normal.hp).toBeCloseTo(48, 4);
+    expect(hpBossBefore - bossBrick.hp).toBeCloseTo(4.8, 4);
     // The tick names its corrosion share, so the HUD can print the green number.
     expect(poisonShares).toHaveLength(2);
-    expect(poisonShares[0]!.poison).toBeCloseTo(24, 4);
-    expect(poisonShares[1]!.poison).toBeCloseTo(1.2, 4);
+    expect(poisonShares[0]!.poison).toBeCloseTo(48, 4);
+    expect(poisonShares[1]!.poison).toBeCloseTo(4.8, 4);
 
     // Huge-HP brick is capped by attack power * 6 per second so endless scaling stays bound to builds.
     const giant = world.bricks[2]!;
@@ -792,7 +794,7 @@ describe('world: nerfed corrosion (深度腐蚀)', () => {
     giant.maxHp = 1_000_000;
     giant.hp = 1_000_000;
     giant.poisonT = 3;
-    giant.poisonRatio = 0.06;
+    giant.poisonRatio = 0.12;
     giant.poisonPower = 10;
     giant.tickT = 0;
     const hpGiantBefore = giant.hp;
@@ -800,7 +802,7 @@ describe('world: nerfed corrosion (深度腐蚀)', () => {
     expect(hpGiantBefore - giant.hp).toBeCloseTo(10 * 6 * 0.4, 4);
   });
 
-  it('applies 5% corrosion to unshielded character boss parts, skips shielded core, and ticks without adding combo', () => {
+  it('applies 10% corrosion to unshielded character boss parts, skips shielded core, and ticks without adding combo', () => {
     const world = makeWorld({ poison: 3 }, { level: 20, bot: false, balls: 1, character: true });
     world.live.poisonChance = 1;
     startPlaying(world);
@@ -857,7 +859,7 @@ describe('world: burn, chill and echo reach her parts', () => {
     world.events.on('echo', (e) => echoes.push(e));
     world.onCharacterPartHit(ball, target.key, 0, 1, target.x, target.y);
     // Burn rides at the boss dose: fire level × burnRatio × BOSS_DOT_SCALE blows per second.
-    expect(boss.burn[target.id]?.wear).toBeCloseTo(s.burnRatio * 2 * 0.05, 6);
+    expect(boss.burn[target.id]?.wear).toBeCloseTo(s.burnRatio * 2 * BOSS_DOT_SCALE, 6);
     expect(boss.chill[target.id]).toBe(1.6);
 
     const wearAfterHit = boss.wear[target.id]!;

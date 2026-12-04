@@ -313,7 +313,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     },
     ikaros: {
       name: 'Apollon',
-      desc: 'One giant violet arrow from over the paddle, flying first to the boss herself and then to the densest bricks: it bursts where it lands, sweeping every enemy shot in reach away and striking the mark and its neighbour for 350% attack power each.',
+      desc: 'One giant violet arrow from over the paddle, bursting where enemy shots crowd: every shot in reach is swept away, and the mark and its neighbour are struck for 350% attack power each.',
     },
     nymph: {
       name: 'Paradise Song',
@@ -597,7 +597,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       flore:
         'One whole drawing that steps through five expressions — awake, serene, crying out, wincing, dizzy. Her signature is the bloom: marks of light low over the field, each bursting into a small shower of petals — step off a mark and it cannot touch you. The hung bud bursts into its scatter mid-air, and her petal fans sway home as they close; from her third phase a three-armed spiral and the foretold lanes of light, and her last stand re-aims a chain of nine. Her skirt takes the most blows and her head the fewest — aiming pays.',
       ikaros:
-        'One whole drawing that steps through six states — still, braced, at full span, wings broken, wings guttering, wings furled. Her signature is Artemis, the scatter volley: light-feathers that fly straight once thrown, fanned about where the paddle stands, so holding the seam catches them all. Herakles is the heavy pod: it hangs a beat, drops, and bursts into a swarm of bolts that steer after the paddle. The foretold lanes of light — step out of a lane and it cannot touch you. From her third phase a ring, the pod fans and a three-armed spiral join in; her last stand looses three rings at once, then a chain that re-aims with every feather. Now and then she raises Aegis, a pale-blue dome of joined hexagons: while it stands every blow is stopped — six stopped blows shatter it, and its own clock folds it away. Her legs take the most blows and her head the fewest — aiming pays.',
+        'One whole drawing that steps through six states — still, braced, at full span, wings broken, wings guttering, wings furled. Her signature is Artemis, the scatter volley: light-feathers that fly straight once thrown, fanned about where the paddle stands, so holding the seam catches them all. Herakles is the heavy pod: it hangs a beat, drops, and bursts into a swarm of bolts that steer after the paddle. The foretold lanes of light — step out of a lane and it cannot touch you. From her third phase a ring, the pod fans and a three-armed spiral join in; her last stand looses three rings at once, then a chain that re-aims with every feather. Her legs take the most blows and her head the fewest — aiming pays.',
       nymph:
         'One whole drawing that steps through six states — arms crossed, the intrusion, the song, wings lost, one grown back, the truce. She casts a field of interference: told of first, then standing as a dome of light — balls that fly through it come out with their course rewritten, spun and dragged down, so route around it. Her signature is Paradise Song: a green light, white at its core, poured from her mouth onto a patch of ground where the paddle stands, where it stays and strikes again and again. It is met like any attack — a paddle holding the light catches every beat and loses nothing, while a beat that lands where no paddle stands costs a shield. A ball that flies into the light is swallowed for a beat before it is back off the paddle. Aphrodite is the foretold lanes of light — step out of a lane and it cannot touch you. Everything of hers weaves on its course (the landing marks have the curve reckoned), and her drone terminals hang a breath before dashing down one after another. Her last stand lights six marks at once, each bursting where it stood, and takes the balls themselves: a few marked where they fly, falling again as shots of hers — block one and the ball comes straight back. Her skirt takes the most blows and her head the fewest — aiming pays.',
       astraea:
@@ -757,12 +757,9 @@ export const en: UiDict & { content: ContentOverrides } = {
       {
         version: '0.16.0',
         date: '2026-12-04',
-        title: 'Aegis: the hexagon dome of Ikaros',
+        title: 'A new defensive move for the level-35 opponent',
         notes: [
-          '<b>New move</b>: the opponent on level 35 now raises Aegis now and then — a pale-blue dome woven of joined hexagons, and every blow is stopped while it stands.',
-          '<b>Breaking it</b>: six blows shatter the ward; left alone it folds away after some seven seconds and rises again about fourteen seconds later. The first second and a half is the weave forming — blows then cost no face.',
-          '<b>Seeing the cost</b>: every blow it takes breaks one hexagon panel right where it landed, so the missing panels count the blows that remain.',
-          '<b>The tell</b>: she calls its name as it goes up, and a spent ward comes apart in a breath of pale shards.',
+          '<b>New move</b>: the opponent on level 35 gains a defensive move — a dome she raises now and then, which breaks after stopping a few hits.',
         ],
       },
       {

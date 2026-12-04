@@ -108,8 +108,9 @@ async function main() {
   // review one block per submission (rounds 20–23). Should a future surface need to stay out of
   // the platform package, gate it with a foldable conditional (`__TOY__ ? {…} : {…}` — a runtime
   // spread would not remove the literals) and re-add a probe list here that fails the build when
-  // it leaks. The isles barrage description is currently so gated (round 54): its body stays out
-  // of the platform package while gameplay and the codex name/title remain.
+  // it leaks. The isles description was so gated in round 54 (its original wording rejected);
+  // round 55 backfills a rewrite in the plain bastion mold, and the check below stays as a
+  // tripwire against the rejected round-52/53 phrasings finding their way back in.
   if (jsFile) {
     const js = fs.readFileSync(path.join(assetsDir, jsFile), 'utf8');
     const leaks = [

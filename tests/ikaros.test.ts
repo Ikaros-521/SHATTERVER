@@ -297,10 +297,10 @@ describe('伊卡洛斯 in words', () => {
   it('calls her ward by its name, in every language', () => {
     // Aegis, the hexagon ward — a proper noun like her other skills, in every locale.
     const names = new Map([
-      ['zh-CN', 'Aegis'],
-      ['en', 'Aegis'],
-      ['ja', 'イージス'],
-      ['ko', '이지스'],
+      ['zh-CN', '埃癸斯'],
+      ['en', 'barrier'],
+      ['ja', 'バリア'],
+      ['ko', '방어막'],
     ]);
     for (const table of [zh, en, ja, ko]) {
       const cry = table.characterBoss.ikaros.lines.skillWard ?? '';

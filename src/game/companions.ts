@@ -68,7 +68,7 @@ const SKILLS: Readonly<Record<string, CompanionSkill>> = {
   knight: { kind: 'beam', hits: 5, power: 3.0 },
   // 繁花·苏棠: widest auto-aimed AoE across the whole field → baseline 1.0x per hit across 10 strikes.
   flore: { kind: 'bloom', hits: 10, power: 1.0 },
-  // 空之女王·伊卡洛斯: massive 180px defensive clear with only 2 direct hits → heavy single-strike burst.
+  // 空之女王·伊卡洛斯: a 240px clear that goes first for the boss, then the wall, with only 2 direct hits → heavy single-strike burst.
   ikaros: { kind: 'arrow', hits: 2, power: 3.5 },
   // 电子之翼·妮姆芙: wide 124px cone clearing shots continuously with 8 guaranteed beat strikes.
   nymph: { kind: 'song', hits: 8, power: 1.25 },

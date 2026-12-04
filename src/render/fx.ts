@@ -481,22 +481,69 @@ export class Fx {
     this.explosionAllowance--;
 
     // Apollo's blast is the one explosion the player is meant to read as a reward: it empties
-    // the sky about the paddle, so its ring is drawn wider and slower than any other — half the
-    // field's width across, a violet wave the eye catches after the arrow is already gone. The
-    // white core is kept thin on purpose: a wide white ring over the violet one reads as a plain
-    // flash, and the colour is half of what tells this blast from every other.
+    // the sky about the paddle, so its ring is drawn wider and slower than any other — a violet
+    // wave the eye catches after the arrow is already gone. The white core is kept thin on
+    // purpose: a wide white ring over the violet one reads as a plain flash, and the colour is
+    // half of what tells this blast from every other.
     if (kind === 'arrow') {
-      this.flare(x, y, reach * 0.45, reach * 1.15, color, 0.34, 1.3);
+      // A violet bloom about the point of contact, with only a breath of white at its heart:
+      // white reads as a plain flash, and the colour is half of what tells this blast apart.
+      this.flare(x, y, reach * 0.1, reach * 0.34, 0xffffff, 0.05, 1.1);
+      this.flare(x, y, reach * 0.45, reach * 1.35, color, 0.5, 1.6);
       // The main wave lands exactly on the blast's own reach: the circle drawn is the circle burnt.
-      this.ring(x, y, reach * 0.18, reach * 1.0, color, 1, 0.62);
-      // A slower second wave beyond it, for the bloom — the clearing is bounded by the first.
-      this.ring(x, y, reach * 0.22, reach * 1.22, color, 0.6, 0.86);
-      this.ring(x, y, reach * 0.08, reach * 0.82, 0xffffff, 0.32, 0.24);
-      this.sparks(x, y, Math.round(24 * q), color, reach * 1.9, 0.62, 2.2);
-      this.shock(x, y, reach * 1.3, 0.55);
-      this.camera.shake(0.28);
-      this.camera.punch(0.02);
-      this.camera.stop(0.05);
+      this.ring(x, y, reach * 0.12, reach * 1.0, color, 1, 0.68);
+      // A hot inner wave, for the burn itself — never smaller than its own breadth, or it reads
+      // as a white disc instead of a ring.
+      this.ring(x, y, reach * 0.16, reach * 0.62, 0xe9d8ff, 0.45, 0.3);
+      // Two waves beyond it, for the bloom — the clearing is bounded by the first.
+      this.ring(x, y, reach * 0.18, reach * 1.22, color, 0.6, 0.95);
+      this.ring(x, y, reach * 0.28, reach * 1.55, color, 0.26, 1.4);
+      // Streaks thrown out along the spokes, every other one leaning off its own radius, so the
+      // wave reads as a sweep rather than a starburst.
+      const spokes = 26;
+      for (let i = 0; i < spokes; i++) {
+        const base = (i / spokes) * TAU + rand(-0.04, 0.04);
+        const spin = i % 2 === 0 ? 0.22 : -0.22;
+        const speed = reach * rand(2.2, 3.4);
+        this.spawn(
+          PK_STREAK,
+          x,
+          y,
+          Math.cos(base + spin) * speed,
+          Math.sin(base + spin) * speed,
+          rand(0.45, 0.7),
+          i % 3 === 0 ? lightOf(color) : color,
+          { size: rand(3.6, 6.5), sizeEnd: 0.4, drag: 2.2, intensity: 3 },
+        );
+      }
+      // A slow fall of embers for the afterglow, so the blast is still being read after the rings go.
+      for (let i = 0; i < Math.round(20 * q); i++) {
+        const angle = rand(0, TAU);
+        const speed = reach * rand(0.5, 1.1);
+        this.spawn(
+          PK_LIGHT,
+          x,
+          y,
+          Math.cos(angle) * speed,
+          Math.sin(angle) * speed - 40,
+          rand(0.5, 0.9),
+          0xf1e6ff,
+          {
+            size: rand(4, 8),
+            sizeEnd: 0.5,
+            drag: 1.6,
+            intensity: 1.8,
+          },
+        );
+      }
+      this.sparks(x, y, Math.round(26 * q), color, reach * 2.1, 0.6, 2.2);
+      this.shock(x, y, reach * 1.6, 0.6);
+      this.flashScreen(color, 0.08);
+      this.camera.shake(0.3);
+      this.camera.punch(0.024);
+      this.camera.stop(0.055);
+      this.post.zoomBlur = Math.max(this.post.zoomBlur, 0.18);
+      this.post.aberration = Math.max(this.post.aberration, 2.6);
       return;
     }
 

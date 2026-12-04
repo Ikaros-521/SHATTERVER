@@ -312,7 +312,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     },
     ikaros: {
       name: 'Apollon',
-      desc: 'One giant violet arrow from over the paddle, bursting where enemy shots crowd: every shot in reach is swept away, and the mark and its neighbour are struck for 350% attack power each.',
+      desc: 'One giant violet arrow from over the paddle, flying first to the boss herself and then to the densest bricks: it bursts where it lands, sweeping every enemy shot in reach away and striking the mark and its neighbour for 350% attack power each.',
     },
     nymph: {
       name: 'Paradise Song',

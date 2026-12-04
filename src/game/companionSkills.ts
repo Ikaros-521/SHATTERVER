@@ -514,34 +514,51 @@ function castBeam(world: World, cast: CompanionCast): void {
 }
 
 /** How far an Apollo burst reaches, and how far from the walls and the paddle its landing is laid. */
-const ARROW_BURST = 180;
+const ARROW_BURST = ARENA_W / 3;
 const ARROW_MARGIN = 90;
 
 /**
- * 伊卡洛斯's Apollo, turned round for the player's side: one giant violet arrow up to where her
- * shots crowd — the landing drawn where the sky is thickest, told of by the arrow's own flight —
- * and bursting there in a wave half the field wide that sweeps every falling shot of hers about
- * it. The mark and a neighbour are struck besides; the clearing itself is the rest of the cast,
- * and is not counted as hits.
+ * 伊卡洛斯's Apollo, turned round for the player's side: one giant violet arrow that goes first
+ * for whatever of hers is standing — the boss herself, then the wall of bricks — and, with
+ * neither on the field, for the crowded sky. It bursts where it lands in a wave two thirds of the
+ * field wide, sweeping every falling shot of hers about it; the mark and a neighbour are struck
+ * besides, in the same order the landing was chosen (hers, then the wall), and the clearing itself
+ * is the rest of the cast, not counted as hits.
  */
 function castArrow(world: World, cast: CompanionCast): void {
-  const falling = world.bullets.filter((shot) => !shot.dead && shot.vy > 0 && !shot.stolen);
   const all = marks(world);
-  // The landing's worth is her falling shots about it, and nothing else — a brick cluster must
-  // not outbid the clearing, for the cast is defence first. The lowest of equal worth wins.
-  const worth = (x: number, y: number): number => {
+  // The same order the cast strikes in: what of hers stands, then the wall, and only with
+  // neither does the falling sky choose the landing.
+  const standing = all.filter((mark) => mark.disc !== null);
+  const wall = all.filter((mark) => mark.brick !== null);
+  const falling = world.bullets.filter((shot) => !shot.dead && shot.vy > 0 && !shot.stolen);
+  // The landing's worth is how much of the same kind stands about it; the lowest of equal worth
+  // wins, so a tie goes to what is nearest the paddle.
+  const density = (pool: readonly Mark[], x: number, y: number): number => {
     let value = 0;
-    for (const shot of falling) {
-      if (Math.hypot(shot.x - x, shot.y - y) <= ARROW_BURST) value++;
+    for (const mark of pool) {
+      if (Math.hypot(mark.x - x, mark.y - y) <= ARROW_BURST) value++;
     }
     return value * 10_000 - y;
   };
-  // Candidates: the falling shots' own places — the landing goes where her shots crowd, and
-  // only a field with no shots of hers falling at all falls back to striking among the marks.
   const spots: { x: number; y: number }[] = [];
-  for (const shot of falling) spots.push({ x: shot.x, y: shot.y });
-  if (spots.length === 0) for (const mark of all) spots.push({ x: mark.x, y: mark.y });
-  if (spots.length === 0) return;
+  let worth: (x: number, y: number) => number;
+  if (standing.length > 0) {
+    for (const mark of standing) spots.push({ x: mark.x, y: mark.y });
+    worth = (x, y) => density(standing, x, y);
+  } else if (wall.length > 0) {
+    for (const mark of wall) spots.push({ x: mark.x, y: mark.y });
+    worth = (x, y) => density(wall, x, y);
+  } else if (falling.length > 0) {
+    for (const shot of falling) spots.push({ x: shot.x, y: shot.y });
+    worth = (x, y) => {
+      let value = 0;
+      for (const shot of falling) {
+        if (Math.hypot(shot.x - x, shot.y - y) <= ARROW_BURST) value++;
+      }
+      return value * 10_000 - y;
+    };
+  } else return;
   const ceiling = PADDLE_Y - ARROW_MARGIN;
   let landing = { x: ARENA_W / 2, y: ceiling };
   let best = -1;
@@ -574,10 +591,17 @@ function castArrow(world: World, cast: CompanionCast): void {
     // The sky about the landing is emptied of her shots — the whole point of the cast, and not
     // counted among its hits. Stolen balls are the player's own, and are left alone.
     clearBulletsInCircle(world, landing.x, landing.y, ARROW_BURST);
-    // The mark and its neighbour: two strikes besides the clearing, wherever something stands.
-    const struck = marks(world)
-      .filter((mark) => distanceFrom(landing.x, landing.y)(mark) <= ARROW_BURST)
-      .sort((a, b) => distanceFrom(landing.x, landing.y)(a) - distanceFrom(landing.x, landing.y)(b));
+    // The mark and its neighbour: two strikes besides the clearing, wherever something stands —
+    // hers first and the wall after, the same rule the landing was chosen by.
+    const now = marks(world);
+    const near = (pool: readonly Mark[]): Mark[] =>
+      pool
+        .filter((mark) => distanceFrom(landing.x, landing.y)(mark) <= ARROW_BURST)
+        .sort((a, b) => distanceFrom(landing.x, landing.y)(a) - distanceFrom(landing.x, landing.y)(b));
+    const struck = [
+      ...near(now.filter((mark) => mark.disc !== null)),
+      ...near(now.filter((mark) => mark.brick !== null)),
+    ];
     if (struck[0]) landCompanionHit(world, cast, struck[0], struck[0].x, struck[0].y);
     if (struck[1]) landCompanionHit(world, cast, struck[1], struck[1].x, struck[1].y);
   };

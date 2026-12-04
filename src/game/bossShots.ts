@@ -951,11 +951,11 @@ const ARROW_TELL = 0.9;
  */
 const ARROW_SPEED = 1260;
 /**
- * How far the blast reaches when the paddle stops the arrow: half the field's own width across
- * (a diameter of `ARENA_W / 2`), so the clearing reads as the sky about the paddle opening —
- * and what the ring draws is exactly what it burns.
+ * How far the blast reaches when the paddle stops the arrow: two thirds of the field's own width
+ * across (a diameter of `2 * ARENA_W / 3`), so the clearing reads as the sky about the paddle
+ * opening — and what the ring draws is exactly what it burns.
  */
-const ARROW_CLEAR = ARENA_W / 4;
+const ARROW_CLEAR = ARENA_W / 3;
 
 /**
  * Apollo: her black bow, drawn in the open and let fly. One violet-flame arrow at a place of

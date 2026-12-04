@@ -887,6 +887,26 @@ const ARTEMIS_FIRE: {
 ];
 
 /**
+ * Apollo's plume: the fires trailing off the arrow's end — a broad violet one at its root, a
+ * deeper lobe behind it, a last faint wisp, and the white-hot heart where it leaves the shaft.
+ * Per fire: how far back of the plume's root it sits (before the flicker), its two radii, its
+ * tint (null: the shot's own colour), its alpha and how soft it is.
+ */
+const ARROW_PLUME: {
+  back: number;
+  rx: number;
+  ry: number;
+  tint: number | null;
+  alpha: number;
+  sharp: number;
+}[] = [
+  { back: 0, rx: 38, ry: 17, tint: null, alpha: 0.6, sharp: 0.16 },
+  { back: 28, rx: 30, ry: 13, tint: 0x7a3fd6, alpha: 0.5, sharp: 0.2 },
+  { back: 60, rx: 20, ry: 8, tint: null, alpha: 0.32, sharp: 0.12 },
+  { back: 8, rx: 16, ry: 7, tint: 0xf6efff, alpha: 0.6, sharp: 0.4 },
+];
+
+/**
  * A dark rim under a shot, a little larger than the shot is: whatever it crosses — her own bright
  * picture most of all, where every pattern of hers is born — it stays legible on top of it. The
  * way a curtain of shots has always been drawn: a saturated fill, a white heart, a dark edge.
@@ -1012,11 +1032,11 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
     pen.surface(bullet.x, bullet.y, hw * 0.5, hh * 0.42, 0xeaffff, { rot: angle, radius: hh * 0.42 });
     if (dash < 0.35) pen.ring(bullet.x, bullet.y, bullet.r + 7, 1.2, 0xffffff, 0.5 - 0.3 * dash);
   },
-  // Apollo's arrow: an arrow, drawn as one — a broad triangular head at the point, a slender
-  // shaft behind it, and two tongues of flame forked off its tail that flicker as a flame does.
-  // Near a paddle's own length, and the one huge, named thing on the field: the eye reads it as
-  // the shot meant to be met, and the one whose meeting is worth something. The shot's own
-  // point — what the world judges the paddle against — is the arrow's TIP: the whole of it trails
+  // Apollo's arrow: an arrow, drawn as one — a kite-shaped head at the point, a slim shaft
+  // behind it, two swept feathers at its tail and a plume of violet fire guttering off the end. Near a
+  // paddle's own length, and the one huge, named thing on the field: the eye reads it as the
+  // shot meant to be met, and the one whose meeting is worth something. The shot's own point —
+  // what the world judges the paddle against — is the arrow's TIP: the whole of it trails
   // behind, so the head is stopped by the paddle exactly where the head is seen to meet it.
   arrow(pen, bullet, time) {
     const color = bullet.tint ?? 0xb06bff;
@@ -1027,46 +1047,91 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
     const nx = -uy;
     const ny = ux;
     // The flicker: two out-of-step wobbles, so no two arrows shake together.
-    const flicker = 1 + 0.12 * Math.sin(time * 15 + bullet.id * 1.3) + 0.06 * Math.sin(time * 31 + bullet.id);
+    const flicker = 1 + 0.1 * Math.sin(time * 15 + bullet.id * 1.3) + 0.05 * Math.sin(time * 31 + bullet.id);
     const at = (along: number, across: number): [number, number] => [
       bullet.x + ux * along + nx * across,
       bullet.y + uy * along + ny * across,
     ];
-    // The tail's light, trailing behind, and a low halo the whole arrow sits in — kept faint on
-    // purpose: light is additive, and over her own bright picture anything stronger washes the
-    // arrow out. The arrow itself is drawn in surfaces, which paint over what is behind them.
-    const [tx, ty] = at(-168, 0);
-    pen.light(tx, ty, 110, 26, color, 0.28, 0.4, angle);
-    pen.light(bullet.x - ux * 40, bullet.y - uy * 40, 80, 44, color, 0.32, 0.5, angle);
+    // One band of the arrow: `w0` wide at `a0` and `w1` at `a1`. The pen's cone only ever widens
+    // towards its second point, so the narrow end of every band is named first.
+    const band = (
+      a0: number,
+      c0: number,
+      w0: number,
+      a1: number,
+      c1: number,
+      w1: number,
+      tint: number,
+      alpha = 1,
+    ): void => {
+      const [x0, y0] = at(a0, c0);
+      const [x1, y1] = at(a1, c1);
+      pen.cone(x0, y0, w0, x1, y1, w1, tint, alpha);
+    };
+    // The stations of it, all behind the tip: where the head is widest, where it closes again
+    // behind, where the shaft runs out, and where the feathers and the plume begin.
+    const waist = 36;
+    const head = 90;
+    const shaft = 236;
+    const feather = 150;
+    const plume = 244;
+    // The haze it drags, laid down before any of its own surfaces: a long wake under the shaft
+    // and a bloom about the head, both alpha-blended so the arrow paints over them. Light added
+    // on top would wash the arrow out where it crosses her own bright picture.
+    const [wx, wy] = at(-(waist + shaft) / 2, 0);
+    pen.haze(wx, wy, (shaft - waist) / 2 + 44, 13, color, 0.14, 0.1, angle);
+    const [ax, ay] = at(-waist, 0);
+    pen.haze(ax, ay, waist * 1.5, 34, color, 0.2, 0.28, angle);
+    // The plume: fires in one another, guttering off the shaft's end — the flame that trails an
+    // arrow rather than the fork a tail would split into.
+    for (const fire of ARROW_PLUME) {
+      const [fx, fy] = at(-(plume + fire.back * flicker), 0);
+      pen.haze(fx, fy, fire.rx * flicker, fire.ry, fire.tint ?? color, fire.alpha, fire.sharp, angle);
+    }
     // The dark rim under everything, the way every shot of hers is edged: it is what keeps the
     // arrow legible where it crosses her own bright picture.
-    const [hx, hy] = at(0, 0);
-    const [bx, by] = at(-108, 0);
-    pen.cone(hx + ux * 3, hy + uy * 3, 0, bx, by, 62, 0x180a22, 1);
-    pen.surface(bullet.x - ux * 164, bullet.y - uy * 164, 62, 9, 0x180a22, { rot: angle, radius: 4 });
-    // The head: a wedge, its point at the tip and its base 52 across — solid violet, a darker
-    // violet heart down its middle and only a thread of white at the very point, so the triangle
-    // reads as a filled triangle wherever it flies.
-    pen.cone(hx, hy, 0, bx, by, 52, color, 1);
-    pen.cone(hx - ux * 6, hy - uy * 6, 0, bx, by, 36, 0x7a3fd6, 0.9);
-    pen.cone(hx - ux * 1, hy - uy * 1, 0, at(-146, 0)[0], at(-146, 0)[1], 20, 0xf1e6ff, 0.9);
-    // The fletching: a crossbar where the head meets the shaft, so the head reads as a head.
-    pen.surface(bx, by, 6, 32, 0x180a22, { rot: angle, radius: 3 });
-    pen.surface(bx, by, 4.5, 26, color, { rot: angle, radius: 2.5 });
-    pen.surface(bx, by, 1.8, 18, 0xf1e6ff, { rot: angle, radius: 1 });
-    // The shaft: slender, a fraction of the head's width, running back into the tail.
-    pen.surface(bullet.x - ux * 166, bullet.y - uy * 166, 62, 8, 0x180a22, { rot: angle, radius: 3 });
-    pen.surface(bullet.x - ux * 166, bullet.y - uy * 166, 62, 5.5, color, { rot: angle, radius: 2.5 });
-    pen.surface(bullet.x - ux * 166, bullet.y - uy * 166, 62, 1.6, 0xffffff, { rot: angle, radius: 0.8 });
-    // The tail: two tongues of flame forked off the shaft's end — long, narrow and guttering,
-    // the way a flame trails rather than the way a branch splits.
-    const [sx, sy] = at(-226, 0);
+    band(3, 0, 0, -waist, 0, 58, 0x180a22);
+    band(-(head + 5), 0, 0, -waist, 0, 58, 0x180a22);
     for (const side of [-1, 1]) {
-      const [fx, fy] = at(-226 - 88 * flicker, side * 22 * flicker);
-      pen.cone(sx, sy, 14, fx, fy, 0, color, 0.95);
-      const [wx, wy] = at(-226 - 52 * flicker, side * 12 * flicker);
-      pen.cone(sx, sy, 4, wx, wy, 0, 0xf1e6ff, 0.9);
+      band(-feather + 4, side * 3, 9, -(feather + 74), side * 38, 17, 0x180a22);
     }
+    band(-waist, 0, 9, -(shaft + 5), 0, 9, 0x180a22);
+    // The head: a kite — a long point forward, the widest part a third of the way back, and two
+    // swept points closing behind it. Three tones in one another, deep violet at the rim through
+    // the shot's own colour to a pale heart, so the shape reads as a burning point rather than a
+    // flat wedge; the very tip is white-hot.
+    band(0, 0, 0, -waist, 0, 52, 0x7a3fd6);
+    band(-head, 0, 0, -waist, 0, 52, 0x7a3fd6);
+    band(-4, 0, 0, -waist, 0, 40, color);
+    band(-(head - 4), 0, 0, -waist, 0, 40, color);
+    band(-10, 0, 0, -(waist - 2), 0, 25, 0xd9b8ff, 0.75);
+    band(-(head - 10), 0, 0, -(waist - 2), 0, 25, 0xd9b8ff, 0.75);
+    band(0, 0, 0, -20, 0, 12, 0xf6efff, 0.95);
+    // A lit edge down each of the head's leading sides: the line the eye follows to the point.
+    for (const side of [-1, 1]) {
+      band(0, 0, 0, -waist, side * 26, 2.2, 0xe9d8ff, 0.8);
+      band(-head, 0, 0, -waist, side * 26, 2.2, 0xe9d8ff, 0.5);
+    }
+    // The shaft: a slim rod, violet with a lit line down its middle, running back out of the
+    // head's own rear point — never through the head, which the eye reads as a hole in it.
+    band(-(head - 8), 0, 7, -shaft, 0, 7, color);
+    band(-(head - 16), 0, 3, -(shaft - 8), 0, 3, 0xd9b8ff, 0.55);
+    // The feathers: two long vanes sweeping back from the shaft — each laid in two lengths, so
+    // it bends the way a feather does — dark-rimmed and lit inside, so the tail reads as a
+    // fletched end and never as a crossbar.
+    for (const side of [-1, 1]) {
+      band(-feather, side * 2, 3.4, -(feather + 38), side * 21, 9.5, color);
+      band(-(feather + 38), side * 21, 9.5, -(feather + 70), side * 35, 13, color);
+      band(-(feather + 16), side * 3, 1.8, -(feather + 40), side * 15, 5.5, 0xd9b8ff, 0.75);
+      band(-(feather + 40), side * 15, 5.5, -(feather + 62), side * 27, 7.5, 0xd9b8ff, 0.75);
+    }
+    // A breath of additive light, kept faint on purpose: the plume's glow and a spark at the
+    // point, so the arrow sits in its own fire without being washed out by it.
+    const [gx, gy] = at(-(plume + 6), 0);
+    pen.light(gx, gy, 72, 22, color, 0.22, 0.35, angle);
+    const [lx, ly] = at(-waist, 0);
+    pen.light(lx, ly, 70, 30, color, 0.2, 0.4, angle);
+    pen.light(bullet.x, bullet.y, 22, 12, 0xf6efff, 0.3, 0.5, angle, 0.5);
   },
   // A blade: the knight's steel. Longer and narrower than a shard, a cold pale edge with a white
   // line laid down its middle, trailing a little of its own light — hers should read as steel

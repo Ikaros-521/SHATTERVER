@@ -546,7 +546,16 @@ describe('the casts', () => {
       });
       const stolen = world.bullets[world.bullets.length - 1]!;
       expect(world.castCompanion(), id).toBe(true);
-      step(world, 1.2);
+      // Apollo's arrow no longer flies up the paddle's column: its clearing is the burst at the
+      // landing, so the shot it must take is the one put where it lands.
+      const landing = world.companionShots.find((shot) => shot.visual === 'arrow')?.place;
+      if (landing) {
+        enemy.x = landing.x;
+        enemy.y = landing.y;
+        stolen.x = landing.x + 4;
+        stolen.y = landing.y;
+      }
+      step(world, 2);
       expect(enemy.dead, `${id} clears enemy shot`).toBe(true);
       expect(stolen.dead, `${id} leaves stolen ball alone`).toBe(false);
     }
@@ -640,47 +649,70 @@ describe('companions: the shelf and the party', () => {
     expect(normalizeTrainingConfig(null).companions).toEqual([]);
   });
 
-  it("伊卡洛斯's Apollo: one giant violet arrow to where her shots crowd, and the sky about the landing is emptied", () => {
-    const world = makeWorld([{ id: 'ikaros', auto: false }]);
+  it("伊卡洛斯's Apollo: the arrow goes for her first — the boss's own body over the wall — and bursts on it", () => {
+    const world = makeWorld([{ id: 'ikaros', auto: false }], { level: 35, character: true });
     startPlaying(world);
-    // The paddle's own balls shred shots they cross (`world.ts`) — voided, so what clears the
-    // injected shots below is the Apollo burst and nothing else.
+    // The paddle's own balls shred shots they cross (`world.ts`) — voided, so nothing but the
+    // cast touches the field.
     for (const ball of world.balls) world.voidBall(ball);
     wind(world);
-    // Her shots crowd about (280, 260) — by the brick field, so the burst both clears and
-    // strikes. Two more fall far away that the burst must spare. Tracked by id, so the level's
-    // own shooting bricks cannot muddy the count.
-    const crowded: number[] = [];
-    const far: number[] = [];
-    for (const [x, y] of [
-      [280, 260],
-      [300, 280],
-      [260, 240],
-      [600, 200],
-      [650, 150],
-    ]) {
-      const shot = { id: allocId(), x, y, vx: 0, vy: 120, r: 7, dead: false };
-      (x === 600 || x === 650 ? far : crowded).push(shot.id);
-      world.bullets.push(shot);
-    }
-    const waves: number[] = [];
+    // No wall in her way: what the arrow finds standing is her, and her only.
+    world.bricks.length = 0;
+    world.bullets.length = 0;
+    const discs = world.strikableDiscs();
+    expect(discs.length).toBeGreaterThan(0);
+    const waves: { x: number; y: number; radius: number }[] = [];
     world.events.on('explode', (e) => {
-      if (e.kind === 'arrow') waves.push(e.radius);
+      if (e.kind === 'arrow') waves.push({ x: e.x, y: e.y, radius: e.radius });
     });
-    const before = world.bullets.filter((shot) => !shot.dead).length;
     expect(world.castCompanion()).toBe(true);
     // One giant violet arrow on the field, flying up from the paddle.
     const arrow = world.companionShots.find((shot) => shot.visual === 'arrow');
     expect(arrow).toBeDefined();
     expect(arrow!.tint).toBe(0xb06bff);
     expect(arrow!.place).toBeDefined();
-    // It flies to its landing and bursts: the wave half the field wide, the three crowded shots
-    // swept away, the two far ones still flying, and the mark and its neighbour struck besides.
     step(world, 2.5);
-    expect(waves).toEqual([180]);
-    const left = world.bullets.filter((shot) => !shot.dead && (crowded.includes(shot.id) || far.includes(shot.id)));
-    expect(left.map((shot) => shot.id).sort()).toEqual([...far].sort());
-    expect(world.companionHits).toBeGreaterThanOrEqual(2);
-    expect(before).toBe(5);
+    expect(waves).toHaveLength(1);
+    // The wave two thirds of the field wide, and its landing on her: within the blast's own reach
+    // of a part of hers, which is what "first to the boss" means.
+    expect(waves[0]!.radius).toBe(240);
+    const nearest = Math.min(...discs.map((disc) => Math.hypot(disc.x - waves[0]!.x, disc.y - waves[0]!.y)));
+    expect(nearest).toBeLessThanOrEqual(240);
+    // And it is her the cast's own strikes land on, not some brick behind her.
+    expect(world.companionHits).toBeGreaterThanOrEqual(1);
+  });
+
+  it("伊卡洛斯's Apollo: with nothing of hers standing, the arrow goes for the densest wall — not the crowded sky", () => {
+    const world = makeWorld([{ id: 'ikaros', auto: false }]);
+    startPlaying(world);
+    for (const ball of world.balls) world.voidBall(ball);
+    wind(world);
+    // Three shots crowd low over the paddle and no brick stands there: under the old rule that
+    // was the landing. The wall outranks them now, so the burst must come down among the bricks.
+    for (const [x, y] of [
+      [340, 600],
+      [360, 620],
+      [320, 580],
+    ]) {
+      world.bullets.push({ id: allocId(), x, y, vx: 0, vy: 60, r: 7, dead: false });
+    }
+    const waves: { x: number; y: number; radius: number }[] = [];
+    world.events.on('explode', (e) => {
+      if (e.kind === 'arrow') waves.push({ x: e.x, y: e.y, radius: e.radius });
+    });
+    expect(world.castCompanion()).toBe(true);
+    step(world, 2.5);
+    expect(waves).toHaveLength(1);
+    expect(waves[0]!.radius).toBe(240);
+    // Up in the wall, not down at the crowded sky (which sat at y = 600).
+    expect(waves[0]!.y).toBeLessThan(480);
+    // And it landed on bricks: within the blast's own reach of one that was standing.
+    const nearest = Math.min(
+      ...world.bricks
+        .filter((brick) => !brick.dead)
+        .map((brick) => Math.hypot(brick.x - waves[0]!.x, brick.y - waves[0]!.y)),
+    );
+    expect(nearest).toBeLessThanOrEqual(240);
+    expect(world.companionHits).toBeGreaterThanOrEqual(1);
   });
 });

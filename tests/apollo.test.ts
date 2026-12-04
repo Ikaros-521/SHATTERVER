@@ -56,7 +56,7 @@ function arrowAt(x: number, y: number): Bullet {
     visual: 'arrow',
     tint: 0xb06bff,
     damage: 1,
-    detonate: 180,
+    detonate: 240,
   };
 }
 
@@ -85,9 +85,9 @@ describe('her violet arrow, through the world', () => {
     for (let t = 0; t < 0.6 && world.bullets.some((shot) => !shot.dead); t += DT) world.update(DT);
     // Blocked, not passed: not one shield paid for it.
     expect(world.hp).toBe(hp0);
-    // One blast, the arrow's own reach and violet.
+    // One blast, the arrow's own reach (two thirds of the field's width) and violet.
     expect(blasts).toHaveLength(1);
-    expect(blasts[0]!.radius).toBe(180);
+    expect(blasts[0]!.radius).toBe(240);
     expect(blasts[0]!.color).toBe(0xb06bff);
     // The two shots of hers about the paddle are gone, each popped as a clear and not a block.
     expect(cleared).toHaveLength(2);

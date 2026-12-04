@@ -756,11 +756,9 @@ export const en: UiDict & { content: ContentOverrides } = {
       {
         version: '0.16.0',
         date: '2026-12-04',
-        title: 'A new skill for the level-35 opponent',
+        title: 'A new move for the level-35 opponent',
         notes: [
-          '<b>New skill</b>: the level-35 opponent gains a defensive skill, raising a hexagonal field now and then.',
-          '<b>Skill move</b>: the field is breakable — it stops 6 hits, then breaks.',
-          '<b>When it breaks</b>: pale shards scatter.',
+          '<b>New move</b>: the move list of the level-35 opponent gains one entry.',
         ],
       },
       {

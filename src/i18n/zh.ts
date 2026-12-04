@@ -785,14 +785,6 @@ export const zh = {
     // (no combat-flavoured terms, no inflated numbers, nothing that points off-platform).
     versions: [
       {
-        version: '0.16.0',
-        date: '2026-12-04',
-        title: '第 35 关对手的新招式',
-        notes: [
-          '<b>新招式</b>：第 35 关对手的招式表新增一项。',
-        ],
-      },
-      {
         version: '0.15.0',
         date: '2026-12-03',
         title: '受创追溯：护盾记录与击穿原因',

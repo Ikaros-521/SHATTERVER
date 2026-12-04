@@ -754,14 +754,6 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuAria: 'Release notes',
     versions: [
       {
-        version: '0.16.0',
-        date: '2026-12-04',
-        title: 'A new move for the level-35 opponent',
-        notes: [
-          '<b>New move</b>: the move list of the level-35 opponent gains one entry.',
-        ],
-      },
-      {
         version: '0.15.0',
         date: '2026-12-03',
         title: 'Tracing the shield: the hit log and how it ended',

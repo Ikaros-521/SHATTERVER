@@ -750,14 +750,6 @@ export const ko: UiDict & { content: ContentOverrides } = {
     menuAria: '업데이트 내역 보기',
     versions: [
       {
-        version: '0.16.0',
-        date: '2026-12-04',
-        title: '35레벨 상대의 새 기술',
-        notes: [
-          '<b>새 기술</b>: 35레벨 상대의 기술 목록에 한 항목이 늘어납니다.',
-        ],
-      },
-      {
         version: '0.15.0',
         date: '2026-12-03',
         title: '피해 추적: 실드 기록과 패배의 원인',

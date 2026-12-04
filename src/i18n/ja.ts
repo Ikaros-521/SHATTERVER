@@ -755,14 +755,6 @@ export const ja: UiDict & { content: ContentOverrides } = {
     menuAria: '更新履歴を見る',
     versions: [
       {
-        version: '0.16.0',
-        date: '2026-12-04',
-        title: '第 35 レベルの相手の新技',
-        notes: [
-          '<b>新技</b>：第 35 レベルの相手の技が一つ増えます。',
-        ],
-      },
-      {
         version: '0.15.0',
         date: '2026-12-03',
         title: '被弾の追跡：シールド記録と敗北の原因',

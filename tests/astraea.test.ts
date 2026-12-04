@@ -179,7 +179,7 @@ describe('阿斯特蕾亚 as a fight', () => {
     expect(world.character?.def.id).toBe('astraea');
     expect(world.boss).toBeNull();
     // The plan still names the lattice boss the Toy fallback would have met.
-    expect(world.level.boss!.id).toBe('moon');
+    expect(world.level.boss!.id).toBe('sovereign');
   });
 
   it('throws nothing but her four lights, and nothing is plain or aimed true', () => {

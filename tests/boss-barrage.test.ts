@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RNG } from '../src/core/rng';
+import { explode } from '../src/game/combat';
 import { hasFlight, startFlight } from '../src/game/bulletFlight';
 import { PATTERN_LEVELS } from '../src/game/bossShots';
 import { WALL } from '../src/game/config';
@@ -224,7 +225,9 @@ describe('the lattice bosses through the world', () => {
   });
 
   it('deep in the endless mode has the last rung too: the stream that dashes and the pair that steer', () => {
-    const world = stand(40, false);
+    // The throne's endless lap: past the campaign the lattice counts its own rungs, and the
+    // second of them is its — deep enough for the rung the stream and the pair stand on.
+    const world = stand(70, false);
     play(world);
     expect(world.boss!.def.id).toBe('sovereign');
     enduring(world);
@@ -331,10 +334,15 @@ describe('the lattice bosses through the world', () => {
 });
 
 describe('the told-of and the beams, through the world', () => {
-  /** Forces the warden of this world to throw its beams now: at this depth its rotation runs sweep, fan, laser, stream, and its fifth turn is the laser's. */
+  /** Winds this world's boss to the beams' turn, whichever of the roster stands here: count its place among what this level's phase has opened, and set the wheel to that turn. */
   function itsBeams(world: World): void {
     const boss = world.boss!;
-    boss.attackAt = 5;
+    const open = (boss.def.attacks ?? []).filter(
+      (attack) => hasAtLevel(attack, world.level.index) && (attack.phase ?? 1) <= boss.phase,
+    );
+    const at = open.findIndex((attack) => attack.kind === 'laser');
+    expect(at, 'the beams are among what this depth has opened').toBeGreaterThanOrEqual(0);
+    boss.attackAt = at * 2 + 1;
     boss.shootCd = 0;
     for (let t = 0; t < 2 && world.beams().length === 0; t += DT) world.update(DT);
     expect(world.beams().length, 'lanes lit').toBe(3);
@@ -374,7 +382,9 @@ describe('the told-of and the beams, through the world', () => {
   });
 
   it('the marks hang low over the paddle’s ground and burst into showers, five petals to a mark', () => {
-    const world = stand(35, false);
+    // The furnace's own endless lap: the first lattice rung past the campaign is its, deep
+    // enough that its marks have long come to it.
+    const world = stand(65, false);
     play(world);
     enduring(world);
     expect(world.boss!.def.id).toBe('solar');
@@ -744,5 +754,40 @@ describe('a shot that flies, through the world', () => {
     expect(inCore.dead).toBe(true);
     expect(pops).toEqual([false]);
     expect(inGrind.dead).toBe(false);
+  });
+});
+
+describe('the sparse body starves the splash', () => {
+  /** Bricks one blast of the campaign's reach takes off a boss, fired where its first body cell sits. */
+  function blastTally(level: number): number {
+    const world = stand(level, false, false);
+    play(world);
+    const brick = world.bricks.filter((one) => !one.dead && one.boss)[0]!;
+    const before = world.bricks.filter((one) => !one.dead).length;
+    explode(world, brick.x, brick.y, 150, 999999, 0xff5c2b, 'normal');
+    return before - world.bricks.filter((one) => !one.dead).length;
+  }
+
+  it('one blast of the campaign reach takes a pillar off the isles and a wall off the warden', () => {
+    // The isles' pillars sit two empty columns apart — 177 world units, more than the spread
+    // family's 140–150 and the blast's campaign reach can cross — so its splash lands inside
+    // one pillar (measured 11) where the warden's dense wall hands it a whole stretch (22).
+    // The chain still jumps the gap; that cost is the design's, not a dilution.
+    expect(blastTally(30), 'the isles lose a pillar, not a wall').toBeLessThanOrEqual(14);
+    expect(blastTally(5), 'the warden loses a wall').toBeGreaterThanOrEqual(18);
+  });
+
+  it('the rhythm window: on its clock the isles stand whole again, until the fillers are knocked out', () => {
+    const world = stand(30, false, false);
+    play(world);
+    const body = world.bricks.filter((one) => !one.dead).length;
+    let peak = body;
+    for (let t = 0; t < 30; t += DT) {
+      world.update(DT);
+      peak = Math.max(peak, world.bricks.filter((one) => !one.dead).length);
+    }
+    // The fillers land inside the body's own empty cells — the corridors included — so the
+    // dense window is worth a blast's reach again, and closes as they break.
+    expect(peak, 'the fill window stood').toBeGreaterThan(body + 10);
   });
 });

@@ -167,7 +167,7 @@ describe('伊卡洛斯 as a fight', () => {
     expect(world.character?.def.id).toBe('ikaros');
     expect(world.boss).toBeNull();
     // The plan still names the lattice boss the Toy fallback would have met.
-    expect(world.level.boss!.id).toBe('solar');
+    expect(world.level.boss!.id).toBe('warden');
   });
 
   it('throws feathers, missiles and Artemis bolts, and nothing plain: the plumes of her wings, the bolts of her pod, her scatter', () => {

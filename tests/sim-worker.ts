@@ -6,6 +6,8 @@ export interface BossTask {
   kind: 'boss';
   seed: number;
   levels: readonly number[];
+  /** The build shows no character: every boss level stands its lattice boss. Default shows them. */
+  characterBoss?: boolean;
 }
 
 export interface BossFightData {
@@ -28,7 +30,7 @@ const DT = 1 / 60;
 
 export function runSimTask(task: BossTask): BossTaskResult {
   const { seed, levels } = task;
-  const session = new Session('campaign', seed, { bot: true, characterBoss: true });
+  const session = new Session('campaign', seed, { bot: true, characterBoss: task.characterBoss ?? true });
   const rng = new RNG(seed ^ 0x5eed);
   session.events.on('draft', () => {
     const pick = sensible(session.draft, session.run.upgrades, rng);

@@ -610,13 +610,13 @@ export const ja: UiDict & { content: ContentOverrides } = {
       'ブロックを壊すとクリスタル◆が落ちます。3択の<b>リロール</b>に使うか、<b>スキップ</b>して貯めることも。',
   },
   collection: {
-    title: 'ギャラリー',
-    tabCards: 'ホロカード',
+    title: __TOY__ ? '' : 'ギャラリー',
+    tabCards: __TOY__ ? '' : 'ホロカード',
     groupBoss: __TOY__ ? '' : 'BOSSカード · 撃破で点灯',
     groupRelics: __TOY__ ? '' : '遺拾原稿',
     progressRelics: __TOY__ ? '' : '入手 {n} / {total} 個',
     relicLocked: __TOY__ ? '' : '未入手',
-    tabAchievements: '実績',
+    tabAchievements: __TOY__ ? '' : '実績',
     progressCards: __TOY__ ? '' : '入手 {n} / {total} 枚',
     cardLocked: __TOY__ ? '' : '未撃破',
     cardSkill: {

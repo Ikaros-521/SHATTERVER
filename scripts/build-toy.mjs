@@ -44,11 +44,16 @@ const HTML_SCRUBBERS = [
   [/\s*"url":\s*"https?:\/\/[^"]*",?/g, 'json-ld url'],
   [/\s*"image":\s*"https?:\/\/[^"]*",?/g, 'json-ld image'],
   [/\s*"codeRepository":\s*"https?:\/\/[^"]*",?/g, 'json-ld codeRepository'],
-  // The collection surface ladder (rounds 58–59): round 58 folded the whole surface out
-  // (i18n per-key ternaries + the HTML scrubbers below); round 59's first rung restores the
-  // entry + panel skeleton, so the HTML scrubbers are gone again. What stays folded for now
-  // lives in the i18n per-key ternaries — the JS tripwire near the end of this file still
-  // guards those, plus the HTML needles for the group headers that remain JS-only.
+  // The collection ladder: round 59's entry rung keeps the menu item and its label, but the
+  // panel skeleton copy (title / cards tab / eyebrow) is still folded in i18n and its
+  // static-HTML fallbacks are scrubbed here (a define cannot reach index.html). The section
+  // skeleton stays so boot-time wiring cannot break.
+  [/(<h2 data-i18n="collection\.title">)[^<]*(<\/h2>)/g, 'collection title'],
+  [
+    /(<button class="tab" type="button" data-tab="cards" data-i18n="collection\.tabCards">)[^<]*(<\/button>)/g,
+    'collection cards tab',
+  ],
+  [/<div class="eyebrow">GALLERY<\/div>/g, 'collection eyebrow'],
 ];
 
 async function main() {

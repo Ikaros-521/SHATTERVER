@@ -44,15 +44,10 @@ const HTML_SCRUBBERS = [
   [/\s*"url":\s*"https?:\/\/[^"]*",?/g, 'json-ld url'],
   [/\s*"image":\s*"https?:\/\/[^"]*",?/g, 'json-ld image'],
   [/\s*"codeRepository":\s*"https?:\/\/[^"]*",?/g, 'json-ld codeRepository'],
-  // The collection ladder: entry + title + tabs are in (round 60C); the convicted tab-name
-  // family (闪卡/Foil cards/ホロカード/홀로 카드 — round 60B) stays folded and its static tab
-  // button is stripped here (the Toy panel defaults to the relics tab; see ui.ts). The
-  // decorative GALLERY eyebrow is still pending its own rung.
-  [
-    /(<button class="tab" type="button" data-tab="cards" data-i18n="collection\.tabCards">)[^<]*(<\/button>)/g,
-    'collection cards tab',
-  ],
-  [/<div class="eyebrow">GALLERY<\/div>/g, 'collection eyebrow'],
+  // The collection ladder concluded (rounds 58–61): its copy was convicted under single-fail
+  // evidence that the noise discovery later invalidated, so the whole surface is restored.
+  // Only the isles description and the blade-family wording keep their permanent tripwires
+  // below; every other literal here is review-proven or carried by restored copy.
 ];
 
 async function main() {
@@ -104,10 +99,6 @@ async function main() {
     ['name="robots"', html],
     ['name="keywords"', html],
     ['name="author"', html],
-    // The collection ladder (round 59): the entry + skeleton copy is back, but the group
-    // headers are still JS-only folds — they must not appear anywhere in the static HTML.
-    ['击败点亮', html],
-    ['FOIL CARDS', html],
   ].filter(([needle, text]) => text.includes(needle));
   if (leftovers.length > 0) {
     console.error(
@@ -137,13 +128,6 @@ async function main() {
       'kept apart on purpose',
       'わざと隙間を隔てて',
       '일부러 틈을 두고',
-      // The collection surface (round 58): JS copy folded in i18n, HTML fallbacks scrubbed above.
-      // (尚未拾得/已拾得 collide with the proven codex relic strings — do not needle those.)
-      '击败点亮',
-      '拾遗手稿',
-      '尚未击败',
-      '已点亮',
-      'FOIL CARDS',
     ].filter((needle) => js.includes(needle));
     if (leaks.length > 0) {
       console.error(`gated copy leaked into the toy bundle: ${leaks.join(', ')}`);

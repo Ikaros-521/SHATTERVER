@@ -623,7 +623,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
       flore: '지점 개화',
       ikaros: '우라노스 시스템',
       nymph: 'Paradise Song',
-      astraea: '초진동 포톤 블레이드',
+      astraea: '초진동 포톤소드',
     },
   },
   settings: {

@@ -119,6 +119,8 @@ async function main() {
       'The three pillars of the Stardust Isles',
       '星くずの列島の三本の柱',
       '별가루 열도의 세 기둥',
+      'Photon Blade',
+      '포톤 블레이드',
       'kept apart on purpose',
       'わざと隙間を隔てて',
       '일부러 틈을 두고',

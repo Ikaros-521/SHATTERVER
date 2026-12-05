@@ -258,7 +258,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       skillUranus: 'Uranus System',
       skillApollo: 'Apollo',
       skillSong: 'Paradise Song',
-      skillPlunge: 'Photon Blade',
+      skillPlunge: 'Photon Sword',
     },
     dealt: { ball: 'Ball hits', trigger: 'Procs', dot: 'Damage over time', area: 'Zones' },
     // Each channel's first coping tip, shown once per run.
@@ -627,7 +627,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       flore: 'Set Bloom',
       ikaros: 'Uranus System',
       nymph: 'Paradise Song',
-      astraea: 'Photon Blade',
+      astraea: 'Photon Sword',
     },
   },
   settings: {

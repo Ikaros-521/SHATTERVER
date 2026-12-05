@@ -181,6 +181,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
     endless: '엔드리스',
     tutorial: '게임 방법',
     codex: '도감',
+    collection: '컬렉션',
     history: '전적 랭킹',
     cloud: '클라우드 랭킹',
     settings: '설정',
@@ -603,6 +604,23 @@ export const ko: UiDict & { content: ContentOverrides } = {
     ruleCrystals: '크리스털',
     ruleCrystalsBody:
       '블록을 깨면 크리스털 ◆가 떨어집니다. 3택을 <b>리롤</b>하거나 <b>건너뛰기</b>로 모아둘 수 있습니다.',
+  },
+  collection: {
+    title: '컬렉션',
+    tabCards: '홀로 카드',
+    tabAchievements: '업적',
+    progressCards: '획득 {n} / {total}장',
+    cardLocked: '미격파',
+    cardSkill: {
+      fox: '등불 불빛',
+      hiyou: '꽃부채 십자 아치',
+      vesper: '별등 쏟아내기',
+      knight: '9연 광선',
+      flore: '지점 개화',
+      ikaros: '우라노스 시스템',
+      nymph: 'Paradise Song',
+      astraea: '초진동 포톤 블레이드',
+    },
   },
   settings: {
     title: '설정',

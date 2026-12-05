@@ -95,6 +95,16 @@ export function characterFor(level: number): CharacterDef | null {
   return BOSS_LOOP[Math.floor(rank / 2) % BOSS_LOOP.length]!.def;
 }
 
+/**
+ * The character bosses whose campaign home stands before `level`: the backfill a save predating
+ * the defeat record earns from its deepest campaign reach. Campaign is linear, so having reached
+ * past her home means she went down on the way; the strict comparison keeps a loss ON her level
+ * from counting (a reach of L is L's boss still standing — `finish.ts`'s `reached`).
+ */
+export function bossesDownedThrough(level: number): string[] {
+  return BOSS_LOOP.filter((one) => one.level < level).map((one) => one.def.id);
+}
+
 /** How long the white of a hit takes to fade. */
 const FLASH_TIME = 0.24;
 /** How far a hit knocks the part it struck, in figure units, and how fast it goes home. */

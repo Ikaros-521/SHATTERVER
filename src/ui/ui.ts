@@ -30,6 +30,7 @@ import {
   bossCodexEntries,
   bossCodexName,
   bossCodexTitle,
+  type BossCodexEntry,
 } from '../game/bossCodex';
 import { bossPortraitSrc } from './bossPortrait';
 import { DEALT_COLORS, hitColor } from '../game/damageColors';
@@ -197,6 +198,7 @@ export type ScreenId =
   | 'pause'
   | 'over'
   | 'codex'
+  | 'collection'
   | 'settings'
   | 'history'
   | 'cloud'
@@ -210,6 +212,7 @@ const SCREENS: ScreenId[] = [
   'pause',
   'over',
   'codex',
+  'collection',
   'settings',
   'history',
   'cloud',
@@ -254,6 +257,8 @@ export class UI implements HudHost {
   /** Roster sort on the starter screen; remembered across sessions via settings. */
   private starterSort: StarterSortId;
   private codexTab: 'upgrades' | 'reactions' | 'buffs' | 'bosses' | 'relics' | 'rules' = 'upgrades';
+  /** The 典藏 screen's page: the card gallery, the relic fragments, or the achievement ladders. */
+  private collectionTab: 'cards' | 'relics' | 'achievements' = 'cards';
   private historyTab: 'campaign' | 'endless' = 'campaign';
   private shopTab: 'protocols' | 'supplies' | 'companions' | 'skins' | 'progress' = 'protocols';
   private accent = DEFAULT_ACCENT;
@@ -354,6 +359,7 @@ export class UI implements HudHost {
     on('shop', () => this.showShop());
     on('training', () => this.showTraining());
     on('codex', () => this.showCodex());
+    on('collection', () => this.showCollection());
     on('history', () => this.showHistory());
     on('cloud', () => this.showCloud());
     on('tutorial', () => this.tutorial.openTutorial());
@@ -402,6 +408,52 @@ export class UI implements HudHost {
       this.audio.ui('uiClick');
       this.codexTab = picked;
       this.renderCodex();
+    });
+
+    byId('collection-tabs').addEventListener('click', (event) => {
+      const tab = (event.target as HTMLElement).closest<HTMLButtonElement>('.tab');
+      if (!tab?.dataset.tab) return;
+      const picked = tab.dataset.tab;
+      if (picked !== 'cards' && picked !== 'relics' && picked !== 'achievements') return;
+      this.audio.ui('uiClick');
+      this.collectionTab = picked;
+      this.renderCollection();
+    });
+
+    // The foil lives on the pointer: one delegated pair of listeners drives every card's shine
+    // position and tilt through CSS custom properties, and a tap replays the sweep for touch.
+    const cards = byId('collection-body');
+    let hoveredCard: HTMLElement | null = null;
+    const settleCard = (card: HTMLElement | null): void => {
+      if (!card) return;
+      card.style.setProperty('--tx', '0deg');
+      card.style.setProperty('--ty', '0deg');
+    };
+    cards.addEventListener('pointermove', (event) => {
+      const card = (event.target as HTMLElement).closest<HTMLElement>('.holo-card.unlocked');
+      if (hoveredCard && hoveredCard !== card) {
+        settleCard(hoveredCard);
+        hoveredCard = null;
+      }
+      if (!card) return;
+      hoveredCard = card;
+      const box = card.getBoundingClientRect();
+      const x = (event.clientX - box.left) / box.width;
+      const y = (event.clientY - box.top) / box.height;
+      card.style.setProperty('--shx', `${Math.round(x * 100)}%`);
+      card.style.setProperty('--shy', `${Math.round(y * 100)}%`);
+      card.style.setProperty('--tx', `${Math.round((y - 0.5) * -10)}deg`);
+      card.style.setProperty('--ty', `${Math.round((x - 0.5) * 13)}deg`);
+    });
+    cards.addEventListener('pointerleave', () => {
+      settleCard(hoveredCard);
+      hoveredCard = null;
+    });
+    cards.addEventListener('click', (event) => {
+      const card = (event.target as HTMLElement).closest<HTMLElement>('.holo-card');
+      const boss = card?.dataset.boss;
+      if (!card || !boss) return;
+      this.openCardPreview(boss);
     });
 
     byId('history-tabs').addEventListener('click', (event) => {
@@ -1329,6 +1381,13 @@ export class UI implements HudHost {
     if (this.current === 'menu') this.returnTo = 'menu';
     this.renderCodex();
     this.show('codex');
+  }
+
+  /** The 典藏 screen: the boss card gallery, the relic fragments, the achievement ladders. */
+  showCollection(): void {
+    if (this.current === 'menu') this.returnTo = 'menu';
+    this.renderCollection();
+    this.show('collection');
   }
 
   /** The local leaderboard. Opened from the menu or straight from a finished run. */
@@ -2936,30 +2995,7 @@ export class UI implements HudHost {
       // lock — what a piece says is the reward for catching it, so it never leaks early.
       const owned = new Set(this.save.economy.relics);
       setText(byId('codex-progress'), t('codex.progressRelics', { n: owned.size, total: RELICS.length }));
-      for (const line of RELIC_LINES) {
-        const relics = RELICS.filter((relic) => relic.line === line);
-        const got = relics.filter((relic) => owned.has(relic.id)).length;
-        body.append(
-          el(
-            'section',
-            { class: 'codex-group' },
-            el('h3', { text: `${t(`codex.relicLine.${line}`)} · ${got}/${relics.length}` }),
-            ...relics.map((relic) => {
-              const has = owned.has(relic.id);
-              return el(
-                'article',
-                { class: `codex-row codex-relic${has ? '' : ' locked'}` },
-                el(
-                  'div',
-                  {},
-                  el('h4', { text: has ? relicTitle(relic.id) : '？？？' }),
-                  el('p', { class: 'desc', text: has ? relicBody(relic.id) : t('codex.relicLocked') }),
-                ),
-              );
-            }),
-          ),
-        );
-      }
+      this.renderRelicRows(body);
       return;
     }
 
@@ -2984,6 +3020,210 @@ export class UI implements HudHost {
         el('p', { html: t('codex.ruleCrystalsBody') }),
       ),
     );
+  }
+
+  /** The 典藏's body: whatever page the tab bar points at, rebuilt from data every time. */
+  private renderCollection(): void {
+    document.querySelectorAll<HTMLButtonElement>('#collection-tabs .tab').forEach((tab) => {
+      tab.setAttribute('aria-selected', String(tab.dataset.tab === this.collectionTab));
+    });
+    const body = byId('collection-body');
+    body.replaceChildren();
+    body.scrollTop = 0;
+    if (this.collectionTab === 'cards') this.renderCardGallery(body);
+    else if (this.collectionTab === 'relics') {
+      const owned = new Set(this.save.economy.relics);
+      setText(byId('collection-progress'), t('codex.progressRelics', { n: owned.size, total: RELICS.length }));
+      this.renderRelicRows(body);
+    } else this.renderAchievementRows(body);
+  }
+
+  /**
+   * The card gallery: one foil card per character boss of the roster, in the order a run meets
+   * them. A card lights up the first time this device defeats her in a run that counts; before
+   * that she stands as a dark silhouette wearing only her name plate. The foil itself is CSS —
+   * the pointer positions the sheen (`bind`'s delegated listeners write the custom properties),
+   * and a click opens the full-screen preview — so the gallery ships no new assets and stays out
+   * of the WeChat package with the rest of the DOM screens.
+   */
+  private renderCardGallery(body: HTMLElement): void {
+    const cards = bossCodexEntries().filter((entry) => entry.kind === 'character');
+    const downed = new Set(this.save.records.bossDefeated);
+    const got = cards.filter((entry) => downed.has(entry.id)).length;
+    setText(byId('collection-progress'), t('collection.progressCards', { n: got, total: cards.length }));
+    body.append(
+      el(
+        'div',
+        { class: `card-gallery${this.save.settings.flashes ? '' : ' still'}` },
+        ...cards.map((entry, i) =>
+          this.buildCardEl(entry, i, cards.length, downed.has(entry.id)),
+        ),
+      ),
+    );
+  }
+
+  /** One foil card, gallery-sized. Shared with the full-screen preview. */
+  private buildCardEl(entry: BossCodexEntry, index: number, total: number, unlocked: boolean): HTMLElement {
+    return el(
+      'article',
+      {
+        class: `holo-card${unlocked ? ' unlocked' : ''}`,
+        style: `--rarity:${hexCss(entry.color)};--c:${hexCss(entry.color)}`,
+        'data-boss': entry.id,
+      },
+      el(
+        'div',
+        { class: 'holo-card-inner' },
+        // The aura: the portrait's own light, blown up and blurred behind her — the soft
+        // silhouette glow the printed cards carry, painted here with the very same picture.
+        unlocked
+          ? el('img', {
+              class: 'holo-card-aura',
+              src: bossPortraitSrc(entry.id),
+              alt: '',
+              draggable: 'false',
+            })
+          : null,
+        el('img', {
+          class: 'holo-card-portrait',
+          src: bossPortraitSrc(entry.id),
+          alt: '',
+          draggable: 'false',
+        }),
+        el('div', { class: 'holo-card-shine' }),
+        el('div', { class: 'holo-card-sparkle' }),
+        el(
+          'div',
+          { class: 'holo-card-head' },
+          el('h4', { text: bossCodexName(entry) }),
+          el('span', { class: 'code', text: bossCodexCode(entry) }),
+        ),
+        el('p', { class: 'holo-card-title', text: bossCodexTitle(entry) }),
+        el('p', { class: 'holo-card-skill', text: t(`collection.cardSkill.${entry.id}`) }),
+        el('span', {
+          class: 'holo-card-edition',
+          text: `${String(index + 1).padStart(3, '0')} / ${String(total).padStart(3, '0')}`,
+        }),
+        unlocked ? null : el('span', { class: 'holo-card-lock', text: t('collection.cardLocked') }),
+      ),
+    );
+  }
+
+  /**
+   * The full-screen preview: the same card at gallery scale, foil live under the pointer, sweep
+   * on tap, Esc or backdrop click to leave. A locked card previews as its silhouette — what she
+   * looks like stays the reward.
+   */
+  private openCardPreview(bossId: string): void {
+    const cards = bossCodexEntries().filter((entry) => entry.kind === 'character');
+    const index = cards.findIndex((entry) => entry.id === bossId);
+    const entry = cards[index];
+    if (!entry) return;
+    const unlocked = this.save.records.bossDefeated.includes(bossId);
+    let overlay = document.getElementById('card-preview');
+    if (!overlay) {
+      overlay = el('div', { id: 'card-preview', hidden: true });
+      document.body.append(overlay);
+    }
+    overlay.replaceChildren(
+      el(
+        'div',
+        { class: 'card-preview-backdrop' },
+        this.buildCardEl(entry, index, cards.length, unlocked),
+        el('button', { class: 'card-preview-close', type: 'button', text: '✕', 'aria-label': t('common.back') }),
+      ),
+    );
+    overlay.hidden = false;
+    overlay.classList.toggle('still', !this.save.settings.flashes);
+    this.audio.ui('uiClick');
+    // Reveal the art only once it is actually decoded: a fresh <img> flashes an empty card for
+    // as long as its fetch takes, and a fetch that fails (a dead dev server, a flaky cache)
+    // would sit there reading as broken. Before `.ready`, the card keeps its typography only.
+    const art = [...overlay.querySelectorAll('img')];
+    void Promise.all(art.map((im) => im.decode().catch(() => {}))).then(() => {
+      if (!overlay.hidden) card?.classList.add('ready');
+    });
+    const close = (): void => {
+      overlay.hidden = true;
+      overlay.replaceChildren();
+      document.removeEventListener('keydown', onKey);
+    };
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        close();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    const backdrop = overlay.querySelector<HTMLElement>('.card-preview-backdrop');
+    const card = overlay.querySelector<HTMLElement>('.holo-card');
+    const shineTilt = (event: PointerEvent): void => {
+      if (!card) return;
+      const box = card.getBoundingClientRect();
+      const x = (event.clientX - box.left) / box.width;
+      const y = (event.clientY - box.top) / box.height;
+      card.style.setProperty('--shx', `${Math.round(x * 100)}%`);
+      card.style.setProperty('--shy', `${Math.round(y * 100)}%`);
+      card.style.setProperty('--tx', `${Math.round((y - 0.5) * -11)}deg`);
+      card.style.setProperty('--ty', `${Math.round((x - 0.5) * 13)}deg`);
+    };
+    backdrop?.addEventListener('pointermove', shineTilt);
+    backdrop?.addEventListener('pointerleave', () => {
+      card?.style.setProperty('--tx', '0deg');
+      card?.style.setProperty('--ty', '0deg');
+    });
+    card?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.audio.ui('uiClick');
+      card.classList.remove('sheen');
+      void (card as HTMLElement & { offsetWidth: number }).offsetWidth;
+      card.classList.add('sheen');
+    });
+    overlay.querySelector('.card-preview-close')?.addEventListener('click', close);
+    backdrop?.addEventListener('click', (event) => {
+      if (event.target === backdrop) close();
+    });
+  }
+
+  /**
+   * The 拾遗 fragments, grouped by their story line, exactly as the codex's own page shows them:
+   * one renderer, two entrances, so the two views can never drift apart.
+   */
+  private renderRelicRows(body: HTMLElement): void {
+    const owned = new Set(this.save.economy.relics);
+    for (const line of RELIC_LINES) {
+      const relics = RELICS.filter((relic) => relic.line === line);
+      const got = relics.filter((relic) => owned.has(relic.id)).length;
+      body.append(
+        el(
+          'section',
+          { class: 'codex-group' },
+          el('h3', { text: `${t(`codex.relicLine.${line}`)} · ${got}/${relics.length}` }),
+          ...relics.map((relic) => {
+            const has = owned.has(relic.id);
+            return el(
+              'article',
+              { class: `codex-row codex-relic${has ? '' : ' locked'}` },
+              el(
+                'div',
+                {},
+                el('h4', { text: has ? relicTitle(relic.id) : '？？？' }),
+                el('p', { class: 'desc', text: has ? relicBody(relic.id) : t('codex.relicLocked') }),
+              ),
+            );
+          }),
+        ),
+      );
+    }
+  }
+
+  /** The achievement ladders, the shop's progress tab's rows over here under the 典藏 roof. */
+  private renderAchievementRows(body: HTMLElement): void {
+    const completeCount = ACHIEVEMENTS.filter(
+      (def) => (this.save.economy.achievements[def.id] ?? 0) >= def.tiers.length,
+    ).length;
+    setText(byId('collection-progress'), t('shop.progressLine', { n: completeCount, total: ACHIEVEMENTS.length }));
+    body.append(...this.achievementRows());
   }
 
   /**

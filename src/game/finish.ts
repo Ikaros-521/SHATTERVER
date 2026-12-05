@@ -66,6 +66,11 @@ export function settleFinishedRun(
   }
   if (won) records.wins++;
   records.bricks += run.kills;
+  // The bosses this run put down join the save's defeat record — a loss after her fall still
+  // counts the fall. Deduped: the endless rotation can meet her again and again.
+  for (const id of session.world.bossesDowned) {
+    if (!records.bossDefeated.includes(id)) records.bossDefeated.push(id);
+  }
   // The run's 星尘 settles here, after the records absorbed this run: a milestone this run
   // just earned has to pay on this very results screen.
   const payout = settleEconomy(save, session, won, starterId);

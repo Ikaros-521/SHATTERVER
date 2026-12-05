@@ -181,6 +181,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
     endless: 'エンドレス',
     tutorial: '遊び方',
     codex: '図鑑',
+    collection: 'コレクション',
     history: '戦績ランキング',
     cloud: 'クラウドランキング',
     settings: '設定',
@@ -607,6 +608,23 @@ export const ja: UiDict & { content: ContentOverrides } = {
     ruleCrystals: 'クリスタル',
     ruleCrystalsBody:
       'ブロックを壊すとクリスタル◆が落ちます。3択の<b>リロール</b>に使うか、<b>スキップ</b>して貯めることも。',
+  },
+  collection: {
+    title: 'コレクション',
+    tabCards: 'ホロカード',
+    tabAchievements: '実績',
+    progressCards: '入手 {n} / {total} 枚',
+    cardLocked: '未撃破',
+    cardSkill: {
+      fox: '提灯焰光',
+      hiyou: '花扇十字弧',
+      vesper: '星灯注ぎ',
+      knight: '九連光束',
+      flore: '定点開花',
+      ikaros: 'ウラノスシステム',
+      nymph: 'Paradise Song',
+      astraea: '超振動光子剣',
+    },
   },
   settings: {
     title: '設定',

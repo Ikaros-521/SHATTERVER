@@ -586,6 +586,12 @@ export class World {
   boss: BossState | null = null;
   /** The character boss of this level, when it has one. Null on every lattice level. */
   character: CharacterBoss | null = null;
+  /**
+   * The character bosses this run has put down, in the order she fell. `finish.ts` folds these
+   * into the save's defeat record when the run settles; a run that does not score (training, a
+   * fixed-seed probe) never reaches that fold, so gallery practice does not light cards.
+   */
+  readonly bossesDowned: string[] = [];
   /** The run's difficulty tier: paddle width, ball speed, fire rate, ball purges all scale from it. */
   readonly diff: Difficulty;
   /** Countdown to the next surplus-ball purge. Idle when the tier disables purges. */
@@ -1866,6 +1872,7 @@ export class World {
     }
     if (characterDefeated(boss) && !boss.state.defeated) {
       boss.state.defeated = true;
+      if (!this.bossesDowned.includes(boss.def.id)) this.bossesDowned.push(boss.def.id);
       boss.poison = {};
       boss.burn = {};
       boss.chill = {};

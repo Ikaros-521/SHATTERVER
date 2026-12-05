@@ -1,6 +1,7 @@
 import { DEFAULT_LANG, isLang, type Lang } from './i18n';
 import { wxStorageRead, wxStorageRemove, wxStorageWrite } from './wxstorage';
 import { DEFAULT_DIFFICULTY, isDifficultyId, type DifficultyId } from '../game/difficulty';
+import { bossesDownedThrough } from '../game/characterBoss';
 import { isStarterSort, type StarterSortId } from '../game/starters';
 import { isSupplyId } from '../game/economy/catalog';
 import { DAILY_MISSION_MAP, isDailyMissionId } from '../game/economy/dailies';
@@ -46,6 +47,8 @@ export interface Records {
   bricks: number;
   /** Upgrade ids that have ever been offered or taken. Drives the codex's "discovered" state. */
   discovered: string[];
+  /** Character boss ids this device has ever defeated, in a run that counts. Drives the 典藏's card unlocks. */
+  bossDefeated: string[];
   /** Finished runs, newest first, trimmed to HISTORY_CAP. The local leaderboard is derived from this. */
   history: RunRecord[];
 }
@@ -272,6 +275,7 @@ export const DEFAULT_RECORDS: Records = {
   wins: 0,
   bricks: 0,
   discovered: [],
+  bossDefeated: [],
   history: [],
 };
 
@@ -350,7 +354,7 @@ export function defaultSave(): SaveData {
   return {
     version: 2,
     settings: { ...DEFAULT_SETTINGS },
-    records: { ...DEFAULT_RECORDS, discovered: [], history: [] },
+    records: { ...DEFAULT_RECORDS, discovered: [], bossDefeated: [], history: [] },
     economy: defaultEconomy(),
     device: null,
   };
@@ -569,8 +573,17 @@ export function loadSave(): SaveData {
     changelogSeen: typeof settings.changelogSeen === 'string' ? settings.changelogSeen.slice(0, 16) : '',
     language: isLang(settings.language) ? settings.language : DEFAULT_SETTINGS.language,
   };
+  const bestCampaign = Math.floor(num(records.bestCampaign, 0));
+  // A save predating the defeat record backfills from its deepest campaign reach: a campaign is
+  // linear, so having cleared past a boss's home level means she went down on the way (a loss ON
+  // level L is a reach of L with L's boss still standing — hence the strict comparison).
+  const bossDefeated = Array.isArray(records.bossDefeated)
+    ? Array.from(
+        new Set(records.bossDefeated.filter((id): id is string => typeof id === 'string')),
+      )
+    : bossesDownedThrough(bestCampaign);
   save.records = {
-    bestCampaign: Math.floor(num(records.bestCampaign, 0)),
+    bestCampaign,
     bestEndless: Math.floor(num(records.bestEndless, 0)),
     bestScore: Math.floor(num(records.bestScore, 0)),
     runs: Math.floor(num(records.runs, 0)),
@@ -579,6 +592,7 @@ export function loadSave(): SaveData {
     discovered: Array.isArray(records.discovered)
       ? records.discovered.filter((id): id is string => typeof id === 'string')
       : [],
+    bossDefeated,
     history: Array.isArray(records.history)
       ? records.history
           .slice(0, HISTORY_CAP)

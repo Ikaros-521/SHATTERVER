@@ -181,6 +181,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     endless: 'Endless',
     tutorial: 'How to play',
     codex: 'Codex',
+    collection: 'Collection',
     history: 'Records',
     cloud: 'Cloud board',
     settings: 'Settings',
@@ -607,6 +608,23 @@ export const en: UiDict & { content: ContentOverrides } = {
     ruleCrystals: 'Crystals',
     ruleCrystalsBody:
       'Shattered bricks drop crystals ◆ — spend them to <b>reroll</b> a draft, or <b>skip</b> the draft to bank more.',
+  },
+  collection: {
+    title: 'Collection',
+    tabCards: 'Foil cards',
+    tabAchievements: 'Achievements',
+    progressCards: '{n} / {total} cards lit',
+    cardLocked: 'Not defeated yet',
+    cardSkill: {
+      fox: 'Lantern Flames',
+      hiyou: 'Cross Fan Arc',
+      vesper: 'Star Lantern Pour',
+      knight: 'Nine Beam Volley',
+      flore: 'Set Bloom',
+      ikaros: 'Uranus System',
+      nymph: 'Paradise Song',
+      astraea: 'Photon Blade',
+    },
   },
   settings: {
     title: 'Settings',

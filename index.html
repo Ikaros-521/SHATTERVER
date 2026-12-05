@@ -227,18 +227,24 @@
               <span class="menu-index">05</span>
               <span class="menu-label"><span data-i18n="menu.codex">图鉴</span><em>CODEX</em></span>
             </button>
-            <button class="menu-item" type="button" data-action="history">
+            <button class="menu-item" type="button" data-action="collection">
               <span class="menu-index">06</span>
+              <span class="menu-label"
+                ><span data-i18n="menu.collection">典藏</span><em>COLLECTION</em></span
+              >
+            </button>
+            <button class="menu-item" type="button" data-action="history">
+              <span class="menu-index">07</span>
               <span class="menu-label"><span data-i18n="menu.history">战绩排行</span><em>RECORDS</em></span>
             </button>
             <button id="menu-cloud" class="menu-item" type="button" data-action="cloud">
-              <span class="menu-index">07</span>
+              <span class="menu-index">08</span>
               <span class="menu-label"
                 ><span data-i18n="menu.cloud">云端排行榜</span><em>CLOUD BOARD</em></span
               >
             </button>
             <button class="menu-item" type="button" data-action="settings">
-              <span class="menu-index">08</span>
+              <span class="menu-index">09</span>
               <span class="menu-label"><span data-i18n="menu.settings">设置</span><em>SETTINGS</em></span>
             </button>
           </nav>
@@ -509,6 +515,29 @@
             <button class="tab" type="button" data-tab="rules" data-i18n="codex.tabRules">玩法</button>
           </div>
           <div id="codex-body" class="codex-body"></div>
+          <footer class="dialog-foot">
+            <button class="btn btn-ghost" type="button" data-action="back" data-i18n="common.back">
+              返回
+            </button>
+          </footer>
+        </div>
+      </section>
+
+      <section id="screen-collection" class="screen" hidden>
+        <div class="dialog dialog-wide dialog-tall">
+          <header class="dialog-head">
+            <div class="eyebrow">COLLECTION</div>
+            <h2 data-i18n="collection.title">典藏</h2>
+            <p id="collection-progress" class="dialog-sub"></p>
+          </header>
+          <div class="tabs" id="collection-tabs">
+            <button class="tab" type="button" data-tab="cards" data-i18n="collection.tabCards">闪卡</button>
+            <button class="tab" type="button" data-tab="relics" data-i18n="codex.tabRelics">拾遗</button>
+            <button class="tab" type="button" data-tab="achievements" data-i18n="collection.tabAchievements">
+              成就
+            </button>
+          </div>
+          <div id="collection-body" class="codex-body"></div>
           <footer class="dialog-foot">
             <button class="btn btn-ghost" type="button" data-action="back" data-i18n="common.back">
               返回

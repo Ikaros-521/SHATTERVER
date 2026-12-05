@@ -610,13 +610,13 @@ export const en: UiDict & { content: ContentOverrides } = {
       'Shattered bricks drop crystals ◆ — spend them to <b>reroll</b> a draft, or <b>skip</b> the draft to bank more.',
   },
   collection: {
-    title: __TOY__ ? '' : 'Gallery',
-    tabCards: __TOY__ ? '' : 'Foil cards',
+    title: 'Gallery',
+    tabCards: 'Foil cards',
     groupBoss: __TOY__ ? '' : 'BOSS FOIL CARDS · LIT BY VICTORY',
     groupRelics: __TOY__ ? '' : 'RELIC MANUSCRIPTS',
     progressRelics: __TOY__ ? '' : '{n} / {total} found',
     relicLocked: __TOY__ ? '' : 'Not found yet',
-    tabAchievements: __TOY__ ? '' : 'Achievements',
+    tabAchievements: 'Achievements',
     progressCards: __TOY__ ? '' : '{n} / {total} cards lit',
     cardLocked: __TOY__ ? '' : 'Not defeated yet',
     cardSkill: {

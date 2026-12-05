@@ -639,13 +639,13 @@ export const zh = {
     ruleCrystalsBody: '击碎砖块掉落碎晶，可用于<b>刷新</b>三选一，或<b>跳过</b>换取更多碎晶。',
   },
   collection: {
-    title: __TOY__ ? '' : '画廊',
-    tabCards: __TOY__ ? '' : '闪卡',
+    title: '画廊',
+    tabCards: '闪卡',
     groupBoss: __TOY__ ? '' : 'BOSS 闪卡 · 击败点亮',
     groupRelics: __TOY__ ? '' : '拾遗手稿',
     progressRelics: __TOY__ ? '' : '已拾得 {n} / {total} 块',
     relicLocked: __TOY__ ? '' : '尚未拾得',
-    tabAchievements: __TOY__ ? '' : '成就',
+    tabAchievements: '成就',
     progressCards: __TOY__ ? '' : '已点亮 {n} / {total} 张',
     cardLocked: __TOY__ ? '' : '尚未击败',
     cardSkill: {

@@ -181,7 +181,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
     endless: '엔드리스',
     tutorial: '게임 방법',
     codex: '도감',
-    collection: '컬렉션',
+    collection: '갤러리',
     history: '전적 랭킹',
     cloud: '클라우드 랭킹',
     settings: '설정',
@@ -606,7 +606,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
       '블록을 깨면 크리스털 ◆가 떨어집니다. 3택을 <b>리롤</b>하거나 <b>건너뛰기</b>로 모아둘 수 있습니다.',
   },
   collection: {
-    title: '컬렉션',
+    title: '갤러리',
     tabCards: '홀로 카드',
     groupBoss: __TOY__ ? '' : 'BOSS 카드 · 격파로 점등',
     groupRelics: __TOY__ ? '' : '유물 원고',

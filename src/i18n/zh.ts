@@ -225,7 +225,7 @@ export const zh = {
     endless: '无尽模式',
     tutorial: '新手说明',
     codex: '图鉴',
-    collection: '典藏',
+    collection: '画廊',
     history: '战绩排行',
     cloud: '云端排行榜',
     settings: '设置',
@@ -639,7 +639,7 @@ export const zh = {
     ruleCrystalsBody: '击碎砖块掉落碎晶，可用于<b>刷新</b>三选一，或<b>跳过</b>换取更多碎晶。',
   },
   collection: {
-    title: '典藏',
+    title: '画廊',
     tabCards: '闪卡',
     groupBoss: __TOY__ ? '' : 'BOSS 闪卡 · 击败点亮',
     groupRelics: __TOY__ ? '' : '拾遗手稿',

@@ -607,7 +607,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
   },
   collection: {
     title: '갤러리',
-    tabCards: '홀로 카드',
+    tabCards: __TOY__ ? '' : '홀로 카드',
     groupBoss: __TOY__ ? '' : 'BOSS 카드 · 격파로 점등',
     groupRelics: __TOY__ ? '' : '유물 원고',
     progressRelics: __TOY__ ? '' : '획득 {n} / {total}개',

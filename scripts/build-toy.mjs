@@ -44,8 +44,14 @@ const HTML_SCRUBBERS = [
   [/\s*"url":\s*"https?:\/\/[^"]*",?/g, 'json-ld url'],
   [/\s*"image":\s*"https?:\/\/[^"]*",?/g, 'json-ld image'],
   [/\s*"codeRepository":\s*"https?:\/\/[^"]*",?/g, 'json-ld codeRepository'],
-  // The collection ladder: the entry + title + tabs rung is in (round 60B); only the
-  // decorative GALLERY eyebrow stays scrubbed pending its own rung.
+  // The collection ladder: entry + title + tabs are in (round 60C); the convicted tab-name
+  // family (闪卡/Foil cards/ホロカード/홀로 카드 — round 60B) stays folded and its static tab
+  // button is stripped here (the Toy panel defaults to the relics tab; see ui.ts). The
+  // decorative GALLERY eyebrow is still pending its own rung.
+  [
+    /(<button class="tab" type="button" data-tab="cards" data-i18n="collection\.tabCards">)[^<]*(<\/button>)/g,
+    'collection cards tab',
+  ],
   [/<div class="eyebrow">GALLERY<\/div>/g, 'collection eyebrow'],
 ];
 

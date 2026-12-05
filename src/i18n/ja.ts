@@ -611,7 +611,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
   },
   collection: {
     title: 'ギャラリー',
-    tabCards: 'ホロカード',
+    tabCards: __TOY__ ? '' : 'ホロカード',
     groupBoss: __TOY__ ? '' : 'BOSSカード · 撃破で点灯',
     groupRelics: __TOY__ ? '' : '遺拾原稿',
     progressRelics: __TOY__ ? '' : '入手 {n} / {total} 個',

@@ -44,6 +44,21 @@ const HTML_SCRUBBERS = [
   [/\s*"url":\s*"https?:\/\/[^"]*",?/g, 'json-ld url'],
   [/\s*"image":\s*"https?:\/\/[^"]*",?/g, 'json-ld image'],
   [/\s*"codeRepository":\s*"https?:\/\/[^"]*",?/g, 'json-ld codeRepository'],
+  // The collection (典藏) surface folds out of the platform package (round 58): its JS copy is
+  // `__TOY__`-gated in the i18n dictionaries, and the static-HTML fallbacks — which a define
+  // cannot reach — are stripped here. The menu item goes entirely; the hidden section keeps its
+  // skeleton so the boot-time element wiring cannot break. 拾遗/成就 stay: their words pre-date
+  // this feature and passed review long before it.
+  [
+    /\s*<button class="menu-item" type="button" data-action="collection">[\s\S]*?<\/button>/g,
+    'collection menu item',
+  ],
+  [/<div class="eyebrow">COLLECTION<\/div>/g, 'collection eyebrow'],
+  [/(<h2 data-i18n="collection\.title">)[^<]*(<\/h2>)/g, 'collection title'],
+  [
+    /(<button class="tab" type="button" data-tab="cards" data-i18n="collection\.tabCards">)[^<]*(<\/button>)/g,
+    'collection cards tab',
+  ],
 ];
 
 async function main() {
@@ -95,6 +110,12 @@ async function main() {
     ['name="robots"', html],
     ['name="keywords"', html],
     ['name="author"', html],
+    // Round 58: the collection's static-HTML fallbacks must be gone from the platform package.
+    ['典藏', html],
+    ['闪卡', html],
+    ['COLLECTION', html],
+    ['击败点亮', html],
+    ['FOIL CARDS', html],
   ].filter(([needle, text]) => text.includes(needle));
   if (leftovers.length > 0) {
     console.error(
@@ -124,9 +145,16 @@ async function main() {
       'kept apart on purpose',
       'わざと隙間を隔てて',
       '일부러 틈을 두고',
+      // The collection surface (round 58): JS copy folded in i18n, HTML fallbacks scrubbed above.
+      // (尚未拾得/已拾得 collide with the proven codex relic strings — do not needle those.)
+      '击败点亮',
+      '拾遗手稿',
+      '尚未击败',
+      '已点亮',
+      'FOIL CARDS',
     ].filter((needle) => js.includes(needle));
     if (leaks.length > 0) {
-      console.error(`isles description leaked into the toy bundle: ${leaks.join(', ')}`);
+      console.error(`gated copy leaked into the toy bundle: ${leaks.join(', ')}`);
       process.exit(1);
     }
   }

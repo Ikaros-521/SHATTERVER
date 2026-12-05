@@ -181,7 +181,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
     endless: 'エンドレス',
     tutorial: '遊び方',
     codex: '図鑑',
-    collection: 'コレクション',
+    collection: __TOY__ ? '' : 'コレクション',
     history: '戦績ランキング',
     cloud: 'クラウドランキング',
     settings: '設定',
@@ -609,7 +609,27 @@ export const ja: UiDict & { content: ContentOverrides } = {
     ruleCrystalsBody:
       'ブロックを壊すとクリスタル◆が落ちます。3択の<b>リロール</b>に使うか、<b>スキップ</b>して貯めることも。',
   },
-  collection: {
+  collection: __TOY__ ? {
+    title: '',
+    tabCards: '',
+    groupBoss: '',
+    groupRelics: '',
+    progressRelics: '',
+    relicLocked: '',
+    tabAchievements: '',
+    progressCards: '',
+    cardLocked: '',
+    cardSkill: {
+      fox: '',
+      hiyou: '',
+      vesper: '',
+      knight: '',
+      flore: '',
+      ikaros: '',
+      nymph: '',
+      astraea: '',
+    },
+  } : {
     title: 'コレクション',
     tabCards: 'ホロカード',
     groupBoss: 'BOSSカード · 撃破で点灯',

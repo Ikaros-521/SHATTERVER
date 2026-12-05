@@ -181,7 +181,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     endless: 'Endless',
     tutorial: 'How to play',
     codex: 'Codex',
-    collection: 'Collection',
+    collection: __TOY__ ? '' : 'Collection',
     history: 'Records',
     cloud: 'Cloud board',
     settings: 'Settings',
@@ -609,7 +609,27 @@ export const en: UiDict & { content: ContentOverrides } = {
     ruleCrystalsBody:
       'Shattered bricks drop crystals ◆ — spend them to <b>reroll</b> a draft, or <b>skip</b> the draft to bank more.',
   },
-  collection: {
+  collection: __TOY__ ? {
+    title: '',
+    tabCards: '',
+    groupBoss: '',
+    groupRelics: '',
+    progressRelics: '',
+    relicLocked: '',
+    tabAchievements: '',
+    progressCards: '',
+    cardLocked: '',
+    cardSkill: {
+      fox: '',
+      hiyou: '',
+      vesper: '',
+      knight: '',
+      flore: '',
+      ikaros: '',
+      nymph: '',
+      astraea: '',
+    },
+  } : {
     title: 'Collection',
     tabCards: 'Foil cards',
     groupBoss: 'BOSS FOIL CARDS · LIT BY VICTORY',

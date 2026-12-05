@@ -44,21 +44,11 @@ const HTML_SCRUBBERS = [
   [/\s*"url":\s*"https?:\/\/[^"]*",?/g, 'json-ld url'],
   [/\s*"image":\s*"https?:\/\/[^"]*",?/g, 'json-ld image'],
   [/\s*"codeRepository":\s*"https?:\/\/[^"]*",?/g, 'json-ld codeRepository'],
-  // The collection (典藏) surface folds out of the platform package (round 58): its JS copy is
-  // `__TOY__`-gated in the i18n dictionaries, and the static-HTML fallbacks — which a define
-  // cannot reach — are stripped here. The menu item goes entirely; the hidden section keeps its
-  // skeleton so the boot-time element wiring cannot break. 拾遗/成就 stay: their words pre-date
-  // this feature and passed review long before it.
-  [
-    /\s*<button class="menu-item" type="button" data-action="collection">[\s\S]*?<\/button>/g,
-    'collection menu item',
-  ],
-  [/<div class="eyebrow">COLLECTION<\/div>/g, 'collection eyebrow'],
-  [/(<h2 data-i18n="collection\.title">)[^<]*(<\/h2>)/g, 'collection title'],
-  [
-    /(<button class="tab" type="button" data-tab="cards" data-i18n="collection\.tabCards">)[^<]*(<\/button>)/g,
-    'collection cards tab',
-  ],
+  // The collection surface ladder (rounds 58–59): round 58 folded the whole surface out
+  // (i18n per-key ternaries + the HTML scrubbers below); round 59's first rung restores the
+  // entry + panel skeleton, so the HTML scrubbers are gone again. What stays folded for now
+  // lives in the i18n per-key ternaries — the JS tripwire near the end of this file still
+  // guards those, plus the HTML needles for the group headers that remain JS-only.
 ];
 
 async function main() {
@@ -110,10 +100,8 @@ async function main() {
     ['name="robots"', html],
     ['name="keywords"', html],
     ['name="author"', html],
-    // Round 58: the collection's static-HTML fallbacks must be gone from the platform package.
-    ['典藏', html],
-    ['闪卡', html],
-    ['COLLECTION', html],
+    // The collection ladder (round 59): the entry + skeleton copy is back, but the group
+    // headers are still JS-only folds — they must not appear anywhere in the static HTML.
     ['击败点亮', html],
     ['FOIL CARDS', html],
   ].filter(([needle, text]) => text.includes(needle));

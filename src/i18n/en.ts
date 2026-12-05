@@ -594,7 +594,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       bastion:
         'The watcher of the grey ridge: curtains drop a column at a time with gaps to stand in, the turrets keep up their plinking, and deeper in a stream that re-aims with every shot. Follow the landing marks and stand under a gap; the walls are layered — grind it down.',
       isles:
-        'The three pillars of the Stardust Isles: open gaps run between them, and splash reach cannot cross a gap — take them one pillar at a time. The chain still crosses, at one extra jump a crossing. A gap stops a ball flying straight, so follow the landing marks; now and then stardust fills the gaps and the pillars stand joined for a moment, and that is when the splash builds work best.',
+        __TOY__ ? '' : 'The three pillars of the Stardust Isles: open gaps run between them, and splash reach cannot cross a gap — take them one pillar at a time. The chain still crosses, at one extra jump a crossing. A gap stops a ball flying straight, so follow the landing marks; now and then stardust fills the gaps and the pillars stand joined for a moment, and that is when the splash builds work best.',
       flore:
         'One whole drawing that steps through five expressions — awake, serene, crying out, wincing, dizzy. Her signature is the bloom: marks of light low over the field, each bursting into a small shower of petals — step off a mark and it cannot touch you. The hung bud bursts into its scatter mid-air, and her petal fans sway home as they close; from her third phase a three-armed spiral and the foretold lanes of light, and her last stand re-aims a chain of nine. Her skirt takes the most blows and her head the fewest — aiming pays.',
       ikaros:

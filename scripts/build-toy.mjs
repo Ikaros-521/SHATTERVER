@@ -115,6 +115,10 @@ async function main() {
     const js = fs.readFileSync(path.join(assetsDir, jsFile), 'utf8');
     const leaks = [
       '各自为阵',
+      '星屑列岛的三根柱',
+      'The three pillars of the Stardust Isles',
+      '星くずの列島の三本の柱',
+      '별가루 열도의 세 기둥',
       'kept apart on purpose',
       'わざと隙間を隔てて',
       '일부러 틈을 두고',

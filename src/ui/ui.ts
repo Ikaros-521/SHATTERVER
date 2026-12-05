@@ -570,6 +570,7 @@ export class UI implements HudHost {
     if (this.current === 'starter') this.showMenu();
     else if (
       this.current === 'codex' ||
+      this.current === 'collection' ||
       this.current === 'settings' ||
       this.current === 'history' ||
       this.current === 'cloud' ||
@@ -3387,6 +3388,9 @@ export class UI implements HudHost {
         break;
       case 'codex':
         this.renderCodex();
+        break;
+      case 'collection':
+        this.renderCollection();
         break;
       case 'history':
         this.renderHistory();

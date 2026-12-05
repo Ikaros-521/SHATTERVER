@@ -70,7 +70,7 @@ describe('daily mission pool', () => {
     expect(DAILY_MISSIONS).toHaveLength(10);
     expect(new Set(DAILY_MISSIONS.map((mission) => mission.id)).size).toBe(DAILY_MISSIONS.length);
     expect(DAILY_MISSION_PICK).toBe(3);
-    expect(DAILY_MISSION_REWARD).toBe(60);
+    expect(DAILY_MISSION_REWARD).toBe(45);
   });
 
   it('deals the same three missions for the same date, and exactly three', () => {
@@ -251,7 +251,7 @@ describe('advanceDaily', () => {
     expect(kills.progress).toBe(600);
   });
 
-  it('counts a full day of three settled missions as 180 stardust', () => {
+  it('counts a full day of three settled missions as 135 stardust', () => {
     const date = dateWith('runs', 'win', 'perfects');
     const econ = rolledWith(date, 'runs', 'win', 'perfects');
     let reward = 0;
@@ -259,7 +259,7 @@ describe('advanceDaily', () => {
       reward += advanceDaily(econ, run({ perfects: 15, mode: 'campaign' }), true).missionReward;
     }
     expect(econ.daily.runs).toBe(3);
-    expect(reward).toBe(180);
+    expect(reward).toBe(135);
     expect(econ.daily.missions.every((mission) => mission.done)).toBe(true);
   });
 });

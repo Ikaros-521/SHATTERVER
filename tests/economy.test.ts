@@ -35,19 +35,19 @@ const blank = (): Starter => STARTERS.find((starter) => starter.id === 'blank')!
 describe('run coins', () => {
   it('pays the measured archetypes the rates the design promises', () => {
     // A weak first run, ~2.5 minutes, ~10k score.
-    expect(runCoins(150, 10_000, false)).toEqual({ timeCoins: 15, scoreCoins: 6, clearBonus: 0, total: 21 });
+    expect(runCoins(150, 10_000, false)).toEqual({ timeCoins: 10, scoreCoins: 4, clearBonus: 0, total: 14 });
     // A standard campaign win, ~5.5 minutes, ~700k score.
     expect(runCoins(330, 700_000, true)).toEqual({
-      timeCoins: 33,
-      scoreCoins: 52,
+      timeCoins: 22,
+      scoreCoins: 34,
       clearBonus: CAMPAIGN_CLEAR_BONUS,
-      total: 145,
+      total: 96,
     });
   });
 
   it('quadruples score into double coins (square-root share)', () => {
-    expect(runCoins(0, 1_000_000, false).scoreCoins).toBe(62);
-    expect(runCoins(0, 4_000_000, false).scoreCoins).toBe(125);
+    expect(runCoins(0, 1_000_000, false).scoreCoins).toBe(41);
+    expect(runCoins(0, 4_000_000, false).scoreCoins).toBe(83);
   });
 
   it('never goes negative', () => {
@@ -56,8 +56,10 @@ describe('run coins', () => {
 
   it('applies the daily soft cap: full inside the room, exactly half beyond it', () => {
     expect(applyDailyHalving(100, 0)).toBe(100);
-    expect(applyDailyHalving(2000, 0)).toBe(Math.floor(DAILY_RUN_SOFT_CAP + 500 / 2));
-    expect(applyDailyHalving(2000, 1000)).toBe(500 + 750);
+    expect(applyDailyHalving(2000, 0)).toBe(
+      Math.floor(DAILY_RUN_SOFT_CAP + (2000 - DAILY_RUN_SOFT_CAP) / 2),
+    );
+    expect(applyDailyHalving(2000, 1000)).toBe(Math.floor(2000 / 2));
     expect(applyDailyHalving(100, DAILY_RUN_SOFT_CAP - 100)).toBe(100);
     expect(applyDailyHalving(100, DAILY_RUN_SOFT_CAP - 10)).toBe(Math.floor(10 + 90 / 2));
     expect(applyDailyHalving(100, DAILY_RUN_SOFT_CAP)).toBe(50);

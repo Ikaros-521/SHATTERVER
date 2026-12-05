@@ -10,13 +10,13 @@
  */
 
 /** Seconds of play per coin of the time share. */
-export const COIN_SECONDS = 10;
+export const COIN_SECONDS = 15;
 /** √score divided by this is the score share. ×4 score is only ×2 coins. */
-export const COIN_SCORE_DIVISOR = 16;
+export const COIN_SCORE_DIVISOR = 24;
 /** Paid once per finished winning campaign run. */
-export const CAMPAIGN_CLEAR_BONUS = 60;
+export const CAMPAIGN_CLEAR_BONUS = 40;
 /** Daily soft cap for run earnings; beyond it the remainder pays half. */
-export const DAILY_RUN_SOFT_CAP = 1500;
+export const DAILY_RUN_SOFT_CAP = 1000;
 /** First finished run after the shop exists, whatever the outcome. */
 export const FIRST_GIFT = 250;
 /** Paid the first time a run carries each upgrade kind. The pool has 56 upgrades. */

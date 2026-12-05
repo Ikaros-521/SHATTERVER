@@ -612,6 +612,10 @@ export const en: UiDict & { content: ContentOverrides } = {
   collection: {
     title: 'Collection',
     tabCards: 'Foil cards',
+    groupBoss: 'BOSS FOIL CARDS · LIT BY VICTORY',
+    groupRelics: 'RELIC MANUSCRIPTS',
+    progressRelics: '{n} / {total} found',
+    relicLocked: 'Not found yet',
     tabAchievements: 'Achievements',
     progressCards: '{n} / {total} cards lit',
     cardLocked: 'Not defeated yet',

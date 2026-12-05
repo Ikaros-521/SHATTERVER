@@ -641,6 +641,10 @@ export const zh = {
   collection: {
     title: '典藏',
     tabCards: '闪卡',
+    groupBoss: 'BOSS 闪卡 · 击败点亮',
+    groupRelics: '拾遗手稿',
+    progressRelics: '已拾得 {n} / {total} 块',
+    relicLocked: '尚未拾得',
     tabAchievements: '成就',
     progressCards: '已点亮 {n} / {total} 张',
     cardLocked: '尚未击败',

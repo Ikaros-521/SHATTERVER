@@ -2451,6 +2451,116 @@ button.sigil-tile:hover {
   color: rgb(255 255 255 / 0.72);
 }
 
+/* ── 拾遗手稿：the relic collection's manuscript cards. The bosses' cards are portraits under a
+   rainbow foil; these are pure text, so the dress flips — ink-black ground with a faint paper
+   grain, a double gold frame, the fragment's generated sigil in its line's colour, and a gold
+   foil sweep instead of the rainbow. Same frame, same interactions, different voice. ── */
+.card-gallery-head {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: var(--gold);
+}
+
+.card-gallery-head + .holo-card {
+  margin-top: 2px;
+}
+
+.holo-card.relic .holo-card-inner {
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  text-align: center;
+  border-color: rgb(212 175 96 / 0.32);
+  background:
+    radial-gradient(circle at 50% 42%, var(--rarity-soft, rgb(244 208 135 / 0.12)), transparent 58%),
+    linear-gradient(168deg, #101720 0%, #0a0d16 52%, #12101e 100%);
+  box-shadow: inset 0 0 22px rgb(0 0 0 / 0.6);
+}
+
+/* The paper grain: hairline strokes laid diagonally, just off invisible. */
+.relic-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    115deg,
+    rgb(255 255 255 / 0.016) 0 1px,
+    transparent 1px 4px
+  );
+}
+
+/* The double frame: an outer stroke (the border) plus an inset hairline with corner ticks. */
+.relic-frame {
+  position: absolute;
+  inset: 7px;
+  pointer-events: none;
+  border: 1px solid rgb(212 175 96 / 0.34);
+}
+
+.relic-frame::before,
+.relic-frame::after {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 1px solid rgb(244 208 135 / 0.6);
+}
+
+.relic-frame::before {
+  top: -1px;
+  left: -1px;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.relic-frame::after {
+  right: -1px;
+  bottom: -1px;
+  border-top: 0;
+  border-left: 0;
+}
+
+.holo-card.relic .holo-card-shine {
+  background: linear-gradient(
+    115deg,
+    transparent 36%,
+    rgb(244 208 135 / 0.22) 46%,
+    rgb(255 240 196 / 0.4) 50%,
+    rgb(212 175 96 / 0.26) 54%,
+    transparent 64%
+  );
+}
+
+.relic-line {
+  position: relative;
+  margin: 0 0 6px;
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  color: var(--rarity-line, rgb(244 208 135 / 0.6));
+}
+
+.relic-title {
+  position: relative;
+  margin: 0 10px 16px;
+  font-family: 'KaiTi', 'STKaiti', 'Noto Serif SC', serif;
+  font-size: clamp(17px, 2vw, 22px);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #f3e2bd;
+}
+
+.holo-card.relic:not(.unlocked) .holo-card-inner {
+  border-color: rgb(255 255 255 / 0.1);
+}
+
+.holo-card.relic:not(.unlocked) .relic-title {
+  color: rgb(255 255 255 / 0.4);
+  letter-spacing: 0.3em;
+}
+
 /* The aura: the portrait's own light blown up, blurred and brightened behind her — the soft
    character-shaped silhouette glow the printed cards carry. Unlocked cards only. */
 .holo-card-aura {
@@ -2570,6 +2680,47 @@ button.sigil-tile:hover {
 
 #card-preview .holo-card .holo-card-lock {
   font-size: 12px;
+}
+
+#card-preview .holo-card.relic .relic-title {
+  font-size: clamp(21px, 3.4vh, 29px);
+}
+
+#card-preview .holo-card.relic .relic-line {
+  font-size: 12px;
+}
+
+/* The full preview sets the passage itself: the card becomes the manuscript page. */
+.holo-card.relic .relic-body {
+  position: relative;
+  display: none;
+  margin: 0;
+}
+
+.holo-card.relic.full .relic-body {
+  display: block;
+  margin: 4px 14px 18px;
+  font-size: 13.5px;
+  line-height: 2;
+  letter-spacing: 0.04em;
+  color: #cdc4b2;
+  text-align: justify;
+}
+
+.holo-card.relic.full .relic-title {
+  margin-bottom: 10px;
+}
+
+.holo-card.relic.full .relic-line {
+  margin-bottom: 2px;
+}
+
+.holo-card.relic.full .holo-card-inner {
+  justify-content: center;
+}
+
+.holo-card.relic.full .holo-card-edition {
+  bottom: 10px;
 }
 
 .card-preview-close {

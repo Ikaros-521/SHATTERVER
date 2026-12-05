@@ -7,6 +7,7 @@ import { ko } from '../src/i18n/ko';
 import { zh } from '../src/i18n/zh';
 import { bossCodexEntries } from '../src/game/bossCodex';
 import { BOSS_LOOP, bossesDownedThrough } from '../src/game/characterBoss';
+import { RELICS } from '../src/game/economy/relics';
 import { defaultSave, loadSave, storeSave } from '../src/core/storage';
 import { Session } from '../src/game/session';
 import { settleFinishedRun } from '../src/game/finish';
@@ -83,6 +84,16 @@ describe('the card gallery walks with the cast', () => {
     walk(ja.collection, 'ja.collection');
     walk(ko.collection, 'ko.collection');
     expect(hits).toEqual([]);
+  });
+
+  it('the manuscript collection is one card per relic, and speaks both group headers in every language', () => {
+    expect(RELICS.length).toBe(23);
+    for (const table of [dict(), en, ja, ko]) {
+      expect(table.collection.groupBoss?.trim().length).toBeGreaterThan(0);
+      expect(table.collection.groupRelics?.trim().length).toBeGreaterThan(0);
+      expect(table.collection.progressRelics?.trim().length).toBeGreaterThan(0);
+      expect(table.collection.relicLocked?.trim().length).toBeGreaterThan(0);
+    }
   });
 });
 

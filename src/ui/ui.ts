@@ -60,7 +60,7 @@ import { COMPANIONS, companionsAvailable, partySeats, type CompanionDef } from '
 import { MILESTONES } from '../game/economy/milestones';
 import { DAILY_MISSION_REWARD, dailyMissionsFor } from '../game/economy/dailies';
 import { ACHIEVEMENTS } from '../game/economy/achievements';
-import { RELIC_LINES, RELICS, relicBody, relicTitle } from '../game/economy/relics';
+import { RELIC_LINES, RELICS, relicBody, relicTitle, type RelicDef } from '../game/economy/relics';
 import { dayKey } from '../game/economy/coins';
 import { UPGRADES, UPGRADE_MAP } from '../game/upgrades/defs';
 import { dependentsBrokenBy } from '../game/upgrades/draft';
@@ -240,6 +240,19 @@ export interface BannerOptions {
 }
 
 const DEFAULT_ACCENT = 0x27e0ff;
+
+/**
+ * The manuscript cards' ink colours, one per 拾遗 story line: the accent a line's sigils, frames
+ * and sheens wear in the 典藏's relic collection. UI-dress only — the drop tables never read it.
+ */
+const RELIC_LINE_COLORS: Record<string, number> = {
+  shatter: 0xe05a4b,
+  keepers: 0xf4d087,
+  regions: 0x4fc3b5,
+  ferry: 0x7aa6e0,
+  wings: 0xd9d6ef,
+  notes: 0xb98ce0,
+};
 
 /**
  * Owns every DOM surface: the in-game HUD and the seven full screens.
@@ -452,8 +465,9 @@ export class UI implements HudHost {
     cards.addEventListener('click', (event) => {
       const card = (event.target as HTMLElement).closest<HTMLElement>('.holo-card');
       const boss = card?.dataset.boss;
-      if (!card || !boss) return;
-      this.openCardPreview(boss);
+      const relic = card?.dataset.relic;
+      if (!card || (!boss && !relic)) return;
+      this.openCardPreview(boss ?? relic!, relic !== undefined);
     });
 
     byId('history-tabs').addEventListener('click', (event) => {
@@ -3039,24 +3053,34 @@ export class UI implements HudHost {
   }
 
   /**
-   * The card gallery: one foil card per character boss of the roster, in the order a run meets
-   * them. A card lights up the first time this device defeats her in a run that counts; before
-   * that she stands as a dark silhouette wearing only her name plate. The foil itself is CSS —
-   * the pointer positions the sheen (`bind`'s delegated listeners write the custom properties),
-   * and a click opens the full-screen preview — so the gallery ships no new assets and stays out
-   * of the WeChat package with the rest of the DOM screens.
+   * The card gallery, in two collections under one roof: the bosses' foil cards, then the 拾遗's
+   * manuscript cards — same 2:3 frame, deliberately different dress (the relics are pure text,
+   * so theirs is a gold-ink manuscript look with a generated sigil instead of a portrait and a
+   * rainbow foil). A boss card lights on her defeat; a relic card, on picking the fragment up.
+   * The foil is CSS throughout — pointer-positioned sheen, tap replay — so nothing here ships a
+   * new asset and it all stays out of the WeChat package with the rest of the DOM screens.
    */
   private renderCardGallery(body: HTMLElement): void {
     const cards = bossCodexEntries().filter((entry) => entry.kind === 'character');
     const downed = new Set(this.save.records.bossDefeated);
     const got = cards.filter((entry) => downed.has(entry.id)).length;
+    const owned = new Set(this.save.economy.relics);
+    const relicsGot = RELICS.filter((relic) => owned.has(relic.id)).length;
     setText(byId('collection-progress'), t('collection.progressCards', { n: got, total: cards.length }));
     body.append(
       el(
         'div',
         { class: `card-gallery${this.save.settings.flashes ? '' : ' still'}` },
+        el('h3', { class: 'card-gallery-head', text: t('collection.groupBoss') }),
         ...cards.map((entry, i) =>
           this.buildCardEl(entry, i, cards.length, downed.has(entry.id)),
+        ),
+        el('h3', {
+          class: 'card-gallery-head',
+          text: `${t('collection.groupRelics')} · ${t('collection.progressRelics', { n: relicsGot, total: RELICS.length })}`,
+        }),
+        ...RELICS.map((relic, i) =>
+          this.buildRelicCardEl(relic, i, RELICS.length, owned.has(relic.id)),
         ),
       ),
     );
@@ -3110,16 +3134,65 @@ export class UI implements HudHost {
   }
 
   /**
+   * A relic's manuscript card: the text collection's answer to the bosses' foil cards. Same
+   * 2:3 frame, opposite dress — ink-black ground with a paper grain, a double gold frame, and
+   * the title in gold ink where the boss cards wear a portrait; no imagery at all, the words
+   * are the collectible. Gold foil sweep, not rainbow. Locked, it keeps the codex's discretion:
+   * ？？？ and a lock mark. `full` (the full-screen preview) sets the passage itself into the
+   * card, so opening a fragment is reading it.
+   */
+  private buildRelicCardEl(
+    relic: RelicDef,
+    index: number,
+    total: number,
+    unlocked: boolean,
+    full = false,
+  ): HTMLElement {
+    const color = RELIC_LINE_COLORS[relic.line] ?? 0xf4d087;
+    return el(
+      'article',
+      {
+        class: `holo-card relic${unlocked ? ' unlocked' : ''}${full ? ' full' : ''}`,
+        style: `--rarity:${hexCss(color)};--c:${hexCss(color)};--rarity-soft:${rgbaCss(color, 0.14)};--rarity-line:${rgbaCss(color, 0.55)}`,
+        'data-relic': relic.id,
+      },
+      el(
+        'div',
+        { class: 'holo-card-inner' },
+        el('div', { class: 'relic-grain' }),
+        el('div', { class: 'relic-frame' }),
+        el('div', { class: 'holo-card-shine' }),
+        el('p', { class: 'relic-line', text: t(`codex.relicLine.${relic.line}`) }),
+        el('h4', { class: 'relic-title', text: unlocked ? relicTitle(relic.id) : '？？？' }),
+        unlocked && full ? el('p', { class: 'relic-body', text: relicBody(relic.id) }) : null,
+        el('span', {
+          class: 'holo-card-edition',
+          text: `${String(index + 1).padStart(3, '0')} / ${String(total).padStart(3, '0')}`,
+        }),
+        unlocked ? null : el('span', { class: 'holo-card-lock', text: t('collection.relicLocked') }),
+      ),
+    );
+  }
+
+  /**
    * The full-screen preview: the same card at gallery scale, foil live under the pointer, sweep
    * on tap, Esc or backdrop click to leave. A locked card previews as its silhouette — what she
-   * looks like stays the reward.
+   * looks like stays the reward. A relic previews `full`: the passage itself, typeset.
    */
-  private openCardPreview(bossId: string): void {
-    const cards = bossCodexEntries().filter((entry) => entry.kind === 'character');
-    const index = cards.findIndex((entry) => entry.id === bossId);
-    const entry = cards[index];
-    if (!entry) return;
-    const unlocked = this.save.records.bossDefeated.includes(bossId);
+  private openCardPreview(id: string, relic = false): void {
+    let cardEl: HTMLElement;
+    if (relic) {
+      const index = RELICS.findIndex((one) => one.id === id);
+      const def = RELICS[index];
+      if (!def) return;
+      cardEl = this.buildRelicCardEl(def, index, RELICS.length, this.save.economy.relics.includes(id), true);
+    } else {
+      const cards = bossCodexEntries().filter((entry) => entry.kind === 'character');
+      const index = cards.findIndex((entry) => entry.id === id);
+      const entry = cards[index];
+      if (!entry) return;
+      cardEl = this.buildCardEl(entry, index, cards.length, this.save.records.bossDefeated.includes(id));
+    }
     let overlay = document.getElementById('card-preview');
     if (!overlay) {
       overlay = el('div', { id: 'card-preview', hidden: true });
@@ -3129,7 +3202,7 @@ export class UI implements HudHost {
       el(
         'div',
         { class: 'card-preview-backdrop' },
-        this.buildCardEl(entry, index, cards.length, unlocked),
+        cardEl,
         el('button', { class: 'card-preview-close', type: 'button', text: '✕', 'aria-label': t('common.back') }),
       ),
     );

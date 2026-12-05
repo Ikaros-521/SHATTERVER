@@ -608,6 +608,10 @@ export const ko: UiDict & { content: ContentOverrides } = {
   collection: {
     title: '컬렉션',
     tabCards: '홀로 카드',
+    groupBoss: 'BOSS 카드 · 격파로 점등',
+    groupRelics: '유물 원고',
+    progressRelics: '획득 {n} / {total}개',
+    relicLocked: '미획득',
     tabAchievements: '업적',
     progressCards: '획득 {n} / {total}장',
     cardLocked: '미격파',

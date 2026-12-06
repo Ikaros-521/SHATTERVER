@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RNG, hashCombine } from '../src/core/rng';
 import { SWARM_BOSS_EVERY, SWARM_SPAWN_THRESHOLD, SWARM_XP_FIRST } from '../src/game/config';
 import { buildWaveCells } from '../src/game/levels/generator';
+import { UPGRADE_MAP } from '../src/game/upgrades/defs';
 import { Session } from '../src/game/session';
 import type { World } from '../src/game/world';
 
@@ -238,6 +239,81 @@ describe('swarm: the xp clock', () => {
     // The spent clock reset to zero; the next card costs more.
     expect(session.run.xp).toBeLessThan(first);
     expect(session.xpNext).toBeGreaterThan(first);
+  });
+});
+
+describe('swarm: mid-run picks take hold', () => {
+  it('mirror picked mid-run pours ghost balls at once', () => {
+    const session = swarmSession(41);
+    const world = session.world;
+    play(session, () => world.state === 'playing', 3);
+    const ghostsBefore = world.balls.filter((ball) => ball.ghost).length;
+    expect(ghostsBefore).toBe(0);
+    session.grant('mirror', 1);
+    // The draft path itself is what a player walks; refreshBuild rides on it.
+    (session as unknown as { world: World }).world.refreshBuild();
+    const ghosts = world.balls.filter((ball) => ball.ghost);
+    expect(ghosts.length).toBe(world.balls.filter((ball) => !ball.ghost).length);
+    for (const ghost of ghosts) expect(ghost.mult).toBeCloseTo(0.4, 5);
+  });
+
+  it('the real draft path brings the build to the world: mirror via choose()', () => {
+    const session = swarmSession(59);
+    const world = session.world;
+    play(session, () => world.state === 'playing', 3);
+    expect(world.balls.some((ball) => ball.ghost)).toBe(false);
+    // Walk the real xp clock into a draft, put 镜像宇宙 on the table by hand, and take the
+    // player's exact path: choose → the swarm branch → refreshBuild. No grant, no manual call.
+    world.totalDamage += SWARM_XP_FIRST;
+    play(session, () => session.phase === 'draft', 2);
+    expect(session.phase).toBe('draft');
+    session.draft = [UPGRADE_MAP['mirror']!];
+    expect(session.choose('mirror')).toBe(true);
+    expect(session.phase).toBe('playing');
+    const ghosts = world.balls.filter((ball) => ball.ghost);
+    expect(ghosts.length).toBeGreaterThan(0);
+    for (const ghost of ghosts) expect(ghost.mult).toBeCloseTo(0.4, 5);
+    // And the world reads the refreshed build, not the snapshot it was born with.
+    expect(world.live.ghostRatio).toBeCloseTo(0.4, 5);
+  });
+
+  it('a wider paddle and a bigger ball take hold without a world rebuild', () => {
+    const session = swarmSession(43);
+    const world = session.world;
+    play(session, () => world.state === 'playing', 3);
+    const halfWBefore = world.paddle.halfW;
+    const radiusBefore = world.balls[0]!.radius;
+    session.grant('wide', 1);
+    session.grant('bigball', 1);
+    world.refreshBuild();
+    expect(world.paddle.halfW).toBeGreaterThan(halfWBefore);
+    for (const ball of world.balls) expect(ball.radius).toBeGreaterThan(radiusBefore);
+  });
+
+  it('more balls are poured in for a multiball pick, docked to the paddle', () => {
+    const session = swarmSession(47);
+    const world = session.world;
+    play(session, () => world.state === 'playing', 3);
+    const pool = (): number =>
+      world.balls.filter((ball) => !ball.ghost && !ball.child && !ball.voided && (ball.alive || ball.respawnT > 0))
+        .length;
+    const before = pool();
+    session.grant('multiball', 1);
+    world.refreshBuild();
+    // The new ball joins the pool docked to the paddle; the ones in flight stay in flight.
+    expect(pool()).toBe(before + 1);
+    const fresh = world.balls.find((ball) => !ball.ghost && ball.docked && ball.alive);
+    expect(fresh, 'the topped-up ball waits on the paddle').toBeTruthy();
+  });
+
+  it('the singularity picked mid-run starts its clock', () => {
+    const session = swarmSession(53);
+    const world = session.world;
+    play(session, () => world.state === 'playing', 3);
+    expect((world as unknown as { singularity: unknown }).singularity).toBeNull();
+    session.grant('singularity', 1);
+    world.refreshBuild();
+    expect((world as unknown as { singularity: unknown }).singularity).not.toBeNull();
   });
 });
 

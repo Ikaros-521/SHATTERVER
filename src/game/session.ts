@@ -312,6 +312,9 @@ export class Session {
     if (!UPGRADE_MAP[id] || levels <= 0) return false;
     this.run.upgrades[id] = Math.min(UPGRADE_MAP[id].maxLevel, (this.run.upgrades[id] ?? 0) + levels);
     this.refreshStats();
+    // The swarm's single world needs the same bring-up-to-date a pick gets, or a granted card
+    // sits in the build forever unseen.
+    if (this.swarm && this.phase === 'playing') this.world.refreshBuild();
     return true;
   }
 
@@ -636,9 +639,12 @@ export class Session {
    */
   private spendRewardPick(): boolean {
     // A swarm draft stands in the middle of play: spent, the world resumes exactly where the
-    // cards left it — no sector to close, no level to open.
+    // cards left it — no sector to close, no level to open. The world is brought up to the new
+    // build first: mirror ghosts, ball counts, paddle width and the one-shot abilities would
+    // otherwise wait for a level rebuild that never comes.
     if (this.swarm) {
       this.reward = null;
+      this.world.refreshBuild();
       this.setPhase('playing');
       return true;
     }

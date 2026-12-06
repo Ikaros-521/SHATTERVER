@@ -652,8 +652,16 @@ export class World {
   overdrives = 0;
   reactions = 0;
   bosses = 0;
-  /** Whether this level has anything that fires at the paddle. A shield against nothing is not offered. */
-  readonly hasGunners: boolean;
+  /**
+   * Whether this level has anything that fires at the paddle — the level's own cast, or, in the
+   * swarm, whatever its waves have standing right now (a turret that just poured in counts, one
+   * long gone does not). A shield against nothing is not offered.
+   */
+  get hasGunners(): boolean {
+    if (this.level.boss !== null) return true;
+    if (this.level.cells.some((cell) => cell.type === 'turret')) return true;
+    return this.bricks.some((brick) => !brick.dead && !brick.boss && brick.type === 'turret');
+  }
 
   private introT = 1.0;
   private clearT = 0;
@@ -771,7 +779,6 @@ export class World {
     this.liveStats = run.stats;
     this.buffRng = rng.fork();
     this.buffAt = this.buffRng.range(BUFF_FIRST_MIN, BUFF_FIRST_MAX);
-    this.hasGunners = level.boss !== null || level.cells.some((cell) => cell.type === 'turret');
     this.diff = opts.difficulty ?? difficultyOf('standard');
     this.bot = opts.bot ?? false;
     this.botSloppy = opts.botSloppy ?? false;
@@ -904,6 +911,78 @@ export class World {
       add(false, dock++);
       if (s.ghostRatio > 0) add(true, dock++);
     }
+  }
+
+  /**
+   * Brings the ball pool, the paddle and the one-shot abilities up to the build as it stands
+   * right now. Called after a swarm draft: a level run rebuilds its world at every pick, but the
+   * swarm's single world would otherwise never see 「镜像宇宙」's ghosts, a wider paddle or the
+   * singularity at all. Nothing in flight is touched — the pool is topped up, not reset.
+   */
+  refreshBuild(): void {
+    // The session's refreshStats deals a fresh stats object every time; the swarm's single world
+    // must re-read the run's build here, or everything below (and every per-frame reader of
+    // `stats`) would keep seeing the snapshot the world was born with.
+    this.stats = this.run.stats;
+    this.refreshLive();
+    const s = this.live;
+    // The paddle: width cards take hold at once, mid-fight.
+    this.paddle.halfW = (PADDLE_W / 2) * s.paddleWidth * this.diff.paddleMult;
+    // The one-shot ability states the constructor seeds: a card picked mid-run seeds them here.
+    if (s.singularity && !this.singularity) this.singularity = { t: 0, tick: 0 };
+    if (this.stats.riposte > 0 && this.parryCharges === 0 && this.parryCd === 0) {
+      this.parryCharges = this.stats.riposte;
+    }
+    if (this.stats.weakLine > 0 && this.markT <= 0 && this.markedRow < 0 && this.markCd <= 0) {
+      this.markCd = 1.5;
+    }
+    // The ball pool: how many real balls and mirror ghosts the build asks for, and how many the
+    // field holds (a dead ball awaiting respawn still counts — it is already part of the pool).
+    const radius = BALL_RADIUS * s.ballRadius;
+    let real = 0;
+    let ghosts = 0;
+    for (const ball of this.balls) {
+      if (ball.child || ball.voided) continue;
+      if (!ball.alive && ball.respawnT <= 0) continue;
+      ball.radius = radius;
+      if (ball.ghost) {
+        ghosts++;
+        ball.mult = s.ghostRatio;
+      } else {
+        real++;
+        ball.guided = s.guidedCharges;
+      }
+    }
+    // Renumber the parked balls compactly, so the new ones join without leaving dock gaps.
+    let dock = 0;
+    for (const ball of this.balls) {
+      if (ball.alive && ball.docked && !ball.child && !ball.voided) ball.dock = dock++;
+    }
+    const add = (ghost: boolean): void => {
+      const ball = makeBall({
+        x: this.paddle.x,
+        y: this.paddle.y - PADDLE_H / 2 - radius,
+        angle: -Math.PI / 2,
+        speed: BALL_SPEED,
+        radius,
+        mult: ghost ? s.ghostRatio : 1,
+        ghost,
+        dock: dock++,
+      });
+      ball.guided = s.guidedCharges;
+      ball.docked = true;
+      this.balls.push(ball);
+    };
+    while (real < s.ballCount) {
+      add(false);
+      real++;
+    }
+    const ghostsWanted = s.ghostRatio > 0 ? s.ballCount : 0;
+    while (ghosts < ghostsWanted) {
+      add(true);
+      ghosts++;
+    }
+    this.dockBalls();
   }
 
   /**

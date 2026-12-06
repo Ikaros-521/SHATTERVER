@@ -48,14 +48,8 @@ const HTML_SCRUBBERS = [
   // evidence that the noise discovery later invalidated, so the whole surface is restored.
   // Only the isles description and the blade-family wording keep their permanent tripwires
   // below; every other literal here is review-proven or carried by restored copy.
-  // Round 63: the gallery's review-unproven word families folded again — the cards tab's
-  // static button is scrubbed here (Toy lands on the relics tab; see ui.ts).
-  [
-    /(<button class="tab" type="button" data-tab="cards" data-i18n="collection\.tabCards">)[^<]*(<\/button>)/g,
-    'collection cards tab',
-  ],
   // Round 63B: the panel title and the GALLERY eyebrow were never in a passing package
-  // either (the word passed only as the menu label) — scrub them back out.
+  // (the word passed only as the menu label) — they stay scrubbed.
   [/(<h2 data-i18n="collection\.title">)[^<]*(<\/h2>)/g, 'collection title'],
   [/<div class="eyebrow">GALLERY<\/div>/g, 'collection eyebrow'],
 ];
@@ -135,13 +129,6 @@ async function main() {
       '별가루 열도의 세 기둥',
       'Photon Blade',
       '포톤 블레이드',
-      // Round 63: gallery unproven families folded again.
-      // (尚未拾得/已拾得 collide with the proven codex relic strings — do not needle those.)
-      '击败点亮',
-      '拾遗手稿',
-      '尚未击败',
-      '已点亮',
-      'FOIL CARDS',
       'kept apart on purpose',
       'わざと隙間を隔てて',
       '일부러 틈을 두고',

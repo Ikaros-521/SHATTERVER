@@ -1906,6 +1906,18 @@ export const ko: UiDict & { content: ContentOverrides } = {
         name: '황혼의 황무지',
         desc: '배경 테마: 석양과 바위 대지, 갈라진 땅. 전봇대가 이어지고 풍차가 천천히 돌아요.',
       },
+      cloudsea_paddle: {
+        name: '프리즘 날개',
+        desc: '패들 테마: 투명한 얇은 날개가 패들 양옆으로 펼쳐져요. 공을 받으면 가볍게 퍼덕이며 무지개빛 작은 거품을 흩뿌려요.',
+      },
+      cloudsea_ball: {
+        name: '금빛 고리 구슬',
+        desc: '공 테마: 금빛 구슬 둘레에 가는 파란 링. 세 개의 작은 구슬이 주위를 돌고, 무지개빛 거품이 뒤따라와요.',
+      },
+      cloudsea_bg: {
+        name: '운해의 유적',
+        desc: '배경 테마: 구름 바다 위의 맑은 하늘. 흰 돌기둥이 구름 사이에 서 있고, 큰 나무가 빛을 향해 뻗으며 금빛 잎이 천천히 떨어져요.',
+      },
     },
     theme: {
       buySet: '세트 교환',
@@ -1922,6 +1934,10 @@ export const ko: UiDict & { content: ContentOverrides } = {
       wasteland: {
         name: '녹슨 황무지',
         desc: '주황빛 황혼의 황무지. 녹슨 강철 빔, 기어 코어, 석양의 바위 대지.',
+      },
+      cloudsea: {
+        name: '구름 위 고성',
+        desc: '파랑과 금빛으로 빛나는 구름 위의 맑은 하늘. 프리즘 날개, 금빛 고리 구슬, 운해 위의 흰 돌 유적.',
       },
     },
     ms: {

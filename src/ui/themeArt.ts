@@ -407,11 +407,97 @@ function wastelandScene(ctx: Ctx, w: number, h: number, c: ThemeColors): void {
   ctx.stroke();
 }
 
+function cloudseaScene(ctx: Ctx, w: number, h: number, c: ThemeColors): void {
+  const m = Math.min(w, h);
+  const sea = h * 0.62;
+  const floor = h * 0.84;
+  // Day: cobalt overhead, paling to a warm white along the cloud line.
+  const sky = ctx.createLinearGradient(0, 0, 0, sea);
+  sky.addColorStop(0, css(c.depths[0]));
+  sky.addColorStop(0.5, css(c.depths[1]));
+  sky.addColorStop(1, '#ece4d2');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, sea);
+
+  // The light, high and a touch right of centre.
+  const lx = w * 0.56;
+  const ly = -m * 0.04;
+  const glow = ctx.createRadialGradient(lx, ly, 0, lx, ly, m * 0.8);
+  glow.addColorStop(0, rgba(c.primary, 0.65));
+  glow.addColorStop(1, rgba(c.primary, 0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, sea);
+  disc(ctx, lx, ly, m * 0.1, '#fffaf0');
+
+  // The sea of cloud: a white floor with mounds standing up out of it.
+  ctx.fillStyle = '#f2efe8';
+  ctx.fillRect(0, sea - m * 0.01, w, h - sea + m * 0.01);
+  const mound = (x: number, rx: number, ry: number): void => {
+    const g = ctx.createLinearGradient(0, sea - ry, 0, sea + ry);
+    g.addColorStop(0, '#fffdf8');
+    g.addColorStop(1, '#b4c1e2');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(x, sea, rx, ry, 0, 0, TAU);
+    ctx.fill();
+  };
+  mound(w * 0.5, w * 0.36, m * 0.07);
+  mound(w * 0.38, w * 0.2, m * 0.13);
+  mound(w * 0.62, w * 0.22, m * 0.15);
+
+  // The terrace of white stone the landmarks stand on, its edge catching the light.
+  ctx.fillStyle = '#dfe2ee';
+  ctx.fillRect(0, floor, w, h - floor);
+  ctx.fillStyle = '#fbf9f3';
+  ctx.fillRect(0, floor, w, Math.max(1.5, m * 0.014));
+
+  // The great arbor at the left: a dark trunk under masses of gold-green leaf.
+  ctx.fillStyle = '#4a3a2c';
+  polygon(ctx, [
+    [w * 0.13, floor],
+    [w * 0.15, floor - m * 0.44],
+    [w * 0.19, floor - m * 0.44],
+    [w * 0.22, floor],
+  ]);
+  ctx.fill();
+  const crown: readonly (readonly [number, number, number, string])[] = [
+    [0.16, 0.44, 0.21, '#6f8a3c'],
+    [0.06, 0.38, 0.15, '#7f9a44'],
+    [0.26, 0.36, 0.16, '#7f9a44'],
+    [0.11, 0.26, 0.14, '#a8ad4e'],
+    [0.21, 0.24, 0.13, '#c9bf58'],
+    [0.16, 0.15, 0.1, '#f3dc8a'],
+  ];
+  for (const [x, y, r, colour] of crown) disc(ctx, w * x, h * y, m * r, colour);
+
+  // The colonnade at the right: white columns, one broken short and one a stump, the beam over
+  // the two whole ones.
+  const half = m * 0.02;
+  const column = (x: number, head: number): void => {
+    const g = ctx.createLinearGradient(x - half, 0, x + half, 0);
+    g.addColorStop(0, '#93a4d6');
+    g.addColorStop(0.35, '#ffffff');
+    g.addColorStop(1, '#93a4d6');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - half, head, half * 2, floor - head);
+    ctx.fillStyle = '#f6f6fb';
+    ctx.fillRect(x - half * 1.5, head, half * 3, m * 0.012);
+    ctx.fillRect(x - half * 1.5, floor - m * 0.014, half * 3, m * 0.014);
+  };
+  const beam = h * 0.5;
+  for (const [i, head] of [h * 0.66, beam, beam, h * 0.74].entries()) column(w * (0.64 + i * 0.08), head);
+  ctx.fillStyle = '#f1f1f7';
+  ctx.fillRect(w * 0.69, beam - m * 0.05, w * 0.14, m * 0.05);
+  ctx.fillStyle = css(c.primary);
+  ctx.fillRect(w * 0.69, beam - m * 0.05, w * 0.14, Math.max(1, m * 0.008));
+}
+
 const SCENES: Record<ThemeId, ScenePainter> = {
   sakura: sakuraScene,
   ocean: oceanScene,
   forest: forestScene,
   wasteland: wastelandScene,
+  cloudsea: cloudseaScene,
 };
 
 // ───────────────────────────── paddles ─────────────────────────────
@@ -664,11 +750,59 @@ function forestPaddle(ctx: Ctx, x: number, y: number, len: number, thick: number
   ctx.restore();
 }
 
+/** A thin wing's membrane: where along the half length it roots, its reach in thicknesses, its lean from upright, its half-angle, its tint. */
+const PRISM_WINGS: readonly (readonly [number, number, number, number, string])[] = [
+  [0.4, 3.6, 0.1, 0.4, 'rgba(185,194,245,0.55)'],
+  [0.66, 4.8, 0.42, 0.44, 'rgba(189,245,220,0.55)'],
+  [0.9, 4.2, 0.8, 0.42, 'rgba(255,217,207,0.55)'],
+];
+
+function cloudseaPaddle(ctx: Ctx, x: number, y: number, len: number, thick: number, c: ThemeColors): void {
+  // Three films of thin wing a side, the outer ones leaning further out, each its own tint.
+  for (const side of [-1, 1]) {
+    for (const [root, reach, lean, half, tint] of PRISM_WINGS) {
+      const px = x + side * len * root;
+      const r = thick * reach;
+      const mid = -Math.PI / 2 + side * lean;
+      ctx.fillStyle = tint;
+      ctx.beginPath();
+      ctx.moveTo(px, y);
+      ctx.arc(px, y, r, mid - half, mid + half);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 3; i++) {
+        const a = mid - half + (half * 2 * i) / 3;
+        ctx.beginPath();
+        ctx.moveTo(px, y);
+        ctx.lineTo(px + Math.cos(a) * r, y + Math.sin(a) * r);
+        ctx.stroke();
+      }
+    }
+  }
+  // The bar: white light in a gold bloom.
+  const g = ctx.createLinearGradient(0, y - thick / 2, 0, y + thick / 2);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(1, css(c.depths[2]));
+  ctx.save();
+  ctx.shadowColor = css(c.primary);
+  ctx.shadowBlur = thick * 1.6;
+  ctx.fillStyle = g;
+  capsule(ctx, x, y, len, thick);
+  ctx.fill();
+  ctx.restore();
+  // The blue bead the wings grow from.
+  disc(ctx, x, y, thick * 0.62, css(c.secondary));
+  disc(ctx, x - thick * 0.18, y - thick * 0.18, thick * 0.2, 'rgba(255,255,255,0.9)');
+}
+
 const PADDLES: Record<ThemeId, ThumbPaddle> = {
   sakura: sakuraPaddle,
   ocean: oceanPaddle,
   forest: forestPaddle,
   wasteland: wastelandPaddle,
+  cloudsea: cloudseaPaddle,
 };
 
 // ───────────────────────────── balls ─────────────────────────────
@@ -779,11 +913,37 @@ function wastelandBall(ctx: Ctx, x: number, y: number, r: number, c: ThemeColors
   }
 }
 
+function cloudseaBall(ctx: Ctx, x: number, y: number, r: number, c: ThemeColors): void {
+  halo(ctx, x, y, r * 0.9, c);
+  // The thin blue ring, well outside the core.
+  ctx.strokeStyle = '#5f8fee';
+  ctx.lineWidth = Math.max(1.5, r * 0.14);
+  ctx.beginPath();
+  ctx.arc(x, y, r * 1.9, 0, TAU);
+  ctx.stroke();
+  // The core: white at its heart, gold at its rim.
+  const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r * 1.5);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.5, css(c.primary));
+  g.addColorStop(1, rgba(c.primary, 0));
+  disc(ctx, x, y, r * 1.5, g);
+  // Three beads riding the ring, each its own tint.
+  const tints: readonly string[] = ['#b9c2f5', '#bdf5dc', '#ffd9cf'];
+  for (let i = 0; i < 3; i++) {
+    const a = (i * TAU) / 3 + 0.6;
+    const bx = x + Math.cos(a) * r * 2.2;
+    const by = y + Math.sin(a) * r * 2.2;
+    disc(ctx, bx, by, r * 0.34, tints[i] ?? '#ffffff');
+    disc(ctx, bx - r * 0.1, by - r * 0.1, r * 0.11, 'rgba(255,255,255,0.95)');
+  }
+}
+
 const BALLS: Record<ThemeId, PartPainter> = {
   sakura: sakuraBall,
   ocean: oceanBall,
   forest: forestBall,
   wasteland: wastelandBall,
+  cloudsea: cloudseaBall,
 };
 
 // ───────────────────────────── entry ─────────────────────────────

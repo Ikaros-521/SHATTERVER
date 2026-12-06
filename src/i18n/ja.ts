@@ -1910,6 +1910,18 @@ export const ja: UiDict & { content: ContentOverrides } = {
         name: '黄昏の荒原',
         desc: '背景テーマ：沈む太陽と台地、ひび割れた大地。電柱が続き、風車がゆっくり回る。',
       },
+      cloudsea_paddle: {
+        name: 'プリズムの薄翼',
+        desc: 'パドルテーマ：透き通る薄い翼がパドルの両側に広がる。ボールを受けると軽く羽ばたき、虹色の小さな泡を散らす。',
+      },
+      cloudsea_ball: {
+        name: '金環の光珠',
+        desc: 'ボールテーマ：金の光珠のまわりに細い青の輪。三つの小さな光の珠がまわりを回り、虹色の泡を引いて進む。',
+      },
+      cloudsea_bg: {
+        name: '雲海の遺跡',
+        desc: '背景テーマ：雲海の上の晴れた空。白い石柱が雲の間に立ち、大木が光へ伸び、金色の葉がゆっくり落ちる。',
+      },
     },
     theme: {
       buySet: 'セットで交換',
@@ -1923,6 +1935,10 @@ export const ja: UiDict & { content: ContentOverrides } = {
       wasteland: {
         name: '錆色の荒野',
         desc: 'オレンジの黄昏に染まる荒原。錆びた鋼桁、歯車のコア、夕日に浮かぶ台地。',
+      },
+      cloudsea: {
+        name: '雲上の古城',
+        desc: '青と金に輝く雲上の晴れた空。プリズムの薄翼、金環の光珠、雲海の上の白い石の遺跡。',
       },
     },
     ms: {

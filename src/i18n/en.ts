@@ -1941,6 +1941,18 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Dusk Badlands',
         desc: 'Backdrop theme: cracked earth and mesas under a setting sun, poles running to the horizon, a wind pump still turning.',
       },
+      cloudsea_paddle: {
+        name: 'Prism Wings',
+        desc: 'Paddle theme: thin wings of shifting light spread from both sides of the paddle, fanning out on a catch and shedding little rainbow bubbles.',
+      },
+      cloudsea_ball: {
+        name: 'Gold-Ringed Orb',
+        desc: 'Ball theme: a gold-white orb with a thin blue ring, three small beads of light going round it, rainbow bubbles in its wake.',
+      },
+      cloudsea_bg: {
+        name: 'Cloud Sea Ruins',
+        desc: 'Backdrop theme: clear sky over a sea of cloud, white stone columns among the clouds and a great tree reaching for the light, gold leaves drifting down.',
+      },
     },
     theme: {
       buySet: 'Exchange set',
@@ -1963,6 +1975,10 @@ export const en: UiDict & { content: ContentOverrides } = {
       wasteland: {
         name: 'Rust Wasteland',
         desc: 'An orange-red dusk over the badlands: a rusted girder, a gear core and mesas in the last light.',
+      },
+      cloudsea: {
+        name: 'Skyborne Ruins',
+        desc: 'A clear sky in blue and gold above the clouds: Prism Wings, the Gold-Ringed Orb and white stone ruins on the cloud sea.',
       },
     },
     ms: {

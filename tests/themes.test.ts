@@ -65,10 +65,12 @@ import {
   themePartId,
   themeRemainder,
 } from '../src/render/themes/catalog';
+import { CLOUDSEA } from '../src/render/themes/facts/cloudsea';
 import { FOREST } from '../src/render/themes/facts/forest';
 import { OCEAN } from '../src/render/themes/facts/ocean';
 import { SAKURA } from '../src/render/themes/facts/sakura';
 import { WASTELAND } from '../src/render/themes/facts/wasteland';
+import { CLOUDSEA_ART } from '../src/render/themes/art/cloudsea';
 import { FOREST_ART } from '../src/render/themes/art/forest';
 import { OCEAN_ART } from '../src/render/themes/art/ocean';
 import { SAKURA_ART } from '../src/render/themes/art/sakura';
@@ -323,12 +325,13 @@ describe('theme catalog', () => {
     expect(new Set(THEME_CONFIGS.map((theme) => theme.paddle.paint)).size).toBe(THEME_CONFIGS.length);
     expect(new Set(THEME_CONFIGS.map((theme) => theme.ball.paint)).size).toBe(THEME_CONFIGS.length);
     // Each scene is its own piece of work, built around its own landmark: a torii, coral, a hut,
-    // a wind pump.
+    // a wind pump, a colonnade.
     const landmarks: Record<string, string> = {
       sakura: 'torii',
       ocean: 'coral',
       forest: 'hut',
       wasteland: 'windPump',
+      cloudsea: 'colonnade',
     };
     for (const theme of THEME_CONFIGS) {
       const frag = theme.bg.frag;
@@ -408,6 +411,36 @@ describe('theme catalog', () => {
     }
   });
 
+  it('the cloud sea reads its fills the right way up, and keeps its order under the landmarks', () => {
+    // Two regressions the first bench run caught: fill() covers where its distance is negative,
+    // so a region "below a line" is fill(line - y), not fill(y - line). The sea was mixed in with
+    // fill(depth) — nothing below the horizon ever drew, and the NaN it fed the tone mapper
+    // painted both side columns black; the terrace went in with fill(groundY - mid.y) and did
+    // the same. The landmarks draw after the sea and banks they stand in front of, and after the
+    // terrace they stand on.
+    const frag = THEMES.get('cloudsea')!.bg.frag;
+    expect(frag).toContain('col = mix(col, sea, (1.0 - fill(depth))');
+    expect(frag).toContain('float onTerrace = fill(mid.y - terraceY)');
+    const sea = frag.indexOf('col = mix(col, sea,');
+    const banks = frag.indexOf('col = mix(col, cloud, bank');
+    const terrace = frag.indexOf('float onTerrace');
+    const arbor = frag.indexOf('// ── the great arbor, left');
+    const colonnade = frag.indexOf('// ── the colonnade, right');
+    for (const [name, at] of [
+      ['sea', sea],
+      ['banks', banks],
+      ['terrace', terrace],
+      ['arbor', arbor],
+      ['colonnade', colonnade],
+    ] as const) {
+      expect(at, name).toBeGreaterThan(0);
+    }
+    expect(banks).toBeGreaterThan(sea);
+    expect(terrace).toBeGreaterThan(banks);
+    expect(arbor).toBeGreaterThan(terrace);
+    expect(colonnade).toBeGreaterThan(arbor);
+  });
+
   it('every theme carries legal colours, glow and a balanced scene', () => {
     const balanced = (src: string, open: string, close: string): boolean =>
       src.split(open).length === src.split(close).length;
@@ -445,7 +478,7 @@ describe('theme catalog', () => {
   });
 
   it('every theme on the shelf is registered complete', () => {
-    expect(THEME_IDS).toEqual(['sakura', 'ocean', 'forest', 'wasteland']);
+    expect(THEME_IDS).toEqual(['sakura', 'ocean', 'forest', 'wasteland', 'cloudsea']);
     expect(THEME_CONFIGS.map((theme) => theme.id)).toEqual([...THEME_IDS]);
     for (const id of THEME_IDS) {
       const theme = THEMES.get(id);
@@ -463,7 +496,7 @@ describe('theme catalog', () => {
   it('keeps the facts free of the art: what a shop loads carries no shader source', () => {
     // The skin catalog, the save and the wallet mirror import the facts and nothing else of a
     // theme. A package that never draws one (the WeChat shell) must not pay for its scenes.
-    const facts = [SAKURA, OCEAN, FOREST, WASTELAND];
+    const facts = [SAKURA, OCEAN, FOREST, WASTELAND, CLOUDSEA];
     expect(THEME_FACTS).toEqual(facts);
     const text = JSON.stringify(facts);
     expect(text.length).toBeLessThan(4000);
@@ -478,7 +511,7 @@ describe('theme catalog', () => {
       expect(Object.hasOwn(theme, 'effects'), `${theme.id} effects`).toBe(false);
     }
     // The shader source and the recipes are in the art, once per theme, under the same id.
-    const art = [SAKURA_ART, OCEAN_ART, FOREST_ART, WASTELAND_ART];
+    const art = [SAKURA_ART, OCEAN_ART, FOREST_ART, WASTELAND_ART, CLOUDSEA_ART];
     expect(art.map((a) => a.id)).toEqual(facts.map((f) => f.id));
     for (const a of art) {
       expect(Object.keys(a).sort()).toEqual(['effects', 'id', 'scene']);
@@ -876,6 +909,10 @@ describe('ThemeLayer through drawScene', () => {
       wasteland: {
         must: [SHAPE_GIRDER, SHAPE_GEAR],
         allowed: [SHAPE_GIRDER, SHAPE_GEAR, SHAPE_ARC],
+      },
+      cloudsea: {
+        must: [SHAPE_FAN, SHAPE_CRYSTAL, SHAPE_ARC, SHAPE_BUBBLE],
+        allowed: [SHAPE_FAN, SHAPE_CRYSTAL, SHAPE_ARC, SHAPE_BUBBLE],
       },
     };
     for (const id of THEME_IDS) {

@@ -52,6 +52,12 @@ const HTML_SCRUBBERS = [
   // (the word passed only as the menu label) — they stay scrubbed.
   [/(<h2 data-i18n="collection\.title">)[^<]*(<\/h2>)/g, 'collection title'],
   [/<div class="eyebrow">GALLERY<\/div>/g, 'collection eyebrow'],
+  // Round 65 rejection: the boss-cards word families fold again — the cards tab button's
+  // static fallback is scrubbed here (Toy lands on the relics tab; see ui.ts).
+  [
+    /(<button class="tab" type="button" data-tab="cards" data-i18n="collection\.tabCards">)[^<]*(<\/button>)/g,
+    'collection cards tab',
+  ],
 ];
 
 async function main() {
@@ -129,6 +135,13 @@ async function main() {
       '별가루 열도의 세 기둥',
       'Photon Blade',
       '포톤 블레이드',
+      // Round 65 rejection: the boss-cards families stay out of the platform package.
+      // (尚未拾得/已拾得 collide with the proven codex relic strings — do not needle those.)
+      '击败点亮',
+      '拾遗手稿',
+      '尚未击败',
+      '已点亮',
+      'FOIL CARDS',
       'kept apart on purpose',
       'わざと隙間を隔てて',
       '일부러 틈을 두고',

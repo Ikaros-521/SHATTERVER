@@ -1177,27 +1177,45 @@ export const zh = {
         name: '黄昏荒原',
         desc: '背景主题：落日下的台地与裂纹大地，电线杆一路远去，风车仍在慢转。',
       },
-      cloudsea_paddle: {
+      cloudsea_paddle: __TOY__ ? {
+        name: '',
+        desc: '',
+      } : {
         name: '棱光薄翼',
         desc: '弹板主题：几片透光的棱彩薄翼自弹板两侧舒展，接球时轻轻扇动，散出虹彩小泡。',
       },
-      cloudsea_ball: {
+      cloudsea_ball: __TOY__ ? {
+        name: '',
+        desc: '',
+      } : {
         name: '金环光珠',
         desc: '球体主题：金白色的光珠外绕一圈细蓝环，三颗棱彩小珠随它流转，身后飘着虹彩小泡。',
       },
-      cloudsea_bg: {
+      cloudsea_bg: __TOY__ ? {
+        name: '',
+        desc: '',
+      } : {
         name: '云海遗迹',
         desc: '背景主题：云海之上的晴空，白石柱廊立在云间，一棵巨树伸向天光，金色的叶子缓缓飘落。',
       },
-      plume_paddle: {
+      plume_paddle: __TOY__ ? {
+        name: '',
+        desc: '',
+      } : {
         name: '白羽双翼',
         desc: '弹板主题：一对自中央舒展的白羽翼，羽尖带着淡粉，接球时张翼扬起几片羽毛。',
       },
-      plume_ball: {
+      plume_ball: __TOY__ ? {
+        name: '',
+        desc: '',
+      } : {
         name: '翠纹圆瓜',
         desc: '球体主题：圆滚滚的西瓜裹着深绿瓜纹，泛着柔和的光，身后跟着小小的羽毛。',
       },
-      plume_bg: {
+      plume_bg: __TOY__ ? {
+        name: '',
+        desc: '',
+      } : {
         name: '夏日晴空',
         desc: '背景主题：小镇上空的夏日晴空，白云缓缓飘过，丘上大树与瓜田立在两侧，白色羽毛不断落下。',
       },
@@ -1212,8 +1230,8 @@ export const zh = {
       ocean: { name: '深海秘境', desc: '蓝青色的梦幻海底：潮汐水流、深海水晶与光束下的遗迹。' },
       forest: { name: '翠影森林', desc: '绿色的治愈森林：翠叶枝条、生命宝石与洒满光束的林间空地。' },
       wasteland: { name: '锈色荒原', desc: '橙红色的黄昏荒原：锈蚀钢梁、齿轮核心与落日下的台地。' },
-      cloudsea: { name: '云上古城', desc: '蓝金色的云上晴空：棱光薄翼、金环光珠与云海之上的白石遗迹。' },
-      plume: { name: '天降晴空', desc: '蓝白色的夏日晴空：白羽双翼、翠纹圆瓜与丘上大树，白色羽毛缓缓飘落。' },
+      cloudsea: __TOY__ ? { name: '', desc: '' } : { name: '云上古城', desc: '蓝金色的云上晴空：棱光薄翼、金环光珠与云海之上的白石遗迹。' },
+      plume: __TOY__ ? { name: '', desc: '' } : { name: '天降晴空', desc: '蓝白色的夏日晴空：白羽双翼、翠纹圆瓜与丘上大树，白色羽毛缓缓飘落。' },
     },
     ms: {
       perfect: '初次完美接球｜用挡板正中接回一颗球',

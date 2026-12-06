@@ -11,6 +11,7 @@ import {
   SWARM_SPAWN_THRESHOLD,
   SWARM_WAVE_SECONDS,
   SWARM_POUR_GAP,
+  SWARM_DRAFT_GAP,
   SWARM_XP_FIRST,
   SWARM_XP_GROWTH,
 } from './config';
@@ -172,6 +173,8 @@ export class Session {
   private swarmWavesCounted = 0;
   /** World damage already banked into `run.xp`, so a partial step is not counted twice. */
   private xpDamageSeen = 0;
+  /** Game time of the last swarm draft: the pacing floor reads this. */
+  private lastDraftAt = -1e9;
 
   constructor(mode: RunMode, seed: number, options: SessionOptions = {}) {
     this.bot = options.bot ?? false;
@@ -353,10 +356,14 @@ export class Session {
       run.xp += dealt;
     }
     if (run.xp < this.xpNextValue) return;
+    // The pacing floor: damage keeps banking while the clock waits, so a hot build's overage
+    // pays out at most one draft every SWARM_DRAFT_GAP seconds — room for capsules to live.
+    if (this.run.time - this.lastDraftAt < SWARM_DRAFT_GAP) return;
     // The clock is spent on the draft: the overage stays banked, so a burst that crossed two
     // thresholds at once still only buys one card.
     run.xp = Math.max(0, run.xp - this.xpNextValue);
     this.swarmDrafts++;
+    this.lastDraftAt = this.run.time;
     // The next card costs what the cards already spent earned: the curve reads the count that
     // includes this one.
     this.xpNextValue = Math.round(SWARM_XP_FIRST * Math.pow(SWARM_XP_GROWTH, this.swarmDrafts));

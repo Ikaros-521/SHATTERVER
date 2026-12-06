@@ -263,6 +263,13 @@ export const SWARM_WAVE_SECONDS = 90;
  * until the wave count outran every curve in the game.
  */
 export const SWARM_POUR_GAP = 1;
+/**
+ * Minimum game-time between two swarm drafts (`session.ts`): the xp clock measures damage, and
+ * a hot build crosses a threshold every few seconds — drafts would crowd out the capsules the
+ * same wave pours once did. The overage stays banked, so the cards still all come; they just
+ * arrive with room to breathe between them.
+ */
+export const SWARM_DRAFT_GAP = 18;
 /** A swarm boss wave stands on every Nth wave. */
 export const SWARM_BOSS_EVERY = 5;
 /**

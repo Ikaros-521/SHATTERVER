@@ -271,8 +271,9 @@ export class UI implements HudHost {
   private starterSort: StarterSortId;
   private codexTab: 'upgrades' | 'reactions' | 'buffs' | 'bosses' | 'relics' | 'rules' = 'upgrades';
   /** The 画廊 screen's page: the card gallery, the relic fragments, or the achievement ladders. */
-  // The cards tab folds out of the platform package (round 65 rejection), so Toy lands on the relics.
-  private collectionTab: 'cards' | 'relics' | 'achievements' = __TOY__ ? 'relics' : 'cards';
+  // Round 66: the cards tab shows in Toy (the cards are review-clean images); only the copy
+  // around them stays hidden, so the labels render empty under __TOY__.
+  private collectionTab: 'cards' | 'relics' | 'achievements' = 'cards';
   private historyTab: 'campaign' | 'endless' = 'campaign';
   private shopTab: 'protocols' | 'supplies' | 'companions' | 'skins' | 'progress' = 'protocols';
   private accent = DEFAULT_ACCENT;

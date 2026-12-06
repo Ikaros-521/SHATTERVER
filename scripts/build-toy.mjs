@@ -52,11 +52,13 @@ const HTML_SCRUBBERS = [
   // (the word passed only as the menu label) — they stay scrubbed.
   [/(<h2 data-i18n="collection\.title">)[^<]*(<\/h2>)/g, 'collection title'],
   [/<div class="eyebrow">GALLERY<\/div>/g, 'collection eyebrow'],
-  // Round 65 rejection: the boss-cards word families fold again — the cards tab button's
-  // static fallback is scrubbed here (Toy lands on the relics tab; see ui.ts).
+  // Round 66: the cards tab itself stays (the cards are images/canvas — review-clean); only
+  // its copy is hidden, so the button keeps its fallback text emptied, not deleted. A
+  // non-empty `keep` field means "replace with the capture groups, not with nothing".
   [
     /(<button class="tab" type="button" data-tab="cards" data-i18n="collection\.tabCards">)[^<]*(<\/button>)/g,
-    'collection cards tab',
+    'collection cards tab text',
+    '$1$2',
   ],
 ];
 
@@ -74,9 +76,9 @@ async function main() {
 
   const htmlPath = path.join(DIST, 'index.html');
   let html = fs.readFileSync(htmlPath, 'utf8');
-  for (const [pattern, label] of HTML_SCRUBBERS) {
+  for (const [pattern, label, keep] of HTML_SCRUBBERS) {
     if (pattern.test(html)) removed.push(`index.html:${label}`);
-    html = html.replace(pattern, '');
+    html = html.replace(pattern, keep ?? '');
   }
   fs.writeFileSync(htmlPath, html, 'utf8');
 

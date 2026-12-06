@@ -389,8 +389,10 @@ const STEAL_STEP = 0.18;
 
 /** Lanes of room a poured row keeps above the danger line at birth, however deep the field has sunk. */
 const POUR_ROOM = GRID.pitchY * 4;
-/** Rows of band above that ceiling the pour draws its row from, so the rain is not one line. */
+/** Rows of band above that ceiling the pour draws its footing from, so the rain is not one line. */
 const POUR_SPREAD = 2;
+/** Rows a sinking-field pour may grow to, all of them upward: more rain stands higher, not nearer the line. */
+const POUR_ROWS = 3;
 
 /** Turns a ball's velocity by `by` radians: positive is clockwise on the screen. */
 function veerBall(ball: Ball, by: number): void {
@@ -2633,56 +2635,67 @@ export class World {
   }
 
   /**
-   * Bricks poured into a row of the field: where a cell is free. They come down like any the
-   * lattice summons, and count towards the level's bricks like any other.
+   * Bricks poured into the field: a block of them, where cells are free. They come down like
+   * any the lattice summons, and count towards the level's bricks like any other.
    */
   private reforge(rule: NonNullable<CharacterDef['reforge']>): void {
     if (this.bricks.length > 150) return;
     // The pour walks up the field as it sinks (a swarm boss wave holds no rebase of its own),
     // and its deepest row keeps `POUR_ROOM` of clear field above the danger line — a row past
     // that lands flush with the line as an instant breach, nothing the paddle could ever reach.
-    // Where the ceiling has moved off her own pour row, the row is drawn at random within the
-    // band above it, so the sinking field's rain spreads instead of always falling on one line;
-    // a field that holds (the campaign's does) pours just where she always did, unchanged.
+    // Where the ceiling has moved off her own pour row, the block's footing is drawn at random
+    // within the band above it and it grows upward from there — the more rows it takes, the
+    // higher it stands, never nearer the line; a field that holds (the campaign's does) pours
+    // just where she always did, one row, unchanged.
     const deep = Math.min(
       rule.row,
       Math.floor((DANGER_Y - POUR_ROOM - GRID.brickH - GRID.y0 - this.fieldOffset) / GRID.pitchY),
     );
     if (deep < 0) return;
     if (deep === rule.row) {
-      this.pourRow(rule, rule.row);
+      this.pourRow(rule, rule.row, 1);
       return;
     }
-    // The row is drawn from the pour's own stream — seeded off the run, the level and how many
-    // bricks stand — never off the world's: a draw here would reshuffle every roll that follows.
+    // The footing is drawn from the pour's own stream — seeded off the run, the level and how
+    // many bricks stand — never off the world's: a draw here would reshuffle every roll that
+    // follows.
     const pour = new RNG(hashCombine(this.run.seed, this.level.index, this.brickTotal, 0x90e7));
-    this.pourRow(rule, pour.int(Math.max(0, deep - POUR_SPREAD), deep));
+    const bottom = pour.int(Math.max(0, deep - POUR_SPREAD), deep);
+    const rows = Math.min(pour.int(1, POUR_ROWS), bottom + 1);
+    this.pourRow(rule, bottom, rows);
   }
 
-  /** Lays one row of poured bricks at `row`: where a cell is free, a fifth of them gold. */
-  private pourRow(rule: NonNullable<CharacterDef['reforge']>, row: number): void {
+  /**
+   * Lays a block of poured bricks `rows` deep with its deepest row at `bottom`: where a cell is
+   * free, a fifth of them gold.
+   */
+  private pourRow(rule: NonNullable<CharacterDef['reforge']>, bottom: number, rows: number): void {
     const palette = CHAPTERS[this.level.chapter]?.bricks ?? [0x27e0ff];
     const start = this.rng.int(0, 12 - rule.count);
+    // A cell is laid only where the field before this pour had room: the check spans the whole
+    // band per column, and reads the field as it stood — the block's own cells are its to lay,
+    // and must not crowd each other off.
+    const taken = this.bricks.filter((b) => !b.dead).map((b) => ({ col: b.col, row: b.row }));
     let count = 0;
-    for (let i = 0; i < rule.count; i++) {
-      const col = start + i;
-      // A column holds one pour per band: the check spans the whole band, so a rain drawn at
-      // random still lays the same sparse wall a single fixed row did.
-      if (this.bricks.some((b) => !b.dead && b.col === col && Math.abs(b.row - row) < POUR_SPREAD + 1)) continue;
-      const type: BrickType = this.rng.chance(0.2) ? 'gold' : 'normal';
-      const brick = makeBrick({
-        col,
-        row,
-        type,
-        hp: Math.max(1, Math.round(this.level.hpUnit * BRICK_HP[type])),
-        color: type === 'gold' ? 0xffc93c : (palette[row % palette.length] ?? 0x27e0ff),
-        seed: this.rng.next(),
-      });
-      brick.vy = 9 + this.level.index * 0.6;
-      brick.poured = true;
-      this.bricks.push(brick);
-      this.brickTotal++;
-      count++;
+    for (let row = bottom - rows + 1; row <= bottom; row++) {
+      for (let i = 0; i < rule.count; i++) {
+        const col = start + i;
+        if (taken.some((t) => t.col === col && Math.abs(t.row - row) < POUR_SPREAD + 1)) continue;
+        const type: BrickType = this.rng.chance(0.2) ? 'gold' : 'normal';
+        const brick = makeBrick({
+          col,
+          row,
+          type,
+          hp: Math.max(1, Math.round(this.level.hpUnit * BRICK_HP[type])),
+          color: type === 'gold' ? 0xffc93c : (palette[row % palette.length] ?? 0x27e0ff),
+          seed: this.rng.next(),
+        });
+        brick.vy = 9 + this.level.index * 0.6;
+        brick.poured = true;
+        this.bricks.push(brick);
+        this.brickTotal++;
+        count++;
+      }
     }
     if (count > 0) this.events.emit('summon', { count });
   }

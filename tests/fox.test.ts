@@ -259,24 +259,25 @@ describe('灼华 through the world', () => {
     expect(poured).toBe(forge.count);
   });
 
-  it('pours a row that keeps four lanes of room above the danger line, however deep the field has sunk', () => {
+  it('pours a block that keeps four lanes of room above the danger line, however deep the field has sunk', () => {
     const world = makeStand();
     play(world);
     // A swarm boss wave holds no rebase of its own: the field sinks under her whole fight, and
     // a pour that ignores the sink lands flush with the line — an instant breach, nothing to
-    // block. Her deepest row always keeps a full band of field above the line, and the row is
-    // drawn at random within the band above that.
+    // block. Her block's footing keeps a full band of field above the line, drawn at random
+    // within the band above that, and the block grows upward from its footing — the more rows
+    // it takes, the higher it stands, never nearer the line.
     world.fieldOffset = 400;
     world.character!.reforgeCd = 0;
     world.update(DT);
     expect(world.bricks.length).toBeGreaterThan(0);
-    // The deepest the band reaches at this sink: row 4, four lanes clear of the line.
+    // The deepest the footing reaches at this sink: row 4, four lanes clear of the line.
     const deep = Math.floor(
       (DANGER_Y - 4 * GRID.pitchY - GRID.brickH - GRID.y0 - world.fieldOffset) / GRID.pitchY,
     );
     for (const brick of world.bricks) {
       expect(brick.poured).toBe(true);
-      expect(brick.row).toBeGreaterThanOrEqual(deep - 2);
+      expect(brick.row).toBeGreaterThanOrEqual(deep - 2 - 2);
       expect(brick.row).toBeLessThanOrEqual(deep);
       expect(brick.y + brick.h / 2 + 4 * GRID.pitchY).toBeLessThanOrEqual(DANGER_Y);
     }

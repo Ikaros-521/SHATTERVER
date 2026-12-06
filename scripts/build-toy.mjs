@@ -54,6 +54,10 @@ const HTML_SCRUBBERS = [
     /(<button class="tab" type="button" data-tab="cards" data-i18n="collection\.tabCards">)[^<]*(<\/button>)/g,
     'collection cards tab',
   ],
+  // Round 63B: the panel title and the GALLERY eyebrow were never in a passing package
+  // either (the word passed only as the menu label) — scrub them back out.
+  [/(<h2 data-i18n="collection\.title">)[^<]*(<\/h2>)/g, 'collection title'],
+  [/<div class="eyebrow">GALLERY<\/div>/g, 'collection eyebrow'],
 ];
 
 async function main() {

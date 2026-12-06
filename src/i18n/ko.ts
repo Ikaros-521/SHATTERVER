@@ -606,13 +606,13 @@ export const ko: UiDict & { content: ContentOverrides } = {
       '블록을 깨면 크리스털 ◆가 떨어집니다. 3택을 <b>리롤</b>하거나 <b>건너뛰기</b>로 모아둘 수 있습니다.',
   },
   collection: {
-    title: '갤러리',
+    title: __TOY__ ? '' : '갤러리',
     tabCards: __TOY__ ? '' : '홀로 카드',
     groupBoss: __TOY__ ? '' : 'BOSS 카드 · 격파로 점등',
     groupRelics: __TOY__ ? '' : '유물 원고',
     progressRelics: __TOY__ ? '' : '획득 {n} / {total}개',
     relicLocked: __TOY__ ? '' : '미획득',
-    tabAchievements: '업적',
+    tabAchievements: __TOY__ ? '' : '업적',
     progressCards: __TOY__ ? '' : '획득 {n} / {total}장',
     cardLocked: __TOY__ ? '' : '미격파',
     cardSkill: {

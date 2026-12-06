@@ -2190,13 +2190,23 @@ export class World {
     // already poured stays standing to be cleared — the level is hers no longer to hold.
     if (boss.state.defeated) return;
     // Some of them pour bricks into the field, a row of it below where they stand; she does it
-    // faster once her third phase has come.
+    // faster once her third phase has come. A swarm wave's pours are the wave's own pressure
+    // and an area build's harvest, so there she pours sooner and thicker than her campaign
+    // rhythm — the safety ceiling (`POUR_ROOM`) keeps the row off the danger line for her.
     const forge = boss.def.reforge;
     if (forge) {
+      const rule = this.stream
+        ? {
+            ...forge,
+            every: Math.max(5, Math.round(forge.every * 0.75)),
+            late: Math.max(4, Math.round(forge.late * 0.75)),
+            count: Math.max(forge.count, 6),
+          }
+        : forge;
       boss.reforgeCd -= dt;
       if (boss.reforgeCd <= 0) {
-        boss.reforgeCd = boss.state.phase >= 3 ? forge.late : forge.every;
-        this.reforge(forge);
+        boss.reforgeCd = boss.state.phase >= 3 ? rule.late : rule.every;
+        this.reforge(rule);
       }
     }
     // Her ward runs on its own clock beside her attacks, the reforge's way: raised, it holds

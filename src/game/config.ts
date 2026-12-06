@@ -256,7 +256,7 @@ export const SWARM_WAVE_SECONDS = 90;
  * wave takes to sink in, and without a floor the feed would flood waves out one after another
  * until the wave count outran every curve in the game.
  */
-export const SWARM_POUR_GAP = 3;
+export const SWARM_POUR_GAP = 1;
 /** A swarm boss wave stands on every Nth wave. */
 export const SWARM_BOSS_EVERY = 5;
 /**

@@ -3,24 +3,24 @@ import { sensible, simulate } from './sim';
 
 /**
  * The swarm mode's pacing gate, calibrated by bot play (`sim.ts`): a competent drafter on the
- * standard tier should land a run in the target band — long enough to feel like a session, short
- * enough to end. The assertions read game-time only (deterministic per seed), so this gate does
- * not share the wall-clock sensitivity of the frame-time checks.
+ * standard tier should land a run in the target band — a fast, continuous session, not a
+ * marathon. The assertions read game-time only (deterministic per seed), so this gate does not
+ * share the wall-clock sensitivity of the frame-time checks.
  *
- * Calibrated 2026-12-06, after the mid-run build fix (`refreshBuild`) made drafted cards real:
- * bot medians 21.6–25.4 min over seeds 11–14 (waves 308–348, all deaths by breach) — the wall
- * durability curve is what catches a competent build now. Re-tuned on the same day when a hot
- * build could thin the field faster than a wave poured in: `SWARM_POUR_GAP` is the flood lock,
- * and it must hold (a flood run showed 300 waves in four seconds). The knobs live in `config.ts`
- * under `SWARM_*`.
+ * Calibrated 2026-12-06, in three steps: the build fix (`refreshBuild`) made drafted cards real;
+ * `SWARM_POUR_GAP` became the flood lock (a hot build once poured 300 waves in four seconds);
+ * and the user-set pacing call brought the pour floor to 1 s — a faster, denser ladder by
+ * design. Final numbers: bot 11.5–12.5 min over seeds 11–14 (waves 349–368, all deaths by
+ * breach), the wall durability curve catching the build around wave 360. The knobs live in
+ * `config.ts` under `SWARM_*`.
  */
 
 /** Bot drafter, standard tier, standard seeds. */
 const SEEDS = [11, 12, 13];
 /** Target session length for a competent player, in game-time minutes. */
-const TARGET_MIN = 30;
+const TARGET_MIN = 15;
 /** Tolerance half-width of the band, in minutes. */
-const BAND_MIN = 10;
+const BAND_MIN = 5;
 
 describe('swarm balance (bot players)', () => {
   it(

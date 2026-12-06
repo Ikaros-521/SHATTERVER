@@ -179,6 +179,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
     tagline: 'プレイするほど突飛になるローグライト ブロック壊し',
     campaign: 'キャンペーン',
     endless: 'エンドレス',
+    swarm: '連波',
     tutorial: '遊び方',
     codex: '図鑑',
     collection: 'ギャラリー',
@@ -221,6 +222,8 @@ export const ja: UiDict & { content: ContentOverrides } = {
     buffs: 'パワーアップ',
     pauseAria: '一時停止',
     wave: 'WAVE {n}/{total}',
+    waveShort: '第 {n} 波',
+    xp: '経験 {pct}%',
   },
   // シールド損失の記録と説明：ソース表示、対処ヒント、色の凡例（`ui/causeText.ts` が組み立て、
   // HUD とリザルト画面が表示する）。
@@ -337,6 +340,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
     sub: 'プロトコルはビルドの起点。その後の3択はすべて、あなたが決めます。',
     campaignEyebrow: 'CAMPAIGN · 45 SECTORS · 9 BOSSES',
     endlessEyebrow: 'ENDLESS · 終わりのない階層',
+    swarmEyebrow: 'SWARM · 波は止まらない · ダメージでプロトコルを',
     crystals: '+{n} クリスタル',
     diffRowLabel: '難易度',
     sort: {
@@ -396,6 +400,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
     diffSuffix: '{name} · ',
     campaignMode: 'キャンペーン',
     endlessMode: 'エンドレス',
+    swarmMode: '連波',
     stopAt: '{code}{name}で終了',
     tileScore: '最終スコア',
     tileLevel: '到達セクター',
@@ -617,8 +622,8 @@ export const ja: UiDict & { content: ContentOverrides } = {
     progressRelics: __TOY__ ? '' : '入手 {n} / {total} 個',
     relicLocked: __TOY__ ? '' : '未入手',
     tabAchievements: __TOY__ ? '' : '実績',
-    progressCards: __TOY__ ? '' : '入手 {n} / {total} 枚',
-    cardLocked: __TOY__ ? '' : '未撃破',
+    progressCards: '入手 {n} / {total} 枚',
+    cardLocked: '未撃破',
     cardSkill: {
       fox: '提灯焰光',
       hiyou: '花扇十字弧',

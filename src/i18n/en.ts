@@ -179,6 +179,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     tagline: 'The roguelite breakout that gets more absurd the longer you play',
     campaign: 'Campaign',
     endless: 'Endless',
+    swarm: 'Swarm',
     tutorial: 'How to play',
     codex: 'Codex',
     collection: 'Gallery',
@@ -221,6 +222,8 @@ export const en: UiDict & { content: ContentOverrides } = {
     buffs: 'Power-ups',
     pauseAria: 'Pause',
     wave: 'Wave {n}/{total}',
+    waveShort: 'Wave {n}',
+    xp: 'XP {pct}%',
   },
   // The shield-loss log and its wording: source labels, coping tips and the colour legend
   // (`ui/causeText.ts` assembles, the HUD and the results screen show).
@@ -333,6 +336,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     sub: 'The protocol is where your build begins. Every three-way draft after that is yours to call.',
     campaignEyebrow: 'CAMPAIGN · 45 SECTORS · 9 BOSSES',
     endlessEyebrow: 'ENDLESS · NO FINAL SECTOR',
+    swarmEyebrow: 'SWARM · WAVES NEVER STOP · DAMAGE TRADES FOR PROTOCOLS',
     crystals: '+{n} crystals',
     diffRowLabel: 'Difficulty',
     sort: {
@@ -392,6 +396,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     diffSuffix: '{name} · ',
     campaignMode: 'Campaign',
     endlessMode: 'Endless',
+    swarmMode: 'Swarm',
     stopAt: 'stopped at {code}{name}',
     tileScore: 'Final score',
     tileLevel: 'Sector reached',
@@ -617,8 +622,8 @@ export const en: UiDict & { content: ContentOverrides } = {
     progressRelics: __TOY__ ? '' : '{n} / {total} found',
     relicLocked: __TOY__ ? '' : 'Not found yet',
     tabAchievements: __TOY__ ? '' : 'Achievements',
-    progressCards: __TOY__ ? '' : '{n} / {total} cards lit',
-    cardLocked: __TOY__ ? '' : 'Not defeated yet',
+    progressCards: '{n} / {total} cards lit',
+    cardLocked: 'Not defeated yet',
     cardSkill: {
       fox: 'Lantern Flames',
       hiyou: 'Cross Fan Arc',

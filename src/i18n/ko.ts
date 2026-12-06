@@ -179,6 +179,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
     tagline: '오래할수록 터무니없어지는 로그라이트 벽돌깨기',
     campaign: '캠페인',
     endless: '엔드리스',
+    swarm: '연파',
     tutorial: '게임 방법',
     codex: '도감',
     collection: '갤러리',
@@ -221,6 +222,8 @@ export const ko: UiDict & { content: ContentOverrides } = {
     buffs: '파워업',
     pauseAria: '일시정지',
     wave: '웨이브 {n}/{total}',
+    waveShort: '제 {n} 웨이브',
+    xp: '경험치 {pct}%',
   },
   // 실드 손실 기록과 설명: 출처 표시, 대처 힌트, 색 범례(`ui/causeText.ts`가 조립, HUD와 결과
   // 화면이 표시).
@@ -331,6 +334,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
     sub: '프로토콜은 빌드의 출발점입니다. 이후의 모든 3택은 당신이 결정합니다.',
     campaignEyebrow: 'CAMPAIGN · 45 SECTORS · 9 BOSSES',
     endlessEyebrow: 'ENDLESS · 끝이 없는 층',
+    swarmEyebrow: 'SWARM · 멈추지 않는 웨이브 · 데미지로 프로토콜을',
     crystals: '+{n} 크리스털',
     diffRowLabel: '난이도',
     sort: {
@@ -390,6 +394,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
     diffSuffix: '{name} · ',
     campaignMode: '캠페인',
     endlessMode: '엔드리스',
+    swarmMode: '연파',
     stopAt: '{code}{name}에서 종료',
     tileScore: '최종 점수',
     tileLevel: '도달 섹터',
@@ -613,8 +618,8 @@ export const ko: UiDict & { content: ContentOverrides } = {
     progressRelics: __TOY__ ? '' : '획득 {n} / {total}개',
     relicLocked: __TOY__ ? '' : '미획득',
     tabAchievements: __TOY__ ? '' : '업적',
-    progressCards: __TOY__ ? '' : '획득 {n} / {total}장',
-    cardLocked: __TOY__ ? '' : '미격파',
+    progressCards: '획득 {n} / {total}장',
+    cardLocked: '미격파',
     cardSkill: {
       fox: '등불 불빛',
       hiyou: '꽃부채 십자 아치',

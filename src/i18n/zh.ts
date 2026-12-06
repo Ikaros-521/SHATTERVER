@@ -223,6 +223,7 @@ export const zh = {
     tagline: '越打越离谱的肉鸽打砖块',
     campaign: '开始闯关',
     endless: '无尽模式',
+    swarm: '连波模式',
     tutorial: '新手说明',
     codex: '图鉴',
     collection: '画廊',
@@ -265,6 +266,8 @@ export const zh = {
     buffs: '增益',
     pauseAria: '暂停',
     wave: '波次 {n}/{total}',
+    waveShort: '第 {n} 波',
+    xp: '经验 {pct}%',
   },
   // 护盾受损的记录与说明：来源标签、应对提示与颜色图例（`ui/causeText.ts` 组装，HUD 与结算页显示）。
   log: {
@@ -375,6 +378,7 @@ export const zh = {
     sub: '协议决定这局构筑的起点。之后的每一次三选一，都由你决定。',
     campaignEyebrow: 'CAMPAIGN · 45 SECTORS · 9 BOSSES',
     endlessEyebrow: 'ENDLESS · 没有终点',
+    swarmEyebrow: 'SWARM · 波浪不停 · 伤害换协议',
     crystals: '+{n} 碎晶',
     diffRowLabel: '难度',
     sort: {
@@ -434,6 +438,7 @@ export const zh = {
     diffSuffix: '{name}难度 · ',
     campaignMode: '闯关模式',
     endlessMode: '无尽模式',
+    swarmMode: '连波模式',
     stopAt: '止步 {code}{name}',
     tileScore: '最终得分',
     tileLevel: '抵达关卡',
@@ -646,8 +651,8 @@ export const zh = {
     progressRelics: __TOY__ ? '' : '已拾得 {n} / {total} 块',
     relicLocked: __TOY__ ? '' : '尚未拾得',
     tabAchievements: __TOY__ ? '' : '成就',
-    progressCards: __TOY__ ? '' : '已点亮 {n} / {total} 张',
-    cardLocked: __TOY__ ? '' : '尚未击败',
+    progressCards: '已点亮 {n} / {total} 张',
+    cardLocked: '尚未击败',
     cardSkill: {
       fox: '悬灯焰光',
       hiyou: '花扇十字弧线',

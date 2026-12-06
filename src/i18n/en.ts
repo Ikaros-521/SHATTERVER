@@ -612,8 +612,8 @@ export const en: UiDict & { content: ContentOverrides } = {
   collection: {
     title: __TOY__ ? '' : 'Gallery',
     tabCards: 'Foil cards',
-    groupBoss: __TOY__ ? '' : 'BOSS FOIL CARDS · LIT BY VICTORY',
-    groupRelics: __TOY__ ? '' : 'RELIC MANUSCRIPTS',
+    groupBoss: 'BOSS FOIL CARDS · LIT BY VICTORY',
+    groupRelics: 'RELIC MANUSCRIPTS',
     progressRelics: __TOY__ ? '' : '{n} / {total} found',
     relicLocked: __TOY__ ? '' : 'Not found yet',
     tabAchievements: __TOY__ ? '' : 'Achievements',

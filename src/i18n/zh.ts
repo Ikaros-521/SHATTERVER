@@ -641,8 +641,8 @@ export const zh = {
   collection: {
     title: __TOY__ ? '' : '画廊',
     tabCards: '闪卡',
-    groupBoss: __TOY__ ? '' : 'BOSS 闪卡 · 击败点亮',
-    groupRelics: __TOY__ ? '' : '拾遗手稿',
+    groupBoss: 'BOSS 闪卡 · 击败点亮',
+    groupRelics: '拾遗手稿',
     progressRelics: __TOY__ ? '' : '已拾得 {n} / {total} 块',
     relicLocked: __TOY__ ? '' : '尚未拾得',
     tabAchievements: __TOY__ ? '' : '成就',

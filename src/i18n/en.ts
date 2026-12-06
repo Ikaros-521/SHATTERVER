@@ -1941,6 +1941,18 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Dusk Badlands',
         desc: 'Backdrop theme: cracked earth and mesas under a setting sun, poles running to the horizon, a wind pump still turning.',
       },
+      plume_paddle: {
+        name: 'White Wings',
+        desc: 'Paddle theme: a pair of white wings spread from the middle, feather tips blushed pink. A landing fans them out and sheds a few feathers.',
+      },
+      plume_ball: {
+        name: 'Round Melon',
+        desc: 'Ball theme: a round melon in dark green stripes, glowing softly, with small feathers behind it.',
+      },
+      plume_bg: {
+        name: 'Summer Sky',
+        desc: 'Backdrop theme: a summer sky over a little town. White clouds drift by, a great tree on a hill and a melon patch stand to either side, and white feathers keep coming down.',
+      },
     },
     theme: {
       buySet: 'Exchange set',
@@ -1963,6 +1975,10 @@ export const en: UiDict & { content: ContentOverrides } = {
       wasteland: {
         name: 'Rust Wasteland',
         desc: 'An orange-red dusk over the badlands: a rusted girder, a gear core and mesas in the last light.',
+      },
+      plume: {
+        name: 'Feathered Sky',
+        desc: 'A blue and white summer sky: white wings, a round melon and a great tree on a hill, with white feathers drifting down.',
       },
     },
     ms: {

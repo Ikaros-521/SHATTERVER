@@ -113,7 +113,7 @@ export interface Burst {
 }
 
 /** What drifts across a theme's background. */
-export type AmbientKind = 'petal' | 'bubble' | 'leaf' | 'firefly' | 'mote' | 'fish' | 'tumbleweed';
+export type AmbientKind = 'petal' | 'bubble' | 'leaf' | 'firefly' | 'mote' | 'fish' | 'tumbleweed' | 'feather';
 
 export interface AmbientSpec {
   kind: AmbientKind;
@@ -188,6 +188,12 @@ export interface ThemeFacts<T extends string = string> {
     glow: ThemeBallGlow;
     /** Scale of the stock wide halo and saturated bloom, 0..1: a crystal wants less than a comet. */
     halo: readonly [number, number];
+    /**
+     * Scale of the two hot-centre lights the stock ball draws over its body, 0..1. Left out, the
+     * ball keeps its hot white heart; a body with a face of its own, like a melon, turns it down
+     * to a glow and lets the body show.
+     */
+    coreLight?: number;
   };
   bg: ThemePartCopy & { price: number };
 }

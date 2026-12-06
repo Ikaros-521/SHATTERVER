@@ -2,7 +2,8 @@
  * Theme sprites: the cosmetic themes' own instanced shapes, in a program of their own.
  *
  * Petals, blossoms, bubbles, leaves, crests of water, fans, boughs, gems, arcs of light,
- * little fish, gears, tumbleweeds, lengths of riveted steel and puffs of dust. They share the
+ * little fish, gears, tumbleweeds, lengths of riveted steel, puffs of dust, feathers and round
+ * melons. They share the
  * instance shader's vertex layout — a theme sprite is one instance,
  * written through `Pen.sprite` into the sprite batches — but nothing else: the game's own shapes
  * (bricks, the paddle, glows, rings, strokes) never run this code, and this code never runs for
@@ -32,12 +33,14 @@ export const SHAPE_GEAR = 10;
 export const SHAPE_TUMBLE = 11;
 export const SHAPE_GIRDER = 12;
 export const SHAPE_PUFF = 13;
+export const SHAPE_FEATHER = 14;
+export const SHAPE_MELON = 15;
 
 /** Sprite flag: the shape is mirrored across its own vertical axis. */
 export const FLAG_MIRROR = 1;
 
 /** How many shapes the program knows: anything at or past this draws nothing. */
-export const SPRITE_SHAPES = 14;
+export const SPRITE_SHAPES = 16;
 
 /** The instance shader's vertex stage, plus the third shape parameter it never needed. */
 export const SPRITE_VERT = `#version 300 es
@@ -521,6 +524,80 @@ vec4 spPuff(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2,
   return vec4((col * m + rgb * halo * m * 0.2) * alpha, m * alpha);
 }
 
+// A white feather lying along +x, its quill at the root (-1) and its tip at +1: the vane widens to
+// a third of the way along and comes to a soft point, broader on one side of the quill than on the
+// other (as a flight feather's is), with one barb split to a side, so it does not read as a leaf.
+// p0 depth of the splits, p1 how much of the passed colour the tip takes (a blush), p2 strength of
+// the pale line along its edge, which keeps a white feather legible over a white cloud. rgb is
+// that blush colour.
+vec4 spFeather(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2, float flash, float halo) {
+  vec2 q = p / h;
+  float t = clamp((q.x + 1.0) * 0.5, 0.0, 1.0);
+  float v = clamp((t - 0.15) / 0.85, 0.0, 1.0);
+  // The vane's half-width as a share of the box: widest a third of the way along. The vane under
+  // the quill is the broader one; the vane over it takes two thirds of that.
+  float w = pow(max(sin(3.14159265 * min(v * 1.04, 1.0)), 0.0), 0.55) * (0.94 - 0.20 * v);
+  float split = clamp(p0, 0.0, 1.0) * 0.40;
+  w *= 1.0 - split * (1.0 - smoothstep(0.0, 0.05, abs(v - 0.60))) * step(0.0, q.y);
+  w *= 1.0 - split * (1.0 - smoothstep(0.0, 0.05, abs(v - 0.78))) * step(q.y, 0.0);
+  float vane = (abs(q.y) - w * mix(0.66, 1.0, step(0.0, q.y))) * h.y;
+  // Past its point the vane is gone: only the quill runs on.
+  vane = max(vane, (v - 0.965) * 1.7 * h.x);
+  float shaft = length(vec2(max(abs(p.x) - h.x * 0.92, 0.0), p.y)) - max(0.45, h.y * 0.075);
+  // White, blushed towards the tip, a shade deeper along its lower edge, streaked with barbs.
+  vec3 col = mix(vec3(0.97, 0.975, 0.985), rgb * 1.04 + vec3(0.16, 0.12, 0.13), clamp(p1, 0.0, 1.0) * smoothstep(0.30, 1.0, v));
+  col *= 1.0 - 0.13 * smoothstep(-0.2, 0.9, q.y / max(w, 0.08));
+  col *= 0.95 + 0.09 * vnoise(vec2(t * 22.0, q.y * 2.0 + 4.0));
+  // The line along its edge, a pixel within the vane's rim.
+  float rim = exp(-pow((vane + 0.55) / 0.6, 2.0)) * clamp(p2, 0.0, 1.0);
+  col = mix(col, mix(rgb, vec3(1.0), 0.30) * 0.74, rim);
+  // The quill: a shade warmer than the vane.
+  float quill = cover(shaft, uPixel);
+  col = mix(col, mix(rgb, vec3(1.0), 0.55) * 0.90, quill);
+  float m = max(cover(vane, uPixel), quill);
+  col += rgb * flash * 0.6;
+  return vec4((col * m + mix(rgb, vec3(1.0), 0.6) * bleed(min(vane, shaft), min(h.x, h.y) * 0.9) * halo) * alpha, m * alpha);
+}
+
+// A whole round melon. Lit from the upper left, with its dark stripes running from stem to flower
+// end, so they close up towards the top and the bottom and slide round as p1 turns. p0 strength of
+// the stripes, p1 how far they have rolled (radians), p2 the light pooled at its heart. rgb is the
+// rind between them.
+vec4 spMelon(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2, float flash, float halo) {
+  vec2 q = p / h;
+  float unit = min(h.x, h.y);
+  float r = length(q);
+  float d = (r - 0.94) * unit;
+  float m = cover(d, uPixel);
+  // On the sphere, z towards the eye, and the light from the upper left and a little in front.
+  vec2 e = q / 0.94;
+  vec3 n = vec3(e, sqrt(max(1.0 - dot(e, e), 0.0)));
+  vec3 l = vec3(-0.50, -0.62, 0.60) / 0.98;
+  float lit = clamp(dot(n, l), 0.0, 1.0);
+  // Longitude about the upright axis: what the stripes follow. They wander a little as they go.
+  float lon = atan(n.x, n.z) + p1 + 0.16 * vnoise(vec2(n.y * 2.4, 7.3));
+  // Distance to the middle of the nearest stripe, as a share of the gap between two. Zero there,
+  // half-way between them: it runs on across the wrap, so no seam shows where the angle turns.
+  float tri = abs(fract(lon * 9.0 / TAU + 0.5) - 0.5);
+  float aa = max(fwidth(tri), 0.004);
+  float band = 1.0 - smoothstep(0.17 - aa, 0.17 + aa, tri);
+  // Every stripe runs together at the stem and at the flower's end.
+  band = max(band, (1.0 - smoothstep(0.0, 0.14, length(n.xz))) * 0.8);
+  vec3 flesh = rgb * (0.50 + 0.80 * lit);
+  vec3 stripe = (rgb * 0.30 + vec3(0.0, 0.012, 0.02)) * (0.55 + 0.75 * lit);
+  vec3 col = mix(flesh, stripe, band * clamp(p0, 0.0, 1.0));
+  // Sky light along the lower rim, and one highlight from the upper left.
+  col += vec3(0.42, 0.56, 0.78) * smoothstep(0.80, 0.93, r) * clamp(0.3 + 0.7 * (n.x * 0.6 + n.y * 0.8), 0.0, 1.0) * 0.45;
+  vec3 hv = normalize(l + vec3(0.0, 0.0, 1.0));
+  col += vec3(1.0, 0.99, 0.96) * pow(max(dot(n, hv), 0.0), 26.0) * 0.55;
+  // The scar where the stem was.
+  col = mix(col, vec3(0.80, 0.82, 0.58) * (0.7 + 0.5 * lit), cover(length(q - vec2(0.0, -0.78)) * unit - unit * 0.10, uPixel) * 0.9);
+  // Light pooled at the heart.
+  col += mix(rgb, vec3(1.0), 0.75) * pow(max(1.0 - r / 0.94, 0.0), 2.0) * 0.55 * clamp(p2, 0.0, 1.0);
+  col += rgb * flash * 0.6;
+  return vec4((col * m + mix(rgb, vec3(1.0), 0.4) * bleed(d, unit * 0.8) * halo) * alpha, m * alpha);
+}
+
 void main() {
   int shape = int(vParm.x + 0.5);
   vec2 half_ = vParm.yz;
@@ -548,6 +625,8 @@ void main() {
   else if (shape == 11) outColor = spTumble(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
   else if (shape == 12) outColor = spGirder(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
   else if (shape == 13) outColor = spPuff(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
+  else if (shape == 14) outColor = spFeather(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
+  else if (shape == 15) outColor = spMelon(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
   else outColor = vec4(0.0);
 }
 `;

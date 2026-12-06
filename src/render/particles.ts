@@ -14,6 +14,8 @@ export const PK_BLOSSOM = 7;
 export const PK_FIRE = 8;
 /** A puff of dust: a matte cloud that spreads as it thins. `rot` seeds its ragged rim. */
 export const PK_DUST = 9;
+/** A feather: a white sprite that narrows as it turns edge-on, on `rot`'s phase. */
+export const PK_FEATHER = 10;
 
 export interface Particle {
   alive: boolean;

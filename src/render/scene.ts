@@ -27,13 +27,14 @@ import {
   FLAG_FROST,
   FLAG_METAL,
 } from './shaders/instances';
-import { SHAPE_BLOSSOM, SHAPE_BUBBLE, SHAPE_LEAF, SHAPE_PETAL, SHAPE_PUFF } from './shaders/sprites';
+import { SHAPE_BLOSSOM, SHAPE_BUBBLE, SHAPE_FEATHER, SHAPE_LEAF, SHAPE_PETAL, SHAPE_PUFF } from './shaders/sprites';
 
 import type { Fx } from './fx';
 import {
   PK_BLOSSOM,
   PK_BUBBLE,
   PK_DUST,
+  PK_FEATHER,
   PK_FIRE,
   PK_LEAF,
   PK_PETAL,
@@ -71,6 +72,12 @@ export interface BallSkinOverride {
    * theme whose ball is a crystal dials the glow down so its facets stay visible.
    */
   halo?: readonly [number, number];
+  /**
+   * Scale of the two hot-centre lights drawn over the ball's body. A recolouring skin leaves it
+   * at 1: its ball is that light. A theme whose ball is a body with a face of its own, like a
+   * melon, dials it down so the body is what is seen, with a glow left at its heart.
+   */
+  coreLight?: number;
 }
 
 /**
@@ -390,6 +397,7 @@ function drawBalls(
     // A theme may ask for less of the stock glow, so a crystal keeps its facets.
     const haloWide = special ? 1 : (skin?.halo?.[0] ?? 1);
     const haloBloom = special ? 1 : (skin?.halo?.[1] ?? 1);
+    const coreLight = special ? 1 : (skin?.coreLight ?? 1);
 
     // Speed stretch along the motion, and a flatten against whatever was just bounced off.
     const motion = clamp((speed - 700) / 3200, 0, 0.4);
@@ -415,8 +423,8 @@ function drawBalls(
       0.45,
       rot,
     );
-    pen.light(ball.x, ball.y, rx * 1.75, ry * 1.75, coreSoft, alpha, 0.8, rot);
-    pen.light(ball.x, ball.y, rx * 1.3, ry * 1.3, coreHot, alpha, 0.96, rot);
+    pen.light(ball.x, ball.y, rx * 1.75, ry * 1.75, coreSoft, alpha * coreLight, 0.8, rot);
+    pen.light(ball.x, ball.y, rx * 1.3, ry * 1.3, coreHot, alpha * coreLight, 0.96, rot);
 
     if (s.solarDps > 0 && !ball.ghost) {
       pen.disc(ball.x, ball.y, s.solarRadius, 0xff6b1a, 0.16, 0.1);
@@ -1698,6 +1706,23 @@ export function drawParticlePool(pen: Pen, pool: readonly Particle[], time: numb
             p1: 0.45,
             p2: p.rot * 0.8,
           },
+        );
+        break;
+      }
+      case PK_FEATHER: {
+        // A feather rocks as it falls, on its own rhythm, and narrows as it turns edge-on.
+        const size = particleSize(p, t);
+        const flip = 0.4 + 0.6 * Math.abs(Math.cos(time * 2.6 + p.rot * 3));
+        pen.sprite(
+          SHAPE_FEATHER,
+          p.x,
+          p.y,
+          size,
+          size * 0.3 * flip,
+          p.rot + Math.sin(time * 2.2 + p.rot * 5) * 0.22,
+          particleColor(p, 0.5 + 0.5 * t),
+          p.alpha * Math.min(1, (1 - t) * 5) * t,
+          { p0: 0.7, p1: 0.75, p2: 1 },
         );
         break;
       }

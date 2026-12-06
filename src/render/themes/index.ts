@@ -2,10 +2,12 @@ import { SAKURA_ART } from './art/sakura';
 import { OCEAN_ART } from './art/ocean';
 import { FOREST_ART } from './art/forest';
 import { WASTELAND_ART } from './art/wasteland';
+import { PLUME_ART } from './art/plume';
 import { themeFragment } from './background';
 import { THEME_FACTS, type ThemeId } from './catalog';
 import { paintForestBall, paintForestPaddle } from './paint/forest';
 import { paintOceanBall, paintOceanPaddle } from './paint/ocean';
+import { paintPlumeBall, paintPlumePaddle } from './paint/plume';
 import { paintSakuraBall, paintSakuraPaddle } from './paint/sakura';
 import { paintWastelandBall, paintWastelandPaddle } from './paint/wasteland';
 import type { BallPainter, PaddlePainter, ThemeArt, ThemeConfig, ThemeFacts } from './types';
@@ -28,6 +30,7 @@ const ART: Record<ThemeId, ThemeArt<ThemeId>> = {
   ocean: OCEAN_ART,
   forest: FOREST_ART,
   wasteland: WASTELAND_ART,
+  plume: PLUME_ART,
 };
 
 /** Each theme's painters, keyed by id. A theme without painters cannot be registered. */
@@ -36,6 +39,7 @@ const PAINTERS: Record<ThemeId, { paddle: PaddlePainter; ball: BallPainter }> = 
   ocean: { paddle: paintOceanPaddle, ball: paintOceanBall },
   forest: { paddle: paintForestPaddle, ball: paintForestBall },
   wasteland: { paddle: paintWastelandPaddle, ball: paintWastelandBall },
+  plume: { paddle: paintPlumePaddle, ball: paintPlumeBall },
 };
 
 function themeOf(facts: ThemeFacts<ThemeId>): ThemeConfig<ThemeId> {

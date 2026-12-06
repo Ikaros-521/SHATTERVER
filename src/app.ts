@@ -1905,6 +1905,7 @@ export class App implements UiActions {
         trail: theme.ball.glow.trail,
         core: theme.ball.glow.core,
         halo: theme.ball.halo,
+        coreLight: theme.ball.coreLight,
       };
     }
     const id = this.wornId('ball');

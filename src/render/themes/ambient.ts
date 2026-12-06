@@ -1,13 +1,13 @@
 import { smoothstep, TAU } from '../../core/math';
 import { RNG } from '../../core/rng';
 import type { Pen } from '../batch';
-import { SHAPE_BUBBLE, SHAPE_FISH, SHAPE_LEAF, SHAPE_PETAL, SHAPE_TUMBLE } from '../shaders/sprites';
+import { SHAPE_BUBBLE, SHAPE_FEATHER, SHAPE_FISH, SHAPE_LEAF, SHAPE_PETAL, SHAPE_TUMBLE } from '../shaders/sprites';
 
 import type { AmbientKind, AmbientSpec } from './types';
 
 /**
- * The background's drifting layer: petals, bubbles, leaves, fireflies, dust, small fish and
- * tumbleweeds.
+ * The background's drifting layer: petals, bubbles, leaves, fireflies, dust, small fish,
+ * tumbleweeds and feathers.
  *
  * It lives in window space (CSS pixels), not the world's: it is scenery behind the field, so it
  * must not shake with the camera or scale with a zoom. Each frame every particle is projected
@@ -211,6 +211,22 @@ export class AmbientField {
         case 'leaf':
           pen.sprite(SHAPE_LEAF, wx, wy, s, s * 0.44, this.rot[i], color, 0.94 * alpha, { p0: 0.5, p1: 0.8 });
           break;
+        case 'feather': {
+          // Rocking as it comes down, and narrowing as it turns edge-on.
+          const flip = 0.42 + 0.58 * Math.abs(Math.cos(time * this.rate[i] * 2.4 + phase));
+          pen.sprite(
+            SHAPE_FEATHER,
+            wx,
+            wy,
+            s,
+            s * 0.3 * flip,
+            this.rot[i] + Math.sin(time * 1.9 + phase * 2.0) * 0.2,
+            color,
+            0.95 * alpha,
+            { p0: 0.7, p1: 0.7, p2: 1 },
+          );
+          break;
+        }
         case 'bubble':
           pen.sprite(SHAPE_BUBBLE, wx, wy, s, s, 0, color, 0.85 * alpha, { p0: 0.09, p1: 0.9 });
           break;
@@ -276,6 +292,7 @@ export class AmbientField {
       case 'petal':
       case 'leaf':
       case 'mote':
+      case 'feather':
         // Falling: in at the top, out at the bottom.
         this.xs[i] = rng.range(-MARGIN, this.width + MARGIN);
         this.ys[i] = fresh ? rng.range(-MARGIN, this.height + MARGIN) : -MARGIN * rng.range(0, 1);

@@ -360,10 +360,11 @@ describe('swarm: mid-run picks take hold', () => {
     const before = pool();
     session.grant('multiball', 1);
     world.refreshBuild();
-    // The new ball joins the pool docked to the paddle; the ones in flight stay in flight.
+    // The new ball joins the pool and launches at once — a swarm world never revisits
+    // `launchAll`, so a parked reinforcement could wait forever.
     expect(pool()).toBe(before + 1);
-    const fresh = world.balls.find((ball) => !ball.ghost && ball.docked && ball.alive);
-    expect(fresh, 'the topped-up ball waits on the paddle').toBeTruthy();
+    const parked = world.balls.filter((ball) => !ball.ghost && ball.docked && ball.alive);
+    expect(parked, 'the reinforcement flies with the rest').toHaveLength(0);
   });
 
   it('the singularity picked mid-run starts its clock', () => {

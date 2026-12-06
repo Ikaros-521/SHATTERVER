@@ -172,6 +172,8 @@ export interface Ball {
   docked: boolean;
   /** Seconds until a lost ball is re-launched from the paddle. */
   respawnT: number;
+  /** Has left the paddle at least once: mid-run reinforcements launch the moment they arrive. */
+  launchedOnce: boolean;
   /** True once an eraser brick or a purge has eaten this ball: gone for the rest of the level. */
   voided: boolean;
   /**
@@ -239,6 +241,7 @@ export function makeBall(init: BallInit): Ball {
     alive: true,
     docked: false,
     respawnT: 0,
+    launchedOnce: false,
     voided: false,
     mark: 0,
     ttl: init.ttl ?? Infinity,

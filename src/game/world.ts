@@ -995,6 +995,29 @@ export class World {
       ghosts++;
     }
     this.dockBalls();
+    // Mid-run reinforcements launch at once: `launchAll` fires only at a level's opening, so a
+    // swarm world would otherwise leave them parked until a ball happened to be lost — and a
+    // clean field never loses one.
+    const incoming = this.balls.filter((ball) => ball.alive && ball.docked && !ball.launchedOnce);
+    if (incoming.length > 0 && this.state === 'playing') {
+      const steered = incoming.filter((ball) => isGuided(ball, this.live.homing));
+      incoming.forEach((ball) => {
+        const rank = steered.indexOf(ball);
+        const spread =
+          rank < 0
+            ? 0
+            : steered.length === 1
+              ? this.rng.range(-0.25, 0.25)
+              : ((rank / (steered.length - 1)) * 2 - 1) * 0.95;
+        const angle = -Math.PI / 2 + spread;
+        ball.speed = this.ballSpeed();
+        ball.vx = Math.cos(angle) * ball.speed;
+        ball.vy = Math.sin(angle) * ball.speed;
+        ball.docked = false;
+        ball.launchedOnce = true;
+      });
+      this.events.emit('launch', { count: incoming.length });
+    }
   }
 
   /**
@@ -1050,6 +1073,7 @@ export class World {
       ball.vx = Math.cos(angle) * ball.speed;
       ball.vy = Math.sin(angle) * ball.speed;
       ball.docked = false;
+      ball.launchedOnce = true;
     });
     this.state = 'playing';
     this.events.emit('launch', { count: docked.length });

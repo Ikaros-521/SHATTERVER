@@ -105,6 +105,7 @@ import {
   type ExplosionKind,
 } from './combat';
 import {
+  BOSS_LOOP,
   applyCharacterBurn,
   applyCharacterChill,
   applyCharacterCorrosion,
@@ -745,6 +746,8 @@ export class World {
   streamWavesDone = 0;
   /** Level time of the last pour: the feed's clock reads this. */
   private streamPourAt = 0;
+  /** Whether the build may show a character boss at all (`opts.character`), for the swarm ladder. */
+  private readonly allowCharacter: boolean;
   /** Own stream, so the wave walls are fixed by the seed and never by how the player played. */
   private readonly streamRng: RNG | null = null;
   /**
@@ -821,6 +824,7 @@ export class World {
     // The swarm feed takes the level's opening wall as its first wave — but where a boss wave is
     // due first, the wall waits: the boss alone walks in, and the bricks pour after she falls.
     this.stream = opts.stream ?? null;
+    this.allowCharacter = opts.character ?? false;
     this.descentNow = this.level.descent;
     if (this.stream) {
       // Its own stream, hashed off the run and the level: the same seed draws the same wave
@@ -2048,6 +2052,16 @@ export class World {
       // Her fall counts on the same tally a lattice boss's does: the daily charge, the milestones
       // and the codex all read `bosses`, and a campaign of hers is a campaign of bosses.
       this.bosses++;
+      // The swarm pays her fall the way it pays a lattice boss's: the wave she took counts done,
+      // the shield gains its breather, and the field is hers no longer — the feed pours on while
+      // she stays a moment for her last word, then steps out of the HUD.
+      if (this.stream) {
+        this.streamWavesDone++;
+        this.hp = Math.min(this.maxHp, this.hp + 2);
+        this.after(2.5, () => {
+          if (this.character?.state.defeated) this.character = null;
+        });
+      }
       this.events.emit('character', {
         kind: 'line',
         phase: boss.state.phase,
@@ -2807,6 +2821,17 @@ export class World {
     const depth = wave;
     this.descentNow = this.swarmDescentAt(wave);
     const bossRank = Math.max(0, Math.floor(depth / BOSS_EVERY) - 1);
+    // Hers and the lattice's, alternating — the endless ladder's own rhythm. Where the build
+    // cannot show a character (or the roster is empty, as in the platform package) the lattice
+    // takes every boss wave instead; her cut of the ladder costs nothing there.
+    const hers =
+      this.allowCharacter && bossRank % 2 === 0 && BOSS_LOOP.length > 0
+        ? BOSS_LOOP[(bossRank / 2) % BOSS_LOOP.length]!.def
+        : null;
+    if (hers) {
+      this.character = startCharacterBoss(hers, wave, this.diff.bulletMult);
+      return;
+    }
     const def = BOSSES[bossRank % BOSSES.length]!;
     // Two passes: weigh her parts first, then price the whole body at `SWARM_BOSS_WALLS` walls
     // of the current wave — the same economy the walls around her are paid in.

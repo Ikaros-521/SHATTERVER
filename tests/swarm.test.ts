@@ -3,14 +3,21 @@ import { RNG, hashCombine } from '../src/core/rng';
 import { SWARM_BOSS_EVERY, SWARM_SPAWN_THRESHOLD, SWARM_XP_FIRST } from '../src/game/config';
 import { buildWaveCells } from '../src/game/levels/generator';
 import { UPGRADE_MAP } from '../src/game/upgrades/defs';
+import { BOSS_LOOP } from '../src/game/characterBoss';
 import { Session } from '../src/game/session';
 import type { World } from '../src/game/world';
 
 const DT = 1 / 60;
 
 /** A swarm session; `autoDraft` makes the drafts take their first option blind. */
-function swarmSession(seed: number, options: { bot?: boolean; autoDraft?: boolean } = {}): Session {
-  const session = new Session('swarm', seed, { bot: options.bot ?? false });
+function swarmSession(
+  seed: number,
+  options: { bot?: boolean; autoDraft?: boolean; characterBoss?: boolean } = {},
+): Session {
+  const session = new Session('swarm', seed, {
+    bot: options.bot ?? false,
+    characterBoss: options.characterBoss ?? false,
+  });
   if (options.autoDraft) {
     session.events.on('draft', () => {
       session.choose(session.draft[0]?.id ?? '');
@@ -239,9 +246,59 @@ describe('swarm: the xp clock', () => {
     play(session, () => session.phase === 'draft', 2);
     expect(session.choose(session.draft[0]?.id ?? '')).toBe(true);
     const first = SWARM_XP_FIRST;
-    // The spent clock reset to zero; the next card costs more.
+    // The spent clock reset to zero; the next card costs 25% more — the curve that keeps a
+    // deep run earning without ever completing every card.
     expect(session.run.xp).toBeLessThan(first);
-    expect(session.xpNext).toBeGreaterThan(first);
+    expect(session.xpNext).toBe(Math.round(700 * 1.25));
+  });
+});
+
+describe('swarm: character bosses walk the ladder', () => {
+  it('the first boss wave (w5) is a character boss; the next (w10) is the lattice', () => {
+    // autoDraft: walking five waves of walls piles up more damage than one xp card costs.
+    // characterBoss on: the build's hand raised, the same flag the app plays with.
+    const session = swarmSession(61, { autoDraft: true, characterBoss: true, bot: true });
+    const world = session.world;
+    play(session, () => world.state === 'playing', 3);
+    expect(world.character).toBeNull();
+    while (world.streamWave < SWARM_BOSS_EVERY) {
+      const before = world.streamWave;
+      for (const brick of plainBricks(world)) {
+        world.killBrick(brick, { x: brick.x, y: brick.y, power: 1, source: 'ball', ball: null, crit: false, explosion: false });
+      }
+      play(session, () => world.streamWave > before, 10);
+    }
+    // rank 0 is hers: the roster's first, at the wave's own depth.
+    expect(world.character).not.toBeNull();
+    expect(world.character?.def.id).toBe(BOSS_LOOP[0]!.def.id);
+    // Walk past her: her parts wear through hits until she falls, the feed resumes, and the
+    // next boss wave (w10) belongs to the lattice — her slot stepped out of the HUD.
+    // Her defeat block lives on the real ball-impact path (`resolveCharacterImpact`), so the
+    // honest way past her is the player's own: the bot plays, catches, and wears her down at
+    // the wave's depth (the campaign's first boss is well within a blank build's reach).
+    {
+      // The awakened fox out-damages a blank build behind an unaided bot: keep the shield up so
+      // the duel lasts until her defeat block (on the real impact path) gets its frame.
+      let frames = 0;
+      while (world.character && !world.character.state.defeated && frames * DT < 300) {
+        session.update(DT);
+        frames++;
+        if (session.phase === 'draft') session.choose(session.draft[0]?.id ?? '');
+        world.hp = session.run.maxHp;
+      }
+    }
+    expect(world.character?.state.defeated, 'the fox falls to the bot').toBe(true);
+    play(session, () => world.character === null, 10);
+    expect(world.character).toBeNull();
+    while (world.streamWave < SWARM_BOSS_EVERY * 2) {
+      const before = world.streamWave;
+      for (const brick of plainBricks(world)) {
+        world.killBrick(brick, { x: brick.x, y: brick.y, power: 1, source: 'ball', ball: null, crit: false, explosion: false });
+      }
+      play(session, () => world.streamWave > before, 10);
+    }
+    expect(world.boss).not.toBeNull();
+    expect(world.character).toBeNull();
   });
 });
 

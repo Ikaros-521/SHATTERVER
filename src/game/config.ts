@@ -242,7 +242,13 @@ export const SWARM_SINK = 70;
  * about once a wave.
  */
 export const SWARM_XP_FIRST = 700;
-export const SWARM_XP_GROWTH = 1.01;
+/**
+ * Each draft costs this much more damage than the last: with the walls' own damage clock
+ * compounding at ~5.9% per wave, a 25% curve keeps the early waves drafting quickly (a card a
+ * wave at first) and then stretches — a deep run still earns, but a full build (every card at
+ * its cap needs ~170 levels) stays out of reach however long the ladder runs.
+ */
+export const SWARM_XP_GROWTH = 1.25;
 /** Live bricks under which the feed pours the next wave in (`world.ts`). */
 export const SWARM_SPAWN_THRESHOLD = 6;
 /**

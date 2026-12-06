@@ -251,6 +251,12 @@ export const SWARM_SPAWN_THRESHOLD = 6;
  * clearing slow means the field stacks.
  */
 export const SWARM_WAVE_SECONDS = 90;
+/**
+ * Minimum gap between two pours (`world.ts`): a hot build can thin the field faster than a
+ * wave takes to sink in, and without a floor the feed would flood waves out one after another
+ * until the wave count outran every curve in the game.
+ */
+export const SWARM_POUR_GAP = 3;
 /** A swarm boss wave stands on every Nth wave. */
 export const SWARM_BOSS_EVERY = 5;
 /**

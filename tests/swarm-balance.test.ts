@@ -7,8 +7,12 @@ import { sensible, simulate } from './sim';
  * enough to end. The assertions read game-time only (deterministic per seed), so this gate does
  * not share the wall-clock sensitivity of the frame-time checks.
  *
- * Calibrated 2026-12-06: bot medians 20.5–28.5 min over seeds 11–14 (waves 33–37, all deaths by
- * breach). The knobs live in `config.ts` under `SWARM_*`.
+ * Calibrated 2026-12-06, after the mid-run build fix (`refreshBuild`) made drafted cards real:
+ * bot medians 21.6–25.4 min over seeds 11–14 (waves 308–348, all deaths by breach) — the wall
+ * durability curve is what catches a competent build now. Re-tuned on the same day when a hot
+ * build could thin the field faster than a wave poured in: `SWARM_POUR_GAP` is the flood lock,
+ * and it must hold (a flood run showed 300 waves in four seconds). The knobs live in `config.ts`
+ * under `SWARM_*`.
  */
 
 /** Bot drafter, standard tier, standard seeds. */

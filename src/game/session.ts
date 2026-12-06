@@ -10,6 +10,7 @@ import {
   SWARM_BOSS_EVERY,
   SWARM_SPAWN_THRESHOLD,
   SWARM_WAVE_SECONDS,
+  SWARM_POUR_GAP,
   SWARM_XP_FIRST,
   SWARM_XP_GROWTH,
 } from './config';
@@ -507,6 +508,7 @@ export class Session {
               bossEvery: SWARM_BOSS_EVERY,
               spawnThreshold: SWARM_SPAWN_THRESHOLD,
               waveSeconds: SWARM_WAVE_SECONDS,
+              pourGap: SWARM_POUR_GAP,
             },
           }
         : {}),

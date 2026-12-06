@@ -558,7 +558,12 @@ const BLOW_RIDE_NONE: CharacterBlowRide = {
  */
 export class World {
   readonly events = new Emitter<WorldEvents>();
-  readonly stats: BuildStats;
+  /**
+   * The build this world was opened with. Mutable on purpose: the swarm's single world re-reads
+   * the run's deal in `refreshBuild` after every draft, since it never gets the fresh world a
+   * level run's picks ride on.
+   */
+  stats: BuildStats;
   /** Temporary buffs in force, in the order their capsules were collected. Empty for most of a level. */
   buffs: ActiveBuff[] = [];
   /** When true the paddle drives itself (attract-mode demo, headless tests, autopilot debugging). */
@@ -733,7 +738,7 @@ export class World {
   private autoHold: number[] = [];
   // ── 连波 (Swarm) ──
   /** The swarm feed, when this level is one: bricks pour in from above, there is no level to clear. */
-  readonly stream: { bossEvery: number; spawnThreshold: number; waveSeconds: number } | null;
+  readonly stream: { bossEvery: number; spawnThreshold: number; waveSeconds: number; pourGap: number } | null;
   /** Waves poured so far, including the one standing. Drives the HUD, the scaling and the boss ladder. */
   streamWave = 0;
   /** Waves the session still owes the run's level count — one per wave, folded when the boss falls or the wall empties. */
@@ -765,7 +770,7 @@ export class World {
       /** The companions carried into the level (`companions.ts`). Unknown ids are dropped. */
       party?: readonly CompanionPick[];
       /** Swarm mode's feed: bricks keep pouring in from above, never a level to clear. */
-      stream?: { bossEvery: number; spawnThreshold: number; waveSeconds: number };
+      stream?: { bossEvery: number; spawnThreshold: number; waveSeconds: number; pourGap: number };
     } = {},
   ) {
     this.party = (opts.party ?? []).filter((pick) => isCompanionId(pick.id));
@@ -959,6 +964,9 @@ export class World {
       if (ball.alive && ball.docked && !ball.child && !ball.voided) ball.dock = dock++;
     }
     const add = (ghost: boolean): void => {
+      // The pool cap rules here as it rules the capsules: a storm of split twins is no reason
+      // to pour a build's full roster in on top of it.
+      if (this.balls.length >= MAX_BALLS) return;
       const ball = makeBall({
         x: this.paddle.x,
         y: this.paddle.y - PADDLE_H / 2 - radius,
@@ -2923,6 +2931,9 @@ export class World {
     if (this.boss && !this.boss.dead) return false;
     if (this.character && !this.character.state.defeated) return false;
     if (this.bricks.length > 150) return false;
+    // The pour floor: a hot build thins the field faster than a wave takes to sink in, and
+    // without it the feed would flood waves out back to back until the count outran the game.
+    if (this.time - this.streamPourAt < stream.pourGap) return false;
     if (this.time - this.streamPourAt >= stream.waveSeconds) return true;
     let live = 0;
     for (const brick of this.bricks) if (!brick.dead && !brick.poured) live++;

@@ -155,7 +155,10 @@ describe('swarm: boss waves', () => {
   });
 
   it('resumes the feed when the boss falls', () => {
-    const session = swarmSession(13);
+    // Auto-draft on: the boss's death cascade deals damage by the thousands, the xp clock
+    // overflows into drafts mid-fight, and without a hand taking the cards the feed would
+    // freeze in the draft — a freeze a real player never sees.
+    const session = swarmSession(13, { autoDraft: true });
     const world = session.world;
     play(session, () => world.state === 'playing', 3);
     while (world.streamWave < SWARM_BOSS_EVERY) {

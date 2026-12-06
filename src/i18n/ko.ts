@@ -618,8 +618,8 @@ export const ko: UiDict & { content: ContentOverrides } = {
     progressRelics: __TOY__ ? '' : '획득 {n} / {total}개',
     relicLocked: __TOY__ ? '' : '미획득',
     tabAchievements: __TOY__ ? '' : '업적',
-    progressCards: __TOY__ ? '' : '획득 {n} / {total}장',
-    cardLocked: __TOY__ ? '' : '미격파',
+    progressCards: '획득 {n} / {total}장',
+    cardLocked: '미격파',
     cardSkill: {
       fox: '등불 불빛',
       hiyou: '꽃부채 십자 아치',

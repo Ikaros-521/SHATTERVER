@@ -622,8 +622,8 @@ export const en: UiDict & { content: ContentOverrides } = {
     progressRelics: __TOY__ ? '' : '{n} / {total} found',
     relicLocked: __TOY__ ? '' : 'Not found yet',
     tabAchievements: __TOY__ ? '' : 'Achievements',
-    progressCards: __TOY__ ? '' : '{n} / {total} cards lit',
-    cardLocked: __TOY__ ? '' : 'Not defeated yet',
+    progressCards: '{n} / {total} cards lit',
+    cardLocked: 'Not defeated yet',
     cardSkill: {
       fox: 'Lantern Flames',
       hiyou: 'Cross Fan Arc',

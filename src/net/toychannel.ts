@@ -44,6 +44,7 @@ const CATEGORY_TABS: readonly BoardInfo[] = [
   // Names are translated in the UI by scoreboardId; these are the canonical zh fallbacks.
   { scoreboardId: 'mode-endless', name: '无尽榜' },
   { scoreboardId: 'mode-campaign', name: '战役榜' },
+  { scoreboardId: 'mode-swarm', name: '连波榜' },
   { scoreboardId: 'diff-abyss', name: '深渊榜' },
   { scoreboardId: 'cb-global', name: '全球榜' },
 ];
@@ -55,12 +56,15 @@ function boardSlot(tab: string): number | null {
     case 'daily':
       return TOY_BOARDS.overall;
     // The season is the endless ladder's month window: same slot, different period, so it costs
-    // no board slot and no extra submit — the endless submit already feeds it.
+    // no board slot and no extra submit — the endless submit already feeds it. The swarm runs
+    // its own slot: its score curve is a different beast, and it must not climb this ladder.
     case SEASON_TAB.scoreboardId:
     case 'mode-endless':
       return TOY_BOARDS.endless;
     case 'mode-campaign':
       return TOY_BOARDS.campaign;
+    case 'mode-swarm':
+      return TOY_BOARDS.swarm;
     case 'diff-abyss':
       return TOY_BOARDS.abyss;
     default:
@@ -69,7 +73,7 @@ function boardSlot(tab: string): number | null {
 }
 
 function modeTab(mode: RunMode): string {
-  return mode === 'campaign' ? 'mode-campaign' : 'mode-endless';
+  return mode === 'campaign' ? 'mode-campaign' : mode === 'swarm' ? 'mode-swarm' : 'mode-endless';
 }
 
 function submitFailure(failure: ToyFailure): string {
@@ -186,12 +190,16 @@ export class ToyChannel implements Leaderboard {
     landed.push('all-time', 'weekly', 'daily');
 
     // The extra slots are best-effort, exactly like the category boards on Chedda: one rejected
-    // slot must not turn a finished run into an error.
+    // slot must not turn a finished run into an error. The swarm submits to its own slot —
+    // dropping it on the endless ladder would let a brick-stream score evict endless players.
+    const modeSlot =
+      record.mode === 'campaign'
+        ? TOY_BOARDS.campaign
+        : record.mode === 'swarm'
+          ? TOY_BOARDS.swarm
+          : TOY_BOARDS.endless;
     const extras = [
-      {
-        id: modeTab(record.mode),
-        slot: record.mode === 'campaign' ? TOY_BOARDS.campaign : TOY_BOARDS.endless,
-      },
+      { id: modeTab(record.mode), slot: modeSlot },
       ...(record.difficulty === 'abyss' ? [{ id: 'diff-abyss', slot: TOY_BOARDS.abyss }] : []),
     ];
     for (const extra of extras) {
@@ -214,7 +222,7 @@ export class ToyChannel implements Leaderboard {
     const seasonRanks: Record<string, number> = {};
     const monthTabs: Array<[string, number]> = [
       ['all-time', TOY_BOARDS.overall],
-      [modeTab(record.mode), record.mode === 'campaign' ? TOY_BOARDS.campaign : TOY_BOARDS.endless],
+      [modeTab(record.mode), modeSlot],
       ...(record.difficulty === 'abyss'
         ? ([['diff-abyss', TOY_BOARDS.abyss]] as Array<[string, number]>)
         : []),

@@ -274,7 +274,7 @@ export class UI implements HudHost {
   // Round 66: the cards tab shows in Toy (the cards are review-clean images); only the copy
   // around them stays hidden, so the labels render empty under __TOY__.
   private collectionTab: 'cards' | 'relics' | 'achievements' = 'cards';
-  private historyTab: 'campaign' | 'endless' = 'campaign';
+  private historyTab: 'campaign' | 'endless' | 'swarm' = 'campaign';
   private shopTab: 'protocols' | 'supplies' | 'companions' | 'skins' | 'progress' = 'protocols';
   private accent = DEFAULT_ACCENT;
   /** Levels of the run currently on screen, for tooltips. */
@@ -477,7 +477,8 @@ export class UI implements HudHost {
       const tab = (event.target as HTMLElement).closest<HTMLButtonElement>('.tab');
       if (!tab?.dataset.tab) return;
       this.audio.ui('uiClick');
-        this.historyTab = tab.dataset.tab === 'endless' ? 'endless' : 'campaign';
+        this.historyTab =
+        tab.dataset.tab === 'endless' ? 'endless' : tab.dataset.tab === 'swarm' ? 'swarm' : 'campaign';
       this.renderHistory();
     });
 
@@ -2238,7 +2239,12 @@ export class UI implements HudHost {
       body.append(
         el('div', {
           class: 'history-empty',
-          text: this.historyTab === 'campaign' ? t('history.emptyCampaign') : t('history.emptyEndless'),
+          text:
+            this.historyTab === 'campaign'
+              ? t('history.emptyCampaign')
+              : this.historyTab === 'swarm'
+                ? t('history.emptySwarm')
+                : t('history.emptyEndless'),
         }),
       );
       return;
@@ -2251,7 +2257,9 @@ export class UI implements HudHost {
               code: entry.code,
               name: entry.name,
             }).trim()
-          : t('history.whereEndless', { level: entry.level });
+          : entry.mode === 'swarm'
+            ? t('history.whereSwarm', { level: entry.level })
+            : t('history.whereEndless', { level: entry.level });
       const icons = this.miniBuild(entry.build);
       const row = el(
         'div',

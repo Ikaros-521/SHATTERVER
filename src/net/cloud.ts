@@ -39,7 +39,7 @@ import { checkNickname } from './nickname';
  * instead of retried.
  */
 export const CATEGORY_BOARDS = {
-  mode: { campaign: 'mode-campaign', endless: 'mode-endless' },
+  mode: { campaign: 'mode-campaign', endless: 'mode-endless', swarm: 'mode-swarm' },
   difficulty: {
     standard: 'diff-standard',
     advanced: 'diff-advanced',
@@ -321,7 +321,11 @@ export class Cloud {
   }
 
   private modeBoard(mode: RunMode): string | null {
-    return mode === 'campaign' ? CATEGORY_BOARDS.mode.campaign : CATEGORY_BOARDS.mode.endless;
+    // The swarm runs its own board (created on the console like the others): mixing its
+    // brick-stream score curve into the endless ladder would evict endless players.
+    if (mode === 'campaign') return CATEGORY_BOARDS.mode.campaign;
+    if (mode === 'swarm') return CATEGORY_BOARDS.mode.swarm;
+    return CATEGORY_BOARDS.mode.endless;
   }
 
   private difficultyBoard(difficulty: DifficultyId): string | null {

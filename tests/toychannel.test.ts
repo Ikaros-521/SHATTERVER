@@ -97,6 +97,14 @@ describe('ToyChannel.finishRun', () => {
     expect(outcome.boards).toEqual(['all-time', 'weekly', 'daily', 'mode-endless', 'diff-abyss']);
   });
 
+  it('lands a swarm run on its own slot, never on the endless ladder', async () => {
+    const sdk = new FakeSdk();
+    const outcome = await channel(sdk).finishRun(record({ mode: 'swarm', difficulty: 'abyss' }));
+    // Slot 5 is the swarm board: the brick-stream score must not climb the endless ladder (2).
+    expect(sdk.submits.map((submit) => submit.board)).toEqual([1, 5, 4]);
+    expect(outcome.boards).toEqual(['all-time', 'weekly', 'daily', 'mode-swarm', 'diff-abyss']);
+  });
+
   it('reports the Toy rank when the player is placed', async () => {
     const outcome = await channel(new FakeSdk()).finishRun(record());
     expect(outcome.message).toContain(t('cloud.myRank', { rank: 3 }));
@@ -222,6 +230,7 @@ describe('ToyChannel boards', () => {
       'season',
       'mode-endless',
       'mode-campaign',
+      'mode-swarm',
       'diff-abyss',
     ]);
   });
@@ -237,6 +246,7 @@ describe('ToyChannel boards', () => {
       'season',
       'mode-endless',
       'mode-campaign',
+      'mode-swarm',
       'diff-abyss',
       'cb-global',
     ]);

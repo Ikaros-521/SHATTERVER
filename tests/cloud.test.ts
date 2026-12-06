@@ -208,6 +208,18 @@ describe('submitting a run', () => {
     expect(outcome.boards).toHaveLength(5);
   });
 
+  it('lands a swarm run on its own board once the console has created it', async () => {
+    const api = new FakeApi();
+    api.boards = [...api.boards, { scoreboardId: CATEGORY_BOARDS.mode.swarm, name: 'Swarm' }];
+    const outcome = await service(api).finishRun(record({ mode: 'swarm' }));
+    expect(outcome.ok).toBe(true);
+    // Fan-out plus the swarm board; the endless ladder is never addressed.
+    expect(api.submits.map((submit) => submit.scoreboardId)).toEqual([
+      undefined,
+      CATEGORY_BOARDS.mode.swarm,
+    ]);
+  });
+
   it('skips a category board the console has not created, instead of retrying it', async () => {
     const api = new FakeApi();
     api.boards = [...api.boards, { scoreboardId: CATEGORY_BOARDS.mode.endless, name: 'Endless' }];

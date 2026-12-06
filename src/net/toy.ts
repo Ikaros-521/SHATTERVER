@@ -109,7 +109,8 @@ export const TOY_BOARDS = {
   endless: 2,
   campaign: 3,
   abyss: 4,
-  /** Slot 5 is deliberately unused: a future board should not move the others. */
+  /** Slot 5 was held for a future board: the swarm mode's own ladder took it. */
+  swarm: 5,
 } as const;
 
 /** The platform's documented score ceiling; scores are integers and never exceed this. */

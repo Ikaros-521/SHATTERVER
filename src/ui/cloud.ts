@@ -36,6 +36,7 @@ const BOARD_KEYS: Record<string, string> = {
   season: 'net.boardSeason',
   'mode-endless': 'net.boardEndless',
   'mode-campaign': 'net.boardCampaign',
+  'mode-swarm': 'net.boardSwarm',
   'diff-abyss': 'net.boardAbyss',
   'cb-global': 'net.boardGlobal',
 };

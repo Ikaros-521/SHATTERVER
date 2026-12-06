@@ -1910,45 +1910,27 @@ export const ja: UiDict & { content: ContentOverrides } = {
         name: '黄昏の荒原',
         desc: '背景テーマ：沈む太陽と台地、ひび割れた大地。電柱が続き、風車がゆっくり回る。',
       },
-      cloudsea_paddle: __TOY__ ? {
-        name: '',
-        desc: '',
-      } : {
+      cloudsea_paddle: {
         name: 'プリズムの薄翼',
         desc: 'パドルテーマ：透き通る薄い翼がパドルの両側に広がる。ボールを受けると軽く羽ばたき、虹色の小さな泡を散らす。',
       },
-      cloudsea_ball: __TOY__ ? {
-        name: '',
-        desc: '',
-      } : {
+      cloudsea_ball: {
         name: '金環の光珠',
         desc: 'ボールテーマ：金の光珠のまわりに細い青の輪。三つの小さな光の珠がまわりを回り、虹色の泡を引いて進む。',
       },
-      cloudsea_bg: __TOY__ ? {
-        name: '',
-        desc: '',
-      } : {
+      cloudsea_bg: {
         name: '雲海の遺跡',
         desc: '背景テーマ：雲海の上の晴れた空。白い石柱が雲の間に立ち、大木が光へ伸び、金色の葉がゆっくり落ちる。',
       },
-      plume_paddle: __TOY__ ? {
-        name: '',
-        desc: '',
-      } : {
+      plume_paddle: {
         name: '白い翼',
         desc: 'パドルテーマ：中央から左右に広がる白い翼。羽先は淡いピンクで、ボールを受けると翼を広げ、羽を数枚散らす。',
       },
-      plume_ball: __TOY__ ? {
-        name: '',
-        desc: '',
-      } : {
+      plume_ball: {
         name: '丸いスイカ',
         desc: 'ボールテーマ：濃い緑の縞模様の丸いスイカが柔らかく光り、後ろに小さな羽が舞う。',
       },
-      plume_bg: __TOY__ ? {
-        name: '',
-        desc: '',
-      } : {
+      plume_bg: {
         name: '夏空',
         desc: '背景テーマ：小さな町の上に広がる夏空。白い雲が流れ、丘の大木とスイカ畑が両側に立ち、白い羽が降り続ける。',
       },
@@ -1966,17 +1948,11 @@ export const ja: UiDict & { content: ContentOverrides } = {
         name: '錆色の荒野',
         desc: 'オレンジの黄昏に染まる荒原。錆びた鋼桁、歯車のコア、夕日に浮かぶ台地。',
       },
-      cloudsea: __TOY__ ? {
-        name: '',
-        desc: '',
-      } : {
+      cloudsea: {
         name: '雲上の古城',
         desc: '青と金に輝く雲上の晴れた空。プリズムの薄翼、金環の光珠、雲海の上の白い石の遺跡。',
       },
-      plume: __TOY__ ? {
-        name: '',
-        desc: '',
-      } : {
+      plume: {
         name: '天降る羽',
         desc: '青と白の夏空。白い翼、丸いスイカ、丘の大木。白い羽がゆっくり舞い降りる。',
       },

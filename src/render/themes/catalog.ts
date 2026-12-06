@@ -40,9 +40,8 @@ export const THEME_FACTS: readonly ThemeFacts<ThemeId>[] = [
   OCEAN,
   FOREST,
   WASTELAND,
-  // The two new themes fold out of the platform package (round 62): their copy is
-  // review-unproven. The spread dies under __TOY__, tree-shaking the facts modules.
-  ...(__TOY__ ? [] : [CLOUDSEA, PLUME]),
+  CLOUDSEA,
+  PLUME,
 ];
 
 /** A theme's facts by id. */

@@ -1906,45 +1906,27 @@ export const ko: UiDict & { content: ContentOverrides } = {
         name: '황혼의 황무지',
         desc: '배경 테마: 석양과 바위 대지, 갈라진 땅. 전봇대가 이어지고 풍차가 천천히 돌아요.',
       },
-      cloudsea_paddle: __TOY__ ? {
-        name: '',
-        desc: '',
-      } : {
+      cloudsea_paddle: {
         name: '프리즘 날개',
         desc: '패들 테마: 투명한 얇은 날개가 패들 양옆으로 펼쳐져요. 공을 받으면 가볍게 퍼덕이며 무지개빛 작은 거품을 흩뿌려요.',
       },
-      cloudsea_ball: __TOY__ ? {
-        name: '',
-        desc: '',
-      } : {
+      cloudsea_ball: {
         name: '금빛 고리 구슬',
         desc: '공 테마: 금빛 구슬 둘레에 가는 파란 링. 세 개의 작은 구슬이 주위를 돌고, 무지개빛 거품이 뒤따라와요.',
       },
-      cloudsea_bg: __TOY__ ? {
-        name: '',
-        desc: '',
-      } : {
+      cloudsea_bg: {
         name: '운해의 유적',
         desc: '배경 테마: 구름 바다 위의 맑은 하늘. 흰 돌기둥이 구름 사이에 서 있고, 큰 나무가 빛을 향해 뻗으며 금빛 잎이 천천히 떨어져요.',
       },
-      plume_paddle: __TOY__ ? {
-        name: '',
-        desc: '',
-      } : {
+      plume_paddle: {
         name: '하얀 날개',
         desc: '패들 테마: 가운데서 좌우로 펼쳐지는 하얀 날개. 깃털 끝은 연분홍이고, 공을 받으면 날개를 펼치며 깃털 몇 장을 흩날린다.',
       },
-      plume_ball: __TOY__ ? {
-        name: '',
-        desc: '',
-      } : {
+      plume_ball: {
         name: '둥근 수박',
         desc: '공 테마: 진한 초록 줄무늬의 둥근 수박이 부드럽게 빛나고, 뒤에 작은 깃털이 따라온다.',
       },
-      plume_bg: __TOY__ ? {
-        name: '',
-        desc: '',
-      } : {
+      plume_bg: {
         name: '여름 하늘',
         desc: '배경 테마: 작은 마을 위의 여름 하늘. 하얀 구름이 흐르고, 언덕의 큰 나무와 수박밭이 양옆에 서 있으며, 하얀 깃털이 계속 내려온다.',
       },
@@ -1965,17 +1947,11 @@ export const ko: UiDict & { content: ContentOverrides } = {
         name: '녹슨 황무지',
         desc: '주황빛 황혼의 황무지. 녹슨 강철 빔, 기어 코어, 석양의 바위 대지.',
       },
-      cloudsea: __TOY__ ? {
-        name: '',
-        desc: '',
-      } : {
+      cloudsea: {
         name: '구름 위 고성',
         desc: '파랑과 금빛으로 빛나는 구름 위의 맑은 하늘. 프리즘 날개, 금빛 고리 구슬, 운해 위의 흰 돌 유적.',
       },
-      plume: __TOY__ ? {
-        name: '',
-        desc: '',
-      } : {
+      plume: {
         name: '하늘이 내린 깃털',
         desc: '파랑과 하얀 여름 하늘. 하얀 날개, 둥근 수박, 언덕의 큰 나무. 하얀 깃털이 천천히 내려온다.',
       },

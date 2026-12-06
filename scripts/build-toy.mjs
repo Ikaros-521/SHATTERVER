@@ -135,13 +135,6 @@ async function main() {
       '별가루 열도의 세 기둥',
       'Photon Blade',
       '포톤 블레이드',
-      // The two new themes fold out of the platform package (round 62): never-reviewed copy.
-      '天降晴空',
-      '云上古城',
-      '白羽双翼',
-      '云海遗迹',
-      '天降る羽',
-      '雲上の古城',
       // Round 63: gallery unproven families folded again.
       // (尚未拾得/已拾得 collide with the proven codex relic strings — do not needle those.)
       '击败点亮',

@@ -622,8 +622,8 @@ export const ja: UiDict & { content: ContentOverrides } = {
     progressRelics: __TOY__ ? '' : '入手 {n} / {total} 個',
     relicLocked: __TOY__ ? '' : '未入手',
     tabAchievements: __TOY__ ? '' : '実績',
-    progressCards: '入手 {n} / {total} 枚',
-    cardLocked: '未撃破',
+    progressCards: __TOY__ ? '' : '入手 {n} / {total} 枚',
+    cardLocked: __TOY__ ? '' : '未撃破',
     cardSkill: {
       fox: '提灯焰光',
       hiyou: '花扇十字弧',

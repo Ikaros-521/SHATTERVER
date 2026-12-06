@@ -137,8 +137,11 @@ async function main() {
       '별가루 열도의 세 기둥',
       'Photon Blade',
       '포톤 블레이드',
-      // Round 65 rejection residue: all the boss-cards word families were re-proven in
-      // rounds 67–70, so only the isles/blade permanent needles remain below.
+      // Round 70 rejection: the progress/locked card labels are convicted by clean bisection
+      // (67/68/69 passed, 70 added only these two keys) — they stay folded. The other
+      // boss-cards families were re-proven in rounds 67–69.
+      '已点亮',
+      '尚未击败',
       'kept apart on purpose',
       'わざと隙間を隔てて',
       '일부러 틈을 두고',

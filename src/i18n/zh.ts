@@ -651,8 +651,8 @@ export const zh = {
     progressRelics: __TOY__ ? '' : '已拾得 {n} / {total} 块',
     relicLocked: __TOY__ ? '' : '尚未拾得',
     tabAchievements: __TOY__ ? '' : '成就',
-    progressCards: '已点亮 {n} / {total} 张',
-    cardLocked: '尚未击败',
+    progressCards: __TOY__ ? '' : '已点亮 {n} / {total} 张',
+    cardLocked: __TOY__ ? '' : '尚未击败',
     cardSkill: {
       fox: '悬灯焰光',
       hiyou: '花扇十字弧线',

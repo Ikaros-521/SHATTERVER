@@ -5,7 +5,7 @@
  * list a new theme is added to; the catalog, the save and the registry all read it from here.
  */
 
-export const THEME_IDS = ['sakura', 'ocean', 'forest', 'wasteland', 'cloudsea'] as const;
+export const THEME_IDS = ['sakura', 'ocean', 'forest', 'wasteland', 'cloudsea', 'plume'] as const;
 
 /** Any theme the game knows by id. */
 export type ThemeId = (typeof THEME_IDS)[number];

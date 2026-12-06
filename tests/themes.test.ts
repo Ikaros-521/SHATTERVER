@@ -14,6 +14,7 @@ import { Fx } from '../src/render/fx';
 import {
   PK_BUBBLE,
   PK_DUST,
+  PK_FEATHER,
   PK_FIRE,
   PK_LEAF,
   PK_PETAL,
@@ -31,10 +32,12 @@ import {
   SHAPE_CRYSTAL,
   SHAPE_CURL,
   SHAPE_FAN,
+  SHAPE_FEATHER,
   SHAPE_FISH,
   SHAPE_GEAR,
   SHAPE_GIRDER,
   SHAPE_LEAF,
+  SHAPE_MELON,
   SHAPE_PETAL,
   SHAPE_TUMBLE,
 } from '../src/render/shaders/sprites';
@@ -68,11 +71,13 @@ import {
 import { CLOUDSEA } from '../src/render/themes/facts/cloudsea';
 import { FOREST } from '../src/render/themes/facts/forest';
 import { OCEAN } from '../src/render/themes/facts/ocean';
+import { PLUME } from '../src/render/themes/facts/plume';
 import { SAKURA } from '../src/render/themes/facts/sakura';
 import { WASTELAND } from '../src/render/themes/facts/wasteland';
 import { CLOUDSEA_ART } from '../src/render/themes/art/cloudsea';
 import { FOREST_ART } from '../src/render/themes/art/forest';
 import { OCEAN_ART } from '../src/render/themes/art/ocean';
+import { PLUME_ART } from '../src/render/themes/art/plume';
 import { SAKURA_ART } from '../src/render/themes/art/sakura';
 import { WASTELAND_ART } from '../src/render/themes/art/wasteland';
 import { THEMES, THEME_CONFIGS, ThemeRegistry } from '../src/render/themes/index';
@@ -325,13 +330,14 @@ describe('theme catalog', () => {
     expect(new Set(THEME_CONFIGS.map((theme) => theme.paddle.paint)).size).toBe(THEME_CONFIGS.length);
     expect(new Set(THEME_CONFIGS.map((theme) => theme.ball.paint)).size).toBe(THEME_CONFIGS.length);
     // Each scene is its own piece of work, built around its own landmark: a torii, coral, a hut,
-    // a wind pump, a colonnade.
+    // a wind pump, a colonnade, a great tree.
     const landmarks: Record<string, string> = {
       sakura: 'torii',
       ocean: 'coral',
       forest: 'hut',
       wasteland: 'windPump',
       cloudsea: 'colonnade',
+      plume: 'greatTree',
     };
     for (const theme of THEME_CONFIGS) {
       const frag = theme.bg.frag;
@@ -478,7 +484,7 @@ describe('theme catalog', () => {
   });
 
   it('every theme on the shelf is registered complete', () => {
-    expect(THEME_IDS).toEqual(['sakura', 'ocean', 'forest', 'wasteland', 'cloudsea']);
+    expect(THEME_IDS).toEqual(['sakura', 'ocean', 'forest', 'wasteland', 'cloudsea', 'plume']);
     expect(THEME_CONFIGS.map((theme) => theme.id)).toEqual([...THEME_IDS]);
     for (const id of THEME_IDS) {
       const theme = THEMES.get(id);
@@ -496,7 +502,7 @@ describe('theme catalog', () => {
   it('keeps the facts free of the art: what a shop loads carries no shader source', () => {
     // The skin catalog, the save and the wallet mirror import the facts and nothing else of a
     // theme. A package that never draws one (the WeChat shell) must not pay for its scenes.
-    const facts = [SAKURA, OCEAN, FOREST, WASTELAND, CLOUDSEA];
+    const facts = [SAKURA, OCEAN, FOREST, WASTELAND, CLOUDSEA, PLUME];
     expect(THEME_FACTS).toEqual(facts);
     const text = JSON.stringify(facts);
     expect(text.length).toBeLessThan(4000);
@@ -511,7 +517,7 @@ describe('theme catalog', () => {
       expect(Object.hasOwn(theme, 'effects'), `${theme.id} effects`).toBe(false);
     }
     // The shader source and the recipes are in the art, once per theme, under the same id.
-    const art = [SAKURA_ART, OCEAN_ART, FOREST_ART, WASTELAND_ART, CLOUDSEA_ART];
+    const art = [SAKURA_ART, OCEAN_ART, FOREST_ART, WASTELAND_ART, CLOUDSEA_ART, PLUME_ART];
     expect(art.map((a) => a.id)).toEqual(facts.map((f) => f.id));
     for (const a of art) {
       expect(Object.keys(a).sort()).toEqual(['effects', 'id', 'scene']);
@@ -914,6 +920,10 @@ describe('ThemeLayer through drawScene', () => {
         must: [SHAPE_FAN, SHAPE_CRYSTAL, SHAPE_ARC, SHAPE_BUBBLE],
         allowed: [SHAPE_FAN, SHAPE_CRYSTAL, SHAPE_ARC, SHAPE_BUBBLE],
       },
+      plume: {
+        must: [SHAPE_FEATHER, SHAPE_MELON],
+        allowed: [SHAPE_FEATHER, SHAPE_MELON],
+      },
     };
     for (const id of THEME_IDS) {
       const world = flyingWorld();
@@ -1034,6 +1044,44 @@ describe('ThemeLayer through drawScene', () => {
     for (let i = 0; i < 120; i++) layer.update(DT, world);
     expect(gearWidth(frame(world, layer))).toBeCloseTo(rest, 5);
   });
+
+  it('the wings are the collision box, with a flight feather every so often under it and coverts over their roots', () => {
+    const world = flyingWorld();
+    const layer = new ThemeLayer('high');
+    layer.wear({ paddle: THEMES.get('plume')!, ball: null, bg: null });
+    const feathers = layerOf(frame(world, layer), 'front').filter((s) => s.shape === SHAPE_FEATHER);
+    // Eight flight feathers and five coverts to a side, for an arm of the starting width.
+    expect(feathers).toHaveLength(26);
+    const p = world.paddle;
+    // The two longest are the outermost flight feathers, and each lies past an end of the arm…
+    const longest = feathers.filter((s) => s.hw > PADDLE_H * 1.15);
+    expect(longest).toHaveLength(2);
+    expect(Math.min(...longest.map((s) => s.x))).toBeLessThan(p.x - p.halfW);
+    expect(Math.max(...longest.map((s) => s.x))).toBeGreaterThan(p.x + p.halfW);
+    // …and the fan is even: what stands to one side of the middle is mirrored on the other.
+    const offCentre = feathers.reduce((sum, s) => sum + (s.x - p.x), 0);
+    expect(Math.abs(offCentre)).toBeLessThan(1);
+  });
+
+  it('a landing on the wings fans them out and loosens a few feathers, and they settle', () => {
+    const world = flyingWorld();
+    const layer = new ThemeLayer('high');
+    layer.wear({ paddle: THEMES.get('plume')!, ball: null, bg: null });
+    layer.attach(world);
+    // The feathers' whole length, which is what a landing adds to.
+    const spread = (pen: Pen): number =>
+      layerOf(pen, 'front').reduce((sum, s) => sum + (s.shape === SHAPE_FEATHER ? s.hw : 0), 0);
+    const rest = spread(frame(world, layer));
+    expect(layer.particles).toBe(0);
+    world.events.emit('paddle', { x: 360, off: 0, perfect: false });
+    // Five feathers come loose, a ring opens, five sparks.
+    expect(layer.particles).toBe(11);
+    expect(layer.liveKinds()).toEqual([PK_FEATHER, PK_RING, PK_FIRE]);
+    // The fan opens past its resting length, then eases back.
+    expect(spread(frame(world, layer))).toBeGreaterThan(rest);
+    for (let i = 0; i < 120; i++) layer.update(DT, world);
+    expect(spread(frame(world, layer))).toBeCloseTo(rest, 3);
+  });
 });
 
 describe('the drifting layer', () => {
@@ -1057,6 +1105,7 @@ describe('the drifting layer', () => {
       ...OCEAN_ART.effects.ambient,
       ...FOREST_ART.effects.ambient,
       ...WASTELAND_ART.effects.ambient,
+      ...PLUME_ART.effects.ambient,
     ];
     for (const spec of specs) {
       const field = new AmbientField(spec, 40, new RNG(3));
@@ -1107,6 +1156,7 @@ describe('the drifting layer', () => {
       ['firefly', null],
       ['mote', null],
       ['tumbleweed', SHAPE_TUMBLE],
+      ['feather', SHAPE_FEATHER],
     ];
     const spec = SAKURA_ART.effects.ambient[0]!;
     for (const [kind, shape] of cases) {
@@ -1252,7 +1302,17 @@ describe('recipes', () => {
   });
 
   it('every theme\u2019s recipes only name kinds and colours the renderer can draw', () => {
-    const drawable = new Set([PK_PETAL, PK_BUBBLE, PK_LEAF, 7, PK_RING, PK_FIRE, PK_DUST, PK_SHARD]);
+    const drawable = new Set([
+      PK_PETAL,
+      PK_BUBBLE,
+      PK_LEAF,
+      7,
+      PK_RING,
+      PK_FIRE,
+      PK_DUST,
+      PK_SHARD,
+      PK_FEATHER,
+    ]);
     for (const theme of THEME_CONFIGS) {
       const e = theme.effects;
       for (const burst of [e.paddleTrail, e.ballTrail, ...e.paddleHit, ...e.bounce]) {

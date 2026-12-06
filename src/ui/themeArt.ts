@@ -492,12 +492,142 @@ function cloudseaScene(ctx: Ctx, w: number, h: number, c: ThemeColors): void {
   ctx.fillRect(w * 0.69, beam - m * 0.05, w * 0.14, Math.max(1, m * 0.008));
 }
 
+/** A cumulus in the flat: its shaded base under lit lobes, about `s` half wide, stood on (x, y). */
+function cumulus(ctx: Ctx, x: number, y: number, s: number): void {
+  const lobes: readonly (readonly [number, number, number])[] = [
+    [-0.5, 0.04, 0.3],
+    [-0.16, -0.2, 0.4],
+    [0.28, -0.1, 0.36],
+    [0.6, 0.06, 0.26],
+  ];
+  ctx.fillStyle = '#a9bcdc';
+  ctx.beginPath();
+  ctx.moveTo(x - 0.66 * s, y);
+  ctx.lineTo(x + 0.7 * s, y);
+  ctx.lineTo(x + 0.7 * s, y - 0.1 * s);
+  ctx.lineTo(x - 0.66 * s, y - 0.1 * s);
+  ctx.closePath();
+  ctx.fill();
+  for (const [dx, dy, r] of lobes)
+    disc(ctx, x + dx * s + r * s * 0.07, y + dy * s + r * s * 0.07, r * s, '#a9bcdc');
+  for (const [dx, dy, r] of lobes)
+    disc(ctx, x + dx * s - r * s * 0.1, y + dy * s - r * s * 0.12, r * s * 0.88, '#ffffff');
+}
+
+/** A whole round melon of radius `r`, lit from the upper left. */
+function melon(ctx: Ctx, x: number, y: number, r: number): void {
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, 0, x, y, r * 1.1);
+  g.addColorStop(0, '#6fd47c');
+  g.addColorStop(1, '#2a8a3c');
+  disc(ctx, x, y, r, g);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.clip();
+  ctx.fillStyle = '#16582a';
+  for (const at of [-0.5, 0, 0.5]) {
+    ctx.beginPath();
+    ctx.ellipse(x + at * r, y, r * 0.11, r * (1 - Math.abs(at) * 0.6), 0, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+  disc(ctx, x - r * 0.45, y - r * 0.5, r * 0.16, 'rgba(255,255,255,0.8)');
+}
+
+function plumeScene(ctx: Ctx, w: number, h: number, c: ThemeColors): void {
+  const m = Math.min(w, h);
+  const ground = h * 0.7;
+  // A summer sky: deep overhead, pale at the horizon.
+  const sky = ctx.createLinearGradient(0, 0, 0, ground);
+  sky.addColorStop(0, css(c.depths[1]));
+  sky.addColorStop(0.72, '#7ab7ea');
+  sky.addColorStop(1, '#d3e9f9');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, ground);
+  // The light she came down by, off the top of the frame.
+  const glow = ctx.createRadialGradient(w * 0.5, -h * 0.25, 0, w * 0.5, -h * 0.25, h * 1.2);
+  glow.addColorStop(0, 'rgba(255,250,240,0.6)');
+  glow.addColorStop(1, 'rgba(255,250,240,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, ground);
+
+  cumulus(ctx, w * 0.27, ground - m * 0.2, m * 0.4);
+  cumulus(ctx, w * 0.76, ground - m * 0.22, m * 0.44);
+
+  // Far hills in the day's haze, then the meadow.
+  ctx.fillStyle = '#86a9b2';
+  polygon(ctx, [
+    [0, ground - h * 0.06],
+    [w * 0.22, ground - h * 0.13],
+    [w * 0.46, ground - h * 0.07],
+    [w * 0.72, ground - h * 0.14],
+    [w, ground - h * 0.08],
+    [w, ground],
+    [0, ground],
+  ]);
+  ctx.fill();
+  ctx.fillStyle = '#37752f';
+  ctx.fillRect(0, ground, w, h - ground);
+
+  // The great tree on the left: its trunk, then the leaf masses, lit towards the upper left.
+  const tx = w * 0.17;
+  const ty = ground + m * 0.02;
+  const s = m * 0.68;
+  ctx.fillStyle = '#4a3323';
+  ctx.fillRect(tx - s * 0.035, ty - s * 0.46, s * 0.07, s * 0.46);
+  const masses: readonly (readonly [number, number, number])[] = [
+    [0, 0.6, 0.3],
+    [-0.3, 0.64, 0.24],
+    [0.3, 0.64, 0.24],
+    [-0.14, 0.82, 0.2],
+    [0.18, 0.84, 0.18],
+    [-0.08, 0.98, 0.15],
+    [0.06, 1.04, 0.11],
+  ];
+  for (const [dx, dy, r] of masses) disc(ctx, tx + dx * s, ty - dy * s, r * s, '#1f5a2a');
+  for (const [dx, dy, r] of masses)
+    disc(ctx, tx + dx * s - r * s * 0.14, ty - dy * s - r * s * 0.14, r * s * 0.7, '#4f9a3c');
+
+  // The melon patch on the right: a fence, and melons lying before it.
+  const fx = w * 0.66;
+  const fh = m * 0.17;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#6b4d30';
+  ctx.lineWidth = Math.max(1, m * 0.012);
+  for (let i = 0; i < 6; i++) {
+    const px = fx + i * w * 0.056;
+    ctx.beginPath();
+    ctx.moveTo(px, ground + m * 0.01);
+    ctx.lineTo(px, ground - fh);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(fx - m * 0.01, ground - fh * 0.72);
+  ctx.lineTo(fx + 5 * w * 0.056 + m * 0.01, ground - fh * 0.72);
+  ctx.moveTo(fx - m * 0.01, ground - fh * 0.3);
+  ctx.lineTo(fx + 5 * w * 0.056 + m * 0.01, ground - fh * 0.3);
+  ctx.stroke();
+  for (const at of [0.67, 0.75, 0.84, 0.93]) melon(ctx, w * at, ground + m * 0.1, m * 0.06);
+
+  // Feathers, always coming down.
+  const drift: readonly (readonly [number, number, number, number])[] = [
+    [0.07, 0.12, 0.14, 0.6],
+    [0.46, 0.08, 0.11, 2.2],
+    [0.58, 0.3, 0.13, 0.9],
+    [0.9, 0.16, 0.12, 2.6],
+    [0.33, 0.36, 0.1, 1.4],
+  ];
+  for (const [at, up, len, turn] of drift)
+    feather(ctx, w * at, h * up, len * m, turn, '#fffdfd', css(c.primary));
+}
+
 const SCENES: Record<ThemeId, ScenePainter> = {
   sakura: sakuraScene,
   ocean: oceanScene,
   forest: forestScene,
   wasteland: wastelandScene,
   cloudsea: cloudseaScene,
+  plume: plumeScene,
 };
 
 // ───────────────────────────── paddles ─────────────────────────────
@@ -803,6 +933,7 @@ const PADDLES: Record<ThemeId, ThumbPaddle> = {
   forest: forestPaddle,
   wasteland: wastelandPaddle,
   cloudsea: cloudseaPaddle,
+  plume: plumePaddle,
 };
 
 // ───────────────────────────── balls ─────────────────────────────
@@ -938,12 +1069,125 @@ function cloudseaBall(ctx: Ctx, x: number, y: number, r: number, c: ThemeColors)
   }
 }
 
+/**
+ * A feather lying along +x from (x, y), `len` long: a white vane that widens a third of the way
+ * along and comes to a point, blushed to `blush` at its tip, with its quill through the middle.
+ * The edge is only faintly lined: a strong line is all that shows of a feather this small.
+ */
+function feather(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  len: number,
+  turn: number,
+  fill = '#fffdfd',
+  blush = '#f7a7a1',
+): void {
+  const vane = (t: number): number =>
+    Math.max(Math.sin(Math.PI * Math.min(((t - 0.15) / 0.85) * 1.04, 1)), 0) ** 0.55 * 0.15 * len;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(turn);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  const steps = 10;
+  for (let i = 1; i <= steps; i++) ctx.lineTo((i / steps) * len, -vane(i / steps));
+  for (let i = steps; i >= 1; i--) ctx.lineTo((i / steps) * len, vane(i / steps));
+  ctx.closePath();
+  const g = ctx.createLinearGradient(0, 0, len, 0);
+  g.addColorStop(0, fill);
+  g.addColorStop(0.62, fill);
+  g.addColorStop(1, blush);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(176,140,150,0.4)';
+  ctx.lineWidth = 0.6;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(len * 0.92, 0);
+  ctx.strokeStyle = 'rgba(232,198,206,0.95)';
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function plumePaddle(ctx: Ctx, x: number, y: number, len: number, thick: number, c: ThemeColors): void {
+  const reach = thick * 0.52;
+  // The flight feathers: shortest and steepest at the middle, longest and flattest at the tips.
+  const n = Math.max(3, Math.round(len / 11));
+  for (const side of [-1, 1]) {
+    for (let i = n - 1; i >= 0; i--) {
+      const u = (i + 0.6) / (n - 0.4);
+      const length = reach * (1.9 + 2.8 * u ** 1.25);
+      const angle = 1.3 - 1.26 * u ** 1.2;
+      feather(
+        ctx,
+        x + side * len * u,
+        y + thick * 0.1,
+        length,
+        side > 0 ? angle : Math.PI - angle,
+        '#fffdfd',
+        css(c.primary),
+      );
+    }
+  }
+  // The arm of the wing: white, warmed to pink along its lower edge.
+  const g = ctx.createLinearGradient(0, y - thick / 2, 0, y + thick / 2);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(1, '#ffd9e0');
+  ctx.save();
+  ctx.shadowColor = rgba(c.primary, 0.55);
+  ctx.shadowBlur = thick * 0.9;
+  ctx.fillStyle = g;
+  capsule(ctx, x, y, len, thick);
+  ctx.fill();
+  ctx.restore();
+  // The coverts over their roots, then her silver ring at the middle.
+  for (const side of [-1, 1]) {
+    for (let i = 2; i >= 0; i--) {
+      const u = (i + 0.7) / 2.7;
+      const length = reach * (1.4 + u);
+      const angle = 1.2 - 0.9 * u;
+      feather(
+        ctx,
+        x + side * len * u,
+        y + thick * 0.36,
+        length,
+        side > 0 ? angle : Math.PI - angle,
+        '#fffdfd',
+      );
+    }
+  }
+  const ring = thick * 0.26;
+  ctx.strokeStyle = '#e3cfc6';
+  ctx.lineWidth = Math.max(1, thick * 0.07);
+  ctx.beginPath();
+  ctx.arc(x, y, ring, 0, TAU);
+  ctx.stroke();
+  disc(ctx, x, y, ring * 0.42, css(c.primary));
+}
+
+function plumeBall(ctx: Ctx, x: number, y: number, r: number, c: ThemeColors): void {
+  // A soft ring of pink light well outside the rind, and the melon whole inside it.
+  ctx.strokeStyle = rgba(c.primary, 0.6);
+  ctx.lineWidth = r * 0.12;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 1.7, 0, TAU);
+  ctx.stroke();
+  melon(ctx, x, y, r * 1.12);
+  // A feather or two left behind it.
+  feather(ctx, x - r * 1.9, y + r * 1.5, r * 1.1, -0.6, '#fffdfd', css(c.primary));
+  feather(ctx, x + r * 1.2, y + r * 2.0, r * 0.9, -1.9, '#fffdfd', css(c.primary));
+}
+
 const BALLS: Record<ThemeId, PartPainter> = {
   sakura: sakuraBall,
   ocean: oceanBall,
   forest: forestBall,
   wasteland: wastelandBall,
   cloudsea: cloudseaBall,
+  plume: plumeBall,
 };
 
 // ───────────────────────────── entry ─────────────────────────────

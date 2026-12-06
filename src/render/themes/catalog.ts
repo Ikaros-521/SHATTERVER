@@ -1,6 +1,7 @@
 import { CLOUDSEA } from './facts/cloudsea';
 import { FOREST } from './facts/forest';
 import { OCEAN } from './facts/ocean';
+import { PLUME } from './facts/plume';
 import { SAKURA } from './facts/sakura';
 import { WASTELAND } from './facts/wasteland';
 import { THEME_PART_KINDS, themePartId, type ThemeId, type ThemePartId, type ThemePartKind } from './ids';
@@ -34,7 +35,14 @@ export {
 export type { ThemeId, ThemePartId, ThemePartKind } from './ids';
 
 /** Every theme on the shelf, in catalog order. */
-export const THEME_FACTS: readonly ThemeFacts<ThemeId>[] = [SAKURA, OCEAN, FOREST, WASTELAND, CLOUDSEA];
+export const THEME_FACTS: readonly ThemeFacts<ThemeId>[] = [
+  SAKURA,
+  OCEAN,
+  FOREST,
+  WASTELAND,
+  CLOUDSEA,
+  PLUME,
+];
 
 /** A theme's facts by id. */
 export function themeFacts(id: ThemeId): ThemeFacts<ThemeId> {

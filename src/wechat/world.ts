@@ -390,6 +390,7 @@ export class WorldBinding {
         trail: theme.ball.glow.trail,
         core: theme.ball.glow.core,
         halo: theme.ball.halo,
+        coreLight: theme.ball.coreLight,
       };
     }
     const id = this.save.economy.skinBall;

@@ -221,6 +221,7 @@ export const zh = {
   },
   menu: {
     tagline: '越打越离谱的肉鸽打砖块',
+    play: '开始游戏',
     campaign: '开始闯关',
     endless: '无尽模式',
     swarm: '连波模式',
@@ -372,6 +373,9 @@ export const zh = {
     boostNote: '完美接球或弹反后 2 秒内出手，效果 +25%。',
   },
   starter: {
+        modeCampaign: '闯关',
+    modeEndless: '无尽',
+    modeSwarm: '连波',
     title: '选择初始协议',
 
     partyTitle: '伙伴',

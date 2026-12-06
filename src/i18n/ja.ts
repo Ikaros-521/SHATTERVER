@@ -177,6 +177,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
   },
   menu: {
     tagline: 'プレイするほど突飛になるローグライト ブロック壊し',
+    play: 'ゲームスタート',
     campaign: 'キャンペーン',
     endless: 'エンドレス',
     swarm: '連波',
@@ -334,6 +335,9 @@ export const ja: UiDict & { content: ContentOverrides } = {
     boostNote: 'パーフェクトキャッチか受け返しの2秒以内に放つと、効果 +25%。',
   },
   starter: {
+        modeCampaign: 'キャンペーン',
+    modeEndless: 'エンドレス',
+    modeSwarm: '連波',
     title: '初期プロトコルを選択',
 
     partyTitle: '仲間',

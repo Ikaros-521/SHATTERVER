@@ -177,6 +177,7 @@ export const en: UiDict & { content: ContentOverrides } = {
   },
   menu: {
     tagline: 'The roguelite breakout that gets more absurd the longer you play',
+    play: 'Play',
     campaign: 'Campaign',
     endless: 'Endless',
     swarm: 'Swarm',
@@ -330,6 +331,9 @@ export const en: UiDict & { content: ContentOverrides } = {
     boostNote: 'Throw within 2 seconds of a perfect catch or a parry for +25% effect.',
   },
   starter: {
+        modeCampaign: 'Campaign',
+    modeEndless: 'Endless',
+    modeSwarm: 'Swarm',
     title: 'Pick a starting protocol',
 
     partyTitle: 'Companions',

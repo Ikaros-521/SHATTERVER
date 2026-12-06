@@ -177,6 +177,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
   },
   menu: {
     tagline: '오래할수록 터무니없어지는 로그라이트 벽돌깨기',
+    play: '게임 시작',
     campaign: '캠페인',
     endless: '엔드리스',
     swarm: '연파',
@@ -328,6 +329,9 @@ export const ko: UiDict & { content: ContentOverrides } = {
     boostNote: '퍼펙트 캐치나 받아치기 후 2초 안에 쓰면 효과 +25%.',
   },
   starter: {
+        modeCampaign: '캠페인',
+    modeEndless: '엔드리스',
+    modeSwarm: '연파',
     title: '초기 프로토콜 선택',
 
     partyTitle: '동료',

@@ -369,7 +369,14 @@ export class UI implements HudHost {
         });
       });
     };
-    on('campaign', () => this.showStarter('campaign'));
+    // 「开始游戏」一个入口：进 starter 屏后由模式页签做二次选择；上局玩过的模式默认选中。
+    on('campaign', () => this.showStarter(this.starterMode));
+    document.querySelectorAll<HTMLButtonElement>('#starter-mode-tabs .tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const mode = tab.dataset.mode as RunMode | undefined;
+        if (mode) this.showStarter(mode);
+      });
+    });
     on('endless', () => this.showStarter('endless'));
     on('swarm', () => this.showStarter('swarm'));
     on('shop', () => this.showShop());
@@ -749,6 +756,10 @@ export class UI implements HudHost {
 
   showStarter(mode: RunMode): void {
     this.starterMode = mode;
+    // The mode tabs are the second step of「开始游戏」: one menu entry, the ladder picked here.
+    document.querySelectorAll<HTMLButtonElement>('#starter-mode-tabs .tab').forEach((tab) => {
+      tab.setAttribute('aria-selected', String(tab.dataset.mode === mode));
+    });
     byId('starter-eyebrow').textContent =
       mode === 'campaign'
         ? t('starter.campaignEyebrow')

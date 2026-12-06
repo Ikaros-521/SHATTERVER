@@ -2598,11 +2598,17 @@ export class World {
   private reforge(rule: NonNullable<CharacterDef['reforge']>): void {
     if (this.bricks.length > 150) return;
     const palette = CHAPTERS[this.level.chapter]?.bricks ?? [0x27e0ff];
+    // The pour walks up the field as it sinks (a swarm boss wave holds no rebase of its own):
+    // the row is only ever poured where it still keeps one lane of room above the danger line —
+    // a row past that lands flush with the line as an instant breach, nothing the paddle could
+    // ever reach.
+    const room = DANGER_Y - GRID.pitchY - GRID.brickH - GRID.y0 - this.fieldOffset;
+    const row = Math.min(rule.row, Math.floor(room / GRID.pitchY));
+    if (row < 0) return;
     const start = this.rng.int(0, 12 - rule.count);
     let count = 0;
     for (let i = 0; i < rule.count; i++) {
       const col = start + i;
-      const row = rule.row;
       if (this.bricks.some((b) => !b.dead && b.col === col && Math.abs(b.row - row) < 3)) continue;
       const type: BrickType = this.rng.chance(0.2) ? 'gold' : 'normal';
       const brick = makeBrick({

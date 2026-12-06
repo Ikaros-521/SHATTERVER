@@ -14,6 +14,7 @@ import {
   startCharacterBoss,
   stepCharacterBoss,
 } from '../src/game/characterBoss';
+import { DANGER_Y, GRID } from '../src/game/config';
 import { makeBall } from '../src/game/entities';
 import { buildLevel } from '../src/game/levels/generator';
 import { createRun } from '../src/game/run';
@@ -256,6 +257,32 @@ describe('灼华 through the world', () => {
     world.update(DT);
     expect(world.bricks).toHaveLength(forge.count);
     expect(poured).toBe(forge.count);
+  });
+
+  it('pours a row that keeps one lane of room above the danger line, however deep the field has sunk', () => {
+    const world = makeStand();
+    play(world);
+    // A swarm boss wave holds no rebase of its own: the field sinks under her whole fight, and
+    // a pour that ignores the sink lands flush with the line — an instant breach, nothing to
+    // block. Her row walks up the field instead.
+    world.fieldOffset = 400;
+    world.character!.reforgeCd = 0;
+    world.update(DT);
+    expect(world.bricks.length).toBeGreaterThan(0);
+    for (const brick of world.bricks) {
+      expect(brick.poured).toBe(true);
+      expect(brick.y + brick.h / 2 + GRID.pitchY).toBeLessThanOrEqual(DANGER_Y);
+    }
+    // The step after keeps every one of them standing: no pour ever arrives as a breach.
+    world.update(DT);
+    expect(world.bricks.every((brick) => !brick.dead)).toBe(true);
+    // And where not even the top row keeps that room, she simply pours nothing at all.
+    const sunk = makeStand();
+    play(sunk);
+    sunk.fieldOffset = DANGER_Y - GRID.y0 + 1;
+    sunk.character!.reforgeCd = 0;
+    sunk.update(DT);
+    expect(sunk.bricks).toHaveLength(0);
   });
 
   it('hangs her tails out with her pictures: the left pair in her first, the right ones after', () => {

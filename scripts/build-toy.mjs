@@ -137,13 +137,11 @@ async function main() {
       '별가루 열도의 세 기둥',
       'Photon Blade',
       '포톤 블레이드',
-      // Round 65 rejection: the boss-cards families stay out of the platform package.
+      // Round 65 rejection: the progress/locked card labels stay out of the platform package
+      // (the tab word, group headers and card names were re-proven in rounds 67–69).
       // (尚未拾得/已拾得 collide with the proven codex relic strings — do not needle those.)
-      '击败点亮',
-      '拾遗手稿',
       '尚未击败',
       '已点亮',
-      'FOIL CARDS',
       'kept apart on purpose',
       'わざと隙間を隔てて',
       '일부러 틈을 두고',

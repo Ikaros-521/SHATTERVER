@@ -1,4 +1,4 @@
-import { clamp, damp, lerp } from '../core/math';
+import { clamp, damp, lerp, mixHex } from '../core/math';
 import { Emitter } from '../core/emitter';
 import { hashCombine, RNG } from '../core/rng';
 import {
@@ -58,6 +58,17 @@ import {
   THUNDER_INTERVAL,
   WALL,
   WILDFIRE_RADIUS,
+} from './config';
+import {
+  hpUnit,
+  SWARM_ENTRY_MARGIN,
+  SWARM_POUR_SECONDS,
+  SWARM_SINK,
+  SWARM_LEVEL_PER_WAVE,
+  SWARM_SQUEEZE_PER_WAVE,
+  SWARM_SQUEEZE_WAVE,
+  SWARM_BOSS_WALLS,
+  GRID,
 } from './config';
 import { botTarget } from './bot';
 import { addTaken, emptyDealt, recordHit, sourceKey, type DealtBy, type HitKind, type ShotOrigin } from './damageLog';
@@ -165,9 +176,15 @@ import {
   type Pickup,
   type PickupKind,
   type Shard,
+  type BossRole,
 } from './entities';
-import { CHAPTERS, COMBO_TIERS, type BossDef, type ReactionId, type SummonKind } from './levels/definitions';
-import { type LevelPlan, bossRank } from './levels/generator';
+import { CHAPTERS, COMBO_TIERS, BOSSES, type BossDef, type ReactionId, type SummonKind } from './levels/definitions';
+import {
+  type LevelPlan,
+  bossRank,
+  buildWaveCells,
+  BOSS_EVERY,
+} from './levels/generator';
 import type { Run } from './run';
 import type { BuildStats } from './upgrades/stats';
 
@@ -706,6 +723,22 @@ export class World {
   private momentumT = 0;
   /** How long each automatic companion has waited for a window, by her place in the party. */
   private autoHold: number[] = [];
+  // ── 连波 (Swarm) ──
+  /** The swarm feed, when this level is one: bricks pour in from above, there is no level to clear. */
+  readonly stream: { bossEvery: number; spawnThreshold: number; waveSeconds: number } | null;
+  /** Waves poured so far, including the one standing. Drives the HUD, the scaling and the boss ladder. */
+  streamWave = 0;
+  /** Waves the session still owes the run's level count — one per wave, folded when the boss falls or the wall empties. */
+  streamWavesDone = 0;
+  /** Level time of the last pour: the feed's clock reads this. */
+  private streamPourAt = 0;
+  /** Own stream, so the wave walls are fixed by the seed and never by how the player played. */
+  private readonly streamRng: RNG | null = null;
+  /**
+   * The field's descent right now: the level's own on every other mode, the current wave's curve
+   * in the swarm — where it climbs as the run deepens.
+   */
+  private descentNow = 0;
 
   constructor(
     readonly run: Run,
@@ -723,6 +756,8 @@ export class World {
       characterDef?: CharacterDef;
       /** The companions carried into the level (`companions.ts`). Unknown ids are dropped. */
       party?: readonly CompanionPick[];
+      /** Swarm mode's feed: bricks keep pouring in from above, never a level to clear. */
+      stream?: { bossEvery: number; spawnThreshold: number; waveSeconds: number };
     } = {},
   ) {
     this.party = (opts.party ?? []).filter((pick) => isCompanionId(pick.id));
@@ -771,7 +806,21 @@ export class World {
       opts.character && this.level.boss !== null && cast
         ? startCharacterBoss(cast, fightLevel, this.diff.bulletMult)
         : null;
-    this.buildBricks();
+    // The swarm feed takes the level's opening wall as its first wave — but where a boss wave is
+    // due first, the wall waits: the boss alone walks in, and the bricks pour after she falls.
+    this.stream = opts.stream ?? null;
+    this.descentNow = this.level.descent;
+    if (this.stream) {
+      // Its own stream, hashed off the run and the level: the same seed draws the same wave
+      // walls, whatever the player did — the resume contract, kept for a level without end.
+      this.streamRng = new RNG(hashCombine(this.run.seed, this.level.index, 0x5477));
+      this.buildBricks();
+      this.streamWave = 1;
+      this.descentNow = this.swarmDescentAt(this.waveLevel(1));
+      if (this.streamWave % this.stream.bossEvery === 0 && !this.character) this.openBossWave();
+    } else {
+      this.buildBricks();
+    }
     this.spawnBalls();
     this.dockBalls();
   }
@@ -1118,11 +1167,18 @@ export class World {
 
   private updateEnemies(dt: number): void {
     const modifier = this.level.modifier?.id;
-    // The field accelerates once the level has outstayed its welcome — a soft enrage.
-    const pressure = 1 + clamp((this.time - this.level.parTime) / 25, 0, 2.5);
+    // The field accelerates once the level has outstayed its welcome — a soft enrage. The swarm
+    // needs no such enrage: its pressure is the wave ladder itself, climbing by depth.
+    const pressure = this.stream ? 1 : 1 + clamp((this.time - this.level.parTime) / 25, 0, 2.5);
     // A Slow Field build takes the same fraction off everything that moves towards the paddle.
+    // `this.boss` keeps her state object after the fall — the descent reads `dead`, not absence.
     const descent = 1 - this.live.slowField;
-    if (!this.boss) this.fieldOffset += this.level.descent * pressure * descent * dt;
+    if (!this.boss || this.boss.dead) this.fieldOffset += this.descentNow * pressure * descent * dt;
+
+    // The swarm feed: where the field thinned to the threshold and no boss holds it, pour the
+    // next wave in. Kept before the brick step so what it spawns is a step nearer, like any
+    // wave thrown this step.
+    if (this.swarmDue()) this.spawnWave();
 
     this.updateBoss(dt);
     this.updateCharacter(dt);
@@ -1140,6 +1196,15 @@ export class World {
       if (brick.dead) continue;
       if (!brick.boss) {
         brick.baseY += brick.vy * descent * dt;
+        // A streamed brick stops at the lattice slot it was poured for, once — then its rest is
+        // spent and it rides the field's descent like any other brick of the wall. Keeping the
+        // slot forever would yank rebased bricks back up at every pour, and nothing would ever
+        // reach the danger line.
+        if (brick.restY !== null && brick.baseY >= brick.restY) {
+          brick.baseY = brick.restY;
+          brick.vy = 0;
+          brick.restY = null;
+        }
         brick.y = brick.baseY + this.fieldOffset;
         if (brick.y + brick.h / 2 >= DANGER_Y) {
           this.breach(brick);
@@ -1445,7 +1510,10 @@ export class World {
     boss.t += dt * boss.speed;
     boss.x = Math.sin(boss.t * def.sway) * def.ampX;
     boss.y = (1 - Math.cos(boss.t * def.bob)) * 0.5 * def.ampY;
-    if (boss.enraged) this.fieldOffset += 16 * (1 - this.live.slowField) * dt;
+    // The enrage's sinking field is the campaign boss's own fight timer; the swarm boss answers
+    // to the wave ladder instead — an enrage that walked her own body into the danger line was
+    // ending every long fight by breach.
+    if (boss.enraged && !this.stream) this.fieldOffset += 16 * (1 - this.live.slowField) * dt;
 
     let hp = 0;
     let parts = 0;
@@ -2577,7 +2645,10 @@ export class World {
         color: type === 'gold' ? 0xffc93c : (palette[row % palette.length] ?? 0x27e0ff),
         seed: this.rng.next(),
       });
-      if (kind !== 'fill') brick.vy = 9 + this.level.index * 0.6;
+      // A swarm boss's calls sink at a walking pace: a healthy build ends her long before they
+      // matter, a stalled one meets them at the line — the fight's own timer, with no enrage
+      // push to walk her body into the line first.
+      if (kind !== 'fill') brick.vy = this.stream ? 6 : 9 + this.level.index * 0.6;
       this.bricks.push(brick);
       this.brickTotal++;
       count++;
@@ -2596,6 +2667,15 @@ export class World {
     this.jamList.length = 0;
     this.strikeList.length = 0;
     this.events.emit('boss', { phase: 'die' });
+    // A swarm boss wave: with her gone the feed resumes, the wave the boss took counts done, and
+    // the shield gains what a campaign boss clear would have paid — the mode has no level ends,
+    // so the breather rides the fall itself.
+    if (this.stream) {
+      this.streamWavesDone++;
+      // The campaign pays a boss clear with a shield and its sector with a refill; the swarm has
+      // no sector ends, so the boss pays both — the breather a marathon run needs to keep going.
+      this.hp = Math.min(this.maxHp, this.hp + 2);
+    }
     let i = 0;
     for (const brick of this.bricks) {
       if (brick.dead || brick.boss) continue;
@@ -2605,6 +2685,169 @@ export class World {
       });
       i++;
     }
+  }
+
+  // ───────────────────────────── swarm feed ─────────────────────────────
+
+  /** The scaled level a swarm wave is built at: the climb knob every curve here reads. */
+  private waveLevel(wave: number): number {
+    return Math.max(1, wave * SWARM_LEVEL_PER_WAVE);
+  }
+
+  /**
+   * The field's descent for a wave: the level curve, then a squeeze — from
+   * `SWARM_SQUEEZE_WAVE` on each wave lands harder than the last, so the clear windows keep
+   * shrinking and the ladder eventually outruns any build. The run ends by how far it climbed,
+   * never by a clock.
+   */
+  private swarmDescentAt(wave: number): number {
+    const depth = wave * SWARM_LEVEL_PER_WAVE;
+    const squeeze = 1 + SWARM_SQUEEZE_PER_WAVE * Math.max(0, wave - SWARM_SQUEEZE_WAVE);
+    return (
+      (4 + depth * 0.15) * (1 + (this.diff.descentMult - 1) * Math.min(1, 0.3 + (depth - 1) / 16)) * squeeze
+    );
+  }
+
+  /**
+   * Opens a swarm boss wave: the roster's next def walks in as a full brick body, priced against
+   * the wall economy (`SWARM_BOSS_WALLS`), not the campaign lattice curve — which is tuned for
+   * the campaign's shallow rungs and grows into a mountain by the deep waves. Reuses the lattice
+   * boss's own wiring — parts, sway, summons, patterns — and she takes her slots in place (her
+   * parts ride the boss's own sway, not the bricks' sink).
+   */
+  private openBossWave(): void {
+    const wave = this.streamWave;
+    const depth = wave;
+    this.descentNow = this.swarmDescentAt(wave);
+    const bossRank = Math.max(0, Math.floor(depth / BOSS_EVERY) - 1);
+    const def = BOSSES[bossRank % BOSSES.length]!;
+    // Two passes: weigh her parts first, then price the whole body at `SWARM_BOSS_WALLS` walls
+    // of the current wave — the same economy the walls around her are paid in.
+    let partsWeight = 0;
+    def.rows.forEach((line) => {
+      for (const ch of line) {
+        if (ch !== '#' && ch !== '@' && ch !== 't') continue;
+        partsWeight += BOSS_HP[ch === '@' ? 'core' : ch === 't' ? 'turret' : 'armor'];
+      }
+    });
+    const wallHp = 84 * hpUnit(this.waveLevel(wave));
+    const scale = partsWeight > 0 ? (SWARM_BOSS_WALLS * wallHp) / (hpUnit(depth) * partsWeight) : 1;
+    let maxHp = 0;
+    def.rows.forEach((line, r) => {
+      for (let c = 0; c < line.length; c++) {
+        const ch = line[c];
+        if (ch !== '#' && ch !== '@' && ch !== 't') continue;
+        const role: BossRole = ch === '@' ? 'core' : ch === 't' ? 'turret' : 'armor';
+        const part = BOSS_HP[role] * scale;
+        const hp = Math.max(1, Math.round(hpUnit(depth) * part));
+        maxHp += hp;
+        const brick = makeBrick({
+          col: c,
+          row: r + 1,
+          type: 'normal',
+          hp,
+          color:
+            role === 'core'
+              ? def.coreColor
+              : role === 'turret'
+                ? mixHex(def.color, 0xffffff, 0.55)
+                : def.color,
+          seed: this.streamRng!.next(),
+          bossRole: role,
+        });
+        this.bricks.push(brick);
+        this.brickTotal++;
+      }
+    });
+    this.boss = {
+      def,
+      x: 0,
+      y: 0,
+      t: 0,
+      phase: 1,
+      hp: maxHp,
+      maxHp,
+      parts: 0,
+      speed: 1,
+      summonCd: def.summonInterval * 0.6,
+      shootCd: 2,
+      attackAt: 0,
+      enraged: false,
+      dead: false,
+    };
+  }
+
+  /**
+   * Pours the next swarm wave in: a full wall built from the level's own recipe, entering as one
+   * formation above the field's top and sliding down to its lattice slots (`restY`) in a fixed
+   * pour time, whatever the wave's size.
+   *
+   * Every wave is a fresh board: the field's descent is rebased to zero first — the stragglers
+   * of the wave before ride the rebase where they stand — so each wall lands where the first
+   * one did, and the run's death is the spiral of clearing a wall before its own descent walks
+   * it into the danger line, not an inherited offset no wave could survive.
+   */
+  private spawnWave(): void {
+    if (!this.stream) return;
+    this.streamWave++;
+    this.streamPourAt = this.time;
+    const wave = this.streamWave;
+    const depth = this.waveLevel(wave);
+    this.descentNow = this.swarmDescentAt(wave);
+    // Rebase the field: everything still alive keeps its on-screen place while the coordinate
+    // origin returns to the top, so the poured wave always lands in the same band.
+    const rebase = this.fieldOffset;
+    if (rebase > 0) {
+      this.fieldOffset = 0;
+      for (const brick of this.bricks) if (!brick.dead) brick.baseY += rebase;
+    }
+    if (wave % this.stream.bossEvery === 0) {
+      this.openBossWave();
+      return;
+    }
+    const cells = buildWaveCells(depth, this.streamRng!, this.diff);
+    const hpUnitAt = hpUnit(depth);
+    // The formation's bottom row enters `SWARM_ENTRY_MARGIN` above the field's top; every brick
+    // keeps the slot it was poured for (`restY`), and the rest clamp parks it there.
+    const maxRow = cells.reduce((deepest, cell) => Math.max(deepest, cell.row), 0);
+    const bottomY = GRID.y0 + maxRow * GRID.pitchY;
+    const shift = GRID.y0 - SWARM_ENTRY_MARGIN - bottomY;
+    const sink = Math.max(SWARM_SINK, -shift / SWARM_POUR_SECONDS);
+    for (const cell of cells) {
+      const part = BRICK_HP[cell.type];
+      const brick = makeBrick({
+        col: cell.col,
+        row: cell.row,
+        type: cell.type,
+        hp: Math.max(1, Math.round(hpUnitAt * part)),
+        color: cell.color,
+        seed: this.streamRng!.next(),
+      });
+      brick.baseY += shift;
+      brick.y = brick.baseY;
+      brick.vy = sink;
+      brick.restY = brick.baseY - shift;
+      this.bricks.push(brick);
+      this.brickTotal++;
+    }
+    this.events.emit('summon', { count: cells.length });
+  }
+
+  /**
+   * Whether the feed owes a wave now: no boss standing, and either the field thinned to the
+   * threshold or the wave clock ran out — the shmup rule. Clearing fast only buys the next wave
+   * sooner; clearing slow means the field stacks until it breaches.
+   */
+  private swarmDue(): boolean {
+    const stream = this.stream;
+    if (!stream || this.state !== 'playing') return false;
+    if (this.boss && !this.boss.dead) return false;
+    if (this.character && !this.character.state.defeated) return false;
+    if (this.bricks.length > 150) return false;
+    if (this.time - this.streamPourAt >= stream.waveSeconds) return true;
+    let live = 0;
+    for (const brick of this.bricks) if (!brick.dead && !brick.poured) live++;
+    return live <= stream.spawnThreshold;
   }
 
   // ───────────────────────────── companions ─────────────────────────────
@@ -3741,6 +3984,9 @@ export class World {
 
   private checkClear(): void {
     if (this.boss && !this.boss.dead && !this.bricks.some((b) => b.boss)) this.bossDefeated();
+    // A swarm never clears: the feed keeps pouring, and only a death ends the run. The session
+    // reads the wave count and the damage clock off the world as it goes.
+    if (this.stream) return;
     if (this.boss && !this.boss.dead) return;
     if (this.character && !this.character.state.defeated) return;
     if (this.brickCount() > 0) return;

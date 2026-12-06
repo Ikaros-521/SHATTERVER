@@ -77,7 +77,7 @@ export interface EconomyPayout {
 
 /** One finished run, as shown on the leaderboard and the share card. */
 export interface RunRecord {
-  mode: 'campaign' | 'endless';
+  mode: 'campaign' | 'endless' | 'swarm';
   /** Difficulty tier the run was played on. Older saves read as standard. */
   difficulty: DifficultyId;
   score: number;
@@ -613,7 +613,7 @@ export function loadSave(): SaveData {
 function parseRunRecord(raw: unknown): RunRecord | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Partial<RunRecord>;
-  if (r.mode !== 'campaign' && r.mode !== 'endless') return null;
+  if (r.mode !== 'campaign' && r.mode !== 'endless' && r.mode !== 'swarm') return null;
   const num = (value: unknown, fallback = 0): number =>
     typeof value === 'number' && Number.isFinite(value) ? value : fallback;
   const build: Record<string, number> = {};

@@ -371,6 +371,7 @@ export class UI implements HudHost {
     };
     on('campaign', () => this.showStarter('campaign'));
     on('endless', () => this.showStarter('endless'));
+    on('swarm', () => this.showStarter('swarm'));
     on('shop', () => this.showShop());
     on('training', () => this.showTraining());
     on('codex', () => this.showCodex());
@@ -476,7 +477,7 @@ export class UI implements HudHost {
       const tab = (event.target as HTMLElement).closest<HTMLButtonElement>('.tab');
       if (!tab?.dataset.tab) return;
       this.audio.ui('uiClick');
-      this.historyTab = tab.dataset.tab === 'endless' ? 'endless' : 'campaign';
+        this.historyTab = tab.dataset.tab === 'endless' ? 'endless' : 'campaign';
       this.renderHistory();
     });
 
@@ -748,7 +749,11 @@ export class UI implements HudHost {
   showStarter(mode: RunMode): void {
     this.starterMode = mode;
     byId('starter-eyebrow').textContent =
-      mode === 'campaign' ? t('starter.campaignEyebrow') : t('starter.endlessEyebrow');
+      mode === 'campaign'
+        ? t('starter.campaignEyebrow')
+        : mode === 'swarm'
+          ? t('starter.swarmEyebrow')
+          : t('starter.endlessEyebrow');
     this.renderDifficulty();
     this.renderStarterSort();
     const grid = byId('starter-grid');
@@ -963,7 +968,10 @@ export class UI implements HudHost {
         : reward
           ? // A wave sector's drafts count off the bonus its clear granted.
             t('draft.rewardEyebrow', { code: session.world.level.code, n: reward.pick, total: reward.picks })
-          : t('draft.eyebrow', { code: session.world.level.code }),
+          : session.run.mode === 'swarm'
+            ? // A swarm draft names the wave it arrived on, not a sector that never ended.
+              t('draft.swarmEyebrow', { n: session.world.streamWave })
+            : t('draft.eyebrow', { code: session.world.level.code }),
     );
     this.renderSectorReward(reward);
     setText(byId('draft-crystals'), formatNumber(session.run.crystals));
@@ -1308,7 +1316,13 @@ export class UI implements HudHost {
       byId('over-sub'),
       won
         ? `${t('over.subWon')}${tierSuffix ? `（${difficultyName(tier)}）` : ''}`
-        : `${tierSuffix}${run.mode === 'campaign' ? t('over.campaignMode') : t('over.endlessMode')} · ${t('over.stopAt', { code: run.mode === 'campaign' ? `${level.code} ` : '', name: localizedLevel })}`,
+        : `${tierSuffix}${
+            run.mode === 'campaign'
+              ? t('over.campaignMode')
+              : run.mode === 'swarm'
+                ? t('over.swarmMode')
+                : t('over.endlessMode')
+          } · ${t('over.stopAt', { code: run.mode === 'campaign' ? `${level.code} ` : '', name: localizedLevel })}`,
     );
 
     const scoreNote = newRecords.includes('score')
@@ -1320,7 +1334,11 @@ export class UI implements HudHost {
       [t('over.tileScore'), formatScore(run.score), scoreNote],
       [
         t('over.tileLevel'),
-        run.mode === 'campaign' ? level.code : t('over.endlessLevel', { n: run.level }),
+        run.mode === 'campaign'
+          ? level.code
+          : run.mode === 'swarm'
+            ? t('hud.waveShort', { n: run.level })
+            : t('over.endlessLevel', { n: run.level }),
         newRecords.includes('level') ? t('over.newRecord') : undefined,
       ],
       [t('over.tileDamage'), formatNumber(run.totalDamage)],

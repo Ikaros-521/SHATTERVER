@@ -358,6 +358,23 @@ export function buildLevel(
   };
 }
 
+/**
+ * One wave of swarm-mode bricks, built from the level's own recipe: the same compose/decorate
+ * pipeline a level's opening wall goes through, so patterns, elites, turrets and gold all keep
+ * their spread. Pure over (level, rng state) — the same wave number with the same seed draws the
+ * same wall, which is what the resume contract needs.
+ */
+export function buildWaveCells(
+  level: number,
+  rng: RNG,
+  difficulty: Difficulty = difficultyOf('standard'),
+): LevelCell[] {
+  const chapter = chapterOf(level);
+  const cells = compose(level, rng);
+  const eraserChance = difficulty.eraserChance * Math.min(1, level / 6);
+  return decorate(cells, level, chapter, rng, null, eraserChance);
+}
+
 /** Sparse filler rows above the pattern: dense enough to matter, loose enough to stay readable. */
 function topRows(count: number, rng: RNG): Cell[] {
   const cells: Cell[] = [];

@@ -84,6 +84,11 @@ export interface Brick {
   cloaked: boolean;
   /** Self-descent speed for bricks that were summoned mid-level. */
   vy: number;
+  /**
+   * Where a streamed brick stops sinking (`swarm` mode): once baseY reaches it the brick parks
+   * and descends only with the field like the rest. Undefined for everything else.
+   */
+  restY: number | null;
   /** A character boss's poured brick: it goes with her when she falls, never the player's to chase. */
   poured: boolean;
   shootCd: number;
@@ -140,6 +145,7 @@ export function makeBrick(init: BrickInit): Brick {
     dead: false,
     cloaked: false,
     vy: 0,
+    restY: null,
     poured: false,
     shootCd: 1.5,
     shots: 0,

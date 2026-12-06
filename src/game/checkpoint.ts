@@ -179,7 +179,7 @@ function parseReward(raw: unknown): SectorReward | null {
 function parseRun(raw: unknown): Run | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Partial<Run>;
-  if (r.mode !== 'campaign' && r.mode !== 'endless') return null;
+  if (r.mode !== 'campaign' && r.mode !== 'endless' && r.mode !== 'swarm') return null;
   const num = (value: unknown, fallback = 0): number =>
     typeof value === 'number' && Number.isFinite(value) ? value : fallback;
   const whole = (value: unknown, fallback = 0): number => Math.max(0, Math.floor(num(value, fallback)));
@@ -223,6 +223,8 @@ function parseRun(raw: unknown): Run | null {
     // Fractional mid-level: the world keeps adding as bricks fall, and rounding here would
     // shave a little off the run every resume. finish.ts rounds once, at the settle.
     score: Math.max(0, num(r.score)),
+    // The swarm mode's protocol clock; anything else reads it as zero, which is where it starts.
+    xp: Math.max(0, num(r.xp)),
     time: Math.max(0, num(r.time)),
     kills: whole(r.kills),
     totalDamage: Math.max(0, num(r.totalDamage)),

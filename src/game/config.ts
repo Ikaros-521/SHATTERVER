@@ -227,6 +227,53 @@ export const MAX_HOLES = 6;
 export const MAX_DEATHS_PER_FLUSH = 4000;
 
 /**
+ * Swarm feed (`world.ts`): a wave enters as one formation, its bottom row this far above the
+ * field's own top, and pours down to its lattice slots in `SWARM_POUR_SECONDS` whatever the
+ * wave's size (`SWARM_SINK` is the floor speed for the smallest ones).
+ */
+export const SWARM_ENTRY_MARGIN = GRID.pitchY * 2;
+export const SWARM_POUR_SECONDS = 2.5;
+export const SWARM_SINK = 70;
+
+/**
+ * The swarm mode's protocol clock (`session.ts`): raw damage dealt since the last draft. The
+ * first card comes at `SWARM_XP_FIRST`, every next one costs `SWARM_XP_GROWTH` times the one
+ * before — kept near the wall's own growth per wave, so a build that keeps pace still drafts
+ * about once a wave.
+ */
+export const SWARM_XP_FIRST = 700;
+export const SWARM_XP_GROWTH = 1.01;
+/** Live bricks under which the feed pours the next wave in (`world.ts`). */
+export const SWARM_SPAWN_THRESHOLD = 6;
+/**
+ * The feed's clock (`world.ts`): a wave also pours when this many seconds passed since the last
+ * one, whatever still stands — the shmup rule. Clearing fast only buys the next wave sooner;
+ * clearing slow means the field stacks.
+ */
+export const SWARM_WAVE_SECONDS = 90;
+/** A swarm boss wave stands on every Nth wave. */
+export const SWARM_BOSS_EVERY = 5;
+/**
+ * How deep (in campaign levels) wave N's wall is built: the wall's durability reads its curve
+ * here. Bosses stand shallower, at the wave number itself — a wave-5 boss is the campaign's
+ * level-5 boss, whose durability a wave-5 build can actually afford.
+ */
+export const SWARM_LEVEL_PER_WAVE = 0.4;
+/**
+ * A swarm boss's price, in walls: her total durability is this many of the current wave's walls.
+ * The campaign lattice curve (a 17% climb per level) is tuned for the campaign's shallow lattice
+ * rungs and grows into a mountain by the deep waves; pricing her against the wall economy keeps
+ * the fight a beat of the ladder instead of a second, steeper one.
+ */
+export const SWARM_BOSS_WALLS = 0.7;
+/**
+ * The swarm descent squeeze (`world.ts`): from wave `SWARM_SQUEEZE_WAVE` on, each wave's field
+ * lands this much harder than the last — the endgame spiral that finally outruns the build.
+ */
+export const SWARM_SQUEEZE_PER_WAVE = 0.04;
+export const SWARM_SQUEEZE_WAVE = 30;
+
+/**
  * Base hit points of a plain brick at a given level.
  *
  * It grows ~16% per level on purpose — slower than a typical build's damage — so ordinary bricks

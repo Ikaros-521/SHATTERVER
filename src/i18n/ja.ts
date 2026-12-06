@@ -353,6 +353,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
   draft: {
     title: 'アップグレードを1つ選択',
     eyebrow: 'SECTOR {code} CLEAR',
+    swarmEyebrow: '連波 · 第 {n} 波',
     reroll: 'リロール',
     skip: 'スキップ',
     newUpgrade: 'NEW',

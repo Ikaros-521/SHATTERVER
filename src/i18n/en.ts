@@ -349,6 +349,7 @@ export const en: UiDict & { content: ContentOverrides } = {
   draft: {
     title: 'Pick one upgrade',
     eyebrow: 'SECTOR {code} CLEAR',
+    swarmEyebrow: 'SWARM · WAVE {n}',
     reroll: 'Reroll',
     skip: 'Skip',
     newUpgrade: 'NEW',

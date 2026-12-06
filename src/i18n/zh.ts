@@ -391,6 +391,7 @@ export const zh = {
   draft: {
     title: '选择一项强化',
     eyebrow: 'SECTOR {code} CLEAR',
+    swarmEyebrow: '连波 · 第 {n} 波',
     reroll: '刷新',
     skip: '跳过',
     newUpgrade: 'NEW · 新强化',

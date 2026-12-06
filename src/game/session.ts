@@ -7,6 +7,11 @@ import {
   SECTOR_CLEAR_CRYSTALS_BASE,
   SECTOR_CLEAR_CRYSTALS_PER_LEVEL,
   SECTOR_CLEAR_SHIELD,
+  SWARM_BOSS_EVERY,
+  SWARM_SPAWN_THRESHOLD,
+  SWARM_WAVE_SECONDS,
+  SWARM_XP_FIRST,
+  SWARM_XP_GROWTH,
 } from './config';
 import { isSupplyId, PRECHARGE_ENERGY, SUPPLY_CRYSTALS, type ShopProtocol } from './economy/catalog';
 import { difficultyOf, type Difficulty } from './difficulty';
@@ -101,6 +106,8 @@ export interface SessionOptions {
    * last boundary the snapshot covered, never mid-wall.
    */
   restore?: CheckpointData;
+  /** The swarm feed: bricks keep pouring in, bosses stand on every Nth wave, drafts ride damage. */
+  swarm?: boolean;
 }
 
 /**
@@ -153,11 +160,25 @@ export class Session {
   private reward: SectorReward | null = null;
   /** The snapshot phase `start()` must re-announce; null for a run begun from scratch. */
   private restorePhase: 'playing' | 'draft' | null = null;
+  // ── 连波 (Swarm) ──
+  /** The swarm feed drives this run: drafts ride the damage clock, never a level clear. */
+  private readonly swarm: boolean;
+  /** The xp the next draft costs: `SWARM_XP_FIRST` for the first, grown from there. */
+  private xpNextValue = SWARM_XP_FIRST;
+  /** How many swarm drafts this run has been dealt; the xp curve reads it. */
+  private swarmDrafts = 0;
+  /** Waves already folded into `run.levelsCleared`; the delta counts each new wave survived. */
+  private swarmWavesCounted = 0;
+  /** World damage already banked into `run.xp`, so a partial step is not counted twice. */
+  private xpDamageSeen = 0;
 
   constructor(mode: RunMode, seed: number, options: SessionOptions = {}) {
     this.bot = options.bot ?? false;
     this.botSloppy = options.botSloppy ?? false;
     this.characterBoss = options.characterBoss ?? false;
+    // The swarm mode is its own feed; the option exists for tests that ask for the feed on
+    // another mode's session, and the mode itself always carries it.
+    this.swarm = options.swarm ?? mode === 'swarm';
     this.bossDef = options.bossDef;
     this.starterId = options.starter?.id ?? null;
     this.difficulty = options.difficulty ?? difficultyOf('standard');
@@ -190,6 +211,8 @@ export class Session {
     // A restored run rides in before its level opens: the world then sees the restored clocks,
     // build and shield, and opens the snapshot's level exactly as the interrupted one stood.
     if (options.restore) this.applyRestore(options.restore);
+    // The wave counter resumes from the restored run: what it already counted must not count again.
+    this.swarmWavesCounted = this.run.levelsCleared;
     this.world = this.openLevel();
   }
 
@@ -298,6 +321,49 @@ export class Session {
     this.run.time += dt;
     if (this.world.state === 'cleared') this.finishLevel();
     else if (this.world.state === 'dead') this.endRun(false);
+    else if (this.swarm) this.tickSwarmXp();
+  }
+
+  /**
+   * The swarm mode's protocol clock: damage dealt since the last draft banks into `run.xp`, and a
+   * full clock opens a draft in place — the world keeps standing, the cards go up over it. The
+   * waves done so far ride the run's level count, so the drafts, the growth upgrades and the
+   * results screen deepen exactly as a level run's would.
+   */
+  private tickSwarmXp(): void {
+    const run = this.run;
+    const world = this.world;
+    run.level = Math.max(run.level, world.streamWave);
+    // Every wave survived counts as a level passed — the growth school reads this count — and
+    // the build is refolded at once, so 「成长协议」 deepens mid-run like everywhere else. Wave N
+    // standing means N−1 waves are done with; the count moves when the feed pours past them.
+    const passed = world.streamWave - 1;
+    if (passed > this.swarmWavesCounted) {
+      run.levelsCleared += passed - this.swarmWavesCounted;
+      this.swarmWavesCounted = passed;
+      this.refreshStats();
+    }
+    const dealt = world.totalDamage - this.xpDamageSeen;
+    if (dealt > 0) {
+      this.xpDamageSeen = world.totalDamage;
+      run.xp += dealt;
+    }
+    if (run.xp < this.xpNextValue) return;
+    // The clock is spent on the draft: the overage stays banked, so a burst that crossed two
+    // thresholds at once still only buys one card.
+    run.xp = Math.max(0, run.xp - this.xpNextValue);
+    this.swarmDrafts++;
+    // The next card costs what the cards already spent earned: the curve reads the count that
+    // includes this one.
+    this.xpNextValue = Math.round(SWARM_XP_FIRST * Math.pow(SWARM_XP_GROWTH, this.swarmDrafts));
+    this.rerolls = 0;
+    this.setPhase('draft');
+    this.rollNewDraft();
+  }
+
+  /** The damage the current swarm clock still owes before the next draft goes up. Public: the HUD's xp bar reads it. */
+  get xpNext(): number {
+    return this.xpNextValue;
   }
 
   get rerollCost(): number {
@@ -432,6 +498,15 @@ export class Session {
       character: this.characterBoss,
       characterDef: this.bossDef,
       party: this.party,
+      ...(this.swarm
+        ? {
+            stream: {
+              bossEvery: SWARM_BOSS_EVERY,
+              spawnThreshold: SWARM_SPAWN_THRESHOLD,
+              waveSeconds: SWARM_WAVE_SECONDS,
+            },
+          }
+        : {}),
     });
   }
 
@@ -560,6 +635,13 @@ export class Session {
    * rerolls afresh, as the draft of a level of its own would; at zero the next sector opens.
    */
   private spendRewardPick(): boolean {
+    // A swarm draft stands in the middle of play: spent, the world resumes exactly where the
+    // cards left it — no sector to close, no level to open.
+    if (this.swarm) {
+      this.reward = null;
+      this.setPhase('playing');
+      return true;
+    }
     this.rewardPicks = Math.max(0, this.rewardPicks - 1);
     if (this.rewardPicks > 0) {
       this.rerolls = 0;

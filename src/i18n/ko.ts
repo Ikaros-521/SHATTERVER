@@ -347,6 +347,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
   draft: {
     title: '업그레이드 하나를 선택',
     eyebrow: 'SECTOR {code} CLEAR',
+    swarmEyebrow: '연파 · 제 {n} 웨이브',
     reroll: '리롤',
     skip: '건너뛰기',
     newUpgrade: 'NEW',

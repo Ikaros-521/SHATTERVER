@@ -4,7 +4,7 @@ import type { DifficultyId } from './difficulty';
 import type { ReactionId } from './levels/definitions';
 import { defaultStats, type BuildStats } from './upgrades/stats';
 
-export type RunMode = 'campaign' | 'endless';
+export type RunMode = 'campaign' | 'endless' | 'swarm';
 
 export interface LevelRecord {
   level: number;
@@ -35,6 +35,11 @@ export interface Run {
   secondWindUsed: boolean;
   crystals: number;
   score: number;
+  /**
+   * The swarm mode's protocol clock (`session.ts`): damage dealt since the last draft, in raw
+   * points. A swarm never ends a level, so the drafts ride this instead of the level count.
+   */
+  xp: number;
   time: number;
   kills: number;
   totalDamage: number;
@@ -84,6 +89,7 @@ export function createRun(mode: RunMode, seed: number): Run {
     secondWindUsed: false,
     crystals: 0,
     score: 0,
+    xp: 0,
     time: 0,
     kills: 0,
     totalDamage: 0,

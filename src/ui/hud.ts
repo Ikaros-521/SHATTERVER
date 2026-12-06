@@ -185,11 +185,21 @@ export class HUD {
     this.progressTrack.dataset.waves = waves > 1 ? String(waves) : '';
     if (waves > 1) this.progressTrack.style.setProperty('--waves', String(waves));
     else this.progressTrack.style.removeProperty('--waves');
+    // The swarm's feed has no wall to clear: the bar reads the wave count instead, and the xp
+    // clock rides under the name — `brickCount` would run backwards as waves pour in.
+    const swarmRun = run.mode === 'swarm';
+    if (swarmRun) this.progressTrack.dataset.waves = '';
     if (boss) {
       this.put(this.levelCode, boss.def.en);
       this.put(this.levelName, bossName(boss.def));
       this.progressTrack.dataset.phase = boss.enraged ? t('hud.enraged') : t('hud.phase', { n: boss.phase });
       setWidth(this.progress, boss.hp / boss.maxHp);
+    } else if (swarmRun) {
+      const plan = world.level;
+      this.put(this.levelCode, plan.code);
+      this.put(this.levelName, `${t('hud.waveShort', { n: world.streamWave })} · ${t('hud.xp', { pct: Math.min(100, Math.floor((run.xp / session.xpNext) * 100)) })}`);
+      this.progressTrack.dataset.phase = '';
+      setWidth(this.progress, Math.min(1, run.xp / session.xpNext));
     } else {
       const plan = world.level;
       this.put(this.levelCode, plan.code);

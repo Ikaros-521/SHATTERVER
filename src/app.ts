@@ -664,7 +664,7 @@ export class App implements UiActions {
         if (!demo) this.audio.ui('discard');
         if (!demo && this.trainingConfig === null && this.scoring) saveCheckpoint(session, this.scoring);
       }),
-      session.events.on('phase', ({ phase }) => {
+      session.events.on('phase', ({ phase, previous }) => {
         if (!this.inRun) return;
         // A training run never reaches the results flow: it folds back into its panel instead.
         if (this.trainingConfig !== null) {
@@ -675,6 +675,13 @@ export class App implements UiActions {
           this.resultsTimer = 1.1;
           // The run just ended for real: there is nothing left to come back to.
           if (this.scoring) clearCheckpoint();
+        }
+        // A swarm draft folds straight back into the same world — no 'level' event follows the
+        // pick, so the return to play rides the phase flip itself. (Every other mode opens a
+        // fresh level right after, whose own event does this work; doing it twice is harmless.)
+        if (phase === 'playing' && previous === 'draft') {
+          this.audio.setMusicDuck(1, 0.4);
+          this.ui.showPlay();
         }
       }),
     );
@@ -911,6 +918,7 @@ export class App implements UiActions {
       // The web build can show a character wherever the world puts one (her boss sectors of
       // the campaign); the WeChat shell has no layer for her, so it never turns this on.
       characterBoss: true,
+      swarm: mode === 'swarm',
     });
     this.ui.clearCallouts();
     this.adopt(session, false);

@@ -259,19 +259,26 @@ describe('灼华 through the world', () => {
     expect(poured).toBe(forge.count);
   });
 
-  it('pours a row that keeps one lane of room above the danger line, however deep the field has sunk', () => {
+  it('pours a row that keeps four lanes of room above the danger line, however deep the field has sunk', () => {
     const world = makeStand();
     play(world);
     // A swarm boss wave holds no rebase of its own: the field sinks under her whole fight, and
     // a pour that ignores the sink lands flush with the line — an instant breach, nothing to
-    // block. Her row walks up the field instead.
+    // block. Her deepest row always keeps a full band of field above the line, and the row is
+    // drawn at random within the band above that.
     world.fieldOffset = 400;
     world.character!.reforgeCd = 0;
     world.update(DT);
     expect(world.bricks.length).toBeGreaterThan(0);
+    // The deepest the band reaches at this sink: row 4, four lanes clear of the line.
+    const deep = Math.floor(
+      (DANGER_Y - 4 * GRID.pitchY - GRID.brickH - GRID.y0 - world.fieldOffset) / GRID.pitchY,
+    );
     for (const brick of world.bricks) {
       expect(brick.poured).toBe(true);
-      expect(brick.y + brick.h / 2 + GRID.pitchY).toBeLessThanOrEqual(DANGER_Y);
+      expect(brick.row).toBeGreaterThanOrEqual(deep - 2);
+      expect(brick.row).toBeLessThanOrEqual(deep);
+      expect(brick.y + brick.h / 2 + 4 * GRID.pitchY).toBeLessThanOrEqual(DANGER_Y);
     }
     // The step after keeps every one of them standing: no pour ever arrives as a breach.
     world.update(DT);
@@ -283,6 +290,13 @@ describe('灼华 through the world', () => {
     sunk.character!.reforgeCd = 0;
     sunk.update(DT);
     expect(sunk.bricks).toHaveLength(0);
+    // A field that holds — the campaign's does — pours at her own row, as she always did.
+    const held = makeStand();
+    play(held);
+    held.character!.reforgeCd = 0;
+    held.update(DT);
+    expect(held.bricks.length).toBeGreaterThan(0);
+    expect(held.bricks.every((brick) => brick.row === FOX.reforge!.row)).toBe(true);
   });
 
   it('hangs her tails out with her pictures: the left pair in her first, the right ones after', () => {

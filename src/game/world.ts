@@ -2658,11 +2658,56 @@ export class World {
     }
     // The footing is drawn from the pour's own stream — seeded off the run, the level and how
     // many bricks stand — never off the world's: a draw here would reshuffle every roll that
-    // follows.
+    // follows. Half the rains fall as one block, half scatter loose over the same band.
     const pour = new RNG(hashCombine(this.run.seed, this.level.index, this.brickTotal, 0x90e7));
     const bottom = pour.int(Math.max(0, deep - POUR_SPREAD), deep);
     const rows = Math.min(pour.int(1, POUR_ROWS), bottom + 1);
-    this.pourRow(rule, bottom, rows);
+    if (pour.chance(0.5)) this.pourScatter(rule, pour, bottom, rows);
+    else this.pourRow(rule, bottom, rows);
+  }
+
+  /**
+   * Lays `count * rows` scattered poured bricks over the band above `bottom`: every cell drawn
+   * at random, a fifth of them gold, none of them two to a cell. All the draws read the pour's
+   * own stream, so a scattered rain spends none of the world's.
+   */
+  private pourScatter(
+    rule: NonNullable<CharacterDef['reforge']>,
+    pour: RNG,
+    bottom: number,
+    rows: number,
+  ): void {
+    const palette = CHAPTERS[this.level.chapter]?.bricks ?? [0x27e0ff];
+    const top = Math.max(0, bottom - rows + 1);
+    // The field as it stood before this pour: a scattered cell keeps the same distance from
+    // what was already standing that a block's cell would have.
+    const taken = this.bricks.filter((b) => !b.dead).map((b) => ({ col: b.col, row: b.row }));
+    const laid = new Set<string>();
+    let count = 0;
+    const total = rule.count * rows;
+    for (let at = 0; at < total * 4 && count < total; at++) {
+      const col = pour.int(0, GRID.cols - 1);
+      const row = pour.int(top, bottom);
+      const key = `${col}:${row}`;
+      if (laid.has(key)) continue;
+      if (taken.some((t) => t.col === col && Math.abs(t.row - row) < POUR_SPREAD + 1)) continue;
+      laid.add(key);
+      const type: BrickType = pour.chance(0.2) ? 'gold' : 'normal';
+      const brick = makeBrick({
+        col,
+        row,
+        type,
+        hp: Math.max(1, Math.round(this.level.hpUnit * BRICK_HP[type])),
+        color: type === 'gold' ? 0xffc93c : (palette[row % palette.length] ?? 0x27e0ff),
+        seed: pour.next(),
+      });
+      brick.vy = 9 + this.level.index * 0.6;
+      brick.poured = true;
+      this.bricks.push(brick);
+      this.brickTotal++;
+      count++;
+    }
+    if (count > 0) this.events.emit('summon', { count });
   }
 
   /**

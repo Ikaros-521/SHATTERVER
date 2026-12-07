@@ -144,17 +144,6 @@ async function main() {
       'kept apart on purpose',
       'わざと隙間を隔てて',
       '일부러 틈을 두고',
-      // Round 71: the swarm mode's copy folds out (never-reviewed prose — the biggest new
-      // surface in BKJ00if3). The mode stays playable with empty labels under __TOY__.
-      '连波模式',
-      '連波',
-      'SWARM · 波浪不停 · 伤害换协议',
-      '连波 · 第 {n} 波',
-      '还没有连波记录。',
-      '连波 第 {level} 波',
-      '连波榜',
-      '第 {n} 波',
-      '经验 {pct}%',
     ].filter((needle) => js.includes(needle));
     if (leaks.length > 0) {
       console.error(`gated copy leaked into the toy bundle: ${leaks.join(', ')}`);

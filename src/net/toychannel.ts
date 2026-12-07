@@ -44,7 +44,7 @@ const CATEGORY_TABS: readonly BoardInfo[] = [
   // Names are translated in the UI by scoreboardId; these are the canonical zh fallbacks.
   { scoreboardId: 'mode-endless', name: '无尽榜' },
   { scoreboardId: 'mode-campaign', name: '战役榜' },
-  ...( __TOY__ ? [] : [{ scoreboardId: 'mode-swarm', name: '连波榜' } as BoardInfo]),
+  { scoreboardId: 'mode-swarm', name: '连波榜' },
   { scoreboardId: 'diff-abyss', name: '深渊榜' },
   { scoreboardId: 'cb-global', name: '全球榜' },
 ];

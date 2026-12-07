@@ -119,7 +119,7 @@ import { ToyChannel } from './net/toychannel';
 import { mergeWallet } from './net/toywallet';
 import { composeScorecard, saveScorecardPng, type BuildIcon, type ScorecardData } from './ui/scorecard';
 import type { SkinOutfit } from './ui/themePreview';
-import { UI, type PerfInfo, type UiActions } from './ui/ui';
+import { UI, type CardRevealItem, type PerfInfo, type UiActions } from './ui/ui';
 import { bossPortraitSrc } from './ui/bossPortrait';
 
 /** Minimum spacing between redraws of a screen where nothing moves (paused, drafting, over). */
@@ -226,6 +226,21 @@ export class App implements UiActions {
   private demoTimer = -1;
   /** Seconds until the results screen appears, letting the death slow-motion play out. */
   private resultsTimer = -1;
+  /**
+   * The acquisition reveals still owed, oldest first: a boss's first card mid-run, a relic
+   * manuscript at settlement. `collectBossReveals` fills the first kind every played frame,
+   * `finishRun` appends the second — `presentNextReveal` spends them one ceremony at a time.
+   */
+  private readonly revealQueue: CardRevealItem[] = [];
+  /** Boss ids this run has already weighed for a reveal, so the queue never doubles her. */
+  private readonly revealedBosses = new Set<string>();
+  /** True while a reveal is on stage (from queue head to dismissal). */
+  private revealActive = false;
+  /** True while a mid-run reveal holds the world under its veil; stepping pauses around it. */
+  private revealHold = false;
+  /** The live ceremony's close handle, so a run folding underneath can put the veil away. */
+  private revealCloser: (() => void) | null = null;
+  private revealTimer: ReturnType<typeof setTimeout> | null = null;
   private lastRun: { mode: RunMode; starter: Starter; difficulty: DifficultyId } | null = null;
   /**
    * The training ground's panel, built only where the platform constants are false. The panel
@@ -603,6 +618,7 @@ export class App implements UiActions {
 
   private adopt(session: Session, demo: boolean): void {
     this.dropSessionWires();
+    this.endRevealFlow();
     this.session = session;
     this.inRun = !demo;
     this.paused = false;
@@ -610,6 +626,23 @@ export class App implements UiActions {
     this.demoTimer = -1;
     this.ui.resetHud();
     this.listen(session, demo);
+  }
+
+  /**
+   * Folds the reveal flow away with the run. The queue empties first, so the veil's own close
+   * callback lands on nothing; a ceremony still on stage is put away without its follow-ups.
+   */
+  private endRevealFlow(): void {
+    if (this.revealTimer !== null) {
+      clearTimeout(this.revealTimer);
+      this.revealTimer = null;
+    }
+    this.revealQueue.length = 0;
+    this.revealedBosses.clear();
+    this.revealActive = false;
+    this.revealHold = false;
+    this.revealCloser?.();
+    this.revealCloser = null;
   }
 
   private listen(session: Session, demo: boolean): void {
@@ -1430,11 +1463,11 @@ export class App implements UiActions {
   }
 
   private canPause(): boolean {
-    return this.inRun && !this.paused && this.session.phase === 'playing';
+    return this.inRun && !this.paused && !this.revealHold && this.session.phase === 'playing';
   }
 
   private isPlaying(): boolean {
-    return this.inRun && !this.paused && this.session.phase === 'playing';
+    return this.inRun && !this.paused && !this.revealHold && this.session.phase === 'playing';
   }
 
   private noteOffered(defs: UpgradeDef[]): void {
@@ -1454,6 +1487,9 @@ export class App implements UiActions {
     // rule shared verbatim with the WeChat shell, so the two platforms cannot drift on payout.
     // The Toy wallet mirror syncs right after the save absorbs this run (pushWallet, main's
     // addition), then the results screen comes up.
+    // One last sweep before settlement absorbs the defeat record: a boss that fell into the
+    // run's very end has owed her ceremony since the frame she went down.
+    this.collectBossReveals();
     const result = settleFinishedRun(
       this.save,
       this.session,
@@ -1465,9 +1501,72 @@ export class App implements UiActions {
     this.lastFresh = result.fresh;
     this.audio.setMusicDuck(0.5, 0.8);
     this.ui.showResults(this.session, won, result.fresh, result.rank, result.payout);
+    // The results settle first, then the ceremony plays above them: a first boss card this run
+    // never got its mid-run moment, plus the 拾遗 manuscript the settlement just rolled.
+    if (result.payout?.relic) this.revealQueue.push({ kind: 'relic', id: result.payout.relic });
+    if (this.revealQueue.length > 0) this.presentNextReveal(750);
     if (result.record && result.cloudEligible) {
       this.lastCloudRecord = result.record;
       void this.submitRun(result.record);
+    }
+  }
+
+  /**
+   * Weighs the run's fallen bosses for a first-time card reveal: anything the save has never
+   * met joins the queue, anything this run already weighed is skipped. Purely additive — the
+   * ceremony itself joins the card to the defeat record when it opens.
+   */
+  private collectBossReveals(): void {
+    for (const id of this.session.world.bossesDowned) {
+      if (this.revealedBosses.has(id)) continue;
+      this.revealedBosses.add(id);
+      if (!this.save.records.bossDefeated.includes(id)) {
+        this.revealQueue.push({ kind: 'boss', id });
+      }
+    }
+  }
+
+  /**
+   * Shows the next owed reveal, if any, after `delayMs`. Mid-run the world holds its breath
+   * under the veil; over the results screen the ceremony just plays above the settled outcome.
+   * The card joins the defeat record the moment its ceremony opens — the reveal is the earning,
+   * so the gallery can never disagree with what the player just watched (and a quit straight
+   * after the veil still keeps the card).
+   */
+  private presentNextReveal(delayMs = 0): void {
+    if (this.revealActive || this.revealQueue.length === 0) return;
+    const item = this.revealQueue[0]!;
+    this.revealTimer = setTimeout(() => {
+      this.revealTimer = null;
+      if (this.revealActive || this.revealQueue[0] !== item) return;
+      const shown = this.revealQueue.shift()!;
+      this.revealActive = true;
+      if (shown.kind === 'boss' && !this.save.records.bossDefeated.includes(shown.id)) {
+        this.save.records.bossDefeated.push(shown.id);
+        storeSave(this.save);
+      }
+      const live = this.inRun && (this.session.phase === 'playing' || this.session.phase === 'draft');
+      if (live) {
+        this.revealHold = true;
+        this.session.world.input.x = null;
+        this.audio.setMusicDuck(0.4, 0.35);
+      }
+      this.revealCloser = this.ui.showCardReveal(shown, () => this.afterReveal());
+    }, Math.max(0, delayMs));
+  }
+
+  /** The veil came down: next card if one is owed, otherwise hand the run back. */
+  private afterReveal(): void {
+    this.revealCloser = null;
+    this.revealActive = false;
+    if (this.revealQueue.length > 0) {
+      this.presentNextReveal(380);
+      return;
+    }
+    if (this.revealHold) {
+      this.revealHold = false;
+      this.session.world.input.x = null;
+      this.audio.setMusicDuck(1, 0.45);
     }
   }
 
@@ -1773,8 +1872,11 @@ export class App implements UiActions {
 
       // Nothing moves while a run is paused, drafting or over (the title-screen demo keeps playing):
       // those screens are redrawn at a low rate, so a phone is not heating up behind a dialog and
-      // has thermal headroom left for the play that follows.
-      const idle = this.inRun && (this.paused || this.session.phase === 'draft' || this.ui.screen === 'over');
+      // has thermal headroom left for the play that follows. A card reveal holds the same seat:
+      // the stage is mostly still, and the run resumes the moment the veil comes down.
+      const idle =
+        this.inRun &&
+        (this.paused || this.session.phase === 'draft' || this.ui.screen === 'over' || this.revealHold);
       if (!idle && dt > 0) this.fps += (1 / dt - this.fps) * 0.05;
 
       const resting =
@@ -1782,6 +1884,7 @@ export class App implements UiActions {
         this.paused ||
         this.session.phase === 'draft' ||
         this.resultsTimer >= 0 ||
+        this.revealHold ||
         this.ui.screen === 'over';
       // Every frame, including skipped ones: this keeps the score in step and the sequencer fed.
       this.audio.update(resting ? (this.inRun ? 'quiet' : 'menu') : 'play', this.session.world, !this.inRun);
@@ -1792,16 +1895,19 @@ export class App implements UiActions {
       if (!idle) this.tickQuality(rawMs);
 
       if (!this.paused && !this.frozen) {
-        const world = this.session.world;
-        const timeScale = this.fx.update(dt, world);
-        this.session.update(dt * timeScale);
-        // The theme follows the same slowed clock as the gameplay FX, after the world has moved.
-        this.theme.update(themeDt(dt, timeScale), world);
+        if (!this.revealHold) {
+          const world = this.session.world;
+          const timeScale = this.fx.update(dt, world);
+          this.session.update(dt * timeScale);
+          // The theme follows the same slowed clock as the gameplay FX, after the world has moved.
+          this.theme.update(themeDt(dt, timeScale), world);
+          // Damage per second as a short exponential average: it should jump on a burst and settle quickly.
+          const dealt = Math.max(0, world.totalDamage - this.lastDamage);
+          this.lastDamage = world.totalDamage;
+          this.dps += (dealt / Math.max(dt, 1e-4) - this.dps) * (1 - Math.exp(-dt / 0.5));
+        }
+        // Flow timers keep breathing under a reveal hold: the world stands still, the run does not.
         this.tick(dt);
-        // Damage per second as a short exponential average: it should jump on a burst and settle quickly.
-        const dealt = Math.max(0, world.totalDamage - this.lastDamage);
-        this.lastDamage = world.totalDamage;
-        this.dps += (dealt / Math.max(dt, 1e-4) - this.dps) * (1 - Math.exp(-dt / 0.5));
       }
 
       if (this.inRun && (this.ui.inPlay || this.paused)) this.ui.frame(this.session, this.dps, now);
@@ -1874,6 +1980,19 @@ export class App implements UiActions {
         this.session.autoPick();
       }
       return;
+    }
+    // Every played frame weighs the run's fallen bosses for a first-time card reveal: the
+    // ceremony opens the moment she falls, before settlement absorbs her into the record.
+    // Training and debug runs (scoring off) earn nothing and reveal nothing.
+    if (this.scoring && this.trainingConfig === null) {
+      this.collectBossReveals();
+      // A card owed while the run is still live goes on stage right here — mid-run is the whole
+      // point of the ceremony. A run that is already settling keeps its reveal for the results
+      // screen, where `finishRun` lines it up behind the payout.
+      if (this.revealQueue.length > 0 && !this.revealActive) {
+        const phase = this.session.phase;
+        if (phase === 'playing' || phase === 'draft') this.presentNextReveal(0);
+      }
     }
     if (this.resultsTimer > 0 && (this.resultsTimer -= dt) <= 0) {
       this.resultsTimer = -1;
@@ -2066,7 +2185,7 @@ export class App implements UiActions {
     this.refreshLayout();
     const step = 1 / 60;
     for (let left = Math.min(seconds, 120); left > 1e-6; left -= step) {
-      if (this.paused || this.frozen) break;
+      if (this.paused || this.frozen || this.revealHold) break;
       const world = this.session.world;
       const timeScale = this.fx.update(step, world);
       this.session.update(step * timeScale);

@@ -628,6 +628,10 @@ export const ko: UiDict & { content: ContentOverrides } = {
     tabAchievements: __TOY__ ? '' : '업적',
     progressCards: '획득 {n} / {total}장',
     cardLocked: '미격파',
+    cardObtained: '새 카드 점등',
+    relicObtained: '원고 획득',
+    revealHint: '아무 곳이나 탭하여 계속',
+    badgeNew: 'NEW',
     cardSkill: {
       fox: '등불 불빛',
       hiyou: '꽃부채 십자 아치',

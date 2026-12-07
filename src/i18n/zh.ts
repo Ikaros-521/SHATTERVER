@@ -661,6 +661,10 @@ export const zh = {
     tabAchievements: __TOY__ ? '' : '成就',
     progressCards: '已点亮 {n} / {total} 张',
     cardLocked: '尚未击败',
+    cardObtained: '新卡点亮',
+    relicObtained: '拾得手稿',
+    revealHint: '点按任意处继续',
+    badgeNew: 'NEW',
     cardSkill: {
       fox: '悬灯焰光',
       hiyou: '花扇十字弧线',

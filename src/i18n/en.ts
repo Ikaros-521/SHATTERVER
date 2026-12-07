@@ -632,6 +632,10 @@ export const en: UiDict & { content: ContentOverrides } = {
     tabAchievements: __TOY__ ? '' : 'Achievements',
     progressCards: '{n} / {total} cards lit',
     cardLocked: 'Not defeated yet',
+    cardObtained: 'New card lit',
+    relicObtained: 'Manuscript found',
+    revealHint: 'Tap anywhere to continue',
+    badgeNew: 'NEW',
     cardSkill: {
       fox: 'Lantern Flames',
       hiyou: 'Cross Fan Arc',

@@ -632,6 +632,10 @@ export const ja: UiDict & { content: ContentOverrides } = {
     tabAchievements: __TOY__ ? '' : '実績',
     progressCards: '入手 {n} / {total} 枚',
     cardLocked: '未撃破',
+    cardObtained: '新カード点灯',
+    relicObtained: '原稿を拾得',
+    revealHint: 'タップで先へ進む',
+    badgeNew: 'NEW',
     cardSkill: {
       fox: '提灯焰光',
       hiyou: '花扇十字弧',

@@ -55,7 +55,8 @@ export type Sfx =
   | 'charPart'
   | 'charFall'
   | 'charPhase'
-  | 'charLine';
+  | 'charLine'
+  | 'reveal';
 
 const SCALE = [0, 3, 5, 7, 10];
 
@@ -306,6 +307,31 @@ export function playSfx(engine: AudioEngine, name: Sfx, params: SfxParams = {}):
         });
       });
       engine.tone({ type: 'triangle', freq: midiHz(88), dur: 0.9, gain: 0.1, delay: 0.34, reverb: 0.6 });
+      break;
+    }
+    case 'reveal': {
+      // The acquisition ceremony: three soft bells rising out of the reverb, a shimmer on top —
+      // slower and rounder than the level clear, so it reads as a moment, not a cue.
+      [69, 76, 83].forEach((note, i) => {
+        engine.tone({
+          type: 'sine',
+          freq: midiHz(note),
+          dur: 1.1,
+          gain: 0.11,
+          attack: 0.015,
+          delay: i * 0.16,
+          reverb: 0.65,
+        });
+        engine.tone({
+          type: 'triangle',
+          freq: midiHz(note + 12),
+          dur: 0.6,
+          gain: 0.035,
+          delay: i * 0.16,
+          reverb: 0.55,
+        });
+      });
+      engine.noise({ filter: 'bandpass', freq: 3400, freqEnd: 7600, q: 1.3, dur: 0.8, gain: 0.045, delay: 0.3, reverb: 0.6 });
       break;
     }
     case 'dead':

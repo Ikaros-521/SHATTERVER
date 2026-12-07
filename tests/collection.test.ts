@@ -95,6 +95,16 @@ describe('the card gallery walks with the cast', () => {
       expect(table.collection.relicLocked?.trim().length).toBeGreaterThan(0);
     }
   });
+
+  it('the acquisition ceremony speaks in every language: title, relic title, hint, badge', () => {
+    for (const table of [dict(), en, ja, ko]) {
+      const name = table === dict() ? 'zh' : 'locale';
+      expect(table.collection.cardObtained.trim().length, `cardObtained ${name}`).toBeGreaterThan(0);
+      expect(table.collection.relicObtained.trim().length, `relicObtained ${name}`).toBeGreaterThan(0);
+      expect(table.collection.revealHint.trim().length, `revealHint ${name}`).toBeGreaterThan(0);
+      expect(table.collection.badgeNew.trim().length, `badgeNew ${name}`).toBeGreaterThan(0);
+    }
+  });
 });
 
 describe('the defeat record lights the cards', () => {

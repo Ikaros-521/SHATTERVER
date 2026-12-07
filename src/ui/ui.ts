@@ -174,6 +174,12 @@ export interface UiActions {
   flushCloudSubmits?(): void;
 }
 
+/** One card the acquisition ceremony presents: a boss's foil card, or a relic manuscript. */
+export interface CardRevealItem {
+  kind: 'boss' | 'relic';
+  id: string;
+}
+
 /** Frame-rate figures behind the performance readout. */
 export interface PerfInfo {
   /** Frames per second over the last few seconds of play. */
@@ -3296,6 +3302,122 @@ export class UI implements HudHost {
     backdrop?.addEventListener('click', (event) => {
       if (event.target === backdrop) close();
     });
+  }
+
+  /**
+   * The acquisition ceremony: a first-time card, alone on a dark stage. A boss's foil card
+   * reveals the moment she falls (the run holds its breath under the veil); a relic manuscript
+   * reveals over the results screen with the passage itself set into the card — the gallery's
+   * own dress, so the card revealed is exactly the card the gallery then shows. One light, one
+   * chime, one tap to move on. `flashes` off strips the stage to a calm fade. Returns the close
+   * handle so a run folding underneath can put the veil away.
+   */
+  showCardReveal(item: CardRevealItem, onDone: () => void): () => void {
+    let overlay = document.getElementById('card-reveal');
+    if (!overlay) {
+      overlay = el('div', { id: 'card-reveal', hidden: true });
+      document.body.append(overlay);
+    }
+    const cards = bossCodexEntries().filter((entry) => entry.kind === 'character');
+    let cardEl: HTMLElement;
+    let eyebrow: string;
+    let title: string;
+    if (item.kind === 'relic') {
+      const index = RELICS.findIndex((relic) => relic.id === item.id);
+      const def = RELICS[index];
+      if (!def) {
+        onDone();
+        return () => {};
+      }
+      // `full`: the fragment reveals as the manuscript page itself — reading it is the reward.
+      cardEl = this.buildRelicCardEl(def, index, RELICS.length, true, true);
+      eyebrow = t('collection.groupRelics');
+      title = t('collection.relicObtained');
+    } else {
+      const index = cards.findIndex((entry) => entry.id === item.id);
+      const entry = cards[index];
+      if (!entry) {
+        onDone();
+        return () => {};
+      }
+      cardEl = this.buildCardEl(entry, index, cards.length, true);
+      eyebrow = t('collection.tabCards');
+      title = t('collection.cardObtained');
+    }
+    cardEl.classList.add('reveal-card');
+    cardEl
+      .querySelector('.holo-card-inner')
+      ?.append(el('span', { class: 'reveal-badge', text: t('collection.badgeNew') }));
+    // A loose drift of lights behind the card — seeded here, so every ceremony breathes a little
+    // differently without shipping an asset.
+    const sparks: HTMLElement[] = [];
+    for (let i = 0; i < 14; i++) {
+      const spark = el('span', { class: 'reveal-spark' });
+      spark.style.setProperty('--sx', `${Math.round((Math.random() * 2 - 1) * 340)}px`);
+      spark.style.setProperty('--sy', `${Math.round((Math.random() * 2 - 1) * 260)}px`);
+      spark.style.setProperty('--sd', `${(Math.random() * 1.6 + 0.2).toFixed(2)}s`);
+      spark.style.setProperty('--sl', `${(Math.random() * 2.2 + 1.6).toFixed(2)}s`);
+      sparks.push(spark);
+    }
+    const stage = el(
+      'div',
+      { class: 'reveal-stage' },
+      el('div', { class: 'reveal-glow' }),
+      el('div', { class: 'reveal-rays' }),
+      el('div', { class: 'reveal-burst' }),
+      ...sparks,
+      cardEl,
+      el(
+        'div',
+        { class: 'reveal-caption' },
+        el('span', { class: 'reveal-eyebrow', text: eyebrow }),
+        el('h3', { class: 'reveal-title', text: title }),
+      ),
+      el('span', { class: 'reveal-hint', text: t('collection.revealHint') }),
+    );
+    overlay.replaceChildren(el('div', { class: 'reveal-veil' }, stage));
+    overlay.classList.toggle('still', !this.save.settings.flashes);
+    overlay.hidden = false;
+    // The stage only starts once the art is actually decoded: the entrance is the moment, and a
+    // half-loaded portrait would step on it. A relic has no art, so it opens on the next frame.
+    let closed = false;
+    const close = (): void => {
+      if (closed) return;
+      closed = true;
+      this.audio.ui('uiClick');
+      overlay!.classList.add('out');
+      window.setTimeout(() => {
+        overlay!.hidden = true;
+        overlay!.classList.remove('play', 'out');
+        overlay!.replaceChildren();
+        document.removeEventListener('keydown', onKey);
+        onDone();
+      }, 340);
+    };
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        close();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    // The tap target is the veil, not the persistent overlay: the veil is rebuilt for every
+    // ceremony, so its listener dies with it instead of stacking across reveals.
+    overlay.querySelector('.reveal-veil')?.addEventListener('click', close);
+    const begin = (): void => {
+      if (closed || overlay!.hidden) return;
+      cardEl.classList.add('ready');
+      overlay!.classList.add('play');
+      this.audio.play('reveal', undefined, 1.4);
+      // One deliberate sweep across the foil as the card settles — the same sheen a gallery tap
+      // replays, now playing itself once.
+      window.setTimeout(() => cardEl.classList.add('sheen'), 1050);
+    };
+    const art = [...cardEl.querySelectorAll('img')];
+    void Promise.all(art.map((im) => im.decode().catch(() => {}))).then(() =>
+      requestAnimationFrame(begin),
+    );
+    return close;
   }
 
   /**

@@ -38,6 +38,10 @@ const BOARD_KEYS: Record<string, string> = {
   'mode-campaign': 'net.boardCampaign',
   'mode-swarm': 'net.boardSwarm',
   'diff-abyss': 'net.boardAbyss',
+  'diff-standard': 'net.boardDiffStandard',
+  'diff-advanced': 'net.boardDiffAdvanced',
+  'diff-hard': 'net.boardDiffHard',
+  'diff-nightmare': 'net.boardDiffNightmare',
   'cb-global': 'net.boardGlobal',
 };
 

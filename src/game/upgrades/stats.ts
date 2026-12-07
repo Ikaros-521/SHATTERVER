@@ -146,6 +146,13 @@ export interface BuildStats {
   buffTwin: boolean;
   /** Overdrive pauses the buff countdowns; buffs triple the overdrive energy gained. */
   buffPerpetuum: boolean;
+  // --- companion (the carried party) ---
+  /** Multiplier on the seconds a companion's own clock charges a cast at. */
+  companionCdMult: number;
+  /** Multiplier on the damage every companion hit lands. */
+  companionPowerMult: number;
+  /** Multiplier on how far a companion's casts reach: blast radii, cone and blade widths. */
+  companionRangeMult: number;
   // --- set by buffs only ---
   /** Bullets are stopped under the paddle instead of having to be blocked. */
   aegis: boolean;
@@ -257,6 +264,10 @@ export function defaultStats(): BuildStats {
     buffSpeed: 0,
     buffTwin: false,
     buffPerpetuum: false,
+
+    companionCdMult: 1,
+    companionPowerMult: 1,
+    companionRangeMult: 1,
 
     aegis: false,
   };

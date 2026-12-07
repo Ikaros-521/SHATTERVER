@@ -1406,6 +1406,22 @@ export const ko: UiDict & { content: ContentOverrides } = {
         describe: () =>
           `오버드라이브 중에는 ${b('파워업 남은 시간이 멈추고')} (각 파워업은 최대 ${b('두 배')}까지만 연장), 파워업 효과 중에는 오버드라이브 게이지 획득량이 ${b('×3')}.`,
       },
+      sync: {
+        name: '연계 프로토콜',
+        flavor: '동료의 손을 조금 더 빠르게.',
+        describe: (lv) => `동료 스킬 재사용 대기시간 ${b('−' + pct(0.12 * lv))}.`,
+      },
+      syncsurge: {
+        name: '연계 부스트',
+        flavor: '「가!」의 한마디를 기다린다.',
+        describe: (lv) => `동료 스킬 피해량 ${b('+' + pct(0.25 * lv))}.`,
+      },
+      syncfield: {
+        name: '연계 필드',
+        flavor: '더 큰 무대, 더 밝은 빛.',
+        describe: (lv) =>
+          `동료 스킬 범위 ${b('+' + pct(0.18 * lv))}. 폭발·꽃밭·화살 파장, 노래와 검의 폭이 모두 넓어진다.`,
+      },
     },
     buffs: {
       split: {
@@ -1798,6 +1814,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
       defense: '생존',
       overdrive: '오버드라이브',
       resonance: '공명',
+      companion: '동료',
     },
   },
   shop: {

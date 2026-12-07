@@ -17,7 +17,9 @@ export type Tag =
   | 'defense'
   | 'overdrive'
   /** The temporary-buff school: upgrades that make capsules come sooner, last longer, hit harder. */
-  | 'resonance';
+  | 'resonance'
+  /** The companion school: upgrades that make a carried party's casts come sooner, hit harder, reach further. */
+  | 'companion';
 
 /**
  * Data-driven upgrade definition.

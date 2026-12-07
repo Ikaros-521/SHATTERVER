@@ -22,6 +22,7 @@ import { normalizeTrainingConfig, trainingSessionOptions } from '../src/game/tra
 import { parseEconomyState } from '../src/core/storage';
 import { BEAM_TICK, companionMayCast } from '../src/game/companionSkills';
 import { basePower } from '../src/game/combat';
+import { computeStats } from '../src/game/upgrades/stats';
 import { allocId } from '../src/game/entities';
 import { buildLevel } from '../src/game/levels/generator';
 import { createRun } from '../src/game/run';
@@ -572,6 +573,132 @@ describe('the casts', () => {
       return { hp: world.bricks.map((brick) => brick.hp), score: world.run.score, hits: world.companionHits };
     };
     expect(play()).toEqual(play());
+  });
+});
+
+/** The companion school, folded to its full spread: cd −36%, damage +75%, area +54%. */
+const SYNC_FULL = { sync: 3, syncsurge: 3, syncfield: 3 };
+
+/** A durable level-1 world whose build carries `levels` of the school, `party` carried. */
+function syncWorld(
+  levels: Record<string, number>,
+  party: readonly CompanionPick[] = [FOX],
+  options: { level?: number; character?: boolean } = {},
+): World {
+  const level = options.level ?? 1;
+  const run = createRun('endless', 7);
+  run.stats = computeStats(levels, 0);
+  const rng = new RNG(7 * 31 + level);
+  const world = new World(run, buildLevel(level, rng), rng.fork(), {
+    party,
+    character: options.character ?? false,
+  });
+  for (const brick of world.bricks) {
+    brick.hp = 1e9;
+    brick.maxHp = 1e9;
+  }
+  return world;
+}
+
+describe('the companion school (sync upgrades)', () => {
+  it('folds into the build as three plain multipliers', () => {
+    const stats = computeStats(SYNC_FULL, 0);
+    expect(stats.companionCdMult).toBeCloseTo(0.64, 6);
+    expect(stats.companionPowerMult).toBeCloseTo(1.75, 6);
+    expect(stats.companionRangeMult).toBeCloseTo(1.54, 6);
+    const bare = computeStats({}, 0);
+    expect([bare.companionCdMult, bare.companionPowerMult, bare.companionRangeMult]).toEqual([1, 1, 1]);
+  });
+
+  it('the shortened clock costs 57.6 seconds, and a cast spends exactly that', () => {
+    const world = syncWorld({ sync: 3 });
+    startPlaying(world);
+    parkUnderLowest(world);
+    expect(world.companionCost).toBeCloseTo(COMPANION_COST * 0.64, 6);
+    wind(world);
+    expect(world.castCompanion()).toBe(true);
+    expect(world.run.companionT.fox).toBeCloseTo(COMPANION_COST - world.companionCost, 6);
+    expect(world.companionChargeAt(0)).toBeCloseTo((COMPANION_COST - world.companionCost) / world.companionCost, 6);
+  });
+
+  it('a shortened clock readies her sooner: at the plain first-cast beat the buffed one has already gone', () => {
+    const plain = makeWorld([FOX]);
+    const buffed = syncWorld({ sync: 3 });
+    startPlaying(plain);
+    startPlaying(buffed);
+    step(plain, 20);
+    step(buffed, 20);
+    // The plain clock opens seven tenths of ninety: twenty seconds short of her first cast.
+    expect(plain.companionReadyAt(0)).toBe(false);
+    // The buffed one opens seven tenths of 57.6: ready a full ten seconds earlier.
+    expect(buffed.companionReadyAt(0)).toBe(true);
+    expect(buffed.companionCasts).toBe(0);
+  });
+
+  it('hits land harder by the surge share, exactly', () => {
+    const world = syncWorld({ syncsurge: 3 });
+    startPlaying(world);
+    parkUnderLowest(world);
+    world.balls.length = 0;
+    world.live.critChance = 0;
+    wind(world);
+    const before = world.bricks.map((brick) => brick.hp);
+    const power = basePower(world);
+    expect(world.castCompanion()).toBe(true);
+    step(world, 2.5);
+    const lost = world.bricks.reduce((sum, brick, at) => sum + (before[at]! - brick.hp), 0);
+    expect(world.companionHits).toBeGreaterThan(0);
+    expect(lost).toBeCloseTo(world.companionHits * power * COMPANION_MAP.fox!.skill.power * 1.75, 6);
+  });
+
+  it("reach widens: Apollo's wave swells past its plain radius", () => {
+    const world = syncWorld({ syncfield: 3 }, [{ id: 'ikaros', auto: false }], {
+      level: 35,
+      character: true,
+    });
+    startPlaying(world);
+    for (const ball of world.balls) world.voidBall(ball);
+    world.bricks.length = 0;
+    world.bullets.length = 0;
+    const waves: number[] = [];
+    world.events.on('explode', (e) => {
+      if (e.kind === 'arrow') waves.push(e.radius);
+    });
+    wind(world);
+    expect(world.castCompanion()).toBe(true);
+    step(world, 2.5);
+    expect(waves).toHaveLength(1);
+    expect(waves[0]).toBeCloseTo(240 * 1.54, 6);
+  });
+
+  it("reach widens: the garden's blooms open wider than their plain radius", () => {
+    const world = syncWorld({ syncfield: 3 }, [{ id: 'flore', auto: false }]);
+    startPlaying(world);
+    wind(world);
+    const blooms: number[] = [];
+    world.events.on('explode', (e) => blooms.push(e.radius));
+    expect(world.castCompanion()).toBe(true);
+    expect(blooms.length).toBe(0);
+    step(world, 2);
+    expect(blooms.length).toBeGreaterThan(0);
+    for (const radius of blooms) expect(radius).toBeCloseTo(52 * 1.54, 6);
+  });
+
+  it('reach widens: the song cone and the blade lane are cast wider', () => {
+    const song = syncWorld({ syncfield: 3 }, [{ id: 'nymph', auto: false }]);
+    startPlaying(song);
+    parkUnderLowest(song);
+    wind(song);
+    expect(song.castCompanion()).toBe(true);
+    expect(song.companionSongs[0]!.width).toBeCloseTo(124 * 1.54, 6);
+
+    const plunge = syncWorld({ syncfield: 3 }, [{ id: 'astraea', auto: false }]);
+    startPlaying(plunge);
+    parkUnderLowest(plunge);
+    wind(plunge);
+    expect(plunge.castCompanion()).toBe(true);
+    expect(plunge.companionPlunges[0]!.width).toBeCloseTo(110 * 1.54, 6);
+    expect(plunge.companionPlunges[0]!.blade).toBeCloseTo(64 * 1.54, 6);
   });
 });
 

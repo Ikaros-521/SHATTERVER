@@ -824,7 +824,8 @@ export class World {
     // (`START_CHARGE`): part-charged is part-charged on the very first frame of play.
     this.party.forEach((pick, at) => {
       if (!(pick.id in run.companionT))
-        run.companionT[pick.id] = COMPANION_COST * (START_CHARGE[Math.min(at, START_CHARGE.length - 1)] ?? 0.5);
+        run.companionT[pick.id] =
+          COMPANION_COST * run.stats.companionCdMult * (START_CHARGE[Math.min(at, START_CHARGE.length - 1)] ?? 0.5);
     });
     this.stats = run.stats;
     this.liveStats = run.stats;
@@ -3263,16 +3264,21 @@ export class World {
 
   // ───────────────────────────── companions ─────────────────────────────
 
+  /** Seconds of clock a cast costs this run's companions, after the build's cooldown fold. */
+  get companionCost(): number {
+    return COMPANION_COST * this.live.companionCdMult;
+  }
+
   /** Whether the companion at `index` holds a cast on her own clock. */
   companionReadyAt(index: number): boolean {
     const pick = this.party[index];
-    return pick !== undefined && (this.run.companionT[pick.id] ?? 0) >= COMPANION_COST;
+    return pick !== undefined && (this.run.companionT[pick.id] ?? 0) >= this.companionCost;
   }
 
   /** How far her own clock has come, 0..1. */
   companionChargeAt(index: number): number {
     const pick = this.party[index];
-    return pick ? Math.min(1, (this.run.companionT[pick.id] ?? 0) / COMPANION_COST) : 0;
+    return pick ? Math.min(1, (this.run.companionT[pick.id] ?? 0) / this.companionCost) : 0;
   }
 
   /** Seconds left of the momentum window: a cast inside it lands a quarter harder. */
@@ -3302,7 +3308,7 @@ export class World {
     if (at < 0 || at >= party.length || !this.companionReadyAt(at)) return false;
     const pick = party[at];
     const run = this.run;
-    run.companionT[pick.id] = Math.max(0, (run.companionT[pick.id] ?? 0) - COMPANION_COST);
+    run.companionT[pick.id] = Math.max(0, (run.companionT[pick.id] ?? 0) - this.companionCost);
     const boosted = this.momentumT > 0;
     const cast = castCompanionSkill(this, pick.id, boosted);
     this.companionCasts++;
@@ -3336,11 +3342,12 @@ export class World {
       return;
     }
     const run = this.run;
+    const cost = this.companionCost;
     this.party.forEach((pick) => {
       const before = run.companionT[pick.id]!;
-      if (before < COMPANION_COST) {
-        run.companionT[pick.id] = Math.min(COMPANION_COST, before + dt);
-        if (run.companionT[pick.id]! >= COMPANION_COST) this.events.emit('companionReady', { id: pick.id });
+      if (before < cost) {
+        run.companionT[pick.id] = Math.min(cost, before + dt);
+        if (run.companionT[pick.id]! >= cost) this.events.emit('companionReady', { id: pick.id });
       }
     });
     stepCompanionShots(this, dt);

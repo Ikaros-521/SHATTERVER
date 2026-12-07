@@ -764,6 +764,7 @@ export class Session {
       levels: this.run.upgrades,
       level: this.draftLevel(),
       rng: this.rng,
+      companions: this.party.length > 0,
       ...(intro ? { count: this.introRarities ? 4 : 3, rarities: this.introRarities } : {}),
       ...(exclude.length > 0 ? { exclude } : {}),
     });

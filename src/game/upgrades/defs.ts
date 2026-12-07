@@ -17,7 +17,7 @@ import type { UpgradeDef } from './types';
 const def = (u: UpgradeDef): UpgradeDef => u;
 
 /**
- * The upgrade pool. 62 upgrades across five rarities.
+ * The upgrade pool. 65 upgrades across five rarities.
  *
  * Common upgrades are raw stats; rarer ones change how the ball behaves; legendaries and mythics
  * are the "离谱" payoffs that builds converge on. Mythics always require a commitment
@@ -25,6 +25,9 @@ const def = (u: UpgradeDef): UpgradeDef => u;
  *
  * The `resonance` school is about the temporary buffs capsules grant (`game/buffs`): it makes
  * them last longer, come sooner and hit harder, rather than doing anything on its own.
+ * The `companion` school is the same idea for the carried party (`game/companions.ts`): it makes
+ * their casts come sooner, hit harder and reach further. It is offered only while the run
+ * actually carries a companion — without one, its cards would read as nothing.
  */
 export const UPGRADES: UpgradeDef[] = [
   // ───────────────────────────── COMMON ─────────────────────────────
@@ -188,6 +191,19 @@ export const UPGRADES: UpgradeDef[] = [
     },
     describe: (lv) =>
       `完美接球的判定区域 ${b('+' + pct(0.6 * lv))}，完美接球充能 ${b('+' + pct(0.25 * lv))}。`,
+  }),
+  def({
+    id: 'sync',
+    name: '协力协议',
+    code: 'SYNC PROTOCOL',
+    flavor: '让伙伴的手，再快一点。',
+    rarity: 'common',
+    maxLevel: 3,
+    tags: ['companion'],
+    apply: (s, lv) => {
+      s.companionCdMult -= 0.12 * lv;
+    },
+    describe: (lv) => `伙伴技能的冷却时间 ${b('−' + pct(0.12 * lv))}。`,
   }),
 
   // ───────────────────────────── RARE ─────────────────────────────
@@ -492,6 +508,33 @@ export const UPGRADES: UpgradeDef[] = [
     },
     describe: (lv) =>
       `每有 1 点已损失的护盾，伤害 ${b('+' + pct(LAST_STAND_BONUS * lv))}（最多计入 ${b(LAST_STAND_CAP)} 点）。`,
+  }),
+  def({
+    id: 'syncsurge',
+    name: '协力增幅',
+    code: 'SYNC SURGE',
+    flavor: '她们也在等一句「上吧」。',
+    rarity: 'rare',
+    maxLevel: 3,
+    tags: ['companion'],
+    apply: (s, lv) => {
+      s.companionPowerMult += 0.25 * lv;
+    },
+    describe: (lv) => `伙伴技能伤害 ${b('+' + pct(0.25 * lv))}。`,
+  }),
+  def({
+    id: 'syncfield',
+    name: '协力展域',
+    code: 'SYNC FIELD',
+    flavor: '更大的舞台，更亮的光。',
+    rarity: 'rare',
+    maxLevel: 3,
+    tags: ['companion'],
+    apply: (s, lv) => {
+      s.companionRangeMult += 0.18 * lv;
+    },
+    describe: (lv) =>
+      `伙伴技能范围 ${b('+' + pct(0.18 * lv))}：爆裂、花海、光矢的波及与歌域、剑域的宽度随之变宽。`,
   }),
 
   // ───────────────────────────── EPIC ─────────────────────────────

@@ -61,6 +61,12 @@ export interface DraftOptions {
   rarities?: readonly UpgradeDef['rarity'][];
   /** Upgrade ids the draft must not offer (e.g. what an opening self-pick already granted). */
   exclude?: readonly string[];
+  /**
+   * Whether the run carries a companion party. The companion school reads only through the
+   * party's own clocks, so without one its cards are offered nowhere — the pool a party-less
+   * roll sees is exactly the pool it always saw.
+   */
+  companions?: boolean;
 }
 
 /**
@@ -80,8 +86,12 @@ export function rollDraft(options: DraftOptions): UpgradeDef[] {
 
   const band = options.rarities?.length ? new Set(options.rarities) : null;
   const excluded = options.exclude?.length ? new Set(options.exclude) : null;
+  const withParty = options.companions ?? false;
   const pool = availableUpgrades(levels).filter(
-    (u) => (!band || band.has(u.rarity)) && (!excluded || !excluded.has(u.id)),
+    (u) =>
+      (!band || band.has(u.rarity)) &&
+      (!excluded || !excluded.has(u.id)) &&
+      (withParty || !u.tags.includes('companion')),
   );
   const picked: UpgradeDef[] = [];
 

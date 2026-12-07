@@ -1419,6 +1419,22 @@ export const en: UiDict & { content: ContentOverrides } = {
         describe: () =>
           `While Overdrive runs, ${b('power-up countdowns pause')} (each power-up can be stretched to at most ${b('twice')} its length); while a power-up runs, Overdrive energy gained ${b('×3')}.`,
       },
+      sync: {
+        name: 'Sync Protocol',
+        flavor: 'Let the companions move a little faster.',
+        describe: (lv) => `Companion skill cooldown ${b('−' + pct(0.12 * lv))}.`,
+      },
+      syncsurge: {
+        name: 'Sync Surge',
+        flavor: 'They are waiting for the word to go.',
+        describe: (lv) => `Companion skill damage ${b('+' + pct(0.25 * lv))}.`,
+      },
+      syncfield: {
+        name: 'Sync Field',
+        flavor: 'A bigger stage, a brighter light.',
+        describe: (lv) =>
+          `Companion skill area ${b('+' + pct(0.18 * lv))}: bursts, blooms, the arrow wave, and the song and blade widths all widen.`,
+      },
     },
     buffs: {
       split: {
@@ -1826,6 +1842,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       defense: 'Survival',
       overdrive: 'Overdrive',
       resonance: 'Resonance',
+      companion: 'Companion',
     },
   },
   shop: {

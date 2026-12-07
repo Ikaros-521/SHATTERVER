@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RNG } from '../src/core/rng';
 import { Session } from '../src/game/session';
 import type { CompanionPick } from '../src/game/companions';
-import { sensible, summarize } from './sim';
+import { sensible, summarize, type Policy } from './sim';
 
 /**
  * What companions do to the bot's boss fights, through whole campaigns, against the same bot
@@ -51,11 +51,12 @@ function fightAcross(
   seed: number,
   levels: readonly number[],
   party: readonly CompanionPick[],
+  policy: Policy = sensible,
 ): Map<number, Fight> {
   const session = new Session('campaign', seed, { bot: true, characterBoss: true, companions: party });
   const rng = new RNG(seed ^ 0x5eed);
   session.events.on('draft', () => {
-    const pick = sensible(session.draft, session.run.upgrades, rng);
+    const pick = policy(session.draft, session.run.upgrades, rng);
     if (pick) session.choose(pick.id);
     else session.skip();
   });
@@ -94,16 +95,25 @@ function fightAcross(
 const WATCHED_LEVELS = [FOX_LEVEL, KNIGHT_LEVEL] as const;
 const foughtParty = new Map<string, Map<number, Fight>[]>();
 /** The campaigns for one party, played once across all watched levels. */
-const fightsFor = (partyKey: string, level: number, party: readonly CompanionPick[]): Fight[] => {
+const fightsFor = (
+  partyKey: string,
+  level: number,
+  party: readonly CompanionPick[],
+  policy: Policy = sensible,
+): Fight[] => {
   let runs = foughtParty.get(partyKey);
   if (!runs) {
-    runs = SEEDS.map((seed) => fightAcross(seed, WATCHED_LEVELS, party));
+    runs = SEEDS.map((seed) => fightAcross(seed, WATCHED_LEVELS, party, policy));
     foughtParty.set(partyKey, runs);
   }
   return runs.map((run) => run.get(level)!);
 };
-const won = (partyKey: string, level: number, party: readonly CompanionPick[]): Fight[] =>
-  fightsFor(partyKey, level, party).filter((fight) => fight.cleared);
+const won = (
+  partyKey: string,
+  level: number,
+  party: readonly CompanionPick[],
+  policy: Policy = sensible,
+): Fight[] => fightsFor(partyKey, level, party, policy).filter((fight) => fight.cleared);
 
 describe('companions on their own clocks, through campaigns', () => {
   it('are thrown — the quick fights that straddle a clock tick see the carry, every deep fight does', () => {
@@ -158,5 +168,34 @@ describe('companions on their own clocks, through campaigns', () => {
     // against companion-induced trivializing, not stream drift, so the line follows the new deal.
     expect(summarize(soloKnight).median, '诺瓦 solo, median').toBeGreaterThan(48);
     expect(summarize(trioKnight).median, '诺瓦 trio, median').toBeGreaterThan(43);
+  }, 120_000);
+
+  it('the companion school, committed to lightly, keeps the floors and quickens the clock', () => {
+    // A drafter who takes the companion school until three of its levels are owned — the
+    // realistic "my party rides with me" commitment — then falls back to the sensible hand.
+    // Deeper commitments are the player's own trade: this school is support, and spending a
+    // third of the draft on it trades campaign survival away, as any support school does.
+    const schoolFirst: Policy = (draft, levels, rng) => {
+      const owned = Object.entries(levels)
+        .filter(([id]) => id === 'sync' || id === 'syncsurge' || id === 'syncfield')
+        .reduce((sum, [, lv]) => sum + lv, 0);
+      const school = draft.filter((def) => def.tags.includes('companion'));
+      return (school.length > 0 && owned < 3 ? school[0] : sensible(draft, levels, rng)) ?? null;
+    };
+    const trioFox = won('trio-school', FOX_LEVEL, TRIO, schoolFirst);
+    const trioKnight = won('trio-school', KNIGHT_LEVEL, TRIO, schoolFirst);
+    // The committed party still wins campaigns — a broken card family would crater this.
+    expect(trioFox.length).toBeGreaterThanOrEqual(3);
+    expect(trioKnight.length).toBeGreaterThanOrEqual(2);
+    // The floors the plain trio holds are the ones the school-trio must hold too: the sync
+    // upgrades sharpen a party that already passes, they must not trivialize the fight.
+    for (const fight of trioFox) expect(fight.time, '灼华 school-trio').toBeGreaterThan(FOX_FLOOR);
+    for (const fight of trioKnight) expect(fight.time, '诺瓦 school-trio').toBeGreaterThan(KNIGHT_FLOOR);
+    // And the school is not a dead pick: its clock runs shorter, so over the same fights it
+    // throws at least as often as the plain trio's clock does.
+    const plainKnight = won('trio', KNIGHT_LEVEL, TRIO);
+    const castsSchool = trioKnight.reduce((sum, fight) => sum + fight.casts, 0);
+    const castsPlain = plainKnight.reduce((sum, fight) => sum + fight.casts, 0);
+    expect(castsSchool, 'the shortened clock throws at least as often').toBeGreaterThanOrEqual(castsPlain);
   }, 120_000);
 });

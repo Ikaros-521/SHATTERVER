@@ -28,12 +28,12 @@ describe('upgrade definitions', () => {
   it('covers the intended spread of rarities', () => {
     const byRarity = new Map<string, number>();
     for (const def of UPGRADES) byRarity.set(def.rarity, (byRarity.get(def.rarity) ?? 0) + 1);
-    expect(byRarity.get('common')).toBe(12);
-    expect(byRarity.get('rare')).toBe(21);
+    expect(byRarity.get('common')).toBe(13);
+    expect(byRarity.get('rare')).toBe(23);
     expect(byRarity.get('epic')).toBe(17);
     expect(byRarity.get('legendary')).toBe(8);
     expect(byRarity.get('mythic')).toBe(4);
-    expect(UPGRADES).toHaveLength(62);
+    expect(UPGRADES).toHaveLength(65);
   });
 
   it('every upgrade is internally consistent at every level', () => {
@@ -138,14 +138,38 @@ describe('draft', () => {
     }
   });
 
-  it('offers every upgrade across many drafts', () => {
+  it('offers every upgrade across many drafts when a party is carried', () => {
     const rng = new RNG(2024);
     const seen = new Set<string>();
     for (let i = 0; i < 20_000; i++) {
-      for (const option of rollDraft({ levels: randomBuild(rng), level: rng.int(1, 20), rng }))
+      for (const option of rollDraft({
+        levels: randomBuild(rng),
+        level: rng.int(1, 20),
+        rng,
+        companions: true,
+      }))
         seen.add(option.id);
     }
     expect([...seen].sort()).toEqual(UPGRADES.map((u) => u.id).sort());
+  });
+
+  it('the companion school is offered only while a party is carried', () => {
+    const rng = new RNG(7);
+    const school = UPGRADES.filter((u) => u.tags.includes('companion')).map((u) => u.id);
+    expect(school.length).toBeGreaterThan(0);
+    const seenWithout = new Set<string>();
+    const seenWith = new Set<string>();
+    for (let i = 0; i < 3000; i++) {
+      const levels = randomBuild(rng);
+      const level = rng.int(1, 20);
+      for (const option of rollDraft({ levels, level, rng })) {
+        expect(school, `${option.id} offered without a party`).not.toContain(option.id);
+        seenWithout.add(option.id);
+      }
+      for (const option of rollDraft({ levels, level, rng, companions: true })) seenWith.add(option.id);
+    }
+    for (const id of school) expect(seenWith, `${id} never offered with a party`).toContain(id);
+    expect(seenWithout.size).toBeGreaterThan(0);
   });
 
   it('shifts towards rare options as the run goes on and with luck', () => {

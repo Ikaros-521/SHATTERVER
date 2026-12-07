@@ -1419,6 +1419,22 @@ export const ja: UiDict & { content: ContentOverrides } = {
         describe: () =>
           `オーバードライブ中は${b('パワーアップの残り時間が止まり')}（各パワーアップの延長は${b('元の長さと同じ分')}まで）、パワーアップ効果中はオーバードライブのゲージ獲得が ${b('×3')}。`,
       },
+      sync: {
+        name: '連携プロトコル',
+        flavor: '仲間の手を、もう少し速く。',
+        describe: (lv) => `仲間スキルのクールタイム ${b('−' + pct(0.12 * lv))}。`,
+      },
+      syncsurge: {
+        name: '連携ブースト',
+        flavor: '「いけ」の合図を、待っている。',
+        describe: (lv) => `仲間スキルのダメージ ${b('+' + pct(0.25 * lv))}。`,
+      },
+      syncfield: {
+        name: '連携フィールド',
+        flavor: 'もっと大きな舞台、もっと明るい光。',
+        describe: (lv) =>
+          `仲間スキルの範囲 ${b('+' + pct(0.18 * lv))}。爆発・花畑・矢の波及、歌と剣の幅がすべて広がる。`,
+      },
     },
     buffs: {
       split: {
@@ -1808,6 +1824,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
       defense: '生存',
       overdrive: 'オーバードライブ',
       resonance: '共鳴',
+      companion: '仲間',
     },
   },
   shop: {

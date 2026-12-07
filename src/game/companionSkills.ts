@@ -331,7 +331,7 @@ export function landCompanionHit(
   }
   const s = world.live;
   const crit = world.rng.chance(s.critChance);
-  const power = basePower(world) * cast.power * (crit ? s.critMult : 1);
+  const power = basePower(world) * cast.power * s.companionPowerMult * (crit ? s.critMult : 1);
   if (brick) applyDamage(world, brick, power, makeCtx(x, y, power, 'secondary', { crit }));
   else if (disc) world.strikeCharacterDisc(disc, power, 0, 1, x, y, crit);
   world.companionHits++;
@@ -474,6 +474,9 @@ function castFan(world: World, cast: CompanionCast): void {
 
 /** 绯樱's core light: one heavy light up the paddle's column, bursting where it lands into petals that each find a neighbour. */
 function castBurst(world: World, cast: CompanionCast): void {
+  const s = world.live;
+  const blast = 70 * s.companionRangeMult;
+  const petalReach = PETAL_REACH * s.companionRangeMult;
   const discs = world.strikableDiscs();
   const from = muzzle(world);
   const length = from.y - WALL - 4;
@@ -488,12 +491,12 @@ function castBurst(world: World, cast: CompanionCast): void {
     false,
   );
   orb.onArrive = () => {
-    world.events.emit('explode', { x: place.x, y: place.y, radius: 70, color: cast.color, kind: 'normal' });
-    clearBulletsInCircle(world, place.x, place.y, 70);
+    world.events.emit('explode', { x: place.x, y: place.y, radius: blast, color: cast.color, kind: 'normal' });
+    clearBulletsInCircle(world, place.x, place.y, blast);
     if (met) landCompanionHit(world, cast, met.mark, place.x, place.y);
     // The petals: neighbours of the burst, nearest first, the thing just struck left out.
     const near = marks(world)
-      .filter((mark) => mark !== met?.mark && distanceFrom(place.x, place.y)(mark) <= PETAL_REACH)
+      .filter((mark) => mark !== met?.mark && distanceFrom(place.x, place.y)(mark) <= petalReach)
       .sort((a, b) => distanceFrom(place.x, place.y)(a) - distanceFrom(place.x, place.y)(b));
     for (const mark of near.slice(0, cast.cap - 1)) {
       launch(
@@ -529,6 +532,8 @@ const ARROW_SPLASH = 0.5;
  * is the rest of the cast, not counted as hits.
  */
 function castArrow(world: World, cast: CompanionCast): void {
+  const s = world.live;
+  const burst = ARROW_BURST * s.companionRangeMult;
   const all = marks(world);
   // The same order the cast strikes in: what of hers stands, then the wall, and only with
   // neither does the falling sky choose the landing.
@@ -540,7 +545,7 @@ function castArrow(world: World, cast: CompanionCast): void {
   const density = (pool: readonly Mark[], x: number, y: number): number => {
     let value = 0;
     for (const mark of pool) {
-      if (Math.hypot(mark.x - x, mark.y - y) <= ARROW_BURST) value++;
+      if (Math.hypot(mark.x - x, mark.y - y) <= burst) value++;
     }
     return value * 10_000 - y;
   };
@@ -557,7 +562,7 @@ function castArrow(world: World, cast: CompanionCast): void {
     worth = (x, y) => {
       let value = 0;
       for (const shot of falling) {
-        if (Math.hypot(shot.x - x, shot.y - y) <= ARROW_BURST) value++;
+        if (Math.hypot(shot.x - x, shot.y - y) <= burst) value++;
       }
       return value * 10_000 - y;
     };
@@ -591,20 +596,20 @@ function castArrow(world: World, cast: CompanionCast): void {
       world,
       landing.x,
       landing.y,
-      ARROW_BURST,
-      basePower(world) * cast.power * ARROW_SPLASH,
+      burst,
+      basePower(world) * cast.power * s.companionPowerMult * ARROW_SPLASH,
       0xb06bff,
       'arrow',
     );
     // The sky about the landing is emptied of her shots — the whole point of the cast, and not
     // counted among its hits. Stolen balls are the player's own, and are left alone.
-    clearBulletsInCircle(world, landing.x, landing.y, ARROW_BURST);
+    clearBulletsInCircle(world, landing.x, landing.y, burst);
     // The mark and its neighbour: two strikes besides the clearing, wherever something stands —
     // hers first and the wall after, the same rule the landing was chosen by.
     const now = marks(world);
     const near = (pool: readonly Mark[]): Mark[] =>
       pool
-        .filter((mark) => distanceFrom(landing.x, landing.y)(mark) <= ARROW_BURST)
+        .filter((mark) => distanceFrom(landing.x, landing.y)(mark) <= burst)
         .sort((a, b) => distanceFrom(landing.x, landing.y)(a) - distanceFrom(landing.x, landing.y)(b));
     const struck = [
       ...near(now.filter((mark) => mark.disc !== null)),
@@ -617,19 +622,23 @@ function castArrow(world: World, cast: CompanionCast): void {
 
 /** 苏棠's garden: marks told of across the field where it is densest, each opening a beat after the one before. */
 function castBloom(world: World, cast: CompanionCast): void {
+  const s = world.live;
+  const neighbours = BLOOM_NEIGHBOURS * s.companionRangeMult;
+  const spacing = BLOOM_SPACING * s.companionRangeMult;
+  const radius = BLOOM_RADIUS * s.companionRangeMult;
   const all = marks(world);
   // Densest first: how much stands within a bloom's reach of a mark, and lower before higher.
   const density = (mark: Mark): number => {
     let around = 0;
     for (const other of all)
-      if (other !== mark && distanceFrom(mark.x, mark.y)(other) <= BLOOM_NEIGHBOURS) around++;
+      if (other !== mark && distanceFrom(mark.x, mark.y)(other) <= neighbours) around++;
     return around * 10_000 + mark.y;
   };
   // Each mark a stride from the last, so the garden spreads and never heaps.
   const laid: Mark[] = [];
   for (const mark of [...all].sort((a, b) => density(b) - density(a))) {
     if (laid.length >= Math.ceil(cast.cap / 2)) break;
-    if (laid.some((one) => distanceFrom(one.x, one.y)(mark) < BLOOM_SPACING)) continue;
+    if (laid.some((one) => distanceFrom(one.x, one.y)(mark) < spacing)) continue;
     laid.push(mark);
   }
   laid.forEach((mark, at) => {
@@ -640,11 +649,11 @@ function castBloom(world: World, cast: CompanionCast): void {
       world.events.emit('explode', {
         x: where.x,
         y: where.y,
-        radius: BLOOM_RADIUS,
+        radius,
         color: cast.color,
         kind: 'normal',
       });
-      clearBulletsInCircle(world, where.x, where.y, BLOOM_RADIUS);
+      clearBulletsInCircle(world, where.x, where.y, radius);
       // Scatter five decorative petal motes outward like the boss's bloom shower (armed: false, zero extra hits).
       for (let i = 0; i < 5; i++) {
         const angle = (i / 5) * Math.PI * 2 + at * 0.4;
@@ -656,8 +665,8 @@ function castBloom(world: World, cast: CompanionCast): void {
             brick: null,
             disc: null,
             place: {
-              x: where.x + Math.cos(angle) * BLOOM_RADIUS,
-              y: where.y + Math.sin(angle) * BLOOM_RADIUS,
+              x: where.x + Math.cos(angle) * radius,
+              y: where.y + Math.sin(angle) * radius,
             },
           },
           { visual: 'mote', tint: cast.color, r: 4 },
@@ -673,7 +682,7 @@ function castBloom(world: World, cast: CompanionCast): void {
           other.brick &&
           !other.brick.dead &&
           other !== mark &&
-          distanceFrom(where.x, where.y)(other) <= BLOOM_RADIUS,
+          distanceFrom(where.x, where.y)(other) <= radius,
       );
       if (beside) landCompanionHit(world, cast, beside, beside.x, beside.y);
     });
@@ -729,15 +738,16 @@ function strikeLanePierce(
 
 /** 妮姆芙's Paradise Song: a green cone of light poured up from the paddle to a patch on the field, striking on the beat. */
 function castSong(world: World, cast: CompanionCast): void {
+  const width = SONG_WIDTH * world.live.companionRangeMult;
   const from = muzzle(world);
-  const target = pickLaneTarget(world, from.x, SONG_WIDTH);
+  const target = pickLaneTarget(world, from.x, width);
   if (!target) return;
   world.companionSongs.push({
     fromX: from.x,
     fromY: from.y,
     toX: target.x,
     toY: target.y,
-    width: SONG_WIDTH,
+    width,
     age: 0,
     travel: SONG_TRAVEL,
     span: cast.cap * SONG_TICK + SONG_FADE,
@@ -750,14 +760,16 @@ function castSong(world: World, cast: CompanionCast): void {
 
 /** 阿斯特蕾亚's Super-Vibrating Photon Sword: a blue-white great sword thrusting up from below into the field. */
 function castPlunge(world: World, cast: CompanionCast): void {
+  const s = world.live;
+  const width = PLUNGE_WIDTH * s.companionRangeMult;
   const from = muzzle(world);
-  const target = pickLaneTarget(world, from.x, PLUNGE_WIDTH);
+  const target = pickLaneTarget(world, from.x, width);
   if (!target) return;
   world.companionPlunges.push({
     x: target.x,
     y: target.y,
-    width: PLUNGE_WIDTH,
-    blade: PLUNGE_BLADE,
+    width,
+    blade: PLUNGE_BLADE * s.companionRangeMult,
     color: PLUNGE_COLOR,
     age: 0,
     travel: PLUNGE_TRAVEL,

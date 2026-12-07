@@ -116,7 +116,7 @@ describe('her great sword, through the world', () => {
     const beats: boolean[] = [];
     const hp0 = world.hp;
     world.events.on('plunge', (e) => {
-      expect(e.width).toBeGreaterThanOrEqual(120);
+      expect(e.width).toBeGreaterThanOrEqual(100);
       expect(e.width).toBeLessThanOrEqual(180);
       if (e.moment === 'beat') beats.push(e.blocked === true);
     });

@@ -493,7 +493,7 @@ describe('what the ladder brings', () => {
     // From her mouth to a patch one paddle's width plus a little room to step: never the whole
     // field, never a slit.
     expect(song.fromY).toBeCloseTo(240, 6);
-    expect(song.width).toBeGreaterThanOrEqual(120);
+    expect(song.width).toBeGreaterThanOrEqual(100);
     expect(song.width).toBeLessThanOrEqual(180);
     // The patch is a stretch of the paddle's ground, told of before it strikes, and it strikes
     // slow enough to count — each beat costing what a shot past the paddle costs.
@@ -522,7 +522,7 @@ describe('what the ladder brings', () => {
     const plunge = record.cleaves[0]!;
     // Where the paddle stood, a patch one paddle's width — the song's own — about the paddle's line.
     expect(plunge.x).toBe(240);
-    expect(plunge.width).toBeGreaterThanOrEqual(120);
+    expect(plunge.width).toBeGreaterThanOrEqual(100);
     expect(plunge.width).toBeLessThanOrEqual(180);
     expect(plunge.y + plunge.depth / 2).toBeCloseTo(PADDLE_Y, 6);
     // The blade is a sword's breadth inside it: narrower than the ground it comes down on.

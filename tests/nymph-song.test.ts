@@ -41,7 +41,7 @@ describe('her song, through the world', () => {
     const beats: boolean[] = [];
     const hp0 = world.hp;
     world.events.on('song', (e) => {
-      expect(e.width).toBeGreaterThanOrEqual(120);
+      expect(e.width).toBeGreaterThanOrEqual(100);
       expect(e.width).toBeLessThanOrEqual(180);
       beats.push(e.blocked);
     });

@@ -784,8 +784,8 @@ const lanterns: Pattern = (ctx, parts, attack) => inWaves(ctx, parts, attack, la
 
 /** Seconds between two beats of the song once it has landed: the rhythm the paddle holds against. */
 const SONG_STEP = 0.4;
-/** How wide the song's patch is: the paddle's own width, so the patch is no wider than what it strikes. */
-const SONG_WIDTH = 124;
+/** How wide the song's patch is: a tenth shy of the paddle's own width, so the hold has to be true. */
+const SONG_WIDTH = PADDLE_W * 0.9;
 /** How tall the patch is, down the field: a band of the paddle's ground, centred on its line. */
 const SONG_DEPTH = 90;
 /** How long the song takes to pour from her mouth to the ground. */
@@ -838,8 +838,8 @@ const song: Pattern = (ctx, _parts, attack) => {
 
 /** Seconds the plunge's lane is told of before the blade moves: a lane is fair by its warning, and this one is whole. */
 const PLUNGE_TELL = 1.0;
-/** How wide the plunge's patch is: the paddle's own width, as the song's is. */
-const PLUNGE_WIDTH = PADDLE_W;
+/** How wide the plunge's patch is: a tenth shy of the paddle's own width, as the song's is. */
+const PLUNGE_WIDTH = PADDLE_W * 0.9;
 /** How tall the patch is, down the field: the song's band of the paddle's ground, about its line. */
 const PLUNGE_DEPTH = 90;
 /** How wide the blade itself is: a sword's breadth inside a lane a paddle stands in. */

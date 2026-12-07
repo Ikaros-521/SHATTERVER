@@ -10,9 +10,10 @@ import type { CharacterDef, CharacterPart, DiscAt } from './character';
  * looking for the first. She is electronic warfare and nothing else: where 伊卡洛斯 pursues, she
  * interferes. Nothing of hers flies straight — every shot of hers is a chip of signal weaving on
  * its course — and what she does to the field is what she does to anything. Her interference
- * works on the player's own shots, not only against them: a dome of jamming told of over where
- * the paddle stands, inside which every ball's course is rewritten while it lasts (spun, and
- * dragged down); and from her last stand on, the balls themselves — a few marked where they fly,
+ * works on the player's own shots, not only against them: a dome of jamming told of over her own
+ * body, a circle that holds her whole figure, inside which every ball's course is rewritten while
+ * it lasts (spun, and dragged down); and from her last stand on, the balls themselves — a few
+ * marked where they fly,
  * glitching a breath, then falling again as shots of hers, each one dangling the ball it was
  * back within the paddle's reach, for the blocking of it takes the ball straight home. Her lanes
  * of light stand where the paddle stood, her drone terminals hang overhead and dash down one
@@ -130,9 +131,10 @@ export const NYMPH: CharacterDef = {
     { kind: 'orb', from: ['skirt', 'body'], scatter: 6, shot: PACKET },
     // From her second phase the interference begins in earnest: the jamming pillar, her particle curtain —
     // two lanes of light told of where the paddle stands, struck where it stood; the leaving is
-    // the defence. Beside it, the jamming dome proper — told of over where the paddle stands,
-    // standing a while, and every ball that flies through it coming out with a rewritten course:
-    // spun, and dragged down towards the floor. The route around it is the player's to find. And
+    // the defence. Beside it, the jamming dome proper — told of over her own body, a circle that
+    // holds her whole figure, standing a while, and every ball that flies through it coming out
+    // with a rewritten course: spun, and dragged down towards the floor. The way around it is the
+    // player's to find — along the walls, or before it stands. And
     // her drone terminals, thrown slow to where they were aimed, hanging a breath, then dashing
     // down one after another — met, as any fan is, by standing under the aim.
     { kind: 'laser', from: ['body', ANY_PART], phase: 2, shots: 2, cd: 4.5, windup: 0.7 },

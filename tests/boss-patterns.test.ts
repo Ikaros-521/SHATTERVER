@@ -594,29 +594,30 @@ describe('what the ladder brings', () => {
     expect(seen.size).toBe(5);
   });
 
-  it('a jam: a dome of interference told of over where the paddle stood, standing a while, throwing nothing', () => {
+  it('a jam: a dome of interference told of over her own body, standing a while, throwing nothing', () => {
     const record = field(240);
     const span = fireAttack(record.ctx, parts(), { kind: 'jam', from: ['head'] });
-    // Nothing flies, and nothing stands yet: the dome is told of first.
+    // Nothing flies, and nothing stands yet: the dome is told of first — over her head's column,
+    // not over the paddle's.
     expect(record.spawned).toHaveLength(0);
     expect(record.fields).toHaveLength(0);
     expect(record.queued).toHaveLength(1);
-    expect(record.queued[0]!.windup).toEqual({ x: 240, y: 500 });
+    expect(record.queued[0]!.windup).toEqual({ x: 360, y: 409 });
     expect(span).toBeCloseTo(0.7, 6);
-    // Cast, it stands: a bounded dome over where the paddle stood, a while, one way round.
+    // Cast, it stands: a bounded dome holding her whole figure, a while, one way round.
     runQueue(record);
     expect(record.fields).toHaveLength(1);
     const dome = record.fields[0]!;
-    expect(dome.x).toBe(240);
-    expect(dome.y).toBe(500);
+    expect(dome.x).toBe(360);
+    expect(dome.y).toBe(409);
     expect(dome.r).toBeGreaterThan(100);
     expect(dome.seconds).toBeGreaterThan(2);
     expect(Math.abs(dome.spin)).toBe(1);
-    // Clamped inside the walls where the paddle stood near one.
+    // Clamped inside the walls where she stands near one.
     const cornered = field(30);
-    fireAttack(cornered.ctx, parts(), { kind: 'jam', from: ['head'] });
-    runQueue(cornered);
-    expect(cornered.fields[0]!.x).toBeGreaterThan(dome.r / 2);
+    fireAttack(cornered.ctx, [part('head', 30, 130, 24)], { kind: 'jam', from: ['head'] });
+    runQueue(cornered, [part('head', 30, 130, 24)]);
+    expect(cornered.fields[0]!.x).toBeGreaterThan(cornered.fields[0]!.r / 2);
   });
 
   it('a steal: the balls asked for by count, told of a breath, and no shot thrown by the pattern itself', () => {

@@ -66,8 +66,9 @@ describe('her interference, through the world', () => {
     expect(Math.abs(after - before)).toBeGreaterThan(0.2);
     // ...and towards straight down more than it started, whatever the spin's side.
     expect(offDown(after)).toBeLessThan(offDown(before));
-    // A ball outside the dome flies untouched.
-    flyingBall(world, dome.x > 360 ? 60 : 660, dome.y);
+    // A ball outside the dome flies untouched — low near the paddle, under the dome's lower rim
+    // (the dome holds her whole body, so at its own height almost the whole field is inside).
+    flyingBall(world, dome.x > 360 ? 60 : 660, 850);
     const clear = world.balls[world.balls.length - 1]!;
     const clearBefore = Math.atan2(clear.vy, clear.vx);
     for (let t = 0; t < 0.3; t += DT) world.update(DT);

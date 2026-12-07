@@ -889,24 +889,34 @@ const plunge: Pattern = (ctx, parts, attack) => {
   return windup + PLUNGE_TRAVEL + PLUNGE_SPAN;
 };
 
-/** Where a field of hers hangs: low over the middle of the open field, and how wide it stands. */
-const JAM_Y = 500;
-const JAM_RADIUS = 150;
+/**
+ * Where a field of hers hangs: the height of her figure's middle — head to hem, measured off the
+ * discs her pictures are cut with — and how far it reaches, a circle that holds her whole body.
+ */
+const JAM_Y = 409;
+const JAM_RADIUS = 330;
 const JAM_DUR = 3.6;
 const JAM_WINDUP = 0.7;
 
 /**
- * A jam: a dome of interference told of over where the paddle stands, then standing a while —
- * and while it stands, every ball of the player's that flies through it has its course
- * rewritten: spun to the dome's own side, dragged down towards the floor. It is met by neither
- * standing under nor leaving, but by routing: the dome is drawn the whole while it stands, and
- * where the balls come out of it is what the rewriting was for. Nothing flies out of it, so the
- * world steps it the way it strikes a beam — the dome is the attack.
+ * A jam: a dome of interference told of over her own body — a circle big enough to hold her whole
+ * figure — then standing a while, and while it stands, every ball of the player's that flies
+ * through it has its course rewritten: spun to the dome's own side, dragged down towards the
+ * floor. It is met by neither standing under nor leaving, but by routing: the dome is drawn the
+ * whole while it stands, and where the balls come out of it is what the rewriting was for.
+ * Nothing flies out of it, so the world steps it the way it strikes a beam — the dome is the
+ * attack.
  */
-const jam: Pattern = (ctx, _parts, attack) => {
+const jam: Pattern = (ctx, parts, attack) => {
   const windup = attack.windup ?? JAM_WINDUP;
-  // Where the paddle stood is where she casts: her interference answers a place, not a chase.
-  const x = clamp(ctx.paddle.x, WALL + JAM_RADIUS, ARENA_W - WALL - JAM_RADIUS);
+  // Where she stands is where she casts: her interference is a place she stands in, not a chase.
+  // Her head's disc is the one part of her that never wanders far from her middle; where the head
+  // is gone, the middle of what still stands of her.
+  const her = parts.find((disc) => disc.id === 'head');
+  const standX = her
+    ? her.x
+    : parts.reduce((sum, disc) => sum + disc.x, 0) / Math.max(1, parts.length);
+  const x = clamp(standX, WALL + JAM_RADIUS, ARENA_W - WALL - JAM_RADIUS);
   ctx.later(
     windup,
     (later) => {

@@ -771,7 +771,8 @@ export class Fx {
    * one — the lane white-hot the whole of its height for a breath, the ground it landed on
    * thrown up in rings and sparks, the screen told of it and held for a beat — and it is the
    * blade that stands after, not the flash, so the flash is short. A beat is the ground flaring
-   * under the blade, and no more.
+   * under the blade, and no more — and a beat the paddle holds is lighter still: the ground is
+   * not what was struck, so it flares small and the screen is not told of it.
    */
   private onPlunge(
     x: number,
@@ -780,10 +781,16 @@ export class Fx {
     depth: number,
     moment: 'fall' | 'beat',
     color: number,
+    blocked?: boolean,
   ): void {
     this.frameEvents += 2;
     const ground = y + depth / 2;
     if (moment === 'beat') {
+      if (blocked) {
+        this.flare(x, ground, width * 0.12, width * 0.4, color, 0.1, 0.8);
+        this.ring(x, ground, width * 0.15, width * 0.55, color, 0.3, 0.2);
+        return;
+      }
       this.flare(x, ground, width * 0.2, width * 0.75, color, 0.2, 1.2);
       this.ring(x, ground, width * 0.25, width * 0.95, color, 0.6, 0.26);
       this.camera.shake(0.05);

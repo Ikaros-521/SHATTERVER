@@ -61,16 +61,21 @@ describe('her great sword, through the world', () => {
     const world = fightWith(PLUNGE);
     const hp0 = world.hp;
     // The paddle stands where the sword is aimed, dead centre, and holds through the telling
-    // and the fall alike: neither costs anything, and the fall is sounded once, where it lands.
+    // and the fall alike — and through the beats too: holding the blade holds it, the way any
+    // attack is held, so not one shield is paid the whole way.
+    const beats: { t: number; blocked: boolean }[] = [];
     const falls: { x: number; moment: string }[] = [];
-    world.events.on('plunge', (e) => falls.push({ x: e.x, moment: e.moment }));
+    world.events.on('plunge', (e) => {
+      falls.push({ x: e.x, moment: e.moment });
+      if (e.moment === 'beat') beats.push({ t: NaN, blocked: e.blocked === true });
+    });
     let toldAt = NaN;
     let landedAt = NaN;
+    let beatAt = NaN;
     let blade = 0;
     let patchX = NaN;
     let every = 0;
-    let seen = hp0;
-    const hurts: number[] = [];
+    let beatSeen = false;
     for (let t = 0; t < 1.1; t += DT) {
       const plunge = plungeOf(world);
       if (plunge) {
@@ -82,9 +87,9 @@ describe('her great sword, through the world', () => {
       }
       world.input.x = 360;
       world.update(DT);
-      if (world.hp < seen) {
-        hurts.push(t);
-        seen = world.hp;
+      if (!beatSeen && falls.length > 1) {
+        beatSeen = true;
+        beatAt = t;
       }
     }
     // On the ground the moment it is thrown — where the paddle stood, not where it is going —
@@ -94,39 +99,40 @@ describe('her great sword, through the world', () => {
     expect(landedAt).toBeGreaterThanOrEqual(0.5 - DT);
     expect(landedAt).toBeLessThan(0.6);
     expect(blade).toBeGreaterThan(0);
-    // Told of, and fallen, and not one shield paid for either: the first beat is the blade's,
-    // and it comes a beat after the landing — nothing before it.
-    expect(hurts.length).toBeGreaterThan(0);
-    expect(hurts.every((t) => t >= landedAt + every - DT)).toBe(true);
+    // The first beat is the blade's, and it comes a beat after the landing — nothing before it.
+    expect(beatSeen).toBe(true);
+    expect(beatAt).toBeGreaterThanOrEqual(landedAt + every - DT);
+    // Held the whole way through: every beat of the patch broke on the paddle, and no shield
+    // was paid for any of it.
+    expect(beats.length).toBeGreaterThanOrEqual(1);
+    expect(beats.every((beat) => beat.blocked)).toBe(true);
+    expect(world.hp).toBe(hp0);
     expect(falls.filter((fall) => fall.moment === 'fall')).toHaveLength(1);
     expect(falls[0]!.x).toBeCloseTo(360, 0);
   });
 
-  it('strikes its patch on the beat while the paddle stands there — and is no shot', () => {
+  it('blocks every beat while the paddle holds its column — and is no shot', () => {
     const world = fightWith(PLUNGE);
-    const hurts: number[] = [];
+    const beats: boolean[] = [];
     const hp0 = world.hp;
-    let seen = hp0;
     world.events.on('plunge', (e) => {
       expect(e.width).toBeGreaterThanOrEqual(120);
       expect(e.width).toBeLessThanOrEqual(180);
+      if (e.moment === 'beat') beats.push(e.blocked === true);
     });
     for (let t = 0; t < 6; t += DT) {
       const plunge = plungeOf(world);
       world.input.x = plunge ? plunge.x : 360;
       world.update(DT);
-      if (world.hp < seen) {
-        hurts.push(t);
-        seen = world.hp;
-      }
       if (world.state !== 'playing') break;
     }
-    // A few shields over its span, each shield a beat the paddle paid — a stretch of paying,
-    // never a drain.
-    expect(hurts.length).toBeGreaterThanOrEqual(2);
-    expect(hurts.length).toBeLessThanOrEqual(6);
-    // And it is no shot: nothing of it ever sits in the field's bullets, so nothing can block,
-    // bat back or shred it — every build meets it the same way.
+    // Held the whole way through: every beat of the standing blade broke on the paddle, and no
+    // shield was paid for any of it — holding the blade is holding it, the way any attack is.
+    expect(beats.length).toBeGreaterThanOrEqual(2);
+    expect(beats.every((blocked) => blocked)).toBe(true);
+    expect(world.hp).toBe(hp0);
+    // And it is no shot: nothing of it ever sits in the field's bullets, so no ball shreds it —
+    // every build meets it the same way, paddle under the light.
     expect(world.bullets).toHaveLength(0);
   });
 
@@ -204,16 +210,30 @@ describe('her great sword, through the world', () => {
     expect(pair.every((ball) => ball.alive)).toBe(true);
   });
 
-  it('costs the paddle nothing once it has stepped off the patch — and it is told of from the first step, so there is time', () => {
+  it('costs the paddle every beat once it has left the light: a beat landing unblocked is paid as any attack past the paddle is', () => {
     const world = fightWith({ ...PLUNGE, windup: 0.4 }, 360);
-    // The paddle starts dead centre, where the sword is aimed, and leaves at once — the patch is
-    // on the ground before the blade moves, and the telling is the time to go.
+    const beats: boolean[] = [];
+    world.events.on('plunge', (e) => {
+      if (e.moment === 'beat') beats.push(e.blocked === true);
+    });
+    // The paddle starts dead centre, where the sword is aimed, and leaves a full patch's width
+    // aside at once — the patch is on the ground before the blade moves, and where it lands is
+    // plain: the paddle that is not there pays the beats, the way anything past the paddle is.
+    const hurts: number[] = [];
+    let seen = world.hp;
     for (let t = 0; t < 6; t += DT) {
       const plunge = plungeOf(world);
       world.input.x = plunge ? plunge.x + plunge.width + 80 : 360;
       world.update(DT);
+      if (world.hp < seen) {
+        hurts.push(t);
+        seen = world.hp;
+      }
     }
-    expect(world.hp).toBe(world.maxHp);
+    expect(beats.length).toBeGreaterThanOrEqual(2);
+    expect(beats.every((blocked) => !blocked)).toBe(true);
+    expect(hurts.length).toBeGreaterThanOrEqual(2);
+    expect(hurts.length).toBeLessThanOrEqual(8);
   });
 
   it('goes out with the paddle: nothing of it is left standing over a fallen paddle', () => {
@@ -225,15 +245,15 @@ describe('her great sword, through the world', () => {
     expect(world.strikes()).toHaveLength(0);
   });
 
-  it('is a lane the driver leaves from the moment it is lit, not from the moment it strikes', () => {
+  it('is a column the driver holds from the moment it is lit, not from the moment it strikes', () => {
     const world = fightWith(PLUNGE);
     world.update(DT);
     const plunge = plungeOf(world)!;
     expect(plunge.landed).toBe(false);
-    // Nothing else asks anything of the paddle here, so wherever it chooses is the lane's doing.
+    // Nothing else asks anything of the paddle here, so wherever it chooses is the column's
+    // doing — and a standing strike is met the way any attack is: the paddle holds its centre.
     const target = botTarget(world);
-    const reach = world.paddle.halfW * 0.4 + plunge.width / 2;
-    expect(Math.abs(target - plunge.x)).toBeGreaterThan(reach);
+    expect(Math.abs(target - plunge.x)).toBeLessThanOrEqual(1);
   });
 });
 

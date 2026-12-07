@@ -648,13 +648,17 @@ function drawHazards(pen: Pen, world: World, time: number): void {
     const fade = clamp((strike.span - spent) / 0.25, 0, 1);
     const beat = landed ? clamp(1 - strike.next / strike.every, 0, 1) : 0;
     const flare = Math.pow(beat, 3);
+    // Whether the paddle holds the blade: the same overlap the world judges its beats by.
+    const blocked = Math.abs(world.paddle.x - strike.x) <= half + world.paddle.halfW;
     // The landing: the whole blade white for a breath, where it came down.
     const slam = landed ? clamp(1 - spent / 0.16, 0, 1) : 0;
     const flash = Math.max(slam, flare * 0.7);
 
     // ── The patch, told first: the ground the blade will come down on, lit ahead of it. ──
     const lit = landed ? 1 : 0.3 + 0.7 * told;
-    pen.surface(strike.x, centreY, half, strike.depth / 2, blue, { radius: 14, alpha: 0.14 * lit * fade });
+    // Quieter while the paddle holds the blade, since the ground is not what is being struck.
+    const hold = blocked ? 0 : 1;
+    pen.surface(strike.x, centreY, half, strike.depth / 2, blue, { radius: 14, alpha: (0.07 + 0.07 * hold) * lit * fade });
     // While it is told the frame tightens towards the fall: a blink in its last breath.
     const urgent = !landed && strike.age > strike.tell - 0.3 ? 0.25 * pulse : 0;
     pen.stroke(
@@ -716,7 +720,14 @@ function drawHazards(pen: Pen, world: World, time: number): void {
       // lip, flaring on the beat and white at the landing.
       pen.light(strike.x, tip / 2, strike.blade * 1.5, tip / 2, blue, 0.2 * fade, 0.12);
       if (landed) {
-        pen.light(strike.x, strike.y + 6, half * 1.05, 16, blue, (0.45 + 0.45 * flare) * fade, 0.25);
+        // On the beat: a bright lip at the ground — or, while the paddle holds the blade, the
+        // beat breaking on the paddle itself, the way the song's does.
+        if (blocked) {
+          pen.light(world.paddle.x, world.paddle.y - 6, half, 13, blue, (0.5 + 0.5 * flare) * fade, 0.28);
+          pen.light(world.paddle.x, world.paddle.y - 6, half * 0.45, 8, 0xffffff, (0.4 + 0.55 * flare) * fade, 0.4);
+        } else {
+          pen.light(strike.x, strike.y + 6, half * 1.05, 16, blue, (0.45 + 0.45 * flare) * fade, 0.25);
+        }
         pen.light(strike.x, strike.y + 6, half * (0.5 + 0.5 * slam), 10 + 8 * slam, 0xffffff, (0.4 + 0.6 * slam) * fade, 0.4);
       }
     }

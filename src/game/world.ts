@@ -300,12 +300,10 @@ export type StrikeForm = 'song' | 'plunge';
 /**
  * A patch of the paddle's ground told of, then struck on a beat, and standing until it is spent:
  * what the Paradise Song and the plunge share (`bossShots.ts`). Neither throws a shot — nothing
- * comes down the field to be shredded by a ball. What the two differ in is who the beat meets:
- * the song is met like any attack — the paddle holding its column blocks the beat, and a beat
- * that lands where no paddle stands costs what anything past the paddle costs — while the plunge
- * is the ground itself lit, and the paddle standing on it when it strikes pays. Plain state, for
- * the renderer to draw, and for the driver to leave it. What else the two differ in is drawn and
- * named below.
+ * comes down the field to be shredded by a ball. Both are met like any attack: the paddle
+ * holding the light's column blocks the beat, and a beat that lands where no paddle stands costs
+ * what anything past the paddle costs. Plain state, for the renderer to draw, and for the driver
+ * to leave it. What else the two differ in is drawn and named below.
  */
 export interface Strike {
   /** Which of the two it is: the song's pour, or the plunge's blade. */
@@ -532,8 +530,8 @@ export interface WorldEvents {
   reclaim: { x: number; y: number };
   /** A shockwave of song struck its beat: where the band stood, and whether the paddle blocked it. */
   song: { x: number; y: number; width: number; depth: number; blocked: boolean };
-  /** Her great sword came down, or struck its beat where it stands: the patch it fell on, in her light. */
-  plunge: { x: number; y: number; width: number; depth: number; moment: 'fall' | 'beat'; color: number };
+  /** Her great sword came down, or struck its beat where it stands: the patch it fell on, in her light. `blocked` is whether the paddle held the blade, on beats. */
+  plunge: { x: number; y: number; width: number; depth: number; moment: 'fall' | 'beat'; color: number; blocked?: boolean };
   /**
    * Her hexagon ward was raised, took a blow for her, or fell — `break` spent by blows, `fade`
    * by its own clock. `faces` is how many it has left as of the moment.
@@ -2505,10 +2503,9 @@ export class World {
    * Brings the standing strikes to their ground and strikes their beats: told of for `tell`
    * seconds (nothing moves and nothing strikes — the patch is lit, and that is all), then
    * `travel` seconds arriving (the song's pour, the plunge's fall), and from then on the patch
-   * strikes every `every` seconds for `span` seconds. Who a beat costs is the one thing the two
-   * forms differ in: the song is met like any attack — the paddle holding its column blocks the
-   * beat, and a beat that lands where no paddle stands costs a shield — while the plunge is the
-   * ground itself lit, and the paddle standing on it when it strikes pays. Neither throws a shot:
+   * strikes every `every` seconds for `span` seconds. Both forms are met like any attack: the
+   * paddle holding the light's column blocks the beat, and a beat that lands where no paddle
+   * holds it costs a shield. Neither throws a shot:
    * no ball shreds either, no parry bats either back, no Aegis line takes either. A strike the
    * level outlived (its caster fell, the fight ended) is dropped with the rest of her world.
    */
@@ -2554,17 +2551,12 @@ export class World {
           color: strike.color,
         };
         const paddle = this.paddle;
-        // Who the beat meets is the one thing the two forms differ in: the song is met like any
-        // attack — the paddle holding its column blocks the beat, and a beat that lands where no
-        // paddle stands costs what anything past the paddle costs — while the plunge is the
-        // ground itself lit, and the paddle standing on it when it strikes pays.
-        const hits =
-          strike.form === 'song'
-            ? Math.abs(paddle.x - strike.x) > strike.width / 2 + paddle.halfW
-            : paddle.y + PADDLE_H / 2 >= strike.y &&
-              paddle.y - PADDLE_H / 2 <= strike.y + strike.depth &&
-              Math.abs(paddle.x - strike.x) <= strike.width / 2 + paddle.halfW * 0.4;
-        if (strike.form === 'plunge') this.events.emit('plunge', { ...patch, moment: 'beat' });
+        // Both forms are met like any attack: the paddle holding the light's column blocks the
+        // beat, and a beat that lands where no paddle holds it costs what anything past the
+        // paddle costs. The song and the blade strike the same ground the same way.
+        const hits = Math.abs(paddle.x - strike.x) > strike.width / 2 + paddle.halfW;
+        if (strike.form === 'plunge')
+          this.events.emit('plunge', { ...patch, moment: 'beat', blocked: !hits });
         else this.events.emit('song', { ...patch, blocked: !hits });
         if (hits) {
           // Every beat costs, on its own rhythm: the hit's grace window is spent first, so a

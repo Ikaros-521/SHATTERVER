@@ -137,11 +137,10 @@ async function main() {
       '별가루 열도의 세 기둥',
       'Photon Blade',
       '포톤 블레이드',
-      // Round 70 rejection: the progress/locked card labels are convicted by clean bisection
-      // (67/68/69 passed, 70 added only these two keys) — they stay folded. The other
-      // boss-cards families were re-proven in rounds 67–69.
-      '已点亮',
-      '尚未击败',
+      // The progress/locked card labels (已点亮 / 尚未击败) were folded after the round-70
+      // rejection, then re-proven safe by the round-70b probe (e9aed82 un-gated them) — they
+      // are allowed back, so they are not probed here. The other boss-cards families were
+      // re-proven in rounds 67–69.
       'kept apart on purpose',
       'わざと隙間を隔てて',
       '일부러 틈을 두고',

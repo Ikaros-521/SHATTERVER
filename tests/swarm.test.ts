@@ -1,9 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { RNG, hashCombine } from '../src/core/rng';
-import { SWARM_BOSS_EVERY, SWARM_SPAWN_THRESHOLD, SWARM_XP_FIRST } from '../src/game/config';
+import {
+  SWARM_BOSS_EVERY,
+  SWARM_BOSS_WALLS,
+  SWARM_DRAFT_GAP,
+  SWARM_HERS_BLOWS_MAX,
+  SWARM_HERS_BLOWS_MIN,
+  SWARM_HERS_BLOWS_PER_DRAFT,
+  SWARM_HERS_SECONDS,
+  SWARM_HERS_SPLASH,
+  SWARM_LAND_HOLD,
+  SWARM_LAND_KEEP,
+  SWARM_LEVEL_PER_WAVE,
+  SWARM_SPAWN_THRESHOLD,
+  SWARM_WALL_HP,
+  SWARM_WALL_HP_FROM,
+  SWARM_WALL_HP_FULL,
+  SWARM_XP_FIRST,
+  hpUnit,
+} from '../src/game/config';
+import { applyDamage, makeCtx } from '../src/game/combat';
+import { bossDurabilityAt } from '../src/game/character';
+import { BOSS_LOOP, blowsLeft, homeLevelOf } from '../src/game/characterBoss';
+import { BRICK_HP } from '../src/game/entities';
 import { buildWaveCells } from '../src/game/levels/generator';
+import type { SummonKind } from '../src/game/levels/definitions';
 import { UPGRADE_MAP } from '../src/game/upgrades/defs';
-import { BOSS_LOOP } from '../src/game/characterBoss';
 import { Session } from '../src/game/session';
 import type { World } from '../src/game/world';
 
@@ -443,4 +465,340 @@ describe('swarm: copy is in all four languages', () => {
       expect(dict.over.swarmMode).toBeTruthy();
     });
   }
+});
+
+// ───────────────────────────── what the walls are worth ─────────────────────────────
+
+/** A swarm session restored on `wave` with `drafts` cards already dealt: the way a deep run comes back. */
+function resumedSwarm(
+  seed: number,
+  wave: number,
+  drafts: number,
+  options: { bot?: boolean; autoDraft?: boolean; characterBoss?: boolean } = {},
+): Session {
+  const live = swarmSession(seed, options);
+  const cp = live.toCheckpoint(false);
+  if (!cp) throw new Error('the live session holds no checkpoint');
+  cp.swarm = { wave, xpNext: SWARM_XP_FIRST, drafts };
+  const restored = new Session('swarm', seed, {
+    restore: cp,
+    bot: options.bot,
+    characterBoss: options.characterBoss,
+  });
+  if (options.autoDraft) {
+    restored.events.on('draft', () => {
+      restored.choose(restored.draft[0]?.id ?? '');
+    });
+  }
+  restored.start();
+  return restored;
+}
+
+/** The swarm's wall multiplier at a wave, cut the way `world.ts` cuts it. */
+function wallMult(wave: number): number {
+  const span = SWARM_WALL_HP_FULL - SWARM_WALL_HP_FROM;
+  return 1 + (SWARM_WALL_HP - 1) * Math.min(1, Math.max(0, (wave - SWARM_WALL_HP_FROM) / span));
+}
+
+/** Shatters a brick outright, the way the tests above thin a wall. */
+function shatter(world: World, brick: World['bricks'][number]): void {
+  world.killBrick(brick, {
+    x: brick.x,
+    y: brick.y,
+    power: 1,
+    source: 'ball',
+    ball: null,
+    crit: false,
+    explosion: false,
+  });
+}
+
+/** Plays on with the shield held full, across a stretch a blank build would not survive. */
+function playShielded(session: Session, seconds: number): void {
+  const world = session.world;
+  let t = 0;
+  while (t < seconds) {
+    session.update(DT);
+    world.hp = world.maxHp;
+    t += DT;
+  }
+}
+
+describe('swarm: the walls are worth the wave', () => {
+  it('a deep wave is built at its own depth, under the wall multiplier', () => {
+    const wave = 61;
+    const session = resumedSwarm(5, wave, 20);
+    const world = session.world;
+    // The feed stands where the snapshot left it, on the mode's one plan.
+    expect(world.streamWave).toBe(wave);
+    expect(world.level.index).toBe(1);
+    const wall = world.bricks.filter((brick) => !brick.dead && !brick.boss && !brick.poured);
+    expect(wall.length).toBeGreaterThan(0);
+    const unit = hpUnit(wave * SWARM_LEVEL_PER_WAVE) * wallMult(wave);
+    for (const brick of wall) {
+      expect(brick.maxHp).toBe(Math.max(1, Math.round(unit * BRICK_HP[brick.type])));
+    }
+    // Read off the plan instead, every brick of this wave was a first-level brick.
+    expect(unit / world.level.hpUnit).toBeGreaterThan(10);
+  });
+
+  it('the opening waves keep the ladder\u2019s own light bricks', () => {
+    const wave = SWARM_WALL_HP_FROM - 1;
+    expect(wave % SWARM_BOSS_EVERY).not.toBe(0);
+    const session = resumedSwarm(5, wave, 0);
+    const wall = session.world.bricks.filter((brick) => !brick.dead && !brick.boss);
+    const unit = hpUnit(wave * SWARM_LEVEL_PER_WAVE);
+    for (const brick of wall) {
+      expect(brick.maxHp).toBe(Math.max(1, Math.round(unit * BRICK_HP[brick.type])));
+    }
+  });
+
+  it('a lattice boss is priced in the wave\u2019s walls, and so are the bricks she summons', () => {
+    const wave = SWARM_BOSS_EVERY * 12;
+    const session = resumedSwarm(5, wave, 20);
+    const world = session.world;
+    expect(world.character).toBeNull();
+    expect(world.boss?.dead).toBe(false);
+    const unit = hpUnit(wave * SWARM_LEVEL_PER_WAVE) * wallMult(wave);
+    const walls = SWARM_BOSS_WALLS * 84 * unit;
+    expect(Math.abs(world.boss!.maxHp / walls - 1)).toBeLessThan(0.01);
+    (world as unknown as { summon: (kind: SummonKind) => void }).summon('row');
+    const summoned = world.bricks.filter((brick) => !brick.dead && !brick.boss);
+    expect(summoned.length).toBeGreaterThan(0);
+    for (const brick of summoned) {
+      expect(brick.maxHp).toBe(Math.max(1, Math.round(unit * BRICK_HP[brick.type])));
+    }
+  });
+
+  it('the lattice boss throws the share of her own wave, not the first level\u2019s', () => {
+    const wave = SWARM_BOSS_EVERY * 4;
+    const session = resumedSwarm(5, wave, 20, { bot: true });
+    const world = session.world;
+    // Every shot context the world cuts while she stands is keyed on the wave: the patterns
+    // she has, how dense they come, how fast they fly.
+    const depths: number[] = [];
+    const hook = world as unknown as {
+      shotContext: (origin?: unknown, depth?: number) => { level: number };
+    };
+    const cut = hook.shotContext.bind(world);
+    hook.shotContext = (origin?: unknown, depth?: number) => {
+      const ctx = cut(origin, depth);
+      depths.push(ctx.level);
+      return ctx;
+    };
+    playShielded(session, 12);
+    expect(depths.length).toBeGreaterThan(0);
+    expect(Math.min(...depths)).toBe(wave);
+    expect(Math.max(...depths)).toBe(wave);
+  });
+
+  it('a character boss is priced in blows by the cards the build holds', () => {
+    const wave = SWARM_BOSS_EVERY * 13;
+    const drafts = 10;
+    const session = resumedSwarm(5, wave, drafts, { characterBoss: true });
+    const hers = session.world.character;
+    expect(hers).not.toBeNull();
+    const home = homeLevelOf(hers!.def);
+    expect(hers!.level).toBe(Math.max(home, drafts + 1));
+    expect(SWARM_HERS_BLOWS_PER_DRAFT * drafts).toBeGreaterThanOrEqual(SWARM_HERS_BLOWS_MIN);
+    expect(SWARM_HERS_BLOWS_PER_DRAFT * drafts).toBeLessThanOrEqual(SWARM_HERS_BLOWS_MAX);
+    expect(hers!.stretch).toBeCloseTo((SWARM_HERS_BLOWS_PER_DRAFT * drafts) / bossDurabilityAt(home), 9);
+    // The price has a floor and a ceiling: the first boss of a run is no pushover, and however
+    // long the run, she is never a wall herself.
+    const first = resumedSwarm(5, wave, 1, { characterBoss: true }).world.character!;
+    expect(first.stretch).toBeCloseTo(SWARM_HERS_BLOWS_MIN / bossDurabilityAt(home), 9);
+    const long = resumedSwarm(5, wave, 60, { characterBoss: true }).world.character!;
+    expect(long.stretch).toBeCloseTo(SWARM_HERS_BLOWS_MAX / bossDurabilityAt(home), 9);
+  });
+
+  it('and her clock lays her down within the beat, hit or not', () => {
+    const session = resumedSwarm(5, SWARM_BOSS_EVERY * 13, 20, {
+      characterBoss: true,
+      bot: true,
+      autoDraft: true,
+    });
+    const world = session.world;
+    const hers = world.character!;
+    // Nothing of the build's reaches her: the clock is all she meets.
+    (world as unknown as { characterBlow: () => number }).characterBlow = () => 0;
+    // The first half of the clock is the fight's own: she stands through it whole.
+    playShielded(session, SWARM_HERS_SECONDS / 2);
+    for (const part of hers.def.parts) expect(hers.state.look[part.id].state).toBe('intact');
+    // The second half lays flat what stood at half time — and no sooner than its end.
+    playShielded(session, SWARM_HERS_SECONDS / 2 - 3);
+    expect(hers.state.defeated).toBe(false);
+    playShielded(session, 4);
+    expect(hers.state.defeated).toBe(true);
+  });
+
+  it('paces the splash a blast build puts on her', () => {
+    const session = resumedSwarm(5, SWARM_BOSS_EVERY * 13, 20, { characterBoss: true });
+    const world = session.world;
+    const hers = world.character!;
+    const discs = world.characterDiscs();
+    expect(discs.length).toBeGreaterThan(0);
+    const left = (): number => hers.def.parts.reduce((sum, part) => sum + blowsLeft(hers, part.id), 0);
+    const before = left();
+    // A thousand blasts reach every part at once: far more than the second owes her.
+    for (let i = 0; i < 1000; i++) {
+      for (const disc of discs) world.strikeCharacterDisc(disc, 10, 0, 1, disc.x, disc.y, false, true, 0.5);
+    }
+    expect(before - left()).toBeCloseTo(SWARM_HERS_SPLASH, 5);
+    // A strike that is no blast — a laser, a lance — is not paced at all.
+    const open = discs.find((disc) => blowsLeft(hers, disc.id) > 0)!;
+    const beforeLance = left();
+    world.strikeCharacterDisc(open, 10, 0, 1, open.x, open.y, false, false, 1);
+    expect(beforeLance - left()).toBeCloseTo(1, 5);
+  });
+});
+
+describe('swarm: a resumed run stands where it stopped', () => {
+  it('pours the wave it stood on, with the shield and the tallies it had', () => {
+    const session = swarmSession(77, { bot: true });
+    const world = session.world;
+    play(session, () => world.state === 'playing', 3);
+    const cellsOf = (field: World): string[] =>
+      field.bricks
+        .filter((brick) => !brick.dead && !brick.poured && !brick.boss)
+        .map((brick) => `${brick.col}:${brick.row}:${brick.type}`)
+        .sort();
+    const first = cellsOf(world).join();
+    for (const brick of plainBricks(world)) shatter(world, brick);
+    play(session, () => world.streamWave > 1, 5);
+    expect(world.streamWave).toBe(2);
+    const second = cellsOf(world).join();
+    expect(second).not.toBe(first);
+    // Two of its bricks go, and the shield is down to its last points.
+    for (const brick of plainBricks(world).slice(0, 2)) shatter(world, brick);
+    play(session, () => false, DT * 2);
+    world.hp = 2;
+    const killed = world.killed;
+    expect(killed).toBeGreaterThanOrEqual(2);
+    const cp = session.toCheckpoint(false);
+    expect(cp?.swarm).toEqual({ wave: 2, xpNext: session.xpNext, drafts: 0 });
+    expect(cp?.run.hp).toBe(2);
+    expect(cp?.run.kills).toBe(session.run.kills + killed);
+    const back = new Session('swarm', 77, { restore: cp ?? undefined, bot: true }).world;
+    expect(back.streamWave).toBe(2);
+    // The same wave as the same wall, on the mode's one plan — never the plan of wave 2.
+    expect(cellsOf(back).join()).toBe(second);
+    expect(back.level.index).toBe(1);
+    expect(back.hp).toBe(2);
+    expect(back.bricks.filter((brick) => !brick.dead && !brick.poured).length).toBeGreaterThan(
+      SWARM_SPAWN_THRESHOLD,
+    );
+  });
+
+  it('carries the wave, the card price and the cards dealt, and folds them into a run without them', () => {
+    const live = swarmSession(31, { bot: true });
+    play(live, () => live.world.state === 'playing', 3);
+    const cp = live.toCheckpoint(false);
+    if (!cp) throw new Error('no checkpoint');
+    cp.swarm = { wave: 45, xpNext: 987654, drafts: 17 };
+    const restored = new Session('swarm', 31, { restore: cp, bot: true });
+    expect(restored.world.streamWave).toBe(45);
+    expect(restored.xpNext).toBe(987654);
+    expect(restored.rerollCost).toBe(15 + 17 * 6);
+    // A snapshot from before the ladder was kept still comes back: the clock is re-cut from the
+    // cards the build holds, and the feed from the wave the run itself counted.
+    const legacy = swarmSession(31, { bot: true });
+    play(legacy, () => legacy.world.state === 'playing', 3);
+    const old = legacy.toCheckpoint(false);
+    if (!old) throw new Error('no checkpoint');
+    delete (old as { swarm?: unknown }).swarm;
+    old.run.level = 45;
+    old.run.upgrades.power = 3;
+    const before = new Session('swarm', 31, { restore: old, bot: true });
+    expect(before.world.streamWave).toBe(45);
+    expect(before.xpNext).toBe(Math.round(SWARM_XP_FIRST * 1.25 ** 3));
+    expect(before.rerollCost).toBe(15 + 3 * 6);
+  });
+
+  it('is the swarm\u2019s alone: a level run\u2019s checkpoint carries no ladder', () => {
+    const session = new Session('campaign', 3);
+    session.start();
+    expect(session.toCheckpoint(false)?.swarm).toBeUndefined();
+  });
+});
+
+describe('swarm: the draft is priced by the cards dealt', () => {
+  it('the first card rerolls at the first level\u2019s price, wherever the wave counter stands', () => {
+    const session = swarmSession(19);
+    const world = session.world;
+    play(session, () => world.state === 'playing', 3);
+    world.totalDamage += SWARM_XP_FIRST;
+    play(session, () => session.phase === 'draft', 2);
+    expect(session.phase).toBe('draft');
+    expect(session.rerollCost).toBe(15 + 6);
+    // Twenty cards in, the price reads the twenty — never the wave the feed has raced to.
+    expect(resumedSwarm(19, 80, 20).rerollCost).toBe(15 + 20 * 6);
+  });
+
+  it('the xp bar reads the slower of the two clocks', () => {
+    const session = swarmSession(17, { bot: true });
+    const world = session.world;
+    play(session, () => world.state === 'playing', 3);
+    world.totalDamage += SWARM_XP_FIRST;
+    play(session, () => session.phase === 'draft', 2);
+    expect(session.phase).toBe('draft');
+    expect(session.choose(session.draft[0]?.id ?? '')).toBe(true);
+    // The bank is already far past the next card, so the damage clock is full the moment the
+    // card is taken — and the bar stays where the pacing floor is, which has only just begun.
+    world.totalDamage += session.xpNext * 4;
+    playShielded(session, 1);
+    expect(session.run.xp).toBeGreaterThanOrEqual(session.xpNext);
+    expect(session.xpProgress).toBeGreaterThan(0.05);
+    expect(session.xpProgress).toBeLessThan(0.1);
+    playShielded(session, SWARM_DRAFT_GAP - 2);
+    expect(session.phase).toBe('playing');
+    expect(session.xpProgress).toBeGreaterThan(0.9);
+    playShielded(session, 2.5);
+    expect(session.phase).toBe('draft');
+  });
+});
+
+describe('swarm: the landing hold', () => {
+  it('a poured brick keeps part of its hit points for its first moments, whatever lands on it', () => {
+    const session = swarmSession(9, { bot: true });
+    const world = session.world;
+    play(session, () => world.state === 'playing', 3);
+    // The opening wall is no pour: it stands ready, and carries no hold.
+    for (const brick of plainBricks(world)) expect(brick.freshT).toBeUndefined();
+    for (const brick of plainBricks(world)) shatter(world, brick);
+    play(session, () => world.streamWave > 1, 5);
+    const brick = plainBricks(world)[0]!;
+    expect(brick.freshT).toBeDefined();
+    expect(brick.freshT!).toBeGreaterThan(world.time);
+    const blow = (source: 'ball' | 'secondary'): number =>
+      applyDamage(world, brick, brick.maxHp * 100, makeCtx(brick.x, brick.y, 1, source));
+    // A blow that would take the brick whole takes it to the line and no further...
+    expect(blow('ball')).toBeCloseTo(brick.maxHp * (1 - SWARM_LAND_KEEP), 6);
+    expect(brick.dead).toBe(false);
+    expect(brick.hp).toBeCloseTo(brick.maxHp * SWARM_LAND_KEEP, 6);
+    // ...from every source, again and again, for as long as the hold lasts.
+    expect(blow('secondary')).toBe(0);
+    expect(blow('ball')).toBe(0);
+    while (world.time < brick.freshT! + DT) {
+      session.update(DT);
+      world.hp = world.maxHp;
+      expect(brick.dead).toBe(false);
+      expect(brick.hp).toBeGreaterThanOrEqual(brick.maxHp * SWARM_LAND_KEEP - 1e-6);
+    }
+    // Out of the hold, the brick is ordinary again.
+    if (!brick.dead) expect(blow('secondary')).toBeGreaterThan(0);
+    expect(SWARM_LAND_HOLD).toBeGreaterThan(0);
+  });
+
+  it('is the swarm\u2019s alone: a level run\u2019s bricks take what lands on them', () => {
+    const session = new Session('campaign', 3);
+    const world = session.world;
+    session.start();
+    play(session, () => world.state === 'playing', 3);
+    const brick = world.bricks.find((one) => !one.dead && !one.boss)!;
+    expect(brick.freshT).toBeUndefined();
+    expect(applyDamage(world, brick, brick.maxHp * 100, makeCtx(brick.x, brick.y, 1, 'ball'))).toBe(
+      brick.maxHp,
+    );
+    expect(brick.dead).toBe(true);
+  });
 });

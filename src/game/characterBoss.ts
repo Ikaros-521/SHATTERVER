@@ -409,11 +409,25 @@ export function applyCharacterChill(boss: CharacterBoss, id: BossPartId, duratio
 }
 
 /** Whether a part may take status or wear right now: standing, and the core only once her shield is down. */
-function characterPartStands(boss: CharacterBoss, id: BossPartId): boolean {
+export function characterPartStands(boss: CharacterBoss, id: BossPartId): boolean {
   const look = boss.state.look[id];
   if (!look || look.state === 'destroyed') return false;
   if (id === boss.def.core && boss.state.shielded) return false;
   return true;
+}
+
+/**
+ * How many blows a part still takes before it is torn off — what is left of its current state
+ * and every state behind it — at the stretch she fights. Zero for a part that is gone. Her
+ * shield changes nothing here: a part behind it still holds its blows, it only cannot take
+ * them yet.
+ */
+export function blowsLeft(boss: CharacterBoss, id: BossPartId): number {
+  const part = boss.def.parts.find((each) => each.id === id);
+  const look = boss.state.look[id];
+  if (!part || !look || look.state === 'destroyed') return 0;
+  const at = Math.max(0, WEAR.indexOf(look.state as (typeof WEAR)[number]));
+  return Math.max(0, (WEAR.length - at) * stretchedHits(part, boss.stretch) - (boss.wear[id] ?? 0));
 }
 
 /**

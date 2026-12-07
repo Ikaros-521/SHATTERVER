@@ -195,11 +195,14 @@ export class HUD {
       this.progressTrack.dataset.phase = boss.enraged ? t('hud.enraged') : t('hud.phase', { n: boss.phase });
       setWidth(this.progress, boss.hp / boss.maxHp);
     } else if (swarmRun) {
-      const plan = world.level;
-      this.put(this.levelCode, plan.code);
-      this.put(this.levelName, `${t('hud.waveShort', { n: world.streamWave })} · ${t('hud.xp', { pct: Math.min(100, Math.floor((run.xp / session.xpNext) * 100)) })}`);
+      // The feed has no level code to show: its plan is the mode's first one for the whole run.
+      this.put(this.levelCode, '');
+      this.put(
+        this.levelName,
+        `${t('hud.waveShort', { n: world.streamWave })} · ${t('hud.xp', { pct: Math.floor(session.xpProgress * 100) })}`,
+      );
       this.progressTrack.dataset.phase = '';
-      setWidth(this.progress, Math.min(1, run.xp / session.xpNext));
+      setWidth(this.progress, session.xpProgress);
     } else {
       const plan = world.level;
       this.put(this.levelCode, plan.code);

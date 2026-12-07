@@ -64,10 +64,19 @@ import {
   SWARM_ENTRY_MARGIN,
   SWARM_POUR_SECONDS,
   SWARM_SINK,
+  SWARM_LAND_HOLD,
   SWARM_LEVEL_PER_WAVE,
   SWARM_SQUEEZE_PER_WAVE,
   SWARM_SQUEEZE_WAVE,
   SWARM_BOSS_WALLS,
+  SWARM_HERS_BLOWS_MAX,
+  SWARM_HERS_BLOWS_MIN,
+  SWARM_HERS_BLOWS_PER_DRAFT,
+  SWARM_HERS_SECONDS,
+  SWARM_HERS_SPLASH,
+  SWARM_WALL_HP,
+  SWARM_WALL_HP_FROM,
+  SWARM_WALL_HP_FULL,
   GRID,
 } from './config';
 import { botTarget } from './bot';
@@ -109,9 +118,11 @@ import {
   applyCharacterBurn,
   applyCharacterChill,
   applyCharacterCorrosion,
+  blowsLeft,
   characterAttack,
   characterDefeated,
   characterFor,
+  characterPartStands,
   corrodeCharacterPart,
   homeLevelOf,
   startCharacterBoss,
@@ -158,7 +169,13 @@ import {
 } from './companions';
 import { isLive, isSpent, offWalls, stepFlight, WALL_HIT, type FlightDrift } from './bulletFlight';
 import { latticeAttack } from './latticeBoss';
-import { bossWardAbsorb, WARD_FORMING, type BossDisc, type CharacterDef } from './character';
+import {
+  bossDurabilityAt,
+  bossWardAbsorb,
+  WARD_FORMING,
+  type BossDisc,
+  type CharacterDef,
+} from './character';
 import { BUFFS, BUFF_MAP, COVER, OFFENCE, type ActiveBuff, type BuffDef, type BuffId } from './buffs/defs';
 import { withBuffs } from './buffs/live';
 import {
@@ -757,6 +774,21 @@ export class World {
   private streamPourAt = 0;
   /** Whether the build may show a character boss at all (`opts.character`), for the swarm ladder. */
   private readonly allowCharacter: boolean;
+  /**
+   * How many cards the swarm has dealt this build so far: the session keeps it current, and it
+   * is the feed's own depth for whatever is priced against the player rather than against the
+   * wave — a character boss, who wears by the blow. Zero everywhere else.
+   */
+  buildDepth = 0;
+  /**
+   * The swarm's clock on the character boss standing (`SWARM_HERS_SECONDS`): how long she has
+   * stood, and — once her half time is past — how many blows a second the clock itself wears her
+   * (negative until then). Splash on her is paced off `hersSplash`, refilled as time passes.
+   */
+  private hersStood = 0;
+  private hersTireRate = -1;
+  private hersTireT = 0;
+  private hersSplash = 0;
   /** Own stream, so the wave walls are fixed by the seed and never by how the player played. */
   private readonly streamRng: RNG | null = null;
   /**
@@ -783,6 +815,10 @@ export class World {
       party?: readonly CompanionPick[];
       /** Swarm mode's feed: bricks keep pouring in from above, never a level to clear. */
       stream?: { bossEvery: number; spawnThreshold: number; waveSeconds: number; pourGap: number };
+      /** Swarm cards dealt before this world opened: a resumed run's build depth. */
+      buildDepth?: number;
+      /** The swarm wave a resumed run reopens on: poured in whole, on an empty field. */
+      resumeWave?: number;
     } = {},
   ) {
     this.party = (opts.party ?? []).filter((pick) => isCompanionId(pick.id));
@@ -839,10 +875,24 @@ export class World {
       // Its own stream, hashed off the run and the level: the same seed draws the same wave
       // walls, whatever the player did — the resume contract, kept for a level without end.
       this.streamRng = new RNG(hashCombine(this.run.seed, this.level.index, 0x5477));
-      this.buildBricks();
-      this.streamWave = 1;
-      this.descentNow = this.swarmDescentAt(this.waveLevel(1));
-      if (this.streamWave % this.stream.bossEvery === 0 && !this.character) this.openBossWave();
+      this.buildDepth = Math.max(0, Math.floor(opts.buildDepth ?? 0));
+      const resume = Math.max(1, Math.floor(opts.resumeWave ?? 1));
+      if (resume > 1) {
+        // A resumed feed stands back where the snapshot left it: the waves before it are drawn
+        // and dropped, so the stream lands on the same walls it would have poured untouched,
+        // and the wave the snapshot stood on pours in whole over an empty field.
+        for (let wave = 2; wave < resume; wave++) {
+          if (wave % this.stream.bossEvery !== 0)
+            buildWaveCells(this.waveLevel(wave), this.streamRng, this.diff);
+        }
+        this.streamWave = resume - 1;
+        this.spawnWave();
+      } else {
+        this.buildBricks();
+        this.streamWave = 1;
+        this.descentNow = this.swarmDescentAt(this.waveLevel(1));
+        if (this.streamWave % this.stream.bossEvery === 0 && !this.character) this.openBossWave();
+      }
     } else {
       this.buildBricks();
     }
@@ -1412,7 +1462,7 @@ export class World {
     // fall), so a line in the log always says what the shield actually did next.
     recordHit(this.run.hits, {
       t: this.run.time,
-      level: this.level.index,
+      level: this.stream ? this.streamWave : this.level.index,
       kind: source.kind,
       amount,
       hp: this.hp,
@@ -1427,10 +1477,10 @@ export class World {
     this.dealtBy[source] += amount;
   }
 
-  private shoot(x: number, y: number, origin?: ShotOrigin): void {
+  private shoot(x: number, y: number, origin?: ShotOrigin, depth = this.shotDepth()): void {
     if (this.bullets.length >= MAX_BULLETS) return;
     const aim = Math.atan2(this.paddle.y - y, this.paddle.x - x) + this.rng.range(-0.22, 0.22);
-    const speed = Math.min(430, 230 + this.level.index * 6) * (1 - this.live.slowField);
+    const speed = Math.min(430, 230 + depth * 6) * (1 - this.live.slowField);
     this.bullets.push({
       id: allocId(),
       x,
@@ -1675,7 +1725,7 @@ export class World {
       // do) they take every other turn, and the plain shot takes the ones between.
       boss.shootCd -= dt * boss.speed;
       if (boss.shootCd <= 0) {
-        const attack = latticeAttack(boss, def.attacks, this.level.index);
+        const attack = latticeAttack(boss, def.attacks, this.shotDepth());
         boss.attackAt++;
         const span = attack
           ? fireAttack(this.shotContext({ boss: def.id, move: attack.kind }), this.turrets(boss.attackAt), attack)
@@ -1874,8 +1924,13 @@ export class World {
     const was = look.state;
     // 「弱点标线」reaches her where the wall cannot: her marked part takes more of everything.
     const amp = this.markedPart === id ? this.markMult : 1;
-    const dealt = hitCharacterPart(boss, id, power * amp * (crit ? s.critMult : 1), nx, ny, wearShare);
+    // The swarm paces splash on her (`SWARM_HERS_SPLASH`): a blast's wear on a part comes out of
+    // what the second still owes, and a blast that finds nothing owed lands without wearing.
+    const paced = this.stream && ride.fromExplosion && SWARM_HERS_SPLASH > 0;
+    const share = paced ? Math.min(wearShare, Math.max(0, this.hersSplash)) : wearShare;
+    const dealt = hitCharacterPart(boss, id, power * amp * (crit ? s.critMult : 1), nx, ny, share);
     if (!(dealt > 0)) return 0;
+    if (paced) this.hersSplash -= share;
     this.resolveCharacterImpact(boss, id, was, dealt, crit, source, cx, cy, before, ride);
     return dealt;
   }
@@ -1896,10 +1951,69 @@ export class World {
     this.events.emit('ward', { kind: 'break', x: boss.state.x, y: boss.state.y, faces: 0 });
   }
 
+  /**
+   * The swarm's clock on her (`SWARM_HERS_SECONDS`). Her splash is paced all through the fight:
+   * what the second owes her parts is refilled as time passes. From half time on the clock wears
+   * her itself, at the pace that lays flat what stood at half time by the end — so a fight that
+   * was going nowhere is over within the beat a good one is.
+   */
+  private tickHersClock(boss: CharacterBoss, dt: number): void {
+    if (SWARM_HERS_SPLASH > 0) {
+      this.hersSplash = Math.min(SWARM_HERS_SPLASH, this.hersSplash + SWARM_HERS_SPLASH * dt);
+    }
+    if (SWARM_HERS_SECONDS <= 0) return;
+    this.hersStood += dt;
+    if (this.hersStood < SWARM_HERS_SECONDS / 2) return;
+    if (this.hersTireRate < 0) {
+      const left = boss.def.parts.reduce((sum, part) => sum + blowsLeft(boss, part.id), 0);
+      this.hersTireRate = left / (SWARM_HERS_SECONDS / 2);
+    }
+    this.hersTireT += dt;
+    while (this.hersTireT >= DOT_PERIOD && !boss.state.defeated) {
+      this.hersTireT -= DOT_PERIOD;
+      this.tireHers(boss, DOT_PERIOD);
+    }
+  }
+
+  /**
+   * One tick of the clock's wear: its blows go round the parts that can take them, each in
+   * proportion to what it still holds, so a part behind her shield is paid for by the rest until
+   * the shield comes down. Time is no blow: her ward does not take it, and no death proc of a
+   * part reads it as a blast.
+   */
+  private tireHers(boss: CharacterBoss, span: number): void {
+    const open = boss.def.parts.filter((part) => characterPartStands(boss, part.id));
+    const holds = open.map((part) => blowsLeft(boss, part.id));
+    const whole = holds.reduce((sum, one) => sum + one, 0);
+    if (whole <= 0) return;
+    const before = this.characterDiscs();
+    const power = basePower(this);
+    for (const [at, part] of open.entries()) {
+      if (boss.state.defeated) break;
+      const was = boss.state.look[part.id].state;
+      const dealt = wearCharacterPart(boss, part.id, (this.hersTireRate * span * holds[at]!) / whole, power);
+      if (!(dealt > 0)) continue;
+      const disc = before.find((each) => each.id === part.id);
+      this.resolveCharacterImpact(
+        boss,
+        part.id,
+        was,
+        dealt,
+        false,
+        'dot',
+        disc?.x ?? boss.state.x,
+        disc?.y ?? boss.state.y,
+        before,
+        { ...BLOW_RIDE_NONE, power },
+      );
+    }
+  }
+
   /** Ticks active statuses — corrosion, burn, chill — on a character boss's standing parts. */
   tickCharacterStatuses(dt: number): void {
     const boss = this.character;
     if (!boss || boss.state.defeated) return;
+    if (this.stream) this.tickHersClock(boss, dt);
     const due: { id: BossPartId; poison?: PartCorrosion; burn?: PartBurn }[] = [];
     for (const part of boss.def.parts) {
       const entry = boss.poison[part.id];
@@ -2268,14 +2382,14 @@ export class World {
    * The field a boss's attack fires into (`bossShots.ts`): the whole of the world a pattern may
    * touch, and nothing of her states. Built fresh for every attack and every batch of due waves.
    */
-  private shotContext(origin: ShotOrigin | null = null): ShotContext {
+  private shotContext(origin: ShotOrigin | null = null, depth = this.shotDepth()): ShotContext {
     const character = this.character;
     return {
       paddle: this.paddle,
       // Her mouth: the eye anchor rides her sway, and her `mouthDrop` hangs the lips under it.
       mouthY: character ? character.state.y + (character.def.mouthDrop ?? 30) : undefined,
-      level: this.level.index,
-      rank: bossRank(this.level.index),
+      level: depth,
+      rank: bossRank(depth),
       pace: 1 - this.live.slowField,
       rng: this.rng,
       capacity: () => this.bullets.length < MAX_BULLETS,
@@ -2697,7 +2811,7 @@ export class World {
         col,
         row,
         type,
-        hp: Math.max(1, Math.round(this.level.hpUnit * BRICK_HP[type])),
+        hp: Math.max(1, Math.round(this.wallUnit() * BRICK_HP[type])),
         color: type === 'gold' ? 0xffc93c : (palette[row % palette.length] ?? 0x27e0ff),
         seed: pour.next(),
       });
@@ -2731,7 +2845,7 @@ export class World {
           col,
           row,
           type,
-          hp: Math.max(1, Math.round(this.level.hpUnit * BRICK_HP[type])),
+          hp: Math.max(1, Math.round(this.wallUnit() * BRICK_HP[type])),
           color: type === 'gold' ? 0xffc93c : (palette[row % palette.length] ?? 0x27e0ff),
           seed: this.rng.next(),
         });
@@ -2747,7 +2861,7 @@ export class World {
 
   /** The scatter shots a burst produces: a fan across the lower half, from where the orb burst. */
   private scatterFrom(bullet: Bullet, count: number): void {
-    const speed = (240 + this.level.index * 3) * (1 - this.live.slowField);
+    const speed = (240 + this.shotDepth() * 3) * (1 - this.live.slowField);
     for (let i = 0; i < count; i++) {
       if (this.bullets.length >= MAX_BULLETS) return;
       // A lone fragment flies straight down the fan's middle; the share below guards the division.
@@ -2790,11 +2904,13 @@ export class World {
     // Its pattern turn is its own, offset by its id: several guns on one clock would otherwise
     // all throw at once — a spike, where the field reads a rhythm.
     const kind =
-      (brick.shots + brick.id) % 3 === 0 ? turretPatternAt(this.level.index) : null;
+      (brick.shots + brick.id) % 3 === 0
+        ? turretPatternAt(this.stream ? this.waveLevel(this.streamWave) : this.level.index)
+        : null;
     const origin: ShotOrigin = { boss: 'turret', move: kind ?? 'aimed' };
     if (kind) {
       const span = fireAttack(
-        this.shotContext(origin),
+        this.shotContext(origin, this.stream ? this.waveLevel(this.streamWave) : this.level.index),
         [
           {
             id: 'turret',
@@ -2865,7 +2981,7 @@ export class World {
         col,
         row,
         type,
-        hp: Math.max(1, Math.round(this.level.hpUnit * BRICK_HP[type])),
+        hp: Math.max(1, Math.round(this.wallUnit() * BRICK_HP[type])),
         color: type === 'gold' ? 0xffc93c : (palette[row % palette.length] ?? 0x27e0ff),
         seed: this.rng.next(),
       });
@@ -2919,6 +3035,54 @@ export class World {
   }
 
   /**
+   * What a character boss is worth in the swarm, as a multiple of her home-level self: her
+   * parts keep their shares, the whole is `SWARM_HERS_BLOWS_PER_DRAFT` blows per card the build
+   * has been dealt, between `SWARM_HERS_BLOWS_MIN` and `SWARM_HERS_BLOWS_MAX`.
+   */
+  private hersStretch(home: number): number {
+    const blows = Math.min(
+      SWARM_HERS_BLOWS_MAX,
+      Math.max(SWARM_HERS_BLOWS_MIN, SWARM_HERS_BLOWS_PER_DRAFT * Math.max(1, this.buildDepth)),
+    );
+    return blows / bossDurabilityAt(home);
+  }
+
+  /** The swarm's wall multiplier at a wave: whole from `SWARM_WALL_HP_FULL` on, absent before `SWARM_WALL_HP_FROM`. */
+  private wallHpMult(wave: number): number {
+    const span = Math.max(1, SWARM_WALL_HP_FULL - SWARM_WALL_HP_FROM);
+    return 1 + (SWARM_WALL_HP - 1) * clamp((wave - SWARM_WALL_HP_FROM) / span, 0, 1);
+  }
+
+  /**
+   * Hit points of a plain brick where the field's wall stands right now. A level run reads the
+   * plan it was opened with (`level.hpUnit`, tier share folded in by `buildLevel`). The swarm is
+   * opened on one plan and never leaves it, so it reads its own ladder instead — the campaign
+   * curve at the wave's depth under the swarm's wall multiplier — and everything the feed adds
+   * to the field is worth it: the wave, a lattice boss priced in walls, her summons, a character
+   * boss's poured bricks. (Left on the plan's, every summoned brick of a deep run was a
+   * level-one brick.) The swarm has never read the tier's own hit-point share, and still does
+   * not: its tiers differ by what the field shoots, not by how long a brick stands.
+   */
+  private wallUnit(): number {
+    if (!this.stream) return this.level.hpUnit;
+    return hpUnit(this.waveLevel(this.streamWave)) * this.wallHpMult(this.streamWave);
+  }
+
+  /**
+   * The depth a shooter of the field fights at: what its patterns have earned, how dense they
+   * come and how fast its shots fly. A level run's is its level's. The swarm reads its own
+   * ladder — a lattice boss wave is the campaign's boss of that wave number, a character's is
+   * her own (`CharacterBoss.level`) — and where neither stands, the depth the wall was built at.
+   * (Left on the plan's, every boss of the run threw the first level's share for ever.)
+   */
+  private shotDepth(): number {
+    if (!this.stream) return this.level.index;
+    if (this.boss && !this.boss.dead) return this.streamWave;
+    if (this.character && !this.character.state.defeated) return this.character.level;
+    return this.waveLevel(this.streamWave);
+  }
+
+  /**
    * The field's descent for a wave: the level curve, then a squeeze — from
    * `SWARM_SQUEEZE_WAVE` on each wave lands harder than the last, so the clear windows keep
    * shrinking and the ladder eventually outruns any build. The run ends by how far it climbed,
@@ -2952,7 +3116,20 @@ export class World {
         ? BOSS_LOOP[(bossRank / 2) % BOSS_LOOP.length]!.def
         : null;
     if (hers) {
-      this.character = startCharacterBoss(hers, wave, this.diff.bulletMult);
+      // She wears by the blow, so the wave counter is no measure of what the build can put on
+      // her: she stands as deep as the cards it has been dealt, at her swarm price in blows
+      // over her home-level self (`hersStretch`) — never on the campaign curve by the wave
+      // number, which by the deep waves asked more blows than a build drafting on a clock
+      // could deliver in minutes.
+      const home = homeLevelOf(hers);
+      const boss = startCharacterBoss(hers, Math.max(home, this.buildDepth + 1), this.diff.bulletMult);
+      boss.stretch = this.hersStretch(home);
+      this.character = boss;
+      // Her clock starts with her: the swarm's own pacing of the fight (`SWARM_HERS_SECONDS`).
+      this.hersStood = 0;
+      this.hersTireRate = -1;
+      this.hersTireT = 0;
+      this.hersSplash = SWARM_HERS_SPLASH;
       return;
     }
     const def = BOSSES[bossRank % BOSSES.length]!;
@@ -2965,7 +3142,7 @@ export class World {
         partsWeight += BOSS_HP[ch === '@' ? 'core' : ch === 't' ? 'turret' : 'armor'];
       }
     });
-    const wallHp = 84 * hpUnit(this.waveLevel(wave));
+    const wallHp = 84 * this.wallUnit();
     const scale = partsWeight > 0 ? (SWARM_BOSS_WALLS * wallHp) / (hpUnit(depth) * partsWeight) : 1;
     let maxHp = 0;
     def.rows.forEach((line, r) => {
@@ -3041,7 +3218,7 @@ export class World {
       return;
     }
     const cells = buildWaveCells(depth, this.streamRng!, this.diff);
-    const hpUnitAt = hpUnit(depth);
+    const hpUnitAt = this.wallUnit();
     // The formation's bottom row enters `SWARM_ENTRY_MARGIN` above the field's top; every brick
     // keeps the slot it was poured for (`restY`), and the rest clamp parks it there.
     const maxRow = cells.reduce((deepest, cell) => Math.max(deepest, cell.row), 0);
@@ -3062,6 +3239,10 @@ export class World {
       brick.y = brick.baseY;
       brick.vy = sink;
       brick.restY = brick.baseY - shift;
+      // The landing hold, counted from the moment the brick's row comes under the top line: the
+      // bottom row is in as the wave is born, every row above it a row's spacing later.
+      if (SWARM_LAND_HOLD > 0)
+        brick.freshT = this.time + ((maxRow - cell.row) * GRID.pitchY) / sink + SWARM_LAND_HOLD;
       this.bricks.push(brick);
       this.brickTotal++;
     }
@@ -3604,7 +3785,7 @@ export class World {
       x: ball.x,
       y: ball.y,
       vx: 0,
-      vy: Math.min(320, 230 + this.level.index * 2),
+      vy: Math.min(320, 230 + this.shotDepth() * 2),
       r: 7,
       dead: false,
       visual: 'bit',

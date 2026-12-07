@@ -62,6 +62,11 @@ export interface CheckpointData {
   /** The run verbatim: every field that rides from level to level. */
   run: Run;
   options: CheckpointOptions;
+  /**
+   * The swarm's own ladder, which no level boundary carries: the wave the feed stood on and the
+   * xp clock as it stood. Absent everywhere else, and in swarm snapshots older than it.
+   */
+  swarm?: { wave: number; xpNext: number; drafts: number };
 }
 
 /** Snapshots the session and writes the checkpoint; a session past its end clears instead. */
@@ -137,6 +142,11 @@ export function parseCheckpoint(raw: unknown): CheckpointData | null {
   const introRarities = Array.isArray(data.introRarities)
     ? data.introRarities.filter((one): one is Rarity => RARITIES.includes(one))
     : undefined;
+  const kept = data.swarm;
+  const swarm =
+    run.mode === 'swarm' && kept && typeof kept === 'object' && whole(kept.wave) > 0 && num(kept.xpNext) > 0
+      ? { wave: whole(kept.wave), xpNext: num(kept.xpNext), drafts: whole(kept.drafts) }
+      : undefined;
   return {
     version: 1,
     savedAt: whole(data.savedAt),
@@ -150,6 +160,7 @@ export function parseCheckpoint(raw: unknown): CheckpointData | null {
     reward,
     rewardPicks: reward ? Math.min(reward.picks, Math.max(1, whole(data.rewardPicks, reward.pick))) : 0,
     run,
+    ...(swarm ? { swarm } : {}),
     options: {
       starterId: id(options?.starterId) || null,
       supplies,

@@ -14,6 +14,7 @@ import {
   PRISM_DAMAGE,
   PRISM_RANGE,
   SCORE_BRICK_CAP,
+  SWARM_LAND_KEEP,
   WALL,
   WILDFIRE_RADIUS,
 } from './config';
@@ -153,6 +154,14 @@ export function applyDamage(world: World, brick: Brick, amount: number, ctx: Dam
     else if (marked) dmg *= world.markMult;
     else if (pinned) dmg *= world.pinMult;
   }
+
+  // The swarm's landing hold: a brick the feed has just poured in keeps part of its hit points
+  // until it has stood on the field a moment (`SWARM_LAND_HOLD`), whatever the source. A blow
+  // that would cross the line takes it to the line and no further; one that lands on the line
+  // takes nothing, and so leaves no hit to show.
+  const held = brick.freshT !== undefined && brick.freshT > world.time;
+  if (held) dmg = Math.min(dmg, Math.max(0, brick.hp - Math.max(1, brick.maxHp * SWARM_LAND_KEEP)));
+  if (held && dmg <= 0) return 0;
 
   const dealt = Math.min(brick.hp, dmg);
   brick.hp -= dmg;

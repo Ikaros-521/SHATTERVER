@@ -244,9 +244,10 @@ export const SWARM_SINK = 70;
 export const SWARM_XP_FIRST = 700;
 /**
  * Each draft costs this much more damage than the last: with the walls' own damage clock
- * compounding at ~5.9% per wave, a 25% curve keeps the early waves drafting quickly (a card a
+ * compounding at ~6% per wave, a 25% curve keeps the early waves drafting quickly (a card a
  * wave at first) and then stretches — a deep run still earns, but a full build (every card at
- * its cap needs ~170 levels) stays out of reach however long the ladder runs.
+ * its cap needs ~170 levels) stays out of reach however long the ladder runs. Most builds meet
+ * `SWARM_DRAFT_GAP` long before they meet this: the bar that matters is the slower of the two.
  */
 export const SWARM_XP_GROWTH = 1.25;
 /** Live bricks under which the feed pours the next wave in (`world.ts`). */
@@ -291,6 +292,57 @@ export const SWARM_BOSS_WALLS = 0.7;
  */
 export const SWARM_SQUEEZE_PER_WAVE = 0.04;
 export const SWARM_SQUEEZE_WAVE = 30;
+/**
+ * What a swarm wave's wall is worth against the campaign ladder at the wave's own depth
+ * (`world.ts`). The ladder was cut for a build that drafts once a level; a swarm build outgrows
+ * it several times over between two drafts, and by the middle waves a one-shot wall left nothing
+ * standing to mow. The wall is built sturdier: the multiplier ramps in from wave
+ * `SWARM_WALL_HP_FROM` (the opening waves keep the campaign's own light bricks) and is whole from
+ * wave `SWARM_WALL_HP_FULL` on. Everything the feed adds is worth it — the wave, a swarm boss
+ * priced in walls, her summons — and the xp clock reads damage dealt, so a slower build earns its
+ * cards at much the pace it did. Hit points alone do not hold the hottest builds (ten times over,
+ * the same build still took each brick in one blow): that is the landing hold's job.
+ */
+export const SWARM_WALL_HP = 2;
+export const SWARM_WALL_HP_FROM = 10;
+export const SWARM_WALL_HP_FULL = 50;
+/**
+ * What a character boss costs in the swarm, in blows (`world.ts`). Her parts wear by the blow, not
+ * by the point, and how many blows a second a build puts on her spans three orders of magnitude
+ * — a piercing build a couple, a blast-heavy one thousands, every chain of her own poured bricks
+ * splashing all of her parts at once. Priced by the wave counter, she outgrew what a build
+ * drafting on a clock could deliver (deep waves stood for minutes) while a blast-heavy build
+ * took her off whole. So the swarm prices her in cards: `SWARM_HERS_BLOWS_PER_DRAFT` blows per
+ * card the build has been dealt, kept between `SWARM_HERS_BLOWS_MIN` and `SWARM_HERS_BLOWS_MAX`
+ * over her home-level self, her own parts still cutting out their shares of the whole.
+ */
+export const SWARM_HERS_BLOWS_PER_DRAFT = 20;
+export const SWARM_HERS_BLOWS_MIN = 150;
+export const SWARM_HERS_BLOWS_MAX = 320;
+/**
+ * Her clock in the swarm (`world.ts`): she is down within this many seconds whatever the build.
+ * The first half is the fight's own — a build that can, wears her honestly — and from half time
+ * on, what still stands wears at the pace that lays flat what stood at half time by the end,
+ * the build's own blows landing all the while and still shortening it. And her splash is paced:
+ * a blast reaching her parts wears at most `SWARM_HERS_SPLASH` blows' worth a second, which is
+ * several times what any build without one puts on her, so the blast-heavy build's fight is a
+ * beat of the ladder and not a blink. Either constant at zero turns that half off.
+ */
+export const SWARM_HERS_SECONDS = 40;
+export const SWARM_HERS_SPLASH = 12;
+/**
+ * The swarm's landing hold (`combat.ts`): for this long after a poured brick's row comes under
+ * the top line, the brick keeps `SWARM_LAND_KEEP` of its hit points whatever lands on it — ball,
+ * blast, chain, beam or corrosion. A wall used to vanish while it was still sliding in, gone
+ * inside its own pour time for a hot build, and no amount of hit points held it. The hold is
+ * counted row by row as the wall slides in, bottom row first, so the bricks come out of it in
+ * the order the balls reach them, and a wave stands about its pour plus the hold. A build that
+ * was never erasing walls does not meet it: its bricks already outlived it.
+ * Only the feed's own waves carry it — a character boss's poured bricks stay the harvest they
+ * were tuned to be. A hold of zero turns it off.
+ */
+export const SWARM_LAND_HOLD = 2;
+export const SWARM_LAND_KEEP = 0.5;
 
 /**
  * Base hit points of a plain brick at a given level.

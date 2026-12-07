@@ -91,6 +91,8 @@ export interface Brick {
   restY: number | null;
   /** A character boss's poured brick: it goes with her when she falls, never the player's to chase. */
   poured: boolean;
+  /** Until when the swarm's landing hold lasts (`SWARM_LAND_HOLD`); undefined for every other brick. */
+  freshT?: number;
   shootCd: number;
   /** Turns it has fired since it stood up: every third is one of the small boss's patterns (`world.ts`). */
   shots: number;

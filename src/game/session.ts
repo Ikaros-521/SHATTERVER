@@ -175,6 +175,8 @@ export class Session {
   private xpDamageSeen = 0;
   /** Game time of the last swarm draft: the pacing floor reads this. */
   private lastDraftAt = -1e9;
+  /** The wave a restored swarm reopens on; 1 for a run begun from scratch. */
+  private swarmResumeWave = 1;
 
   constructor(mode: RunMode, seed: number, options: SessionOptions = {}) {
     this.bot = options.bot ?? false;
@@ -248,6 +250,50 @@ export class Session {
     // would forget it — and with it the retry button and the starter-win tallies.
     this.starterId = cp.options.starterId ?? null;
     this.restorePhase = cp.phase;
+    // The swarm's ladder rides along: the wave the feed stood on, the drafts it dealt and the
+    // xp clock as it stood. A snapshot from before they were kept resumes on the wave counter
+    // the run itself carried, with the clock re-cut from the cards the build holds.
+    if (this.swarm) {
+      const kept = cp.swarm;
+      this.swarmDrafts = kept
+        ? kept.drafts
+        : Object.values(this.run.upgrades).reduce((sum, levels) => sum + levels, 0);
+      this.xpNextValue = kept
+        ? kept.xpNext
+        : Math.round(SWARM_XP_FIRST * Math.pow(SWARM_XP_GROWTH, this.swarmDrafts));
+      this.swarmResumeWave = kept ? kept.wave : this.run.level;
+      // A swarm snapshot is taken as its draft goes up: the pacing floor counts from that moment.
+      this.lastDraftAt = this.run.time;
+    }
+  }
+
+  /**
+   * The run as it stands in mid-play, for a snapshot taken away from a level's end. A level run
+   * folds its world in when the level settles (`collect`), and its snapshots are taken exactly
+   * there; the swarm has one world and never settles, so left alone every one of its
+   * checkpoints carried the shield and the tallies of the moment the run began — and a resume
+   * handed back every shield the player had already lost.
+   */
+  private liveRun(): Run {
+    const run = this.run;
+    const world = this.world;
+    const dealtBy = { ...run.dealtBy };
+    for (const key of Object.keys(world.dealtBy) as (keyof typeof world.dealtBy)[])
+      dealtBy[key] = (dealtBy[key] ?? 0) + (world.dealtBy[key] ?? 0);
+    return {
+      ...run,
+      hp: world.hp,
+      kills: run.kills + world.killed,
+      totalDamage: run.totalDamage + world.totalDamage,
+      maxCombo: Math.max(run.maxCombo, world.maxCombo),
+      damageTaken: run.damageTaken + world.damageTaken,
+      dealtBy,
+      perfects: run.perfects + world.perfects,
+      capsules: run.capsules + world.capsules,
+      overdrives: run.overdrives + world.overdrives,
+      reactionTriggers: run.reactionTriggers + world.reactions,
+      bosses: run.bosses + world.bosses,
+    };
   }
 
   /**
@@ -270,8 +316,11 @@ export class Session {
       ...(this.introRarities ? { introRarities: [...this.introRarities] } : {}),
       reward: this.reward ? { ...this.reward } : null,
       rewardPicks: this.rewardPicks,
+      ...(this.swarm
+        ? { swarm: { wave: this.world.streamWave, xpNext: this.xpNextValue, drafts: this.swarmDrafts } }
+        : {}),
       run: {
-        ...run,
+        ...(this.swarm ? this.liveRun() : run),
         upgrades: { ...run.upgrades },
         stats: { ...run.stats },
         history: run.history.map((entry) => ({ ...entry })),
@@ -363,6 +412,8 @@ export class Session {
     // thresholds at once still only buys one card.
     run.xp = Math.max(0, run.xp - this.xpNextValue);
     this.swarmDrafts++;
+    // The feed prices what it holds against the player by this (a character boss): current at once.
+    world.buildDepth = this.swarmDrafts;
     this.lastDraftAt = this.run.time;
     // The next card costs what the cards already spent earned: the curve reads the count that
     // includes this one.
@@ -375,6 +426,19 @@ export class Session {
   /** The damage the current swarm clock still owes before the next draft goes up. Public: the HUD's xp bar reads it. */
   get xpNext(): number {
     return this.xpNextValue;
+  }
+
+  /**
+   * How far the swarm is from its next draft, 0..1 — the read the HUD's bar should use. A draft
+   * waits for both its clocks, the damage banked and the pacing floor (`SWARM_DRAFT_GAP`), so
+   * the bar shows whichever is behind: read off the damage alone, it sat full the whole run
+   * once a hot build had banked past its threshold and only the floor held the card.
+   */
+  get xpProgress(): number {
+    if (!this.swarm) return 0;
+    const clock = Math.min(1, Math.max(0, this.run.xp / this.xpNextValue));
+    const floor = Math.min(1, Math.max(0, (this.run.time - this.lastDraftAt) / SWARM_DRAFT_GAP));
+    return Math.min(clock, floor);
   }
 
   get rerollCost(): number {
@@ -495,9 +559,14 @@ export class Session {
 
   private openLevel(): World {
     const run = this.run;
+    // A swarm world has no level of its own to open: it keeps the mode's first plan for ever and
+    // reads its own ladder — never `run.level`, which in the swarm is the wave counter. (A
+    // resumed run would otherwise reopen on the plan of its own wave number: a deep endless
+    // wall, or a campaign boss, standing where the feed's first wave should.)
+    const index = this.swarm ? 1 : run.level;
     // Levels get their own stream so build choices never change the layout of a given seed.
-    const rng = new RNG(hashCombine(run.seed, run.level, 0x1e5e1));
-    const plan = buildLevel(run.level, rng, this.difficulty);
+    const rng = new RNG(hashCombine(run.seed, index, 0x1e5e1));
+    const plan = buildLevel(index, rng, this.difficulty);
     // A sector is one place: its second wave keeps the name the first opened with.
     if (plan.wave > 1) plan.name = this.sectorOpening(plan).name;
     return new World(run, plan, rng.fork(), {
@@ -517,6 +586,8 @@ export class Session {
               waveSeconds: SWARM_WAVE_SECONDS,
               pourGap: SWARM_POUR_GAP,
             },
+            buildDepth: this.swarmDrafts,
+            ...(this.swarmResumeWave > 1 ? { resumeWave: this.swarmResumeWave } : {}),
           }
         : {}),
     });
@@ -674,6 +745,11 @@ export class Session {
    * which is what keeps the cards — and what a reroll costs — as if that wave had drafted itself.
    */
   private draftLevel(): number {
+    // A swarm draft is dealt as deep as the build is — the cards it has already been dealt —
+    // never as deep as the wave counter: the waves race far past the drafts, and a table read
+    // off them had spent its whole rarity ramp inside the opening minutes and priced a reroll
+    // in hundreds of crystals. (The first draft stands at the first level, as a run's does.)
+    if (this.swarm) return Math.max(1, this.swarmDrafts);
     return this.rewardPicks > 1 ? this.run.level - (this.rewardPicks - 1) : this.run.level;
   }
 

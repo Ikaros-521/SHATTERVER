@@ -8,6 +8,7 @@ import { zh } from '../src/i18n/zh';
 import { bossCodexEntries } from '../src/game/bossCodex';
 import { BOSS_LOOP, bossesDownedThrough } from '../src/game/characterBoss';
 import { RELICS } from '../src/game/economy/relics';
+import { catchupRevealItem } from '../src/ui/revealCatchup';
 import { defaultSave, loadSave, storeSave } from '../src/core/storage';
 import { Session } from '../src/game/session';
 import { settleFinishedRun } from '../src/game/finish';
@@ -104,6 +105,27 @@ describe('the card gallery walks with the cast', () => {
       expect(table.collection.revealHint.trim().length, `revealHint ${name}`).toBeGreaterThan(0);
       expect(table.collection.badgeNew.trim().length, `badgeNew ${name}`).toBeGreaterThan(0);
     }
+  });
+
+  it('the catch-up pick hands a loyal save its newest owned card, stale ids skipped', () => {
+    const save = defaultSave();
+    save.records.bossDefeated = ['fox', 'vesper'];
+    expect(catchupRevealItem(save)).toEqual({ kind: 'boss', id: 'vesper' });
+    save.records.bossDefeated = ['vesper', 'retired-boss'];
+    expect(catchupRevealItem(save)).toEqual({ kind: 'boss', id: 'vesper' });
+    save.records.bossDefeated = ['retired-boss'];
+    save.economy.relics = ['sh1', 'kp-fox'];
+    expect(catchupRevealItem(save)).toEqual({ kind: 'relic', id: 'kp-fox' });
+    save.economy.relics = ['retired-relic'];
+    expect(catchupRevealItem(save)).toBeNull();
+  });
+
+  it('a save that predates the ceremony marker loads as not-yet-introduced', () => {
+    const save = defaultSave();
+    delete (save.records as Partial<typeof save.records>).revealIntroduced;
+    storeSave(save);
+    expect(loadSave()?.records.revealIntroduced).toBe(false);
+    expect(defaultSave().records.revealIntroduced).toBe(false);
   });
 });
 

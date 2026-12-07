@@ -49,6 +49,8 @@ export interface Records {
   discovered: string[];
   /** Character boss ids this device has ever defeated, in a run that counts. Drives the 典藏's card unlocks. */
   bossDefeated: string[];
+  /** Set once this save has been through the acquisition ceremony flow (a first earn, or the catch-up reveal). */
+  revealIntroduced: boolean;
   /** Finished runs, newest first, trimmed to HISTORY_CAP. The local leaderboard is derived from this. */
   history: RunRecord[];
 }
@@ -276,6 +278,7 @@ export const DEFAULT_RECORDS: Records = {
   bricks: 0,
   discovered: [],
   bossDefeated: [],
+  revealIntroduced: false,
   history: [],
 };
 
@@ -593,6 +596,9 @@ export function loadSave(): SaveData {
       ? records.discovered.filter((id): id is string => typeof id === 'string')
       : [],
     bossDefeated,
+    // Absent on every save that predates the ceremony: absent reads as false, so a loyal
+    // player's menu hands them their catch-up reveal exactly once.
+    revealIntroduced: bool(records.revealIntroduced, false),
     history: Array.isArray(records.history)
       ? records.history
           .slice(0, HISTORY_CAP)

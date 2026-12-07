@@ -120,6 +120,7 @@ import { mergeWallet } from './net/toywallet';
 import { composeScorecard, saveScorecardPng, type BuildIcon, type ScorecardData } from './ui/scorecard';
 import type { SkinOutfit } from './ui/themePreview';
 import { UI, type CardRevealItem, type PerfInfo, type UiActions } from './ui/ui';
+import { catchupRevealItem } from './ui/revealCatchup';
 import { bossPortraitSrc } from './ui/bossPortrait';
 
 /** Minimum spacing between redraws of a screen where nothing moves (paused, drafting, over). */
@@ -241,6 +242,8 @@ export class App implements UiActions {
   /** The live ceremony's close handle, so a run folding underneath can put the veil away. */
   private revealCloser: (() => void) | null = null;
   private revealTimer: ReturnType<typeof setTimeout> | null = null;
+  /** True from the moment the menu catch-up reveal is queued until the run flow folds it away. */
+  private catchupArmed = false;
   private lastRun: { mode: RunMode; starter: Starter; difficulty: DifficultyId } | null = null;
   /**
    * The training ground's panel, built only where the platform constants are false. The panel
@@ -373,6 +376,16 @@ export class App implements UiActions {
     freeze: (on: boolean): void => {
       this.frozen = on;
     },
+    /** The acquisition-reveal flow's internals, for watching the ceremony's wiring in tests. */
+    reveal: (): Record<string, unknown> => ({
+      queue: [...this.revealQueue],
+      active: this.revealActive,
+      hold: this.revealHold,
+      armed: this.catchupArmed,
+      introduced: this.save.records.revealIntroduced,
+      bosses: [...this.save.records.bossDefeated],
+      pick: catchupRevealItem(this.save),
+    }),
     /** Pausing when the window loses focus is on by default; off for unattended test runs. */
     autoPause: (enabled: boolean): void => {
       this.autoPauseOnBlur = enabled;
@@ -641,6 +654,7 @@ export class App implements UiActions {
     this.revealedBosses.clear();
     this.revealActive = false;
     this.revealHold = false;
+    this.catchupArmed = false;
     this.revealCloser?.();
     this.revealCloser = null;
   }
@@ -1541,10 +1555,18 @@ export class App implements UiActions {
       if (this.revealActive || this.revealQueue[0] !== item) return;
       const shown = this.revealQueue.shift()!;
       this.revealActive = true;
+      let dirty = false;
       if (shown.kind === 'boss' && !this.save.records.bossDefeated.includes(shown.id)) {
         this.save.records.bossDefeated.push(shown.id);
-        storeSave(this.save);
+        dirty = true;
       }
+      // The first ceremony this save ever watches is the milestone the marker records — live
+      // earn or menu catch-up alike — so neither flow ever plays twice.
+      if (!this.save.records.revealIntroduced) {
+        this.save.records.revealIntroduced = true;
+        dirty = true;
+      }
+      if (dirty) storeSave(this.save);
       const live = this.inRun && (this.session.phase === 'playing' || this.session.phase === 'draft');
       if (live) {
         this.revealHold = true;
@@ -1553,6 +1575,27 @@ export class App implements UiActions {
       }
       this.revealCloser = this.ui.showCardReveal(shown, () => this.afterReveal());
     }, Math.max(0, delayMs));
+  }
+
+  /**
+   * The ceremony shipped after loyal players had already earned their collection: a save that
+   * predates the marker gets one ceremony back, at the menu, for the most recent thing it
+   * holds — the newest boss card, else the newest relic. The same stage, the same copy; nothing
+   * new to translate or review. Queued once per menu visit: a player who dives straight into a
+   * run finds the ceremony waiting when they come back.
+   */
+  private considerCatchupReveal(): void {
+    if (this.catchupArmed || this.save.records.revealIntroduced) return;
+    const item = catchupRevealItem(this.save);
+    if (!item) {
+      // Nothing to celebrate yet; the first real earn ceremonies itself from here on.
+      this.save.records.revealIntroduced = true;
+      storeSave(this.save);
+      return;
+    }
+    this.revealQueue.push(item);
+    this.catchupArmed = true;
+    this.presentNextReveal(1400);
   }
 
   /** The veil came down: next card if one is owed, otherwise hand the run back. */
@@ -1974,11 +2017,14 @@ export class App implements UiActions {
     if (!this.inRun) {
       if (this.session.phase !== 'playing') {
         if (this.demoTimer < 0) this.demoTimer = 2.2;
-        else if ((this.demoTimer -= dt) <= 0) this.adopt(this.createDemo(), true);
+        // A menu ceremony on stage holds the attract loop's hand: adopting a fresh demo would
+        // fold the reveal flow and pull the veil off mid-ceremony.
+        else if ((this.demoTimer -= dt) <= 0 && !this.revealActive) this.adopt(this.createDemo(), true);
       } else if (this.demoTimer >= 0 && (this.demoTimer -= dt) <= 0) {
         this.demoTimer = -1;
         this.session.autoPick();
       }
+      if (this.ui.screen === 'menu') this.considerCatchupReveal();
       return;
     }
     // Every played frame weighs the run's fallen bosses for a first-time card reveal: the

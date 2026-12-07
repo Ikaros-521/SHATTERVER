@@ -1,6 +1,6 @@
 import { ARENA_H, ARENA_W, PADDLE_H, PADDLE_Y, WALL } from './config';
 import { clamp, easeInCubic } from '../core/math';
-import { applyDamage, basePower, makeCtx } from './combat';
+import { applyDamage, basePower, explode, makeCtx } from './combat';
 import type { BossDisc } from './character';
 import { COMPANION_MAP, SELF_FACTOR, castHits } from './companions';
 import { allocId, type Brick, type Bullet } from './entities';
@@ -516,12 +516,15 @@ function castBeam(world: World, cast: CompanionCast): void {
 /** How far an Apollo burst reaches, and how far from the walls and the paddle its landing is laid. */
 const ARROW_BURST = ARENA_W / 3;
 const ARROW_MARGIN = 90;
+/** The share of one strike the burst wears off everything standing in it — the explosion's own splash share. */
+const ARROW_SPLASH = 0.5;
 
 /**
  * 伊卡洛斯's Apollo, turned round for the player's side: one giant violet arrow that goes first
  * for whatever of hers is standing — the boss herself, then the wall of bricks — and, with
  * neither on the field, for the crowded sky. It bursts where it lands in a wave two thirds of the
- * field wide, sweeping every falling shot of hers about it; the mark and a neighbour are struck
+ * field wide, wearing half a strike of splash off everything standing in it (not counted as
+ * hits), sweeping every falling shot of hers about it; the mark and a neighbour are struck
  * besides, in the same order the landing was chosen (hers, then the wall), and the clearing itself
  * is the rest of the cast, not counted as hits.
  */
@@ -581,13 +584,18 @@ function castArrow(world: World, cast: CompanionCast): void {
     false,
   );
   arrow.onArrive = () => {
-    world.events.emit('explode', {
-      x: landing.x,
-      y: landing.y,
-      radius: ARROW_BURST,
-      color: 0xb06bff,
-      kind: 'arrow',
-    });
+    // The burst strikes, too: everything standing in the wave wears half a strike of splash,
+    // the explosion's own share — the two strikes picked below stay the cast's counted hits,
+    // and the splash is never booked among them.
+    explode(
+      world,
+      landing.x,
+      landing.y,
+      ARROW_BURST,
+      basePower(world) * cast.power * ARROW_SPLASH,
+      0xb06bff,
+      'arrow',
+    );
     // The sky about the landing is emptied of her shots — the whole point of the cast, and not
     // counted among its hits. Stolen balls are the player's own, and are left alone.
     clearBulletsInCircle(world, landing.x, landing.y, ARROW_BURST);

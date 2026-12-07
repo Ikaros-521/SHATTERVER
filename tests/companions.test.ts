@@ -715,4 +715,27 @@ describe('companions: the shelf and the party', () => {
     expect(nearest).toBeLessThanOrEqual(240);
     expect(world.companionHits).toBeGreaterThanOrEqual(1);
   });
+
+  it("伊卡洛斯's Apollo: the burst itself strikes — bricks in the wave wear splash beyond the two counted hits", () => {
+    const world = makeWorld([{ id: 'ikaros', auto: false }]);
+    startPlaying(world);
+    for (const ball of world.balls) world.voidBall(ball);
+    wind(world);
+    const waves: { x: number; y: number }[] = [];
+    world.events.on('explode', (e) => {
+      if (e.kind === 'arrow') waves.push({ x: e.x, y: e.y });
+    });
+    expect(world.castCompanion()).toBe(true);
+    step(world, 2.5);
+    expect(waves).toHaveLength(1);
+    // The two counted strikes can wear two bricks at most; the wall about the landing wears as
+    // well, at the splash share — the wave is a blast, not just a light and a sweep.
+    const worn = world.bricks.filter(
+      (brick) =>
+        !brick.dead &&
+        brick.hp < brick.maxHp &&
+        Math.hypot(brick.x - waves[0]!.x, brick.y - waves[0]!.y) <= 240,
+    );
+    expect(worn.length).toBeGreaterThanOrEqual(3);
+  });
 });

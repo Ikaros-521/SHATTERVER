@@ -29,6 +29,47 @@ const def = (u: UpgradeDef): UpgradeDef => u;
  * their casts come sooner, hit harder and reach further. It is offered only while the run
  * actually carries a companion — without one, its cards would read as nothing.
  */
+const SYNC_FIELD: UpgradeDef =   def({
+    id: 'syncfield',
+    name: '协力展域',
+    code: 'SYNC FIELD',
+    flavor: '更大的舞台，更亮的光。',
+    rarity: 'rare',
+    maxLevel: 3,
+    tags: ['companion'],
+    apply: (s, lv) => {
+      s.companionRangeMult += 0.18 * lv;
+    },
+    describe: (lv) =>
+      `伙伴技能范围 ${b('+' + pct(0.18 * lv))}：爆裂、花海、光矢的波及与歌域、剑域的宽度随之变宽。`,
+  });
+const SYNC_SURGE: UpgradeDef =   def({
+    id: 'syncsurge',
+    name: '协力增幅',
+    code: 'SYNC SURGE',
+    flavor: '她们也在等一句「上吧」。',
+    rarity: 'rare',
+    maxLevel: 3,
+    tags: ['companion'],
+    apply: (s, lv) => {
+      s.companionPowerMult += 0.25 * lv;
+    },
+    describe: (lv) => `伙伴技能伤害 ${b('+' + pct(0.25 * lv))}。`,
+  });
+const SYNC_PROTOCOL: UpgradeDef =   def({
+    id: 'sync',
+    name: '协力协议',
+    code: 'SYNC PROTOCOL',
+    flavor: '让伙伴的手，再快一点。',
+    rarity: 'common',
+    maxLevel: 3,
+    tags: ['companion'],
+    apply: (s, lv) => {
+      s.companionCdMult -= 0.12 * lv;
+    },
+    describe: (lv) => `伙伴技能的冷却时间 ${b('−' + pct(0.12 * lv))}。`,
+  });
+
 export const UPGRADES: UpgradeDef[] = [
   // ───────────────────────────── COMMON ─────────────────────────────
   def({
@@ -192,19 +233,7 @@ export const UPGRADES: UpgradeDef[] = [
     describe: (lv) =>
       `完美接球的判定区域 ${b('+' + pct(0.6 * lv))}，完美接球充能 ${b('+' + pct(0.25 * lv))}。`,
   }),
-  def({
-    id: 'sync',
-    name: '协力协议',
-    code: 'SYNC PROTOCOL',
-    flavor: '让伙伴的手，再快一点。',
-    rarity: 'common',
-    maxLevel: 3,
-    tags: ['companion'],
-    apply: (s, lv) => {
-      s.companionCdMult -= 0.12 * lv;
-    },
-    describe: (lv) => `伙伴技能的冷却时间 ${b('−' + pct(0.12 * lv))}。`,
-  }),
+  ...(__TOY__ ? [] : [SYNC_PROTOCOL]),
 
   // ───────────────────────────── RARE ─────────────────────────────
   def({
@@ -509,33 +538,8 @@ export const UPGRADES: UpgradeDef[] = [
     describe: (lv) =>
       `每有 1 点已损失的护盾，伤害 ${b('+' + pct(LAST_STAND_BONUS * lv))}（最多计入 ${b(LAST_STAND_CAP)} 点）。`,
   }),
-  def({
-    id: 'syncsurge',
-    name: '协力增幅',
-    code: 'SYNC SURGE',
-    flavor: '她们也在等一句「上吧」。',
-    rarity: 'rare',
-    maxLevel: 3,
-    tags: ['companion'],
-    apply: (s, lv) => {
-      s.companionPowerMult += 0.25 * lv;
-    },
-    describe: (lv) => `伙伴技能伤害 ${b('+' + pct(0.25 * lv))}。`,
-  }),
-  def({
-    id: 'syncfield',
-    name: '协力展域',
-    code: 'SYNC FIELD',
-    flavor: '更大的舞台，更亮的光。',
-    rarity: 'rare',
-    maxLevel: 3,
-    tags: ['companion'],
-    apply: (s, lv) => {
-      s.companionRangeMult += 0.18 * lv;
-    },
-    describe: (lv) =>
-      `伙伴技能范围 ${b('+' + pct(0.18 * lv))}：爆裂、花海、光矢的波及与歌域、剑域的宽度随之变宽。`,
-  }),
+  ...(__TOY__ ? [] : [SYNC_SURGE]),
+  ...(__TOY__ ? [] : [SYNC_FIELD]),
 
   // ───────────────────────────── EPIC ─────────────────────────────
   def({

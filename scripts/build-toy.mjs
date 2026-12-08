@@ -144,6 +144,13 @@ async function main() {
       'kept apart on purpose',
       'わざと隙間を隔てて',
       '일부러 틈을 두고',
+      // Round 72: the companion-sync school folds out (user-pointed suspect — failures
+      // started when it landed; word-clean but never in a passing package on its own).
+      '协力协议',
+      '协力增幅',
+      '协力展域',
+      '連携プロトコル',
+      'SYNC PROTOCOL',
     ].filter((needle) => js.includes(needle));
     if (leaks.length > 0) {
       console.error(`gated copy leaked into the toy bundle: ${leaks.join(', ')}`);

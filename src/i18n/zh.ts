@@ -534,7 +534,7 @@ export const zh = {
     totalEntries: '共 {n} 条',
     myRank: '你排第 {rank}',
     seasonRewards:
-      '结算按当月名次发放：总榜 ✦{overallTop}／{overallHigh} · 无尽 ✦{endlessTop}／{endlessHigh} · 深渊 ✦{abyssTop}／{abyssHigh} · 战役 ✦{campaignTop}／{campaignHigh}（前10／前100名）· 参与即得 ✦{play}',
+      '结算按当月名次发放：总榜 ✦{overallTop}／{overallHigh} · 无尽 ✦{endlessTop}／{endlessHigh} · 深渊 ✦{abyssTop}／{abyssHigh} · 战役 ✦{campaignTop}／{campaignHigh} · 连波 ✦{swarmTop}／{swarmHigh}（前10／前100名）· 参与即得 ✦{play}',
     myRankOf: '你排第 {rank} / {total}',
   },
   codex: {

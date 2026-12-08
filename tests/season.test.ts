@@ -69,6 +69,8 @@ describe('season rewards', () => {
     expect(seasonRewardOf(3, { 'mode-endless': SEASON_TOP_RANK })).toBe(SEASON_REWARD + 800);
     expect(seasonRewardOf(3, { 'diff-abyss': SEASON_HIGH_RANK })).toBe(SEASON_REWARD + 400);
     expect(seasonRewardOf(3, { 'mode-campaign': SEASON_TOP_RANK })).toBe(SEASON_REWARD + 600);
+    expect(seasonRewardOf(3, { 'mode-swarm': SEASON_TOP_RANK })).toBe(SEASON_REWARD + 500);
+    expect(seasonRewardOf(3, { 'mode-swarm': SEASON_HIGH_RANK })).toBe(SEASON_REWARD + 250);
   });
 
   it('stack across boards', () => {

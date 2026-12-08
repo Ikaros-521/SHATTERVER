@@ -259,6 +259,7 @@ export class CloudPanel {
     const endless = tiers['mode-endless'] ?? none;
     const abyss = tiers['diff-abyss'] ?? none;
     const campaign = tiers['mode-campaign'] ?? none;
+    const swarm = tiers['mode-swarm'] ?? none;
     return el('p', {
       class: 'cloud-season-note',
       text: t('cloud.seasonRewards', {
@@ -270,6 +271,8 @@ export class CloudPanel {
         abyssHigh: abyss.high,
         campaignTop: campaign.top,
         campaignHigh: campaign.high,
+        swarmTop: swarm.top,
+        swarmHigh: swarm.high,
         play: SEASON_REWARD,
       }),
     });

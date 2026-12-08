@@ -15,6 +15,7 @@ export type Sfx =
   | 'bounce'
   | 'paddle'
   | 'perfect'
+  | 'parry'
   | 'miss'
   | 'void'
   | 'hurt'
@@ -125,6 +126,11 @@ export function playSfx(engine: AudioEngine, name: Sfx, params: SfxParams = {}):
     case 'paddle':
       engine.tone({ type: 'sine', freq: 250, freqEnd: 540, dur: 0.1, gain: 0.2 });
       engine.noise({ filter: 'lowpass', freq: 1400, dur: 0.05, gain: 0.1 });
+      break;
+    case 'parry':
+      // The deflect itself: a bright metallic ping chased by the air of the bat.
+      engine.tone({ type: 'triangle', freq: 1720, freqEnd: 980, dur: 0.1, gain: 0.28 });
+      engine.noise({ filter: 'highpass', freq: 3200, dur: 0.05, gain: 0.12 });
       break;
     case 'perfect':
       engine.tone({ type: 'triangle', freq: midiHz(76), dur: 0.34, gain: 0.14, reverb: 0.45 });

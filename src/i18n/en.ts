@@ -496,7 +496,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     totalEntries: '{n} entries',
     myRank: 'You rank #{rank}',
     seasonRewards:
-      'Settled monthly: Overall ✦{overallTop}/{overallHigh} · Endless ✦{endlessTop}/{endlessHigh} · Abyss ✦{abyssTop}/{abyssHigh} · Campaign ✦{campaignTop}/{campaignHigh} (top 10/top 100) · playing pays ✦{play}',
+      'Settled monthly: Overall ✦{overallTop}/{overallHigh} · Endless ✦{endlessTop}/{endlessHigh} · Abyss ✦{abyssTop}/{abyssHigh} · Campaign ✦{campaignTop}/{campaignHigh} · Swarm ✦{swarmTop}/{swarmHigh} (top 10/top 100) · playing pays ✦{play}',
     myRankOf: 'You rank #{rank} / {total}',
   },
   codex: {

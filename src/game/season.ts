@@ -6,8 +6,8 @@ import type { EconomyState, SeasonBest } from '../core/storage';
  * The boards keep every historical best forever, so anyone past the first few entries has
  * nothing left to chase. A season gives every ladder a recurring finish line: at rollover the
  * finished month pays out on each board the player held a month-window rank on — the overall
- * month window as the headline ladder, then endless, abyss and campaign with tables of their
- * own — plus a participation reward for playing at all. It settles automatically like the
+ * month window as the headline ladder, then endless, abyss, campaign and swarm with tables
+ * of their own — plus a participation reward for playing at all. It settles automatically like the
  * milestones: no claim step, because "forgot to claim" is a dead-end screen, not a hook.
  *
  * Nothing here talks to a server. The season index *is* the calendar month, computed from the
@@ -32,7 +32,9 @@ export const SEASON_HIGH_RANK = 100;
  * Per-board season payout tables, keyed by board tab id. The overall month window pays best —
  * it is the headline ladder every mode feeds. Endless and abyss pay the same top bonus (endless
  * is the flagship ladder, abyss is its hardest gate); campaign pays a step below, since its
- * ladder refills with every difficulty climb rather than with depth. Bonuses within one board
+ * ladder refills with every difficulty climb rather than with depth. Swarm pays a step under
+ * that again — its ladder is the newest and the least climbed, so a rank there says the least.
+ * Bonuses within one board
  * are exclusive (top10 *or* top100), across boards they stack.
  */
 export const SEASON_BOARD_TIERS: Record<string, { top: number; high: number }> = {
@@ -40,6 +42,7 @@ export const SEASON_BOARD_TIERS: Record<string, { top: number; high: number }> =
   'mode-endless': { top: 800, high: 300 },
   'diff-abyss': { top: 800, high: 400 },
   'mode-campaign': { top: 600, high: 300 },
+  'mode-swarm': { top: 500, high: 250 },
 };
 
 /** What a finished season paid, as the menu banner quotes it. */

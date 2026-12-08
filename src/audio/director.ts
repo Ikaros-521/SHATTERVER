@@ -23,6 +23,7 @@ const COOLDOWN: Partial<Record<Sfx, number>> = {
   reaction: 0.2,
   shoot: 0.13,
   pop: 0.05,
+  parry: 0.12,
   capsule: 0.5,
   floor: 0.09,
   strike: 0.2,
@@ -209,7 +210,12 @@ export class AudioDirector {
       on('shoot', () => this.play('shoot', undefined, 0.2)),
       // A heavy attack told of before it is thrown: never dropped for the crowd — it is the warning.
       on('charge', () => this.play('charge', undefined, 1.1)),
-      on('bulletPop', (e) => this.play('pop', e.blocked ? (e.perfect ? 1900 : 1500) : 900, 0.5)),
+      on('bulletPop', (e) => {
+        this.play('pop', e.blocked ? 1500 : 900, 0.5);
+        // The perfect block joins the chime the perfect catch and the reclaim already ring.
+        if (e.blocked && e.perfect) this.play('perfect', undefined, 0.7);
+      }),
+      on('parry', () => this.play('parry', undefined, 1)),
       on('breach', () => this.play('breach', undefined, 1.2)),
       on('launch', () => this.play('launch', undefined, 0.8)),
       on('clear', () => this.play('clear', undefined, 1.3)),

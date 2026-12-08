@@ -492,7 +492,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
     totalEntries: '총 {n}건',
     myRank: '내 순위 #{rank}',
     seasonRewards:
-      '월간 순위로 지급: 종합 ✦{overallTop}/{overallHigh} · 엔드리스 ✦{endlessTop}/{endlessHigh} · 심연 ✦{abyssTop}/{abyssHigh} · 캠페인 ✦{campaignTop}/{campaignHigh}（10위／100위）· 참여 시 ✦{play}',
+      '월간 순위로 지급: 종합 ✦{overallTop}/{overallHigh} · 엔드리스 ✦{endlessTop}/{endlessHigh} · 심연 ✦{abyssTop}/{abyssHigh} · 캠페인 ✦{campaignTop}/{campaignHigh} · 연파 ✦{swarmTop}/{swarmHigh}（10위／100위）· 참여 시 ✦{play}',
     myRankOf: '내 순위 #{rank} / {total}',
   },
   codex: {

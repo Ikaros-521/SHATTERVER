@@ -188,6 +188,8 @@ export function cloudBoardTree(
           abyssHigh: (SEASON_BOARD_TIERS['diff-abyss'] ?? none).high,
           campaignTop: (SEASON_BOARD_TIERS['mode-campaign'] ?? none).top,
           campaignHigh: (SEASON_BOARD_TIERS['mode-campaign'] ?? none).high,
+          swarmTop: (SEASON_BOARD_TIERS['mode-swarm'] ?? none).top,
+          swarmHigh: (SEASON_BOARD_TIERS['mode-swarm'] ?? none).high,
           play: SEASON_REWARD,
         }),
         { tone: 'ok', size: 11.5, lineHeight: 1.7, padV: 7, width: innerW },

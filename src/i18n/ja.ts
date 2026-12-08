@@ -499,7 +499,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
     totalEntries: '全{n}件',
     myRank: 'あなたの順位 #{rank}',
     seasonRewards:
-      '月間順位で支給：総合 ✦{overallTop}/{overallHigh} · エンドレス ✦{endlessTop}/{endlessHigh} · アビス ✦{abyssTop}/{abyssHigh} · キャンペーン ✦{campaignTop}/{campaignHigh}（トップ10／トップ100）· 参加で ✦{play}',
+      '月間順位で支給：総合 ✦{overallTop}/{overallHigh} · エンドレス ✦{endlessTop}/{endlessHigh} · アビス ✦{abyssTop}/{abyssHigh} · キャンペーン ✦{campaignTop}/{campaignHigh} · 連波 ✦{swarmTop}/{swarmHigh}（トップ10／トップ100）· 参加で ✦{play}',
     myRankOf: 'あなたの順位 #{rank} / {total}',
   },
   codex: {

@@ -22,8 +22,7 @@ import {
   CRITICAL_MASS_BONUS,
   CRITICAL_MASS_CAP,
   CRITICAL_MASS_KILLS,
-  CLOCKWORK_AMP,
-  CLOCKWORK_OMEGA,
+  clockworkSway,
   DANGER_BAND,
   DANGER_Y,
   GEN_SHIELD_HITS,
@@ -1424,12 +1423,14 @@ export class World {
         this.breach(brick);
         continue;
       }
-      // 「发条砖」: a slow traverse across its own row, phase-staggered per brick. The ball's
-      // sweep reads brick.x live every sub-step, so a moving wall needs no extra physics — and
-      // neither does the aim: guidance locks it like any other brick.
+      // 「发条砖」: a traverse across its own row, phase-staggered per brick, that speeds up and
+      // widens as the run deepens. The ball's sweep reads brick.x live every sub-step, so a fast
+      // wall needs no extra physics — and neither does the aim: guidance locks it like any other.
       if (brick.type === 'clockwork' && !brick.boss) {
+        const level = this.stream ? this.waveLevel(this.streamWave) : this.level.index;
+        const { omega, amp } = clockworkSway(level);
         brick.x = clamp(
-          brick.baseX + Math.sin(this.time * CLOCKWORK_OMEGA + brick.seed * Math.PI * 2) * CLOCKWORK_AMP,
+          brick.baseX + Math.sin(this.time * omega + brick.seed * Math.PI * 2) * amp,
           WALL + brick.w / 2 + 2,
           ARENA_W - WALL - brick.w / 2 - 2,
         );

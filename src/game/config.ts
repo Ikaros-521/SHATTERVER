@@ -78,9 +78,27 @@ export const AEGIS_Y = PADDLE_Y + PADDLE_H / 2 + 10;
 
 // ── Mechanism bricks (「机关砖」) ──
 
-/** 「发条砖」: sway amplitude in world units and angular speed (rad/s, ~3 s per lap). */
+/** 「发条砖」: base sway amplitude in world units and base angular speed (rad/s, ~3 s per lap). */
 export const CLOCKWORK_AMP = 26;
 export const CLOCKWORK_OMEGA = 2.1;
+/** Sway speed and range climb with level: +3%/level up to ×2.2 fast, +1.5%/level up to ×1.6 wide. */
+export const CLOCKWORK_SPEED_PER_LEVEL = 0.03;
+export const CLOCKWORK_SPEED_MAX = 1.2;
+export const CLOCKWORK_AMP_PER_LEVEL = 0.015;
+export const CLOCKWORK_AMP_MAX = 0.6;
+
+/**
+ * The sway a clockwork brick of `level` runs at. Level 1 keeps the base rhythm (the tutorial
+ * wall never speeds up); deeper walls swing faster and wider, so a brick a ball used to catch
+ * up with starts outrunning the return trip.
+ */
+export function clockworkSway(level: number): { omega: number; amp: number } {
+  const depth = Math.max(0, level - 1);
+  return {
+    omega: CLOCKWORK_OMEGA * (1 + Math.min(CLOCKWORK_SPEED_MAX, depth * CLOCKWORK_SPEED_PER_LEVEL)),
+    amp: CLOCKWORK_AMP * (1 + Math.min(CLOCKWORK_AMP_MAX, depth * CLOCKWORK_AMP_PER_LEVEL)),
+  };
+}
 
 /** 「传送砖」: per-ball cooldown between rides, and rides allowed per flight (paddle resets it). */
 export const PORTAL_CD = 0.5;

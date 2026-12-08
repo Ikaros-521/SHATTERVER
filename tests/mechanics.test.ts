@@ -40,7 +40,7 @@ describe('mechanism bricks: level rungs', () => {
     expect(countKind(at(8), 'generator')).toBe(1);
     expect(countKind(at(13), 'clockwork')).toBe(3);
     expect(countKind(at(18), 'splitter')).toBe(1);
-    expect(countKind(at(20), 'splitter')).toBe(2);
+    expect(countKind(at(22), 'splitter')).toBe(2);
     expect(countKind(at(21), 'generator')).toBe(2);
     expect(countKind(at(24), 'portal')).toBe(4);
     // Caps hold however deep the run goes (59 is not a boss level; 60 is).

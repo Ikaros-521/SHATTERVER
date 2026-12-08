@@ -22,8 +22,11 @@ import {
   CRITICAL_MASS_BONUS,
   CRITICAL_MASS_CAP,
   CRITICAL_MASS_KILLS,
+  CLOCKWORK_AMP,
+  CLOCKWORK_OMEGA,
   DANGER_BAND,
   DANGER_Y,
+  GEN_SHIELD_HITS,
   HURT_REPAIR,
   MAX_BALLS,
   MAX_BALL_RADIUS,
@@ -466,6 +469,10 @@ export interface WorldEvents {
   freeze: { x: number; y: number };
   echo: { x: number; y: number };
   split: { x: number; y: number };
+  /** 「传送砖」: a ball rode a portal — struck here, continuing from its twin. */
+  portal: { x: number; y: number; brick: Brick; twin: Brick };
+  /** 「护盾发生器」: a blow clanged off a shield, or the generator's fall popped one. */
+  shieldHit: { x: number; y: number; brick: Brick };
   reaction: { id: ReactionId; x: number; y: number; first: boolean };
   comboTier: { tier: number; combo: number };
   comboLost: { combo: number };
@@ -940,6 +947,7 @@ export class World {
       if (modifier?.id === 'stealth' && this.rng.chance(0.4)) brick.cloaked = true;
       this.bricks.push(brick);
     }
+    this.wireMechanisms();
     this.brickTotal = this.bricks.length;
     // Where she stands there is no lattice boss state: its sway loop, summons and shots all hang
     // off it, and her fight runs instead.
@@ -962,6 +970,36 @@ export class World {
         enraged: false,
         dead: false,
       };
+    }
+  }
+
+  /**
+   * 「机关砖」 post-pass over the freshly built wall: generators hand their neighbours shields,
+   * and portal twins link up. Portals pair in build order — decorate placed them two at a time,
+   * so consecutive portals in the wall are twins; an odd tail (no distant cell was left) stays
+   * unlinked and behaves as a plain brick. Boss bodies never carry mechanisms.
+   */
+  private wireMechanisms(): void {
+    for (const brick of this.bricks) {
+      if (brick.type !== 'generator') continue;
+      for (const other of this.bricks) {
+        if (other === brick || other.boss) continue;
+        // Orthogonal neighbours only: a wide aura read as noise and cost the bot real pace.
+        if (Math.abs(other.col - brick.col) + Math.abs(other.row - brick.row) <= 1) {
+          other.shield = GEN_SHIELD_HITS;
+        }
+      }
+    }
+    let twin: Brick | null = null;
+    for (const brick of this.bricks) {
+      if (brick.type !== 'portal') continue;
+      if (twin === null) {
+        twin = brick;
+        continue;
+      }
+      twin.link = brick.id;
+      brick.link = twin.id;
+      twin = null;
     }
   }
 
@@ -1405,6 +1443,16 @@ export class World {
       } else if (brick.y + brick.h / 2 >= DANGER_Y) {
         this.breach(brick);
         continue;
+      }
+      // 「发条砖」: a slow traverse across its own row, phase-staggered per brick. The ball's
+      // sweep reads brick.x live every sub-step, so a moving wall needs no extra physics — and
+      // neither does the aim: guidance locks it like any other brick.
+      if (brick.type === 'clockwork' && !brick.boss) {
+        brick.x = clamp(
+          brick.baseX + Math.sin(this.time * CLOCKWORK_OMEGA + brick.seed * Math.PI * 2) * CLOCKWORK_AMP,
+          WALL + brick.w / 2 + 2,
+          ARENA_W - WALL - brick.w / 2 - 2,
+        );
       }
       if (brick.type === 'turret' && !brick.boss && this.state === 'playing') {
         brick.shootCd -= dt;
@@ -3633,6 +3681,7 @@ export class World {
         continue;
       }
       if (ball.docked) continue;
+      if (ball.tpT > 0) ball.tpT -= dt;
       if (ball.ttl !== Infinity) {
         ball.ttl -= dt;
         if (ball.ttl <= 0) {
@@ -3737,11 +3786,13 @@ export class World {
     ball.y = paddle.y - PADDLE_H / 2 - ball.radius - 0.5;
     ball.momentum = 0;
     ball.squash = 1;
-    // A fresh trip up: banked damage, floor bounces, dry time and guidance all start over.
+    // A fresh trip up: banked damage, floor bounces, dry time, guidance and portal rides all start over.
     ball.floor = 0;
     ball.dryT = 0;
     ball.guided = s.guidedCharges;
     ball.lock = 0;
+    ball.tpT = 0;
+    ball.tpCount = 0;
     if (s.empowerBonus > 0) ball.emp = s.empowerDuration;
 
     paddle.flash = 1;

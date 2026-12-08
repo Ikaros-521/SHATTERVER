@@ -125,6 +125,12 @@ const SPECIAL_COLORS: Record<string, number> = {
   elite: 0xff2d6f,
   turret: 0xc8ff3d,
   eraser: ERASER_COLOR,
+  // Mechanism bricks (「机关砖」): verdigris brass, violet, jade and orchid — each a family the
+  // player learns to read at a glance, none colliding with the loot / hazard families above.
+  clockwork: 0x66d9c2,
+  portal: 0x8f7bff,
+  generator: 0x4dd8a8,
+  splitter: 0xd95cff,
 };
 
 const at = <T>(items: readonly T[], index: number): T =>
@@ -207,8 +213,10 @@ function compose(level: number, rng: RNG): Cell[] {
 }
 
 /**
- * Turns a shape into real bricks: elites and turrets are placed first (guaranteed counts),
- * then gold, then everything else is rolled for armour and explosives.
+ * Turns a shape into real bricks: elites and turrets are placed first (guaranteed counts), then
+ * the mechanism bricks (「机关砖」), then gold, then everything else is rolled for armour and
+ * explosives. Mechanism bricks sit before gold for the same reason erasers do: economy bricks
+ * stay economy. The swarm's pour passes `mechanisms = false` — its walls stay pour-shaped.
  */
 function decorate(
   cells: Cell[],
@@ -217,6 +225,7 @@ function decorate(
   rng: RNG,
   modifier: ModifierDef | null,
   eraserChance = 0,
+  mechanisms = true,
 ): LevelCell[] {
   const palette = CHAPTERS[chapter]?.bricks ?? CHAPTERS[0].bricks;
   const out: LevelCell[] = rng.shuffle([...cells]).map((c) => ({
@@ -248,6 +257,61 @@ function decorate(
   // Erasers feed on plain bricks before gold gets its share, so economy bricks stay economy.
   if (eraserChance > 0) {
     place('eraser', Math.max(1, Math.round(out.length * eraserChance)));
+  }
+  // Mechanism bricks, on the same rung ladder as elites and turrets: a rung every few levels,
+  // capped so a deep wall never turns into a gadget fair. Portals pair up with their twin at
+  // least three columns away, so riding one actually carries the ball somewhere.
+  if (mechanisms) {
+    // Density is the pacing dial: every mechanic stays present from the mid-game on, but the
+    // wall never carries more than a handful of gadgets — the bot pace gates live or die here.
+    place('clockwork', Math.min(2, level >= 10 ? 1 + Math.floor((level - 10) / 6) : 0));
+    if (level >= 16) {
+      const a = take();
+      if (a) {
+        a.type = 'portal';
+        a.color = SPECIAL_COLORS.portal as number;
+        let twin: LevelCell | null = null;
+        for (let j = cursor; j < out.length; j++) {
+          const cell = out[j]!;
+          if (cell.type === 'normal' && Math.abs(cell.col - a.col) >= 3) {
+            twin = cell;
+            cursor = j + 1;
+            break;
+          }
+        }
+        if (!twin) {
+          // No distant cell left: the portal stays a plain brick rather than a pointless pair.
+          a.type = 'normal';
+          a.color = at(palette, a.row);
+        } else {
+          twin.type = 'portal';
+          twin.color = SPECIAL_COLORS.portal as number;
+        }
+      }
+    }
+    // The generator only matters next to neighbours: scan past lonely cells the way the portal
+    // twin scan does, so its orthogonal aura always has someone to shield.
+    const generators = level >= 34 ? 2 : level >= 20 ? 1 : 0;
+    for (let i = 0; i < generators; i++) {
+      let chosen: LevelCell | null = null;
+      for (let j = cursor; j < out.length; j++) {
+        const cell = out[j]!;
+        if (cell.type !== 'normal') continue;
+        const hasNeighbour = out.some(
+          (other) =>
+            other !== cell && Math.abs(other.col - cell.col) + Math.abs(other.row - cell.row) <= 1,
+        );
+        if (hasNeighbour) {
+          chosen = cell;
+          cursor = j + 1;
+          break;
+        }
+      }
+      if (!chosen) break;
+      chosen.type = 'generator';
+      chosen.color = SPECIAL_COLORS.generator as number;
+    }
+    place('splitter', Math.min(2, level >= 24 ? 1 + Math.floor((level - 24) / 8) : 0));
   }
   place('gold', modifier?.id === 'gold' ? Math.round(out.length * 0.18) : 2 + Math.floor(level / 3));
 
@@ -362,7 +426,8 @@ export function buildLevel(
  * One wave of swarm-mode bricks, built from the level's own recipe: the same compose/decorate
  * pipeline a level's opening wall goes through, so patterns, elites, turrets and gold all keep
  * their spread. Pure over (level, rng state) — the same wave number with the same seed draws the
- * same wall, which is what the resume contract needs.
+ * same wall, which is what the resume contract needs. Mechanism bricks stay out of the pour:
+ * a rain of moving walls and paired portals would read as noise at pour pace.
  */
 export function buildWaveCells(
   level: number,
@@ -372,7 +437,7 @@ export function buildWaveCells(
   const chapter = chapterOf(level);
   const cells = compose(level, rng);
   const eraserChance = difficulty.eraserChance * Math.min(1, level / 6);
-  return decorate(cells, level, chapter, rng, null, eraserChance);
+  return decorate(cells, level, chapter, rng, null, eraserChance, false);
 }
 
 /** Sparse filler rows above the pattern: dense enough to matter, loose enough to stay readable. */

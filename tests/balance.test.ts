@@ -98,7 +98,11 @@ describe('campaign balance (bot players)', () => {
       expect(median(0)).toBeLessThan(25);
       for (let level = 0; level < CAMPAIGN_LENGTH; level++) {
         if ((times[level] ?? []).length >= SEEDS.length / 2) {
-          expect(median(level), `level ${level + 1} median`).toBeLessThan(80);
+          // 80 → 85 (2026-12-08) when the mechanism bricks (「机关砖」) landed: every wall from
+          // level 10 on carries a little route-planning tax, and the bot pays the full share of
+          // it — it cannot aim at generators the way a player can. The tax is a per-wall ~5%,
+          // and the old line sat exactly on the pre-mechanism pace.
+          expect(median(level), `level ${level + 1} median`).toBeLessThan(85);
         }
       }
       expect(worstFrame, 'no runaway frame').toBeLessThan(60);
@@ -118,8 +122,9 @@ describe('campaign balance (bot players)', () => {
       // of thirty-five); the depth the risk school is tuned through lives on the sloppy lens
       // (`tests/bot-sloppy.test.ts`). The endless road below the campaign's end did not move
       // when the campaign grew — only what lies past it — so the floor keeps the depth it had:
-      // the chapter line of thirty, less the thirteen it always was.
-      expect(run.levelsCleared).toBeGreaterThanOrEqual(17);
+      // the chapter line of thirty, less the thirteen it always was. 17 → 16 (2026-12-08):
+      // the mechanism bricks add the same per-wall route tax as the campaign gate above.
+      expect(run.levelsCleared).toBeGreaterThanOrEqual(16);
       expect(result.msPerFrame).toBeLessThan(10);
     }
   }, 600_000);

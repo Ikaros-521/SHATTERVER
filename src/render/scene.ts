@@ -215,7 +215,13 @@ function drawBricks(pen: Pen, world: World, time: number): void {
             ? 0.3
             : brick.type === 'elite'
               ? 0.4
-              : 0;
+              : brick.type === 'portal' || brick.type === 'generator'
+                ? 0.35 + 0.3 * pulse
+                : brick.type === 'splitter'
+                  ? 0.3
+                  : brick.type === 'clockwork'
+                    ? 0.2 + 0.15 * pulse
+                    : 0;
     pen.surface(
       brick.x + brick.kx,
       brick.y + brick.ky,
@@ -240,6 +246,44 @@ function drawBricks(pen: Pen, world: World, time: number): void {
     if (eraser) {
       pen.surface(brick.x, brick.y, 11, 5, 0x05060f, { radius: 2.4, halo: 0 });
       pen.disc(brick.x, brick.y, 3.4 + 0.9 * pulse, 0xd9b0ff, 0.5 + 0.4 * pulse, 0.7);
+    }
+    // Mechanism bricks (「机关砖」): each carries its own tell, the way a turret carries its muzzle.
+    if (brick.type === 'portal' && !brick.cloaked) {
+      // A dark slit with two motes orbiting it: the mouth the ball vanishes into.
+      const spin = time * 2.4 + brick.seed * Math.PI * 2;
+      pen.surface(brick.x, brick.y, 9, 3.6, 0x05060f, { radius: 1.8, halo: 0 });
+      for (const side of [-1, 1]) {
+        pen.disc(
+          brick.x + Math.cos(spin) * 10 * side,
+          brick.y + Math.sin(spin) * 5,
+          2.2,
+          0xcdbaff,
+          0.5 + 0.35 * pulse,
+          0.6,
+        );
+      }
+    }
+    if (brick.type === 'generator' && !brick.cloaked) {
+      // A pulsing jade core inside a soft ring: the aura's source.
+      pen.disc(brick.x, brick.y, 4 + 1.4 * pulse, 0xbfffe4, 0.4 + 0.45 * pulse, 0.6);
+      pen.stroke(brick.x, brick.y, 15, 9, 0x6dffa8, 1.2, 0.3 + 0.3 * pulse, 3);
+    }
+    if (brick.type === 'splitter' && !brick.cloaked) {
+      // A dark seam down the middle: the two halves it comes apart into.
+      pen.surface(brick.x, brick.y, 1.6, (brick.h / 2) * scale - 3, 0x05060f, { radius: 0.8, halo: 0 });
+    }
+    // A live shield: a jade rim just off the brick's face, wherever a generator still stands.
+    if (brick.shield > 0 && !brick.cloaked) {
+      pen.stroke(
+        brick.x + brick.kx,
+        brick.y + brick.ky,
+        (brick.w / 2) * scale + 3,
+        (brick.h / 2) * scale + 3,
+        0x6dffa8,
+        1.3,
+        0.4 + 0.25 * pulse,
+        4,
+      );
     }
   }
 }

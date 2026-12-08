@@ -11,14 +11,28 @@ import {
   MAX_HOLES,
   PADDLE_H,
   PLAGUE_RADIUS,
+  PORTAL_CD,
+  PORTAL_TRIPS,
   PRISM_DAMAGE,
   PRISM_RANGE,
   SCORE_BRICK_CAP,
+  SPLIT_CHILD_GAP,
+  SPLIT_CHILD_SHARE,
+  SPLIT_CHILD_SIZE,
   SWARM_LAND_KEEP,
   WALL,
   WILDFIRE_RADIUS,
 } from './config';
-import { BOSS_HP, BRICK_HP, makeBall, MIN_FREE_BALLS, type Ball, type Brick, type Hole } from './entities';
+import {
+  BOSS_HP,
+  BRICK_HP,
+  makeBall,
+  makeBrick,
+  MIN_FREE_BALLS,
+  type Ball,
+  type Brick,
+  type Hole,
+} from './entities';
 import { REACTIONS, type ReactionDef, type ReactionId } from './levels/definitions';
 import type { BossDisc } from './character';
 import type { World } from './world';
@@ -155,6 +169,16 @@ export function applyDamage(world: World, brick: Brick, amount: number, ctx: Dam
     else if (pinned) dmg *= world.pinMult;
   }
 
+  // 「护盾发生器」: a generator's neighbours clang blows off while charges last — the hit is
+  // spent, no damage and no ailment. Burns and corrosion tick straight through (they are ticks,
+  // not blows), so the status schools are the way in; felling the generator pops the aura.
+  if (brick.shield > 0 && ctx.source !== 'dot') {
+    brick.shield--;
+    brick.flash = 1;
+    world.events.emit('shieldHit', { x: ctx.x, y: ctx.y, brick });
+    return 0;
+  }
+
   // The swarm's landing hold: a brick the feed has just poured in keeps part of its hit points
   // until it has stood on the field a moment (`SWARM_LAND_HOLD`), whatever the source. A blow
   // that would cross the line takes it to the line and no further; one that lands on the line
@@ -231,10 +255,33 @@ export function onBallHitBrick(
     return false;
   }
 
-  applyDamage(world, brick, power * (crit ? s.critMult : 1), makeCtx(cx, cy, power, 'ball', { ball, crit }));
-  if (!brick.dead) applyOnHit(world, brick, power);
+  const dealt = applyDamage(
+    world,
+    brick,
+    power * (crit ? s.critMult : 1),
+    makeCtx(cx, cy, power, 'ball', { ball, crit }),
+  );
+  // A shielded brick clanged the blow off: no damage landed, so no ailment sticks either.
+  if (!brick.dead && dealt > 0) applyOnHit(world, brick, power);
 
   if (s.momentumPerHit > 0) ball.momentum = Math.min(s.momentumMax, ball.momentum + s.momentumPerHit);
+
+  // 「传送砖」: a living twin forwards the ball — the hit lands, the trip continues from the
+  // other end. Cooldown and a per-flight cap (the paddle reloads it) keep a pair from turning
+  // into a pinball loop; felling one portal retires the route.
+  if (brick.type === 'portal' && !brick.dead && brick.link !== null && ball.tpT <= 0 && ball.tpCount < PORTAL_TRIPS) {
+    const twin = world.bricks.find((other) => other.id === brick.link);
+    if (twin && !twin.dead) {
+      ball.x = twin.x;
+      ball.y = twin.y;
+      ball.tpT = PORTAL_CD;
+      ball.tpCount++;
+      ball.ignore.set(brick.id, world.time + 0.05);
+      ball.ignore.set(twin.id, world.time + 0.1);
+      world.events.emit('portal', { x: cx, y: cy, brick, twin });
+      return true;
+    }
+  }
 
   if (pierce) {
     if (s.pierceBonus > 0) ball.momentum = Math.min(s.momentumMax, ball.momentum + s.pierceBonus);
@@ -470,6 +517,10 @@ export function processDeath(world: World, brick: Brick, ctx: DamageCtx): void {
     spawnChild(world, brick.x, brick.y, ctx.ball);
   }
   if (brick.type === 'explosive') explode(world, brick.x, brick.y, 120, power * 1.5, 0xffa63d, 'brick');
+  // 「护盾发生器」: its aura was a loan — the generator going down pops every shield it handed out.
+  if (brick.type === 'generator') breakShields(world, brick);
+  // 「分裂砖」: two half-size bricks take its place, pushed this tick so the clear check sees them.
+  if (brick.type === 'splitter') spawnSplit(world, brick);
   // Contagion: a brick that shatters while corroding or burning hands its ailment to its neighbours.
   if (s.plague && brick.poisonT > 0) spreadStatus(world, brick.x, brick.y, PLAGUE_RADIUS, 'poison', power);
   if (s.wildfire && brick.burnT > 0) spreadStatus(world, brick.x, brick.y, WILDFIRE_RADIUS, 'burn', power);
@@ -482,6 +533,46 @@ export function processDeath(world: World, brick: Brick, ctx: DamageCtx): void {
     spawnShards(world, brick.x, brick.y, s.shatterCount, power * s.shatterDamage, brick.color);
   if (s.voidChance > 0 && world.rng.chance(s.voidChance * (brick.boss ? 3 : 1)))
     spawnHole(world, brick.x, brick.y, power);
+}
+
+/** 「护盾发生器」 dies: every shield it handed its neighbours pops with it. */
+function breakShields(world: World, gen: Brick): void {
+  for (const brick of world.bricks) {
+    if (brick.dead || brick.shield <= 0) continue;
+    // Same orthogonal aura the shields were handed out with (`wireMechanisms`).
+    if (Math.abs(brick.col - gen.col) + Math.abs(brick.row - gen.row) <= 1) {
+      brick.shield = 0;
+      world.events.emit('shieldHit', { x: brick.x, y: brick.y, brick });
+    }
+  }
+}
+
+/**
+ * 「分裂砖」 dies: two half-size bricks take its place, in the parent's own cell. They are plain
+ * bricks at half the level's hp unit — never split again — and they join the wall this tick, so
+ * a killing blow can never clear a level whose splinters are still pending.
+ */
+function spawnSplit(world: World, brick: Brick): void {
+  const unit = brick.maxHp / BRICK_HP[brick.type];
+  const hp = Math.max(1, Math.round(unit * SPLIT_CHILD_SHARE));
+  for (const side of [-1, 1]) {
+    const child = makeBrick({
+      col: brick.col,
+      row: brick.row,
+      type: 'normal',
+      hp,
+      color: brick.color,
+      seed: world.rng.next(),
+    });
+    child.w = brick.w * SPLIT_CHILD_SIZE;
+    child.h = brick.h * SPLIT_CHILD_SIZE;
+    child.x = brick.x + side * brick.w * SPLIT_CHILD_GAP;
+    child.baseX = child.x;
+    child.y = brick.y;
+    child.baseY = brick.baseY;
+    world.bricks.push(child);
+    world.brickTotal++;
+  }
 }
 
 /**

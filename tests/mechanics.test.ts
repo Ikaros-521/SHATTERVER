@@ -1,0 +1,229 @@
+import { describe, expect, it } from 'vitest';
+import { applyDamage, makeCtx, onBallHitBrick } from '../src/game/combat';
+import { RNG } from '../src/core/rng';
+import { ARENA_W, GEN_SHIELD_HITS, PORTAL_TRIPS, SPLIT_CHILD_SHARE } from '../src/game/config';
+import { buildLevel, buildWaveCells } from '../src/game/levels/generator';
+import { Session } from '../src/game/session';
+import type { BrickType } from '../src/game/entities';
+import type { Starter } from '../src/game/starters';
+import { difficultyOf } from '../src/game/difficulty';
+
+const MECHANISM_KINDS: BrickType[] = ['clockwork', 'portal', 'generator', 'splitter'];
+
+const starter: Starter = {
+  id: 'test',
+  name: '',
+  en: '',
+  desc: '',
+  color: 0,
+  grants: {},
+  crystals: 0,
+};
+
+const countKind = (cells: { type: BrickType }[], kind: BrickType): number =>
+  cells.filter((cell) => cell.type === kind).length;
+
+const sessionAt = (level: number, seed = 4242): Session =>
+  new Session('campaign', seed, { level, starter });
+
+describe('mechanism bricks: level rungs', () => {
+  it('places nothing before level 10 and nothing on boss levels', () => {
+    for (const level of [1, 5, 7, 9]) {
+      const plan = buildLevel(level, new RNG(7));
+      for (const kind of MECHANISM_KINDS) expect(countKind(plan.cells, kind)).toBe(0);
+    }
+    // Boss levels bypass decorate entirely — their cells are her body.
+    const boss = buildLevel(20, new RNG(7));
+    for (const kind of MECHANISM_KINDS) expect(countKind(boss.cells, kind)).toBe(0);
+  });
+
+  it('follows the rung ladder with guaranteed counts', () => {
+    const at = (level: number) => buildLevel(level, new RNG(11)).cells;
+    expect(countKind(at(11), 'clockwork')).toBe(1);
+    expect(countKind(at(14), 'portal')).toBe(0);
+    expect(countKind(at(16), 'portal')).toBe(2);
+    expect(countKind(at(16), 'generator')).toBe(0);
+    expect(countKind(at(21), 'generator')).toBe(1);
+    expect(countKind(at(24), 'splitter')).toBe(1);
+    expect(countKind(at(34), 'generator')).toBe(2);
+    // Caps hold however deep the run goes (59 is not a boss level; 60 is).
+    expect(countKind(at(59), 'clockwork')).toBe(2);
+    expect(countKind(at(59), 'splitter')).toBe(2);
+    expect(countKind(at(59), 'portal')).toBe(2);
+  });
+
+  it('pairs portals at least three columns apart, always in even pairs', () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const cells = buildLevel(16, new RNG(seed)).cells.filter((cell) => cell.type === 'portal');
+      expect(cells.length).toBe(2);
+      expect(Math.abs(cells[0]!.col - cells[1]!.col)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('keeps mechanism bricks out of the swarm pour', () => {
+    for (const level of [16, 21, 33]) {
+      const cells = buildWaveCells(level, new RNG(5), difficultyOf('abyss'));
+      for (const kind of MECHANISM_KINDS) expect(countKind(cells, kind)).toBe(0);
+    }
+  });
+
+  it('stays deterministic: same seed, same mechanisms', () => {
+    const a = buildLevel(21, new RNG(99));
+    const b = buildLevel(21, new RNG(99));
+    expect(a.cells.map((c) => `${c.col},${c.row},${c.type}`)).toEqual(
+      b.cells.map((c) => `${c.col},${c.row},${c.type}`),
+    );
+  });
+});
+
+describe('mechanism bricks: clockwork', () => {
+  it('sways inside the arena and returns to its row', () => {
+    const session = sessionAt(11);
+    const world = session.world;
+    const brick = world.bricks.find((b) => b.type === 'clockwork');
+    expect(brick).toBeDefined();
+    expect(brick!.x).toBe(brick!.baseX);
+    const dt = 1 / 60;
+    let maxOff = 0;
+    for (let i = 0; i < 60 * 8; i++) {
+      session.update(dt);
+      const off = Math.abs(brick!.x - brick!.baseX);
+      maxOff = Math.max(maxOff, off);
+      expect(brick!.x).toBeGreaterThan(brick!.w / 2);
+      expect(brick!.x).toBeLessThan(ARENA_W - brick!.w / 2);
+    }
+    expect(maxOff).toBeGreaterThan(5);
+  });
+});
+
+describe('mechanism bricks: portal', () => {
+  it('forwards the ball to its twin, on cooldown, with a per-flight cap', () => {
+    const session = sessionAt(16);
+    const world = session.world;
+    const portals = world.bricks.filter((b) => b.type === 'portal');
+    expect(portals.length).toBe(2);
+    const [a, b] = portals as [NonNullable<(typeof portals)[number]>, NonNullable<(typeof portals)[number]>];
+    expect(a.link).toBe(b.id);
+    expect(b.link).toBe(a.id);
+    // A beefy fixture: the contact must not kill the portal under test.
+    for (const portal of [a, b]) {
+      portal.hp = 999999;
+      portal.maxHp = 999999;
+    }
+    const ball = world.balls.find((candidate) => candidate.alive && !candidate.child && !candidate.ghost)!;
+
+    onBallHitBrick(world, ball, a, 0, -1, a.x, a.y);
+    expect(ball.tpCount).toBe(1);
+    expect(ball.x).toBe(b.x);
+    expect(ball.y).toBe(b.y);
+
+    // Cooldown: an immediate second contact does not ride again.
+    const held = { x: ball.x, y: ball.y };
+    onBallHitBrick(world, ball, b, 0, -1, b.x, b.y);
+    expect(ball.tpCount).toBe(1);
+    expect(ball.x).toBe(held.x);
+
+    // Cap: with the cooldown cleared, the second ride works; a third is refused.
+    ball.tpT = 0;
+    onBallHitBrick(world, ball, b, 0, -1, b.x, b.y);
+    expect(ball.tpCount).toBe(2);
+    expect(ball.x).toBe(a.x);
+    ball.tpT = 0;
+    onBallHitBrick(world, ball, a, 0, -1, a.x, a.y);
+    expect(ball.tpCount).toBe(PORTAL_TRIPS);
+    expect(ball.x).toBe(a.x);
+  });
+
+  it('retires the route when the twin falls', () => {
+    const session = sessionAt(16);
+    const world = session.world;
+    const portals = world.bricks.filter((b) => b.type === 'portal') as [
+      (typeof world.bricks)[number],
+      (typeof world.bricks)[number],
+    ];
+    const [a, b] = portals;
+    for (const portal of [a, b]) {
+      portal.hp = 999999;
+      portal.maxHp = 999999;
+    }
+    const ball = world.balls.find((candidate) => candidate.alive && !candidate.child && !candidate.ghost)!;
+    applyDamage(world, b, 1e9, makeCtx(b.x, b.y, 1e9, 'ball'));
+    expect(b.dead).toBe(true);
+    onBallHitBrick(world, ball, a, 0, -1, a.x, a.y);
+    expect(ball.tpCount).toBe(0);
+    expect(ball.x).not.toBe(b.x);
+  });
+});
+
+describe('mechanism bricks: generator', () => {
+  it('grants neighbours an absorbed hit, and only ticks slip through', () => {
+    const session = sessionAt(21);
+    const world = session.world;
+    const gen = world.bricks.find((b) => b.type === 'generator')!;
+    const neighbour = world.bricks.find(
+      (b) =>
+        b !== gen &&
+        !b.boss &&
+        Math.abs(b.col - gen.col) + Math.abs(b.row - gen.row) <= 1,
+    );
+    expect(neighbour).toBeDefined();
+    expect(neighbour!.shield).toBe(GEN_SHIELD_HITS);
+    const hpBefore = neighbour!.hp;
+
+    // One blow clangs off; the next lands.
+    expect(applyDamage(world, neighbour!, 50, makeCtx(neighbour!.x, neighbour!.y, 10, 'ball'))).toBe(0);
+    expect(neighbour!.shield).toBe(GEN_SHIELD_HITS - 1);
+    expect(neighbour!.hp).toBe(hpBefore);
+    expect(applyDamage(world, neighbour!, 50, makeCtx(neighbour!.x, neighbour!.y, 10, 'ball'))).toBeGreaterThan(0);
+    expect(neighbour!.hp).toBeLessThan(hpBefore);
+
+    // A fresh aura, then a burn tick: ticks are not blows — they bite straight through.
+    neighbour!.shield = GEN_SHIELD_HITS;
+    const tickHp = neighbour!.hp;
+    applyDamage(world, neighbour!, 3, makeCtx(neighbour!.x, neighbour!.y, 3, 'dot'));
+    expect(neighbour!.shield).toBe(GEN_SHIELD_HITS);
+    expect(neighbour!.hp).toBeLessThan(tickHp);
+  });
+
+  it('pops every neighbour shield when the generator falls', () => {
+    const session = sessionAt(21);
+    const world = session.world;
+    const gen = world.bricks.find((b) => b.type === 'generator')!;
+    const neighbour = world.bricks.find(
+      (b) =>
+        b !== gen &&
+        !b.boss &&
+        !b.dead &&
+        Math.abs(b.col - gen.col) + Math.abs(b.row - gen.row) <= 1,
+    )!;
+    expect(neighbour.shield).toBe(GEN_SHIELD_HITS);
+    applyDamage(world, gen, 1e9, makeCtx(gen.x, gen.y, 1e9, 'ball'));
+    expect(gen.dead).toBe(true);
+    expect(neighbour.shield).toBe(0);
+  });
+});
+
+describe('mechanism bricks: splitter', () => {
+  it('leaves two half-size splinters the same tick, and they never split again', () => {
+    // Level 24: the splitter rung (level 21 sits before it, 25 is the boss).
+    const session = sessionAt(24);
+    const world = session.world;
+    const parent = world.bricks.find((b) => b.type === 'splitter')!;
+    const aliveBefore = world.brickCount();
+    const unit = parent.maxHp / 2;
+    applyDamage(world, parent, 1e9, makeCtx(parent.x, parent.y, 1e9, 'ball'));
+    expect(parent.dead).toBe(true);
+    const children = world.bricks.filter(
+      (b) => !b.dead && b.type === 'normal' && b.col === parent.col && b.row === parent.row,
+    );
+    expect(children.length).toBe(2);
+    for (const child of children) {
+      expect(child.maxHp).toBe(Math.max(1, Math.round(unit * SPLIT_CHILD_SHARE)));
+      expect(child.w).toBeCloseTo(parent.w * 0.55, 6);
+      expect(child.h).toBeCloseTo(parent.h * 0.55, 6);
+    }
+    expect(world.brickCount()).toBe(aliveBefore + 1);
+    // The level must not have cleared out from under the splinters.
+    expect(session.phase).toBe('playing');
+  });
+});

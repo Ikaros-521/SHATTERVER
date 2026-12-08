@@ -796,6 +796,18 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuAria: 'Release notes',
     versions: [
       {
+        version: '0.16.0',
+        date: '2026-12-07',
+        title: 'Mechanism bricks',
+        notes: [
+          '<b>Mechanism bricks</b>: from campaign level 8 on, walls mix in four kinds of mechanism bricks, each one changing how the ball travels and what to strike first.',
+          '<b>Clockwork brick</b>: a geared brick that patrols back and forth across its row.',
+          '<b>Portal brick</b>: linked in pairs — a ball that strikes one continues from the other; break either and the route is gone.',
+          '<b>Shield generator</b>: grants each neighbouring brick one absorbed blow. Burns and corrosion bite straight through, and felling the generator pops every shield at once.',
+          '<b>Splitter brick</b>: breaks apart into two half-size splinters.',
+        ],
+      },
+      {
         version: '0.15.0',
         date: '2026-12-03',
         title: 'Tracing the shield: the hit log and how it ended',

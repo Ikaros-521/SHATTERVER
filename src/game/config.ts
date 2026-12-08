@@ -76,6 +76,24 @@ export const MAX_CLONES = 48;
 /** 「弹幕屏障」: the line under the paddle where bullets are swallowed. */
 export const AEGIS_Y = PADDLE_Y + PADDLE_H / 2 + 10;
 
+// ── Mechanism bricks (「机关砖」) ──
+
+/** 「发条砖」: sway amplitude in world units and angular speed (rad/s, ~3 s per lap). */
+export const CLOCKWORK_AMP = 26;
+export const CLOCKWORK_OMEGA = 2.1;
+
+/** 「传送砖」: per-ball cooldown between rides, and rides allowed per flight (paddle resets it). */
+export const PORTAL_CD = 0.5;
+export const PORTAL_TRIPS = 2;
+
+/** 「护盾发生器」: absorbed hits granted to each neighbour while the generator lives. */
+export const GEN_SHIELD_HITS = 1;
+
+/** 「分裂砖」: children keep this share of the level's hp unit, at this size, set this far apart. */
+export const SPLIT_CHILD_SHARE = 0.25;
+export const SPLIT_CHILD_SIZE = 0.55;
+export const SPLIT_CHILD_GAP = 0.28;
+
 /** 永动引擎: overdrive energy gained while a buff is running. */
 export const PERPETUUM_GAIN = 3;
 

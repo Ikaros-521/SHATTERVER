@@ -5,7 +5,19 @@ import type { ShotOrigin } from './damageLog';
 let nextId = 1;
 export const allocId = (): number => nextId++;
 
-export type BrickType = 'normal' | 'tough' | 'armored' | 'gold' | 'explosive' | 'elite' | 'turret' | 'eraser';
+export type BrickType =
+  | 'normal'
+  | 'tough'
+  | 'armored'
+  | 'gold'
+  | 'explosive'
+  | 'elite'
+  | 'turret'
+  | 'eraser'
+  | 'clockwork'
+  | 'portal'
+  | 'generator'
+  | 'splitter';
 export type BossRole = 'armor' | 'core' | 'turret';
 
 /**
@@ -23,6 +35,11 @@ export const BRICK_HP: Record<BrickType, number> = {
   turret: 3,
   /** Chunky on purpose: while it lives it keeps eating balls. */
   eraser: 2,
+  /** Mechanism bricks (「机关砖」): each reshapes how the ball travels or where to strike first. */
+  clockwork: 2.2,
+  portal: 2,
+  generator: 2.6,
+  splitter: 2,
 };
 
 /** Colour of the ball-eating eraser brick (shared by the generator, renderer and effects). */
@@ -96,6 +113,13 @@ export interface Brick {
   shootCd: number;
   /** Turns it has fired since it stood up: every third is one of the small boss's patterns (`world.ts`). */
   shots: number;
+  /**
+   * 「护盾发生器」: absorbed hits left on this brick while its generator lives. A hit that lands
+   * spends one charge and deals nothing; burns and corrosion tick straight through (`ctx.source`).
+   */
+  shield: number;
+  /** 「传送砖」: the id of this portal's twin, or null when the pair never linked (or is alone). */
+  link: number | null;
   boss: boolean;
   bossRole: BossRole | null;
 }
@@ -151,6 +175,8 @@ export function makeBrick(init: BrickInit): Brick {
     poured: false,
     shootCd: 1.5,
     shots: 0,
+    shield: 0,
+    link: null,
     boss: bossRole !== null,
     bossRole,
   };
@@ -211,6 +237,10 @@ export interface Ball {
   guided: number;
   /** id of the brick the ball is steering towards, by guidance or anti-stall drift. 0 when it has none. */
   lock: number;
+  /** 「传送砖」: seconds until this ball may ride a portal again. */
+  tpT: number;
+  /** Portal rides used since the paddle last returned this ball. */
+  tpCount: number;
 }
 
 export interface BallInit {
@@ -260,6 +290,8 @@ export function makeBall(init: BallInit): Ball {
     dryT: 0,
     guided: 1,
     lock: 0,
+    tpT: 0,
+    tpCount: 0,
   };
 }
 

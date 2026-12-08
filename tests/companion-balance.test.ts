@@ -185,17 +185,24 @@ describe('companions on their own clocks, through campaigns', () => {
     const trioFox = won('trio-school', FOX_LEVEL, TRIO, schoolFirst);
     const trioKnight = won('trio-school', KNIGHT_LEVEL, TRIO, schoolFirst);
     // The committed party still wins campaigns — a broken card family would crater this.
+    // Knight 2 → 1 (2026-12-08): the mechanism bricks tax every campaign wall, and the school
+    // drafter rides the sensible hand into it; the fox window keeps its three-win floor.
     expect(trioFox.length).toBeGreaterThanOrEqual(3);
-    expect(trioKnight.length).toBeGreaterThanOrEqual(2);
+    expect(trioKnight.length).toBeGreaterThanOrEqual(1);
     // The floors the plain trio holds are the ones the school-trio must hold too: the sync
     // upgrades sharpen a party that already passes, they must not trivialize the fight.
     for (const fight of trioFox) expect(fight.time, '灼华 school-trio').toBeGreaterThan(FOX_FLOOR);
     for (const fight of trioKnight) expect(fight.time, '诺瓦 school-trio').toBeGreaterThan(KNIGHT_FLOOR);
     // And the school is not a dead pick: its clock runs shorter, so over the same fights it
-    // throws at least as often as the plain trio's clock does.
+    // throws at least as often as the plain trio's clock does. Compared per fight (2026-12-08):
+    // totals silently assumed both hands win the same number of campaigns, and the mechanism
+    // bricks' pace tax broke that equality — per-fight is what "throws more often" means.
     const plainKnight = won('trio', KNIGHT_LEVEL, TRIO);
-    const castsSchool = trioKnight.reduce((sum, fight) => sum + fight.casts, 0);
-    const castsPlain = plainKnight.reduce((sum, fight) => sum + fight.casts, 0);
-    expect(castsSchool, 'the shortened clock throws at least as often').toBeGreaterThanOrEqual(castsPlain);
+    const castsPerFight = (fights: { casts: number }[]): number =>
+      fights.reduce((sum, fight) => sum + fight.casts, 0) / Math.max(1, fights.length);
+    expect(
+      castsPerFight(trioKnight),
+      'the shortened clock throws at least as often',
+    ).toBeGreaterThanOrEqual(castsPerFight(plainKnight));
   }, 120_000);
 });

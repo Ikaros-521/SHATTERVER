@@ -11,6 +11,7 @@ import { makeBrick } from '../src/game/entities';
 import { wireWaveBricks } from '../src/game/world';
 import { buildLevel, buildWaveCells } from '../src/game/levels/generator';
 import { Session } from '../src/game/session';
+import { BRICK_HP } from '../src/game/entities';
 import type { BrickType } from '../src/game/entities';
 import type { Starter } from '../src/game/starters';
 import { difficultyOf } from '../src/game/difficulty';
@@ -51,7 +52,7 @@ describe('mechanism bricks: level rungs', () => {
     // Caps hold however deep the run goes (59 is not a boss level; 60 is).
     expect(countKind(at(59), 'clockwork')).toBe(3);
     expect(countKind(at(59), 'splitter')).toBe(2);
-    expect(countKind(at(59), 'portal')).toBe(4);
+    expect(countKind(at(59), 'portal')).toBe(6);
     // Boss levels bypass decorate entirely — their cells are her body.
     const boss = buildLevel(20, new RNG(7));
     for (const kind of MECHANISM_KINDS) expect(countKind(boss.cells, kind)).toBe(0);
@@ -143,15 +144,19 @@ describe('mechanism bricks: portal', () => {
     expect(ball.tpCount).toBe(1);
     expect(ball.x).toBe(held.x);
 
-    // Cap: with the cooldown cleared, the second ride works; a third is refused.
+    // Cap: with the cooldown cleared, the second and third rides work; a fourth is refused.
     ball.tpT = 0;
     onBallHitBrick(world, ball, b, 0, -1, b.x, b.y);
     expect(ball.tpCount).toBe(2);
     expect(ball.x).toBe(a.x);
     ball.tpT = 0;
     onBallHitBrick(world, ball, a, 0, -1, a.x, a.y);
+    expect(ball.tpCount).toBe(3);
+    expect(ball.x).toBe(b.x);
+    ball.tpT = 0;
+    onBallHitBrick(world, ball, b, 0, -1, b.x, b.y);
     expect(ball.tpCount).toBe(PORTAL_TRIPS);
-    expect(ball.x).toBe(a.x);
+    expect(ball.x).toBe(b.x);
   });
 
   it('retires the route when the twin falls', () => {
@@ -233,7 +238,7 @@ describe('mechanism bricks: splitter', () => {
     const world = session.world;
     const parent = world.bricks.find((b) => b.type === 'splitter')!;
     const aliveBefore = world.brickCount();
-    const unit = parent.maxHp / 2;
+    const unit = parent.maxHp / BRICK_HP.splitter;
     applyDamage(world, parent, 1e9, makeCtx(parent.x, parent.y, 1e9, 'ball'));
     expect(parent.dead).toBe(true);
     const children = world.bricks.filter(

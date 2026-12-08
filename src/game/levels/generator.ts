@@ -266,7 +266,7 @@ function decorate(
     // set has arrived by level 10, and counts ramp with depth. Density stays the pacing dial:
     // the bot pace gates read it, and the player's own read is "deeper, busier".
     place('clockwork', Math.min(3, 1 + Math.floor((level - 1) / 6)));
-    const pairs = level >= 24 ? 2 : level >= 6 ? 1 : 0;
+    const pairs = level >= 40 ? 3 : level >= 24 ? 2 : level >= 6 ? 1 : 0;
     for (let pair = 0; pair < pairs; pair++) {
       const a = take();
       if (!a) break;

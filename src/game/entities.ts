@@ -37,9 +37,9 @@ export const BRICK_HP: Record<BrickType, number> = {
   eraser: 2,
   /** Mechanism bricks (「机关砖」): each reshapes how the ball travels or where to strike first. */
   clockwork: 2.2,
-  portal: 2,
+  portal: 3.2,
   generator: 4,
-  splitter: 2,
+  splitter: 2.6,
 };
 
 /** Colour of the ball-eating eraser brick (shared by the generator, renderer and effects). */

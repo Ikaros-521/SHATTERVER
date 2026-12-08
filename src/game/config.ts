@@ -102,7 +102,7 @@ export function clockworkSway(level: number): { omega: number; amp: number } {
 
 /** 「传送砖」: per-ball cooldown between rides, and rides allowed per flight (paddle resets it). */
 export const PORTAL_CD = 0.5;
-export const PORTAL_TRIPS = 2;
+export const PORTAL_TRIPS = 3;
 
 /** 「护盾发生器」: absorbed hits each neighbour gets, climbing past the campaign — one clang is
  * invisible only once damage stacks past one-shotting bricks, which is deep-endless territory,
@@ -112,7 +112,7 @@ export function generatorShieldCharges(level: number): number {
 }
 
 /** 「分裂砖」: children keep this share of the level's hp unit, at this size, set this far apart. */
-export const SPLIT_CHILD_SHARE = 0.25;
+export const SPLIT_CHILD_SHARE = 0.35;
 export const SPLIT_CHILD_SIZE = 0.55;
 export const SPLIT_CHILD_GAP = 0.28;
 

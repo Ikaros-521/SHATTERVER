@@ -980,27 +980,7 @@ export class World {
    * unlinked and behaves as a plain brick. Boss bodies never carry mechanisms.
    */
   private wireMechanisms(): void {
-    for (const brick of this.bricks) {
-      if (brick.type !== 'generator') continue;
-      for (const other of this.bricks) {
-        if (other === brick || other.boss) continue;
-        // Orthogonal neighbours only: a wide aura read as noise and cost the bot real pace.
-        if (Math.abs(other.col - brick.col) + Math.abs(other.row - brick.row) <= 1) {
-          other.shield = GEN_SHIELD_HITS;
-        }
-      }
-    }
-    let twin: Brick | null = null;
-    for (const brick of this.bricks) {
-      if (brick.type !== 'portal') continue;
-      if (twin === null) {
-        twin = brick;
-        continue;
-      }
-      twin.link = brick.id;
-      brick.link = twin.id;
-      twin = null;
-    }
+    wireWaveBricks(this.bricks, this.bricks);
   }
 
   private spawnBalls(): void {
@@ -3280,6 +3260,7 @@ export class World {
       return;
     }
     const cells = buildWaveCells(depth, this.streamRng!, this.diff);
+    const fresh: Brick[] = [];
     const hpUnitAt = this.wallUnit();
     // The formation's bottom row enters `SWARM_ENTRY_MARGIN` above the field's top; every brick
     // keeps the slot it was poured for (`restY`), and the rest clamp parks it there.
@@ -3307,7 +3288,11 @@ export class World {
         brick.freshT = this.time + ((maxRow - cell.row) * GRID.pitchY) / sink + SWARM_LAND_HOLD;
       this.bricks.push(brick);
       this.brickTotal++;
+      fresh.push(brick);
     }
+    // The wave's generators shield their neighbours and its portals pair up — the same wiring
+    // the opening wall gets, scoped to what this wave brought so older links stay untouched.
+    wireWaveBricks(this.bricks, fresh);
     this.events.emit('summon', { count: cells.length });
   }
 
@@ -4525,4 +4510,34 @@ function compact<T extends { dead: boolean }>(items: T[]): void {
   let write = 0;
   for (const item of items) if (item && !item.dead) items[write++] = item;
   if (write !== items.length) items.length = write;
+}
+
+/**
+ * 「机关砖」 wiring for a freshly landed set of bricks — the opening wall passes everything, a
+ * poured wave passes just its own bricks. Generators shield their orthogonal neighbours among
+ * every brick standing; portals pair with the nearest unlinked brother from their own batch, so
+ * re-wiring a wave never disturbs the links older walls already hold.
+ */
+export function wireWaveBricks(bricks: Brick[], fresh: Brick[]): void {
+  for (const brick of fresh) {
+    if (brick.type !== 'generator') continue;
+    for (const other of bricks) {
+      if (other === brick || other.boss || other.dead) continue;
+      // Orthogonal neighbours only: a wide aura read as noise and cost the bot real pace.
+      if (Math.abs(other.col - brick.col) + Math.abs(other.row - brick.row) <= 1) {
+        other.shield = GEN_SHIELD_HITS;
+      }
+    }
+  }
+  let twin: Brick | null = null;
+  for (const brick of fresh) {
+    if (brick.type !== 'portal') continue;
+    if (twin === null) {
+      twin = brick;
+      continue;
+    }
+    twin.link = brick.id;
+    brick.link = twin.id;
+    twin = null;
+  }
 }

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { applyDamage, makeCtx, onBallHitBrick } from '../src/game/combat';
 import { RNG } from '../src/core/rng';
 import { ARENA_W, GEN_SHIELD_HITS, PORTAL_TRIPS, SPLIT_CHILD_SHARE } from '../src/game/config';
+import { makeBrick } from '../src/game/entities';
+import { wireWaveBricks } from '../src/game/world';
 import { buildLevel, buildWaveCells } from '../src/game/levels/generator';
 import { Session } from '../src/game/session';
 import type { BrickType } from '../src/game/entities';
@@ -60,11 +62,25 @@ describe('mechanism bricks: level rungs', () => {
     }
   });
 
-  it('keeps mechanism bricks out of the swarm pour', () => {
-    for (const level of [16, 21, 33]) {
-      const cells = buildWaveCells(level, new RNG(5), difficultyOf('abyss'));
-      for (const kind of MECHANISM_KINDS) expect(countKind(cells, kind)).toBe(0);
-    }
+  it('pours mechanism bricks into the swarm wave, wired on landing', () => {
+    // Wave levels ride the same rungs: wave level 21 carries clockwork ×2, a portal pair, a generator.
+    const cells = buildWaveCells(21, new RNG(5), difficultyOf('abyss'));
+    expect(countKind(cells, 'clockwork')).toBe(2);
+    expect(countKind(cells, 'portal')).toBe(2);
+    expect(countKind(cells, 'generator')).toBe(1);
+    expect(countKind(cells, 'splitter')).toBe(0);
+    // Wiring runs the moment the wave lands: the generator shields an orthogonal neighbour,
+    // the portals pair with each other — before any of it has ever been stepped.
+    const bricks = cells.map((cell) =>
+      makeBrick({ col: cell.col, row: cell.row, type: cell.type, hp: 100, color: cell.color, seed: 0.5 }),
+    );
+    wireWaveBricks(bricks, bricks);
+    const gen = bricks.find((b) => b.type === 'generator')!;
+    expect(bricks.filter((b) => b !== gen && b.shield > 0).length).toBeGreaterThan(0);
+    const portals = bricks.filter((b) => b.type === 'portal');
+    expect(portals.length).toBe(2);
+    expect(portals[0]!.link).toBe(portals[1]!.id);
+    expect(portals[1]!.link).toBe(portals[0]!.id);
   });
 
   it('stays deterministic: same seed, same mechanisms', () => {

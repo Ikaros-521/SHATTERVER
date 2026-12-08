@@ -424,10 +424,10 @@ export function buildLevel(
 
 /**
  * One wave of swarm-mode bricks, built from the level's own recipe: the same compose/decorate
- * pipeline a level's opening wall goes through, so patterns, elites, turrets and gold all keep
- * their spread. Pure over (level, rng state) — the same wave number with the same seed draws the
- * same wall, which is what the resume contract needs. Mechanism bricks stay out of the pour:
- * a rain of moving walls and paired portals would read as noise at pour pace.
+ * pipeline a level's opening wall goes through, so patterns, elites, turrets, gold and the
+ * mechanism bricks all keep their spread. Pure over (level, rng state) — the same wave number
+ * with the same seed draws the same wall, which is what the resume contract needs. The wave's
+ * mechanism bricks are wired by the world once they land (`wireWaveBricks`).
  */
 export function buildWaveCells(
   level: number,
@@ -437,7 +437,7 @@ export function buildWaveCells(
   const chapter = chapterOf(level);
   const cells = compose(level, rng);
   const eraserChance = difficulty.eraserChance * Math.min(1, level / 6);
-  return decorate(cells, level, chapter, rng, null, eraserChance, false);
+  return decorate(cells, level, chapter, rng, null, eraserChance);
 }
 
 /** Sparse filler rows above the pattern: dense enough to matter, loose enough to stay readable. */

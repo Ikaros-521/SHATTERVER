@@ -104,8 +104,12 @@ export function clockworkSway(level: number): { omega: number; amp: number } {
 export const PORTAL_CD = 0.5;
 export const PORTAL_TRIPS = 2;
 
-/** 「护盾发生器」: absorbed hits granted to each neighbour while the generator lives. */
-export const GEN_SHIELD_HITS = 1;
+/** 「护盾发生器」: absorbed hits each neighbour gets, climbing past the campaign — one clang is
+ * invisible only once damage stacks past one-shotting bricks, which is deep-endless territory,
+ * not the knight corridor; the ramp starts where that era starts. */
+export function generatorShieldCharges(level: number): number {
+  return 1 + Math.floor(Math.max(0, level - 24) / 10);
+}
 
 /** 「分裂砖」: children keep this share of the level's hp unit, at this size, set this far apart. */
 export const SPLIT_CHILD_SHARE = 0.25;

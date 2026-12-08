@@ -38,7 +38,7 @@ export const BRICK_HP: Record<BrickType, number> = {
   /** Mechanism bricks (「机关砖」): each reshapes how the ball travels or where to strike first. */
   clockwork: 2.2,
   portal: 2,
-  generator: 2.6,
+  generator: 4,
   splitter: 2,
 };
 

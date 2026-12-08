@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { applyDamage, makeCtx, onBallHitBrick } from '../src/game/combat';
 import { RNG } from '../src/core/rng';
-import { ARENA_W, GEN_SHIELD_HITS, PORTAL_TRIPS, SPLIT_CHILD_SHARE } from '../src/game/config';
+import {
+  ARENA_W,
+  generatorShieldCharges,
+  PORTAL_TRIPS,
+  SPLIT_CHILD_SHARE,
+} from '../src/game/config';
 import { makeBrick } from '../src/game/entities';
 import { wireWaveBricks } from '../src/game/world';
 import { buildLevel, buildWaveCells } from '../src/game/levels/generator';
@@ -73,7 +78,7 @@ describe('mechanism bricks: level rungs', () => {
     const bricks = cells.map((cell) =>
       makeBrick({ col: cell.col, row: cell.row, type: cell.type, hp: 100, color: cell.color, seed: 0.5 }),
     );
-    wireWaveBricks(bricks, bricks);
+    wireWaveBricks(bricks, bricks, 21);
     const gen = bricks.find((b) => b.type === 'generator')!;
     expect(bricks.filter((b) => b !== gen && b.shield > 0).length).toBeGreaterThan(0);
     const portals = bricks.filter((b) => b.type === 'portal');
@@ -182,21 +187,24 @@ describe('mechanism bricks: generator', () => {
         Math.abs(b.col - gen.col) + Math.abs(b.row - gen.row) <= 1,
     );
     expect(neighbour).toBeDefined();
-    expect(neighbour!.shield).toBe(GEN_SHIELD_HITS);
+    expect(neighbour!.shield).toBe(generatorShieldCharges(21));
     const hpBefore = neighbour!.hp;
 
-    // One blow clangs off; the next lands.
-    expect(applyDamage(world, neighbour!, 50, makeCtx(neighbour!.x, neighbour!.y, 10, 'ball'))).toBe(0);
-    expect(neighbour!.shield).toBe(GEN_SHIELD_HITS - 1);
-    expect(neighbour!.hp).toBe(hpBefore);
+    // Each clang spends one charge with nothing landing; when the last one is spent the next
+    // blow bites.
+    for (let spent = 1; spent < generatorShieldCharges(21); spent++) {
+      expect(applyDamage(world, neighbour!, 50, makeCtx(neighbour!.x, neighbour!.y, 10, 'ball'))).toBe(0);
+      expect(neighbour!.shield).toBe(generatorShieldCharges(21) - spent);
+      expect(neighbour!.hp).toBe(hpBefore);
+    }
     expect(applyDamage(world, neighbour!, 50, makeCtx(neighbour!.x, neighbour!.y, 10, 'ball'))).toBeGreaterThan(0);
     expect(neighbour!.hp).toBeLessThan(hpBefore);
 
     // A fresh aura, then a burn tick: ticks are not blows — they bite straight through.
-    neighbour!.shield = GEN_SHIELD_HITS;
+    neighbour!.shield = generatorShieldCharges(21);
     const tickHp = neighbour!.hp;
     applyDamage(world, neighbour!, 3, makeCtx(neighbour!.x, neighbour!.y, 3, 'dot'));
-    expect(neighbour!.shield).toBe(GEN_SHIELD_HITS);
+    expect(neighbour!.shield).toBe(generatorShieldCharges(21));
     expect(neighbour!.hp).toBeLessThan(tickHp);
   });
 
@@ -211,7 +219,7 @@ describe('mechanism bricks: generator', () => {
         !b.dead &&
         Math.abs(b.col - gen.col) + Math.abs(b.row - gen.row) <= 1,
     )!;
-    expect(neighbour.shield).toBe(GEN_SHIELD_HITS);
+    expect(neighbour.shield).toBe(generatorShieldCharges(21));
     applyDamage(world, gen, 1e9, makeCtx(gen.x, gen.y, 1e9, 'ball'));
     expect(gen.dead).toBe(true);
     expect(neighbour.shield).toBe(0);

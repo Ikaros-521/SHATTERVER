@@ -262,36 +262,37 @@ function decorate(
   // capped so a deep wall never turns into a gadget fair. Portals pair up with their twin at
   // least three columns away, so riding one actually carries the ball somewhere.
   if (mechanisms) {
-    // Density is the pacing dial: every mechanic stays present from the mid-game on, but the
-    // wall never carries more than a handful of gadgets — the bot pace gates live or die here.
-    place('clockwork', Math.min(2, level >= 10 ? 1 + Math.floor((level - 10) / 6) : 0));
-    if (level >= 16) {
+    // Mechanism bricks ride every wall from the first level on — the clockwork leads, the full
+    // set has arrived by level 10, and counts ramp with depth. Density stays the pacing dial:
+    // the bot pace gates read it, and the player's own read is "deeper, busier".
+    place('clockwork', Math.min(3, 1 + Math.floor((level - 1) / 6)));
+    const pairs = level >= 24 ? 2 : level >= 6 ? 1 : 0;
+    for (let pair = 0; pair < pairs; pair++) {
       const a = take();
-      if (a) {
-        a.type = 'portal';
-        a.color = SPECIAL_COLORS.portal as number;
-        let twin: LevelCell | null = null;
-        for (let j = cursor; j < out.length; j++) {
-          const cell = out[j]!;
-          if (cell.type === 'normal' && Math.abs(cell.col - a.col) >= 3) {
-            twin = cell;
-            cursor = j + 1;
-            break;
-          }
-        }
-        if (!twin) {
-          // No distant cell left: the portal stays a plain brick rather than a pointless pair.
-          a.type = 'normal';
-          a.color = at(palette, a.row);
-        } else {
-          twin.type = 'portal';
-          twin.color = SPECIAL_COLORS.portal as number;
+      if (!a) break;
+      a.type = 'portal';
+      a.color = SPECIAL_COLORS.portal as number;
+      let twin: LevelCell | null = null;
+      for (let j = cursor; j < out.length; j++) {
+        const cell = out[j]!;
+        if (cell.type === 'normal' && Math.abs(cell.col - a.col) >= 3) {
+          twin = cell;
+          cursor = j + 1;
+          break;
         }
       }
+      if (!twin) {
+        // No distant cell left: the portal stays a plain brick rather than a pointless pair.
+        a.type = 'normal';
+        a.color = at(palette, a.row);
+        break;
+      }
+      twin.type = 'portal';
+      twin.color = SPECIAL_COLORS.portal as number;
     }
     // The generator only matters next to neighbours: scan past lonely cells the way the portal
     // twin scan does, so its orthogonal aura always has someone to shield.
-    const generators = level >= 34 ? 2 : level >= 20 ? 1 : 0;
+    const generators = level >= 20 ? 2 : level >= 8 ? 1 : 0;
     for (let i = 0; i < generators; i++) {
       let chosen: LevelCell | null = null;
       for (let j = cursor; j < out.length; j++) {
@@ -311,7 +312,7 @@ function decorate(
       chosen.type = 'generator';
       chosen.color = SPECIAL_COLORS.generator as number;
     }
-    place('splitter', Math.min(2, level >= 24 ? 1 + Math.floor((level - 24) / 8) : 0));
+    place('splitter', Math.min(2, level >= 10 ? 1 + Math.floor((level - 10) / 10) : 0));
   }
   place('gold', modifier?.id === 'gold' ? Math.round(out.length * 0.18) : 2 + Math.floor(level / 3));
 

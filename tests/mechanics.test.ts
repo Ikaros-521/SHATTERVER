@@ -29,29 +29,27 @@ const sessionAt = (level: number, seed = 4242): Session =>
   new Session('campaign', seed, { level, starter });
 
 describe('mechanism bricks: level rungs', () => {
-  it('places nothing before level 10 and nothing on boss levels', () => {
-    for (const level of [1, 5, 7, 9]) {
-      const plan = buildLevel(level, new RNG(7));
-      for (const kind of MECHANISM_KINDS) expect(countKind(plan.cells, kind)).toBe(0);
-    }
+  it('rides every wall from the first level, the full set by level 10', () => {
+    const at = (level: number) => buildLevel(level, new RNG(11)).cells;
+    expect(countKind(at(1), 'clockwork')).toBe(1);
+    expect(countKind(at(1), 'portal')).toBe(0);
+    expect(countKind(at(1), 'generator')).toBe(0);
+    expect(countKind(at(1), 'splitter')).toBe(0);
+    expect(countKind(at(3), 'portal')).toBe(0);
+    expect(countKind(at(6), 'portal')).toBe(2);
+    expect(countKind(at(8), 'generator')).toBe(1);
+    expect(countKind(at(13), 'clockwork')).toBe(3);
+    expect(countKind(at(18), 'splitter')).toBe(1);
+    expect(countKind(at(20), 'splitter')).toBe(2);
+    expect(countKind(at(21), 'generator')).toBe(2);
+    expect(countKind(at(24), 'portal')).toBe(4);
+    // Caps hold however deep the run goes (59 is not a boss level; 60 is).
+    expect(countKind(at(59), 'clockwork')).toBe(3);
+    expect(countKind(at(59), 'splitter')).toBe(2);
+    expect(countKind(at(59), 'portal')).toBe(4);
     // Boss levels bypass decorate entirely — their cells are her body.
     const boss = buildLevel(20, new RNG(7));
     for (const kind of MECHANISM_KINDS) expect(countKind(boss.cells, kind)).toBe(0);
-  });
-
-  it('follows the rung ladder with guaranteed counts', () => {
-    const at = (level: number) => buildLevel(level, new RNG(11)).cells;
-    expect(countKind(at(11), 'clockwork')).toBe(1);
-    expect(countKind(at(14), 'portal')).toBe(0);
-    expect(countKind(at(16), 'portal')).toBe(2);
-    expect(countKind(at(16), 'generator')).toBe(0);
-    expect(countKind(at(21), 'generator')).toBe(1);
-    expect(countKind(at(24), 'splitter')).toBe(1);
-    expect(countKind(at(34), 'generator')).toBe(2);
-    // Caps hold however deep the run goes (59 is not a boss level; 60 is).
-    expect(countKind(at(59), 'clockwork')).toBe(2);
-    expect(countKind(at(59), 'splitter')).toBe(2);
-    expect(countKind(at(59), 'portal')).toBe(2);
   });
 
   it('pairs portals at least three columns apart, always in even pairs', () => {
@@ -63,12 +61,13 @@ describe('mechanism bricks: level rungs', () => {
   });
 
   it('pours mechanism bricks into the swarm wave, wired on landing', () => {
-    // Wave levels ride the same rungs: wave level 21 carries clockwork ×2, a portal pair, a generator.
+    // Wave levels ride the same rungs: wave level 21 carries clockwork ×3, a portal pair,
+    // two generators and a splitter.
     const cells = buildWaveCells(21, new RNG(5), difficultyOf('abyss'));
-    expect(countKind(cells, 'clockwork')).toBe(2);
+    expect(countKind(cells, 'clockwork')).toBe(3);
     expect(countKind(cells, 'portal')).toBe(2);
-    expect(countKind(cells, 'generator')).toBe(1);
-    expect(countKind(cells, 'splitter')).toBe(0);
+    expect(countKind(cells, 'generator')).toBe(2);
+    expect(countKind(cells, 'splitter')).toBe(2);
     // Wiring runs the moment the wave lands: the generator shields an orthogonal neighbour,
     // the portals pair with each other — before any of it has ever been stepped.
     const bricks = cells.map((cell) =>

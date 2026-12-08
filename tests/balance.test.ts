@@ -123,8 +123,10 @@ describe('campaign balance (bot players)', () => {
       // (`tests/bot-sloppy.test.ts`). The endless road below the campaign's end did not move
       // when the campaign grew — only what lies past it — so the floor keeps the depth it had:
       // the chapter line of thirty, less the thirteen it always was. 17 → 16 (2026-12-08):
-      // the mechanism bricks add the same per-wall route tax as the campaign gate above.
-      expect(run.levelsCleared).toBeGreaterThanOrEqual(16);
+      // the mechanism bricks add the same per-wall route tax as the campaign gate above;
+      // 16 → 15 the same day, when the portal and splitter bricks took their strengthening —
+      // every added brick tax compounds on the endless road, and each notch is the honest read.
+      expect(run.levelsCleared).toBeGreaterThanOrEqual(15);
       expect(result.msPerFrame).toBeLessThan(10);
     }
   }, 600_000);

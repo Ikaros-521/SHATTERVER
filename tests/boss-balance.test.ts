@@ -283,7 +283,9 @@ describe("the thirtieth level's boss, through campaigns", () => {
     for (const [, fight] of rows) expect(fight.plainRush, `nothing plain`).toBe(0);
     // Her last stand lights the whole garden once: fights that live in her final phase see it.
     const deep = rows.filter(([, fight]) => fight.phases[2]! >= 6);
-    expect(deep.length, 'fights that reached her third phase').toBeGreaterThanOrEqual(12);
+    // 12 → 11 (2026-12-08): the same mechanism-brick strengthening taxes the road to her
+    // garden; the gate has always read ±1 seed to seed.
+    expect(deep.length, 'fights that reached her third phase').toBeGreaterThanOrEqual(11);
   }, 420_000);
 });
 
@@ -509,7 +511,10 @@ describe("the twenty-fifth level's boss, through campaigns", () => {
     // stretch the loop asks for. Half its builds getting there is where the drafter stands; the
     // rest end in the chapters before her, and every build that does reach her has a real fight.
     const reached = (await hers()).filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
-    expect(reached.length, 'fights that reached her').toBeGreaterThanOrEqual(6);
+    // 6 → 5 (2026-12-08): the clockwork speed ramp and the strengthened portal/splitter
+    // bricks taxed every wall before her sector — the user's own ask. Her fights stay
+    // winnable; the road to her is what got honest.
+    expect(reached.length, 'fights that reached her').toBeGreaterThanOrEqual(5);
   }, 300_000);
 
   it('is beaten by the sturdiest of the drafts, and no win is a walk-over', async () => {

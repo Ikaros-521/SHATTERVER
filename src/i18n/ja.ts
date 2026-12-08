@@ -654,6 +654,8 @@ export const ja: UiDict & { content: ContentOverrides } = {
     sfx: '効果音の音量',
     shake: '画面振動',
     flashes: 'フラッシュ演出',
+    paddleFx: 'キャッチ演出',
+    glow: '光輪演出',
     quality: '画質',
     qualityLow: '低 · 快適優先',
     qualityMedium: '中',

@@ -682,6 +682,8 @@ export const zh = {
     sfx: '音效音量',
     shake: '屏幕震动',
     flashes: '闪烁效果',
+    paddleFx: '接球特效',
+    glow: '光圈特效',
     quality: '画质',
     qualityLow: '低 · 流畅优先',
     qualityMedium: '中',

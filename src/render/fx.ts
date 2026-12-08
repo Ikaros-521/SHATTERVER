@@ -22,6 +22,10 @@ import { createPost, type PostState } from './post';
 export interface FxSettings {
   shake: boolean;
   flashes: boolean;
+  /** The paddle's catch reaction: its squash and flash are drawn elsewhere; this is the light show. */
+  paddleFx: boolean;
+  /** The additive light blooms: flares here, halos and the bloom pass in the scene and post. */
+  glow: boolean;
   quality: QualityLevel;
 }
 
@@ -130,6 +134,12 @@ export function particleCapacity(quality: QualityLevel): number {
   return quality === 'low' ? 6000 : quality === 'medium' ? 14000 : 26000;
 }
 
+/** The bloom pass's strength: the quality's dial, taken to zero when the glow effects are off. */
+function bloomOf(settings: FxSettings): number {
+  if (!settings.glow) return 0;
+  return settings.quality === 'low' ? 0.8 : 1;
+}
+
 const rand = (lo: number, hi: number): number => lo + Math.random() * (hi - lo);
 /** A colour the lighter, for what flies off it: mixed most of the way to white. */
 const lightOf = (color: number): number => mixHex(color, 0xffffff, 0.55);
@@ -187,6 +197,17 @@ export class Fx {
     this.settings = settings;
     this.camera.shakeScale = settings.shake ? 1 : 0;
     this.post = createPost(settings.quality);
+    this.post.bloom = bloomOf(settings);
+  }
+
+  /** The additive light blooms (flares, halos, the bloom pass) are on. */
+  get glowOn(): boolean {
+    return this.settings.glow;
+  }
+
+  /** The paddle's catch reaction — its light show here, its squash in the draw layer — is on. */
+  get paddleFxOn(): boolean {
+    return this.settings.paddleFx;
   }
 
   /** Current emission multiplier: 1 when calm, down to about 0.15 when the screen is saturated. */
@@ -201,7 +222,7 @@ export class Fx {
   applySettings(settings: FxSettings): void {
     this.settings = settings;
     this.camera.shakeScale = settings.shake ? 1 : 0;
-    this.post.bloom = settings.quality === 'low' ? 0.8 : 1;
+    this.post.bloom = bloomOf(settings);
     // The pool's size is fixed at allocation, so a quality change swaps in a new one.
     const capacity = particleCapacity(settings.quality);
     if (capacity !== this.particles.capacity) this.particles = new ParticleSystem(capacity);
@@ -377,6 +398,7 @@ export class Fx {
   }
 
   flare(x: number, y: number, r0: number, r1: number, color: number, life = 0.16, intensity = 1.6): void {
+    if (!this.settings.glow) return;
     const [r, g, b] = hexToRgb(color);
     if (this.flares.length >= 64) this.flares.shift();
     this.flares.push({ x, y, r0, r1, life, maxLife: life, color: [r, g, b], intensity });
@@ -603,6 +625,12 @@ export class Fx {
   private onPaddle(x: number, perfect: boolean): void {
     this.frameEvents++;
     const y = PADDLE_Y - PADDLE_H / 2;
+    // With the catch effects off the catch says nothing — except a perfect, which is the
+    // mechanic's own callout and keeps one quiet ring, with no camera work at all.
+    if (!this.settings.paddleFx) {
+      if (perfect) this.ring(x, y, 12, 64, 0x7dffe0, 0.8, 0.3);
+      return;
+    }
     const color = perfect ? 0x7dffe0 : this.accent;
     // Perfect catches keep a higher floor — they are the mechanic's own callout and must stay
     // readable even when the screen is raining balls.

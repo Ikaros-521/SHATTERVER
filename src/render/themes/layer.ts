@@ -5,6 +5,7 @@ import type { Ball } from '../../game/entities';
 import type { World } from '../../game/world';
 import type { Pen } from '../batch';
 import type { QualityLevel } from '../layout';
+import { fxPrefs } from '../fxPrefs';
 import { ParticleSystem, type Particle } from '../particles';
 import { drawParticlePool } from '../scene';
 import { AmbientField, type AmbientStage } from './ambient';
@@ -279,7 +280,8 @@ export class ThemeLayer implements ThemeOverlay {
     const theme = this.worn.paddle;
     if (!theme) return;
     const p = world.paddle;
-    const squash = p.squash;
+    // The catch's squash is its own reaction: off when the catch effects are.
+    const squash = fxPrefs.paddleFx ? p.squash : 0;
     const f = this.paddleFrame;
     f.x = p.x;
     f.y = p.y;
@@ -311,6 +313,9 @@ export class ThemeLayer implements ThemeOverlay {
   // ───────────────────────────── watching the world ─────────────────────────────
 
   private onPaddle(world: World, x: number): void {
+    // The catch's own reaction — the painters' opening clock and the theme's burst — follows
+    // the catch effects switch; the painters simply see an uneventful paddle.
+    if (!fxPrefs.paddleFx) return;
     this.hit = 1;
     this.sinceHit = 0;
     const effects = this.worn.paddle?.effects;

@@ -1,7 +1,7 @@
 /**
  * The settings screen as a widget tree.
  *
- * The DOM dialog piece by piece: seven `.setting` rows — the label on the left, a 140px control
+ * The DOM dialog piece by piece: nine `.setting` rows — the label on the left, a 140px control
  * column on the right, a faint dashed rule between them — then the performance readout and the
  * full-width 完成. The controls are drawn the way the DOM's read: sliders under the finger,
  * accent checkboxes, select boxes that open a picker sheet, and the seed field on the system
@@ -129,6 +129,16 @@ export function settingsTree(
       t('settings.flashes'),
       checkboxField(s.flashes, (v) => actions.update({ flashes: v })),
       () => actions.update({ flashes: !s.flashes }),
+    ),
+    settingRow(
+      t('settings.paddleFx'),
+      checkboxField(s.paddleFx, (v) => actions.update({ paddleFx: v })),
+      () => actions.update({ paddleFx: !s.paddleFx }),
+    ),
+    settingRow(
+      t('settings.glow'),
+      checkboxField(s.glow, (v) => actions.update({ glow: v })),
+      () => actions.update({ glow: !s.glow }),
     ),
     settingRow(
       t('settings.quality'),

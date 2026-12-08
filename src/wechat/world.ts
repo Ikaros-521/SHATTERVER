@@ -56,6 +56,7 @@ import { loadASTRAEA } from '../render/boss/astraea/art';
 import { ASTRAEA_STAGES } from '../render/boss/astraea/layout';
 import { astraeaMotion } from '../render/boss/astraea/motion';
 import { Fx, particleCapacity } from '../render/fx';
+import { fxPrefs } from '../render/fxPrefs';
 import { computeLayout, type Layout } from '../render/layout';
 import { Renderer, type ThemeFrame } from '../render/renderer';
 import { applyBgSkin, isBallSkinId, isBgSkinId, isPaddleSkinId, SKIN_MAP } from '../render/skins';
@@ -167,9 +168,13 @@ export class WorldBinding {
     this.demo = options.demo ?? false;
     const settings = save.settings;
     this.audio = audio ?? null;
+    // The theme painters' one `Fx`-less read follows the save, as the DOM app does in `fxSettings()`.
+    fxPrefs.paddleFx = settings.paddleFx;
     this.fx = new Fx(particleCapacity('high'), {
       shake: settings.shake,
       flashes: settings.flashes,
+      paddleFx: settings.paddleFx,
+      glow: settings.glow,
       quality: 'high',
     });
     this.layout = computeLayout(width, height, 'high', dpr, 1);

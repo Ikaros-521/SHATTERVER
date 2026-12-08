@@ -649,6 +649,8 @@ export const ko: UiDict & { content: ContentOverrides } = {
     sfx: '효과음 음량',
     shake: '화면 흔들림',
     flashes: '플래시 효과',
+    paddleFx: '캐치 효과',
+    glow: '광륜 효과',
     quality: '화질',
     qualityLow: '낮음 · 쾌적 우선',
     qualityMedium: '중간',

@@ -17,6 +17,10 @@ export interface Settings {
   sfx: number;
   shake: boolean;
   flashes: boolean;
+  /** The paddle's catch reaction: its squash, its flash, the catch's own light show. */
+  paddleFx: boolean;
+  /** The additive light blooms: halos, flares and the bloom pass. */
+  glow: boolean;
   quality: QualityLevel;
   /** Optional fixed run seed. Empty string means "random every run". */
   seed: string;
@@ -263,6 +267,8 @@ export const DEFAULT_SETTINGS: Settings = {
   sfx: 0.8,
   shake: true,
   flashes: true,
+  paddleFx: true,
+  glow: true,
   quality: 'high',
   seed: '',
   difficulty: DEFAULT_DIFFICULTY,
@@ -568,6 +574,8 @@ export function loadSave(): SaveData {
     sfx: num(settings.sfx, DEFAULT_SETTINGS.sfx, 0, 1),
     shake: bool(settings.shake, DEFAULT_SETTINGS.shake),
     flashes: bool(settings.flashes, DEFAULT_SETTINGS.flashes),
+    paddleFx: bool(settings.paddleFx, DEFAULT_SETTINGS.paddleFx),
+    glow: bool(settings.glow, DEFAULT_SETTINGS.glow),
     quality:
       settings.quality === 'low' || settings.quality === 'medium' || settings.quality === 'high'
         ? settings.quality

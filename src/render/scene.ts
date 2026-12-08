@@ -199,7 +199,7 @@ function drawArena(pen: Pen, accent: number, info: SceneInfo, time: number, acti
   pen.stroke(cx, DANGER_Y, cx - WALL, 1, 0xff3d5a, 1.4, alpha, 0);
 }
 
-function drawBricks(pen: Pen, world: World, time: number): void {
+function drawBricks(pen: Pen, world: World, time: number, glow: boolean): void {
   const pulse = 0.5 + 0.5 * Math.sin(time * 6);
   for (const brick of world.bricks) {
     if (brick.dead) continue;
@@ -207,7 +207,7 @@ function drawBricks(pen: Pen, world: World, time: number): void {
     const turret = brick.type === 'turret' || brick.bossRole === 'turret';
     const eraser = brick.type === 'eraser';
     const halo =
-      brick.type === 'explosive'
+      (brick.type === 'explosive'
         ? 0.4 + 0.35 * pulse
         : eraser
           ? 0.45 + 0.3 * pulse
@@ -221,7 +221,7 @@ function drawBricks(pen: Pen, world: World, time: number): void {
                   ? 0.3
                   : brick.type === 'clockwork'
                     ? 0.2 + 0.15 * pulse
-                    : 0;
+                    : 0) * (glow ? 1 : 0);
     pen.surface(
       brick.x + brick.kx,
       brick.y + brick.ky,
@@ -319,13 +319,17 @@ function drawPaddle(
   world: World,
   accent: number,
   time: number,
+  glow: boolean,
+  paddleFx: boolean,
   skin?: PaddleSkinOverride | null,
   theme?: ThemeOverlay | null,
 ): void {
   const p = world.paddle;
   // The live block, so the paddle draws its buffs too: the emitters of a laser capsule, its magnet.
   const s = world.live;
-  const squash = p.squash;
+  // The catch's squash and flash are its own reaction: off when the catch effects are.
+  const squash = paddleFx ? p.squash : 0;
+  const flash = paddleFx ? p.flash : 0;
   const hw = p.halfW * (1 + 0.1 * squash);
   const hh = (PADDLE_H / 2) * (1 - 0.3 * squash);
   const ready = world.energy >= 100 && !world.odActive;
@@ -337,12 +341,13 @@ function drawPaddle(
     theme.paddle(pen, world);
   } else {
     // Thruster wash underneath; a paddle skin recolours it and the body, nothing else here.
-    pen.light(p.x, p.y + 8, hw * 1.3, 22 + 6 * flicker, skin ? skin.glow : accent, 0.5 + p.flash * 0.6, 0.3);
+    if (glow)
+      pen.light(p.x, p.y + 8, hw * 1.3, 22 + 6 * flicker, skin ? skin.glow : accent, 0.5 + flash * 0.6, 0.3);
     // Overdrive keeps its own body flash: it is feedback, the skin only owns the resting look.
     pen.surface(p.x, p.y, hw, hh, world.odActive ? 0xc8fbff : skin ? skin.body : 0xe6faff, {
       radius: hh,
-      flash: p.flash,
-      halo: 0.4 + (ready ? 0.5 * flicker : 0),
+      flash,
+      halo: glow ? 0.4 + (ready ? 0.5 * flicker : 0) : 0,
     });
   }
   // A capsule that stretched the paddle leaves its colour running along the edges.
@@ -445,9 +450,10 @@ function drawBalls(
     // A theme's ball body and accents go in first: the glow layers below are additive, so they
     // light it from on top whatever order the batches go out in.
     if (theme && !special) theme.ball(pen, ball);
-    // A theme may ask for less of the stock glow, so a crystal keeps its facets.
-    const haloWide = special ? 1 : (skin?.halo?.[0] ?? 1);
-    const haloBloom = special ? 1 : (skin?.halo?.[1] ?? 1);
+    // A theme may ask for less of the stock glow, so a crystal keeps its facets. The wide halo
+    // and the saturated bloom are the glow effects; the hot core is the ball's own light and stays.
+    const haloWide = (special ? 1 : (skin?.halo?.[0] ?? 1)) * (fx.glowOn ? 1 : 0);
+    const haloBloom = (special ? 1 : (skin?.halo?.[1] ?? 1)) * (fx.glowOn ? 1 : 0);
     const coreLight = special ? 1 : (skin?.coreLight ?? 1);
 
     // Speed stretch along the motion, and a flatten against whatever was just bounced off.
@@ -1908,8 +1914,8 @@ export function drawScene(
   // of them into the batch under the surfaces, their lights into the surface batch ahead of the
   // bricks. Whatever follows paints over them.
   if (theme) theme.under(pen.under, world);
-  drawBricks(pen, world, time);
-  if (world.state !== 'dead') drawPaddle(pen, world, accent, time, paddleSkin, theme);
+  drawBricks(pen, world, time, fx.glowOn);
+  if (world.state !== 'dead') drawPaddle(pen, world, accent, time, fx.glowOn, fx.paddleFxOn, paddleSkin, theme);
 
   // ── light (additive) ──
   drawZones(pen, world, time);

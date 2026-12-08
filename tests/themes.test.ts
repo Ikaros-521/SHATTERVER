@@ -852,7 +852,7 @@ describe('ThemeLayer through drawScene', () => {
 
   function frame(world: World, theme: ThemeOverlay | null): Pen {
     const pen = makePen();
-    const fx = new Fx(1000, { shake: true, flashes: true, quality: 'high' });
+    const fx = new Fx(1000, { shake: true, flashes: true, paddleFx: true, glow: true, quality: 'high' });
     drawScene(pen, world, fx, CHAPTER, 12.5, info(), null, null, theme);
     return pen;
   }
@@ -886,7 +886,7 @@ describe('ThemeLayer through drawScene', () => {
     drawScene(
       makePen(),
       null,
-      new Fx(100, { shake: true, flashes: true, quality: 'low' }),
+      new Fx(100, { shake: true, flashes: true, paddleFx: true, glow: true, quality: 'low' }),
       CHAPTER,
       0,
       info(),
@@ -1425,7 +1425,7 @@ describe('a fourth theme', () => {
     drawScene(
       pen,
       world,
-      new Fx(1000, { shake: true, flashes: true, quality: 'high' }),
+      new Fx(1000, { shake: true, flashes: true, paddleFx: true, glow: true, quality: 'high' }),
       CHAPTER,
       3,
       { danger: 0, energy: 0 },

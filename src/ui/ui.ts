@@ -519,6 +519,8 @@ export class UI implements HudHost {
     const sfx = byId<HTMLInputElement>('set-sfx');
     const shake = byId<HTMLInputElement>('set-shake');
     const flash = byId<HTMLInputElement>('set-flash');
+    const paddleFx = byId<HTMLInputElement>('set-paddlefx');
+    const glow = byId<HTMLInputElement>('set-glow');
     const quality = byId<HTMLSelectElement>('set-quality');
     const seed = byId<HTMLInputElement>('set-seed');
     language.addEventListener('change', () => {
@@ -529,6 +531,8 @@ export class UI implements HudHost {
     sfx.addEventListener('input', () => patch({ sfx: Number(sfx.value) }));
     shake.addEventListener('change', () => patch({ shake: shake.checked }));
     flash.addEventListener('change', () => patch({ flashes: flash.checked }));
+    paddleFx.addEventListener('change', () => patch({ paddleFx: paddleFx.checked }));
+    glow.addEventListener('change', () => patch({ glow: glow.checked }));
     quality.addEventListener('change', () => {
       const value = quality.value;
       if (value === 'low' || value === 'medium' || value === 'high') patch({ quality: value });
@@ -2579,7 +2583,7 @@ export class UI implements HudHost {
     this.show('settings');
   }
 
-  /** Fills the seven controls from the save. Language-neutral values: a switch only re-fills these. */
+  /** Fills the nine controls from the save. Language-neutral values: a switch only re-fills these. */
   private syncSettingsControls(): void {
     const s = this.save.settings;
     byId<HTMLSelectElement>('set-language').value = s.language;
@@ -2587,6 +2591,8 @@ export class UI implements HudHost {
     byId<HTMLInputElement>('set-sfx').value = String(s.sfx);
     byId<HTMLInputElement>('set-shake').checked = s.shake;
     byId<HTMLInputElement>('set-flash').checked = s.flashes;
+    byId<HTMLInputElement>('set-paddlefx').checked = s.paddleFx;
+    byId<HTMLInputElement>('set-glow').checked = s.glow;
     byId<HTMLSelectElement>('set-quality').value = s.quality;
     byId<HTMLInputElement>('set-seed').value = s.seed;
   }

@@ -251,7 +251,7 @@ function runScene(): void {
     return Array.from(batch.data.subarray(0, batch.count * 20));
   };
   debug.pictured = (id) => atlas.pictures.get(id) ?? null;
-  const fx = new Fx(2000, { shake: true, flashes: true, quality: 'high' });
+  const fx = new Fx(2000, { shake: true, flashes: true, paddleFx: true, glow: true, quality: 'high' });
   const info: SceneInfo = { danger: 0, energy: 0 };
 
   // A sector with its bricks taken out: the frame, the paddle and the parked balls stay, as a

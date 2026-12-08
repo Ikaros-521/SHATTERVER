@@ -47,6 +47,7 @@ import type { UpgradeDef } from './game/upgrades/types';
 import { RARITY_INFO, upgradeColor } from './game/upgrades/present';
 import type { World } from './game/world';
 import { Fx, particleCapacity, type FxSettings } from './render/fx';
+import { fxPrefs } from './render/fxPrefs';
 import { isLighter, QualityGovernor, tierLabel, tierOf, type Tier } from './render/governor';
 import { computeLayout, type Layout } from './render/layout';
 import { Renderer, type Palette, type ThemeFrame } from './render/renderer';
@@ -612,7 +613,16 @@ export class App implements UiActions {
 
   private fxSettings(): FxSettings {
     const s = this.save.settings;
-    return { shake: s.shake, flashes: s.flashes, quality: this.governor.current.quality };
+    // The draw layer's one `Fx`-less read (the theme painters' paddle squash) follows along here,
+    // at the one place every settings change and quality step funnels through.
+    fxPrefs.paddleFx = s.paddleFx;
+    return {
+      shake: s.shake,
+      flashes: s.flashes,
+      paddleFx: s.paddleFx,
+      glow: s.glow,
+      quality: this.governor.current.quality,
+    };
   }
 
   private starterById(id: string): Starter | null {

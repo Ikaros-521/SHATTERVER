@@ -654,6 +654,8 @@ export const en: UiDict & { content: ContentOverrides } = {
     sfx: 'Sound volume',
     shake: 'Screen shake',
     flashes: 'Flash effects',
+    paddleFx: 'Catch effects',
+    glow: 'Glow effects',
     quality: 'Quality',
     qualityLow: 'Low · smoothness first',
     qualityMedium: 'Medium',

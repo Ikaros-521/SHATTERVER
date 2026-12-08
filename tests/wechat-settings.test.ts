@@ -97,18 +97,30 @@ describe('settingsTree', () => {
     const save = defaultSave();
     save.settings.shake = true;
     save.settings.flashes = false;
+    save.settings.paddleFx = true;
+    save.settings.glow = true;
     const { tree, patches } = harness(save);
     const boxes = ofKind(tree, 'checkbox');
-    expect(boxes.map((b) => b.checked)).toEqual([true, false]);
+    expect(boxes.map((b) => b.checked)).toEqual([true, false, true, true]);
     // The box itself…
     boxes[0]?.onTap();
     expect(patches).toEqual([{ shake: false }]);
     // …and the row's words.
     tappable(tree, t('settings.flashes'))[0]?.onTap?.();
     expect(patches[1]).toEqual({ flashes: true });
-    // A flipped-off save rebuilds with the box off.
+    // The two effect switches read and patch their own settings.
+    tappable(tree, t('settings.paddleFx'))[0]?.onTap?.();
+    expect(patches[2]).toEqual({ paddleFx: false });
+    tappable(tree, t('settings.glow'))[0]?.onTap?.();
+    expect(patches[3]).toEqual({ glow: false });
+    // A flipped-off save rebuilds with those boxes off (the taps above mutated the save too).
     save.settings.shake = false;
-    expect(ofKind(harness(save).tree, 'checkbox').map((b) => b.checked)).toEqual([false, true]);
+    expect(ofKind(harness(save).tree, 'checkbox').map((b) => b.checked)).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
   });
 
   it('the language select opens the picker, and a choice dispatches the language and closes it', () => {

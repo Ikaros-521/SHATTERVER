@@ -481,7 +481,7 @@ export class App implements UiActions {
       auto: (id: string, auto: boolean): void => this.setCompanionAuto(id, auto),
       move: (id: string, to: number): void => this.moveParty(id, to),
       /** Throws a companion's cast in the run being played, by her place in the party. */
-      cast: (index?: number): boolean => this.isPlaying() && this.session.world.castCompanion(index),
+      cast: (index?: number): boolean => this.isPlaying() && this.session.world.castCompanion(index, true),
     },
   };
 
@@ -780,6 +780,21 @@ export class App implements UiActions {
             this.ui.banner({
               title: 'PERFECT',
               sub: t('callouts.perfectSub'),
+              color: 0x7dffe0,
+              small: true,
+              duration: 0.75,
+              key: 'perfect',
+            });
+        }),
+      ),
+      world.events.on('bulletPop', ({ perfect }) =>
+        whenPlaying(() => {
+          // A shot stopped dead on the paddle's centre: the block's own perfect, announced in
+          // the catch's voice and under the catch's key, so the two never stack a pair of banners.
+          if (perfect)
+            this.ui.banner({
+              title: 'PERFECT',
+              sub: t('callouts.blockSub'),
               color: 0x7dffe0,
               small: true,
               duration: 0.75,
@@ -1154,8 +1169,9 @@ export class App implements UiActions {
     this.audio.unlock();
     if (!this.isPlaying()) return;
     // Nothing thrown — the clock is short, the level is between states, or nothing is there to
-    // hit — reads as a refusal, never as a silent press.
-    if (!this.session.world.castCompanion(index)) this.audio.ui('deny');
+    // hit — reads as a refusal, never as a silent press. A hand-thrown cast: the player's own
+    // timing is what the momentum window pays the bigger share to.
+    if (!this.session.world.castCompanion(index, true)) this.audio.ui('deny');
   }
 
   updateSettings(patch: Partial<Settings>): void {

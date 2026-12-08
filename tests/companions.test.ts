@@ -6,6 +6,8 @@ import {
   COMPANION_COST,
   COMPANIONS,
   COMPANION_MAP,
+  MOMENTUM_BONUS,
+  MOMENTUM_BONUS_MANUAL,
   MOMENTUM_WINDOW,
   START_CHARGE,
   castHits,
@@ -123,11 +125,14 @@ describe('companions: the roster', () => {
     expect([...prices].sort((a, b) => a - b)).toEqual(prices);
   });
 
-  it('gives a boosted cast a quarter more hits, rounded to a whole one', () => {
-    expect(castHits({ kind: 'seek', hits: 6, power: 1 }, false)).toBe(6);
-    expect(castHits({ kind: 'seek', hits: 6, power: 1 }, true)).toBe(8);
-    expect(castHits({ kind: 'beam', hits: 5, power: 1 }, true)).toBe(6);
-    expect(castHits({ kind: 'burst', hits: 9, power: 1 }, true)).toBe(11);
+  it('gives a boosted cast more hits by its bonus, rounded to a whole one', () => {
+    expect(castHits({ kind: 'seek', hits: 6, power: 1 }, 0)).toBe(6);
+    expect(castHits({ kind: 'seek', hits: 6, power: 1 }, MOMENTUM_BONUS)).toBe(8);
+    expect(castHits({ kind: 'beam', hits: 5, power: 1 }, MOMENTUM_BONUS)).toBe(6);
+    expect(castHits({ kind: 'burst', hits: 9, power: 1 }, MOMENTUM_BONUS)).toBe(11);
+    // A hand-thrown cast inside the window lands harder than an autopilot one.
+    expect(castHits({ kind: 'seek', hits: 6, power: 1 }, MOMENTUM_BONUS_MANUAL)).toBe(9);
+    expect(castHits({ kind: 'burst', hits: 9, power: 1 }, MOMENTUM_BONUS_MANUAL)).toBe(14);
   });
 });
 
@@ -317,7 +322,22 @@ describe('each companion her own clock', () => {
     expect(boosts).toEqual([true]);
     step(world, 2.5);
     expect(world.companionHits).toBeGreaterThan(0);
-    expect(world.companionHits).toBeLessThanOrEqual(castHits(COMPANION_MAP.fox!.skill, true));
+    expect(world.companionHits).toBeLessThanOrEqual(castHits(COMPANION_MAP.fox!.skill, MOMENTUM_BONUS));
+  });
+
+  it('a hand-thrown cast inside the window lands harder still than an autopilot one', () => {
+    const world = makeWorld([FOX]);
+    startPlaying(world);
+    parkUnderLowest(world);
+    wind(world);
+    // The same perfect catch opens the same window; only who throws decides the size of it.
+    const ball = world.balls.find((one) => one.alive)!;
+    ball.x = world.paddle.x;
+    world.paddleBounce(ball);
+    expect(world.castCompanion(0, true)).toBe(true);
+    step(world, 3);
+    // Every light of the cast has landed by now, and a hand-thrown cast holds the manual cap.
+    expect(world.companionHits).toBe(castHits(COMPANION_MAP.fox!.skill, MOMENTUM_BONUS_MANUAL));
   });
 });
 

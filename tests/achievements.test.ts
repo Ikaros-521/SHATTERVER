@@ -46,7 +46,8 @@ describe('achievement settlement', () => {
   it('crosses tiers exactly at the line and pays each tier once', () => {
     const def = ACHIEVEMENTS.find((a) => a.id === 'parryRun')!;
     const state = econ();
-    state.counters.bestReactions = def.tiers[0]!.at;
+    // The parry ladder grades the run's riposte battings, not its elemental reactions.
+    state.counters.bestParries = def.tiers[0]!.at;
     const first = settleAchievements(rec(), state);
     expect(first.reward).toBe(def.tiers[0]!.reward);
     expect(state.achievements.parryRun).toBe(1);

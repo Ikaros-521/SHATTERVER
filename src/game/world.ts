@@ -162,6 +162,8 @@ import {
 import {
   AUTO_HOLD,
   COMPANION_COST,
+  MOMENTUM_BONUS,
+  MOMENTUM_BONUS_MANUAL,
   MOMENTUM_WINDOW,
   START_CHARGE,
   isCompanionId,
@@ -492,7 +494,7 @@ export interface WorldEvents {
   shoot: { x: number; y: number };
   /** An attack is gathering to be thrown: a wind-up this many seconds long, from here. */
   charge: { x: number; y: number; seconds: number };
-  bulletPop: { x: number; y: number; blocked: boolean };
+  bulletPop: { x: number; y: number; blocked: boolean; perfect?: boolean };
   /** A bullet got past the paddle and hit the floor. */
   bulletPass: { x: number; y: number };
   launch: { count: number };
@@ -682,6 +684,11 @@ export class World {
   overdrives = 0;
   reactions = 0;
   bosses = 0;
+  /** Shots the paddle stopped, and how many of those stopped dead on its centre. */
+  blocks = 0;
+  perfectBlocks = 0;
+  /** Blocked shots batted back by 「弹反协议」 while a charge held. */
+  parries = 0;
   /**
    * Whether this level has anything that fires at the paddle — the level's own cast, or, in the
    * swarm, whatever its waves have standing right now (a turret that just poured in counts, one
@@ -759,6 +766,9 @@ export class World {
   companionHits = 0;
   /** Seconds left of the momentum window a perfect catch or a parry opened. */
   private momentumT = 0;
+  /** The player's own last perfect touch — catch, parry or centre block. Only a
+   * hand-thrown cast reads it. */
+  private handT = 0;
   /** How long each automatic companion has waited for a window, by her place in the party. */
   private autoHold: number[] = [];
   // ── 连波 (Swarm) ──
@@ -1568,12 +1578,23 @@ export class World {
       // ends on would step clean over a paddle it had already passed.
       if (bullet.vy > 0 && this.blockedByPaddle(bullet, fromX, fromY)) {
         bullet.dead = true;
-        this.gainEnergy(1.5);
-        paddle.flash = Math.max(paddle.flash, 0.6);
         // Where it was stopped, on its own line of travel: the arrow's tip is its point, and the
         // blast is drawn where the tip met the paddle rather than a step past it.
         const meet = this.paddleMeet(bullet, fromX, fromY);
-        this.events.emit('bulletPop', { x: meet.x, y: meet.y, blocked: true });
+        // Judged by the same centre the perfect catch is: a shot stopped on the middle of the
+        // paddle is a perfect block — blocking was always the same skill as catching, so it
+        // opens the same momentum window. The meter still pays a plain block's due either
+        // way: her shots outnumber our balls, and a richer block would spend her fight.
+        const landed = clamp((meet.x - paddle.x) / paddle.halfW, -1, 1);
+        const perfect = Math.abs(landed) < PERFECT_WINDOW + this.live.perfectWindow;
+        this.blocks++;
+        this.gainEnergy(1.5);
+        paddle.flash = Math.max(paddle.flash, perfect ? 1 : 0.6);
+        if (perfect) {
+          this.perfectBlocks++;
+          this.handT = MOMENTUM_WINDOW;
+        }
+        this.events.emit('bulletPop', { x: meet.x, y: meet.y, blocked: true, perfect });
         // A shot she made of a stolen ball gives the ball back to whoever blocks it.
         if (bullet.stolen) this.reclaimStolen(bullet);
         // Her violet arrow: stopped, it goes off — see `arrowBlast`.
@@ -3286,6 +3307,11 @@ export class World {
     return this.momentumT;
   }
 
+  /** Seconds left of the hand window: any perfect touch opens it; a hand-thrown cast rides it. */
+  get companionHand(): number {
+    return Math.max(this.momentumT, this.handT);
+  }
+
   /** What a cast of hers is worth right now: half, when it is herself she would be landing on. */
   companionFactor(id: string): number {
     return this.character?.def.id === id ? 0.5 : 1;
@@ -3294,10 +3320,11 @@ export class World {
   /**
    * Throws a companion's cast: `index` names her, left out it is the first of them holding one.
    * Her own clock must hold a cast and there must be something to hit; a cast inside the
-   * momentum window lands a quarter harder, and the cast costs her clock alone. False, and
-   * nothing thrown, when any of that fails.
+   * momentum window lands harder — half again when the player's own hand threw it, a quarter
+   * when her autopilot did — and the cast costs her clock alone. False, and nothing thrown,
+   * when any of that fails.
    */
-  castCompanion(index?: number): boolean {
+  castCompanion(index?: number, manual = false): boolean {
     const party = this.party;
     if (party.length === 0 || this.state !== 'playing') return false;
     if (!companionMayCast(this)) return false;
@@ -3309,8 +3336,15 @@ export class World {
     const pick = party[at];
     const run = this.run;
     run.companionT[pick.id] = Math.max(0, (run.companionT[pick.id] ?? 0) - this.companionCost);
-    const boosted = this.momentumT > 0;
-    const cast = castCompanionSkill(this, pick.id, boosted);
+    // Momentum pays the player's own timing first and the autopilot's patience second: the
+    // bigger share belongs to a hand-thrown cast inside a window. Any perfect touch —
+    // catch, parry or centre block — opens the hand window a manual cast rides; the
+    // autopilot still waits on the catch-and-parry window alone, whose pace a boss fight's
+    // stream of blocks would otherwise erase.
+    const riding = this.momentumT > 0;
+    const handy = Math.max(this.momentumT, this.handT) > 0;
+    const bonus = manual ? (handy ? MOMENTUM_BONUS_MANUAL : 0) : riding ? MOMENTUM_BONUS : 0;
+    const cast = castCompanionSkill(this, pick.id, bonus);
     this.companionCasts++;
     this.autoHold[at] = 0;
     this.events.emit('companion', {
@@ -3318,7 +3352,7 @@ export class World {
       x: this.paddle.x,
       y: this.paddle.y - PADDLE_H / 2,
       color: cast.color,
-      boosted,
+      boosted: bonus > 0,
     });
     return true;
   }
@@ -3334,6 +3368,7 @@ export class World {
   private tickCompanions(dt: number): void {
     if (this.party.length === 0) return;
     if (this.momentumT > 0) this.momentumT = Math.max(0, this.momentumT - dt);
+    if (this.handT > 0) this.handT = Math.max(0, this.handT - dt);
     if (this.state !== 'playing') {
       this.companionShots.length = 0;
       this.companionBeam = null;
@@ -3861,6 +3896,7 @@ export class World {
     this.balls.push(ball);
     if (s.riposteEnergy > 0) this.gainEnergy(100 * s.riposteEnergy);
     this.momentumT = MOMENTUM_WINDOW;
+    this.parries++;
     this.events.emit('parry', { x: bullet.x, y: bullet.y });
   }
 

@@ -46,8 +46,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   // Skill peaks — the best a single run has ever shown. The peaks fold in `settleEconomy`.
   {
     id: 'parryRun',
-    value: (_r, e) => e.counters.bestReactions,
-    tiers: [T(3, 20), T(8, 60), T(20, 150)],
+    value: (_r, e) => e.counters.bestParries,
+    tiers: [T(3, 20), T(15, 60), T(50, 150)],
   },
   {
     id: 'overdriveRun',

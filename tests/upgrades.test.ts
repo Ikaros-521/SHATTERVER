@@ -195,4 +195,57 @@ describe('draft', () => {
       rollDraft({ levels: { fire: 1 }, level: 6, rng: new RNG(555) }).map((d) => d.id);
     expect(roll()).toEqual(roll());
   });
+
+  it('holds the legendary-and-mythic share above its floor on the tables that never end', () => {
+    const share = (w: ReturnType<typeof rarityWeights>): number => {
+      const total = Object.values(w).reduce((sum, v) => sum + v, 0);
+      return (w.legendary + w.mythic) / total;
+    };
+    for (const [level, luck] of [
+      [26, 0],
+      [45, 0],
+      [120, 0],
+      [120, 3],
+    ] as const) {
+      expect(
+        share(rarityWeights(level, luck, true)),
+        `deep level ${level}, luck ${luck}`,
+      ).toBeGreaterThanOrEqual(0.1 - 1e-9);
+    }
+    // A campaign table keeps the exact shape it always had, however deep the level number —
+    // the floor is the endless table's alone.
+    expect(rarityWeights(120, 0)).toEqual({
+      common: Math.max(30, 100 - 5 * 119),
+      rare: 46 + 2.2 * 119,
+      epic: 14 + 2.6 * 119,
+      legendary: Math.min(22, 2.5 + 0.9 * 119),
+      mythic: Math.min(7, 0.5 + 0.25 * 119),
+    });
+    expect(rarityWeights(5, 0)).toEqual({
+      common: Math.max(30, 100 - 5 * 4),
+      rare: 46 + 2.2 * 4,
+      epic: 14 + 2.6 * 4,
+      legendary: Math.min(22, 2.5 + 0.9 * 4),
+      mythic: Math.min(7, 0.5 + 0.25 * 4),
+    });
+  });
+
+  it('deals from the floored table through the deal itself, where the floor applies', () => {
+    // The wiring, not the arithmetic: the same seed and build deal from the lifted weights
+    // wherever the table never ends, and from the untouched ones everywhere else. The
+    // floor holds a share of the table's weights, so the dealt top cards more than double.
+    const levels = { pierce: 2, split: 3, frost: 2 };
+    const topCards = (deep: boolean): number => {
+      const rng = new RNG(31);
+      let top = 0;
+      for (let i = 0; i < 400; i++) {
+        for (const option of rollDraft({ levels, level: 120, rng, deep })) {
+          if (option.rarity === 'legendary' || option.rarity === 'mythic') top++;
+        }
+      }
+      return top;
+    };
+    expect(topCards(false)).toBeGreaterThan(0);
+    expect(topCards(true)).toBeGreaterThan(topCards(false) * 2);
+  });
 });

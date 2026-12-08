@@ -293,6 +293,9 @@ export class Session {
       overdrives: run.overdrives + world.overdrives,
       reactionTriggers: run.reactionTriggers + world.reactions,
       bosses: run.bosses + world.bosses,
+      blocks: run.blocks + world.blocks,
+      perfectBlocks: run.perfectBlocks + world.perfectBlocks,
+      parries: run.parries + world.parries,
     };
   }
 
@@ -641,6 +644,9 @@ export class Session {
     run.overdrives += world.overdrives;
     run.reactionTriggers += world.reactions;
     run.bosses += world.bosses;
+    run.blocks += world.blocks;
+    run.perfectBlocks += world.perfectBlocks;
+    run.parries += world.parries;
   }
 
   /**
@@ -765,6 +771,7 @@ export class Session {
       level: this.draftLevel(),
       rng: this.rng,
       companions: this.party.length > 0,
+      deep: this.run.mode === 'endless',
       ...(intro ? { count: this.introRarities ? 4 : 3, rarities: this.introRarities } : {}),
       ...(exclude.length > 0 ? { exclude } : {}),
     });

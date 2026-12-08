@@ -30,6 +30,8 @@ function wallet(overrides: Partial<EconomyState> = {}): EconomyState {
     swift: 2,
     bricks: 900,
     bestReactions: 4,
+    parries: 7,
+    bestParries: 5,
     bestOverdrives: 3,
     bestPerfects: 12,
     bestFlawless: 2,

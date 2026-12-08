@@ -332,7 +332,8 @@ export const ja: UiDict & { content: ContentOverrides } = {
       desc: '下から青白い幅広の光ビームを突き上げ、ブロックやボスを貫いてビーム内の光点を消しつつ、列内の対象を拍に合わせて最大8回打ち各150%の攻撃力ダメージを与えます。',
     },
     boost: '勢い',
-    boostNote: 'パーフェクトキャッチか受け返しの2秒以内に放つと、効果 +25%。',
+    boostNote:
+      '手動はパーフェクトキャッチ・ブロック・受け返しの2秒以内に +50%、自動はキャッチか受け返しの後のみ +25%。',
   },
   starter: {
         modeCampaign: 'キャンペーン',
@@ -680,6 +681,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
   },
   callouts: {
     perfectSub: 'パーフェクトキャッチ',
+    blockSub: 'パーフェクトブロック',
     bossDownSub: 'BOSS撃破',
     enragedSub: 'BOSS激怒',
     phaseSub: '第{n}段階',

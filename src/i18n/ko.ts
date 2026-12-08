@@ -326,7 +326,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
       desc: '아래에서 푸른빛 넓은 빛 기둥을 올려 블록과 보스를 관통하며 기둥 안의 적 광점을 지우고, 열 안의 대상에게 박자에 맞춰 최대 8회 공격력 150%의 피해를 줍니다.',
     },
     boost: '기세',
-    boostNote: '퍼펙트 캐치나 받아치기 후 2초 안에 쓰면 효과 +25%.',
+    boostNote: '수동은 퍼펙트 캐치·블록·받아치기 후 2초 안에 +50%, 자동은 캐치나 받아치기 뒤에만 +25%.',
   },
   starter: {
         modeCampaign: '캠페인',
@@ -676,6 +676,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
   },
   callouts: {
     perfectSub: '퍼펙트 캐치',
+    blockSub: '퍼펙트 블록',
     bossDownSub: '보스 격파',
     enragedSub: '보스 격노',
     phaseSub: '제{n}단계',

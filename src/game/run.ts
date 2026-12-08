@@ -66,6 +66,11 @@ export interface Run {
   overdrives: number;
   reactionTriggers: number;
   bosses: number;
+  /** Shots the paddle stopped, how many of those stopped dead on its centre, and how many of
+   * those blocks 「弹反协议」 batted back while a charge held. */
+  blocks: number;
+  perfectBlocks: number;
+  parries: number;
   /**
    * Each carried companion's own clock (`companions.ts`): seconds she has charged, keyed by her
    * id, never more than one cast costs. Clocks ride the run — part-charged is part-charged on
@@ -106,6 +111,9 @@ export function createRun(mode: RunMode, seed: number): Run {
     overdrives: 0,
     reactionTriggers: 0,
     bosses: 0,
+    blocks: 0,
+    perfectBlocks: 0,
+    parries: 0,
     companionT: {},
   };
 }

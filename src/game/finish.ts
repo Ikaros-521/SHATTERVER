@@ -160,7 +160,9 @@ function settleEconomy(
   econ.counters.bricks += run.kills;
   // The per-run peaks fold beside the lifetime sums: the best single run ever showed, which is
   // what the achievement ladders grade.
+  econ.counters.parries += run.parries;
   econ.counters.bestReactions = Math.max(econ.counters.bestReactions, run.reactionTriggers);
+  econ.counters.bestParries = Math.max(econ.counters.bestParries, run.parries);
   econ.counters.bestOverdrives = Math.max(econ.counters.bestOverdrives, run.overdrives);
   econ.counters.bestPerfects = Math.max(econ.counters.bestPerfects, run.perfects);
   econ.counters.bestBosses = Math.max(econ.counters.bestBosses, run.bosses);

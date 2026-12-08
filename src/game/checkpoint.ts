@@ -262,6 +262,9 @@ function parseRun(raw: unknown): Run | null {
     overdrives: whole(r.overdrives),
     reactionTriggers: whole(r.reactionTriggers),
     bosses: whole(r.bosses),
+    blocks: whole(r.blocks),
+    perfectBlocks: whole(r.perfectBlocks),
+    parries: whole(r.parries),
     companionT,
   };
 }

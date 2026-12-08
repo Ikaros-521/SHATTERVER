@@ -115,18 +115,20 @@ export const COMPANION_COST = 90;
  * not all at once.
  */
 export const START_CHARGE: readonly number[] = [0.7, 0.55, 0.4];
-/** Seconds after a perfect catch or a parry during which a cast lands a quarter harder. */
+/** Seconds after a perfect catch, perfect block or parry during which a cast lands harder. */
 export const MOMENTUM_WINDOW = 2;
-/** The quarter: how much harder, as a share of the cast's hits. */
+/** The quarter: how much harder an autopilot cast inside the window lands, as a share of its hits. */
 export const MOMENTUM_BONUS = 0.25;
+/** The half: how much harder a hand-thrown cast inside the window lands. Momentum pays the player's own timing first. */
+export const MOMENTUM_BONUS_MANUAL = 0.5;
 /** How long a companion set to throw on her own waits for a momentum window before going without. */
 export const AUTO_HOLD = 3;
 /** What a cast is worth against herself: she will not hit herself with the whole of it. */
 export const SELF_FACTOR = 0.5;
 
-/** The hits one cast of `skill` may land: its own, or with the momentum bonus — rounded, so a small cast gains a whole hit and never a phantom. */
-export function castHits(skill: CompanionSkill, boosted: boolean): number {
-  return boosted ? Math.round(skill.hits * (1 + MOMENTUM_BONUS)) : skill.hits;
+/** The hits one cast of `skill` may land: its own, or grown by a momentum bonus — rounded, so a small cast gains a whole hit and never a phantom. */
+export function castHits(skill: CompanionSkill, bonus: number): number {
+  return bonus > 0 ? Math.round(skill.hits * (1 + bonus)) : skill.hits;
 }
 
 // ───────────────────────────── seats ─────────────────────────────

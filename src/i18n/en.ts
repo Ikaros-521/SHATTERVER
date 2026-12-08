@@ -328,7 +328,8 @@ export const en: UiDict & { content: ContentOverrides } = {
       desc: 'Raises a broad blue-white photon beam straight through bricks and the boss, clearing enemy shots in its lane and striking targets along it on the beat for 150% attack power up to 8 times.',
     },
     boost: 'Momentum',
-    boostNote: 'Throw within 2 seconds of a perfect catch or a parry for +25% effect.',
+    boostNote:
+      'By hand: +50% within 2 seconds of a perfect catch, block or parry. On auto: +25% after a perfect catch or parry only.',
   },
   starter: {
         modeCampaign: 'Campaign',
@@ -680,6 +681,7 @@ export const en: UiDict & { content: ContentOverrides } = {
   },
   callouts: {
     perfectSub: 'Perfect catch',
+    blockSub: 'Perfect block',
     bossDownSub: 'Boss down',
     enragedSub: 'The boss is furious',
     phaseSub: 'Phase {n}',

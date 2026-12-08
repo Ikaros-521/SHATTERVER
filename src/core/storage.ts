@@ -115,6 +115,9 @@ export interface EconomyCounters {
   bricks: number;
   /** Per-run peaks the achievement ladders grade; the best a single run has ever shown. */
   bestReactions: number;
+  /** Riposte battings, lifetime and per-run peak: what the parry achievement grades. */
+  parries: number;
+  bestParries: number;
   bestOverdrives: number;
   bestPerfects: number;
   bestFlawless: number;
@@ -321,6 +324,8 @@ export const DEFAULT_ECONOMY: EconomyState = {
     swift: 0,
     bricks: 0,
     bestReactions: 0,
+    parries: 0,
+    bestParries: 0,
     bestOverdrives: 0,
     bestPerfects: 0,
     bestFlawless: 0,

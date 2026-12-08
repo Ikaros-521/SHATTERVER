@@ -370,7 +370,7 @@ export const zh = {
       desc: '从下方向上升起贯穿全场的蓝白色宽幅光束，穿透砖块与首领并清除束内敌方光点，按节拍造成 150% 攻击力伤害，最多 8 次。',
     },
     boost: '趁势',
-    boostNote: '完美接球或弹反后 2 秒内出手，效果 +25%。',
+    boostNote: '手动释放：完美接球、完美格挡或弹反后 2 秒内效果 +50%；自动释放仅在完美接球或弹反后 +25%。',
   },
   starter: {
         modeCampaign: '闯关',
@@ -708,6 +708,7 @@ export const zh = {
   },
   callouts: {
     perfectSub: '完美接球',
+    blockSub: '完美格挡',
     bossDownSub: '首领击破',
     enragedSub: 'BOSS 狂暴',
     phaseSub: '阶段 {n}',

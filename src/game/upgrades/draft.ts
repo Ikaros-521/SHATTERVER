@@ -10,17 +10,42 @@ const GENERIC_TAGS = new Set(['ball', 'damage', 'paddle', 'greed', 'defense']);
  *
  * Early levels are mostly commons so the first decisions are legible; legendaries and mythics
  * ramp up as the run goes on. Luck tilts the table towards the top end.
+ *
+ * Legendary and mythic weights are absolute caps, so their share of the table sinks as the rare
+ * and epic weights climb with level — past the midgame the deepest runs would see the least of
+ * exactly the cards that finish a build. From that depth on, their combined share is held above
+ * a floor, each keeping its share of the other — but only where the run never ends: a campaign
+ * arc closes before the share sinks that far, and its fights keep the table they were tuned on.
  */
-export function rarityWeights(level: number, luck: number): Record<UpgradeDef['rarity'], number> {
+const LEGENDARY_SHARE_FLOOR = 0.1;
+/** The level (1-based) from which the legendary-and-mythic share floor holds on a deep table. */
+const LEGENDARY_SHARE_FROM_LEVEL = 26;
+
+export function rarityWeights(
+  level: number,
+  luck: number,
+  deep = false,
+): Record<UpgradeDef['rarity'], number> {
   const l = Math.max(1, level) - 1;
   const k = Math.max(0, luck);
-  return {
+  const weights = {
     common: Math.max(30, 100 - 5 * l) * (1 - 0.1 * k),
     rare: (46 + 2.2 * l) * (1 + 0.12 * k),
     epic: (14 + 2.6 * l) * (1 + 0.22 * k),
     legendary: Math.min(22, 2.5 + 0.9 * l) * (1 + 0.35 * k),
     mythic: Math.min(7, 0.5 + 0.25 * l) * (1 + 0.5 * k),
   };
+  if (deep && level >= LEGENDARY_SHARE_FROM_LEVEL) {
+    const total = weights.common + weights.rare + weights.epic + weights.legendary + weights.mythic;
+    const top = weights.legendary + weights.mythic;
+    if (top > 0 && top / total < LEGENDARY_SHARE_FLOOR) {
+      // Solve top' / (rest + top') = floor for top', then scale both top weights to reach it.
+      const lift = (LEGENDARY_SHARE_FLOOR * (total - top)) / ((1 - LEGENDARY_SHARE_FLOOR) * top);
+      weights.legendary *= lift;
+      weights.mythic *= lift;
+    }
+  }
+  return weights;
 }
 
 export function meetsRequires(def: UpgradeDef, levels: Record<string, number>): boolean {
@@ -67,6 +92,11 @@ export interface DraftOptions {
    * roll sees is exactly the pool it always saw.
    */
   companions?: boolean;
+  /**
+   * Set when the table is dealt to an endless run: the deep-table share floor applies.
+   * Campaign and swarm tables are dealt exactly as they always were.
+   */
+  deep?: boolean;
 }
 
 /**
@@ -94,12 +124,12 @@ export function rollDraft(options: DraftOptions): UpgradeDef[] {
       (withParty || !u.tags.includes('companion')),
   );
   const picked: UpgradeDef[] = [];
+  const weights = rarityWeights(level, luck, options.deep ?? false);
 
   for (let i = 0; i < count; i++) {
     const remaining = pool.filter((u) => !picked.includes(u));
     if (remaining.length === 0) break;
 
-    const weights = rarityWeights(level, luck);
     // Only let rarities that can actually be fulfilled compete for the roll.
     const open = remaining.filter((u) => weights[u.rarity] > 0);
     const rarity = rng.weighted(open, (u) => weights[u.rarity])?.rarity;

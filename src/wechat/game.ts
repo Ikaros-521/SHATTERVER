@@ -1203,9 +1203,10 @@ function boot(): void {
       const dock = companionDockRects(world.session.world, width, height);
       for (let at = 0; at < dock.length; at++) {
         if (!inRect(touch.clientX, touch.clientY, dock[at]!)) continue;
-        // A press on a badge is her cast and nothing else: not steering, never overdrive.
+        // A press on a badge is her cast and nothing else: not steering, never overdrive. The
+        // player's own finger threw it, so it is a manual cast — the one momentum pays the most.
         tapDragged = true;
-        if (world.session.world.castCompanion(at)) audio.ui('uiClick');
+        if (world.session.world.castCompanion(at, true)) audio.ui('uiClick');
         else audio.ui('deny');
         hudSig = ''; // her charge ring and ready state just moved
         return;

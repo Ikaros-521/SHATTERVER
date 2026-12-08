@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { RNG } from '../src/core/rng';
-import { MARK_BONUS, PADDLE_Y, PARRY_DAMAGE, PARRY_REFILL, PARRY_REBOUND_DAMAGE, PARRY_REBOUND_ENERGY } from '../src/game/config';
+import {
+  MARK_BONUS,
+  PADDLE_Y,
+  PARRY_DAMAGE,
+  PARRY_REFILL,
+  PARRY_REBOUND_DAMAGE,
+  PARRY_REBOUND_ENERGY,
+} from '../src/game/config';
 import { applyDamage, basePower } from '../src/game/combat';
 import { allocId, makeBrick, type Brick } from '../src/game/entities';
 import { buildLevel } from '../src/game/levels/generator';
@@ -93,7 +100,7 @@ describe('弹反协议 (Riposte)', () => {
     expect(parried!.vy).toBeLessThan(0);
   });
 
-  it('refills one charge per 2.5s and never past the cap', () => {
+  it('refills one charge per 1.6s and never past the cap', () => {
     const world = makeWorld({ riposte: 2 });
     startPlaying(world);
     world.balls = [];
@@ -166,6 +173,67 @@ describe('弹反协议 (Riposte)', () => {
     expect(runUntil(world, () => !parried(), 7)).toBe(true);
   });
 
+  it('a shot stopped dead on the centre is a perfect block: the momentum window opens, and it is counted', () => {
+    const world = makeWorld({});
+    startPlaying(world);
+    world.balls = [];
+    world.energy = 0;
+    const pops: { x: number; y: number; blocked: boolean; perfect?: boolean }[] = [];
+    world.events.on('bulletPop', (e) => pops.push(e));
+    dropShot(world);
+    expect(runUntil(world, () => pops.length > 0, 1)).toBe(true);
+    expect(pops[0]!.blocked).toBe(true);
+    expect(pops[0]!.perfect).toBe(true);
+    expect(world.blocks).toBe(1);
+    expect(world.perfectBlocks).toBe(1);
+    expect(world.parries).toBe(0);
+    // The window is the whole reward: the meter pays a plain block's due either way, or the
+    // richest builds would spend the boss fights the meter feeds on.
+    expect(world.energy).toBeCloseTo(1.5, 5);
+    // The block opens the hand window alone: the autopilot's momentum stays untouched, or
+    // the stream of blocks a boss fight throws would erase the pacing its patience keeps.
+    expect(world.companionHand).toBeGreaterThan(0);
+    expect(world.companionMomentum).toBe(0);
+  });
+
+  it('a shot stopped near the edge is a plain block: no window, no perfect count', () => {
+    const world = makeWorld({});
+    startPlaying(world);
+    world.balls = [];
+    world.energy = 0;
+    const pops: { blocked: boolean; perfect?: boolean }[] = [];
+    world.events.on('bulletPop', (e) => pops.push(e));
+    world.bullets.push({
+      id: allocId(),
+      x: world.paddle.x + world.paddle.halfW * 0.9,
+      y: PADDLE_Y - 30,
+      vx: 0,
+      vy: 400,
+      r: 7,
+      dead: false,
+    });
+    expect(runUntil(world, () => pops.length > 0, 1)).toBe(true);
+    expect(pops[0]!.blocked).toBe(true);
+    expect(pops[0]!.perfect).toBe(false);
+    expect(world.blocks).toBe(1);
+    expect(world.perfectBlocks).toBe(0);
+    expect(world.companionMomentum).toBe(0);
+    expect(world.energy).toBeCloseTo(1.5, 5);
+  });
+
+  it('tallies every riposte batting into the parries counter', () => {
+    const world = makeWorld({ riposte: 1 });
+    startPlaying(world);
+    world.balls = [];
+    const seen: { x: number; y: number }[] = [];
+    world.events.on('parry', (e) => seen.push(e));
+    dropShot(world);
+    expect(runUntil(world, () => seen.length > 0, 1)).toBe(true);
+    expect(world.parries).toBe(1);
+    // The centre drop is a perfect block as well — the perfect block that spent the charge.
+    expect(world.perfectBlocks).toBe(1);
+  });
+
   it('动能回收 raises the parry damage and refunds overdrive energy', () => {
     const world = makeWorld({ riposte: 1, rebound: 1 });
     startPlaying(world);
@@ -175,7 +243,8 @@ describe('弹反协议 (Riposte)', () => {
     world.events.on('parry', (e) => seen.push(e));
     dropShot(world);
     expect(runUntil(world, () => seen.length > 0, 1)).toBe(true);
-    // The block itself grants 1.5; the parry refunds the meter share on top.
+    // The centre drop is a perfect block, which pays the plain block's 1.5; the parry refunds
+    // the meter share on top.
     expect(world.energy).toBeCloseTo(30 + 1.5 + 100 * PARRY_REBOUND_ENERGY, 1);
     const parried = world.balls.find((ball) => ball.parry)!;
     expect(parried.mult).toBeCloseTo(PARRY_REBOUND_DAMAGE);

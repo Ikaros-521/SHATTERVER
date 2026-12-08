@@ -339,15 +339,15 @@ export function landCompanionHit(
 }
 
 /** The bookkeeping a cast opens with: whose, how hard, and whether it is her it will be landing on. */
-function openCast(world: World, id: string, boosted: boolean): CompanionCast {
+function openCast(world: World, id: string, bonus: number): CompanionCast {
   const companion = COMPANION_MAP[id];
   const skill = companion?.skill ?? { kind: 'seek' as const, hits: 0, power: 1 };
   return {
     id,
     color: companion?.def.color ?? 0xffffff,
-    boosted,
+    boosted: bonus > 0,
     self: world.character?.def.id === id,
-    cap: castHits(skill, boosted),
+    cap: castHits(skill, bonus),
     power: skill.power,
     landed: 0,
   };
@@ -783,8 +783,8 @@ function castPlunge(world: World, cast: CompanionCast): void {
 }
 
 /** Throws the companion's cast. The clock has been paid and the rotation moved on; this is only what flies. */
-export function castCompanionSkill(world: World, id: string, boosted: boolean): CompanionCast {
-  const cast = openCast(world, id, boosted);
+export function castCompanionSkill(world: World, id: string, bonus: number): CompanionCast {
+  const cast = openCast(world, id, bonus);
   const kind = COMPANION_MAP[id]?.skill.kind ?? 'seek';
   if (kind === 'fan') castFan(world, cast);
   else if (kind === 'lanterns') castLanterns(world, cast);

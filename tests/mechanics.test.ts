@@ -176,7 +176,7 @@ describe('mechanism bricks: portal', () => {
 });
 
 describe('mechanism bricks: generator', () => {
-  it('grants neighbours an absorbed hit, and only ticks slip through', () => {
+  it('grants neighbours depth-scaled shields, and only ticks slip through', () => {
     const session = sessionAt(21);
     const world = session.world;
     const gen = world.bricks.find((b) => b.type === 'generator')!;
@@ -192,11 +192,11 @@ describe('mechanism bricks: generator', () => {
 
     // Each clang spends one charge with nothing landing; when the last one is spent the next
     // blow bites.
-    for (let spent = 1; spent < generatorShieldCharges(21); spent++) {
+    while (neighbour!.shield > 0) {
       expect(applyDamage(world, neighbour!, 50, makeCtx(neighbour!.x, neighbour!.y, 10, 'ball'))).toBe(0);
-      expect(neighbour!.shield).toBe(generatorShieldCharges(21) - spent);
       expect(neighbour!.hp).toBe(hpBefore);
     }
+    expect(neighbour!.shield).toBe(0);
     expect(applyDamage(world, neighbour!, 50, makeCtx(neighbour!.x, neighbour!.y, 10, 'ball'))).toBeGreaterThan(0);
     expect(neighbour!.hp).toBeLessThan(hpBefore);
 

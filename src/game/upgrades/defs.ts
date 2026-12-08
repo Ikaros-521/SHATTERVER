@@ -31,8 +31,8 @@ const def = (u: UpgradeDef): UpgradeDef => u;
  */
 const SYNC_FIELD: UpgradeDef =   def({
     id: 'syncfield',
-    name: '协力展域',
-    code: 'SYNC FIELD',
+    name: '同台',
+    code: 'SHARED STAGE',
     flavor: '更大的舞台，更亮的光。',
     rarity: 'rare',
     maxLevel: 3,
@@ -45,8 +45,8 @@ const SYNC_FIELD: UpgradeDef =   def({
   });
 const SYNC_SURGE: UpgradeDef =   def({
     id: 'syncsurge',
-    name: '协力增幅',
-    code: 'SYNC SURGE',
+    name: '合力',
+    code: 'JOIN IN',
     flavor: '她们也在等一句「上吧」。',
     rarity: 'rare',
     maxLevel: 3,
@@ -58,8 +58,8 @@ const SYNC_SURGE: UpgradeDef =   def({
   });
 const SYNC_PROTOCOL: UpgradeDef =   def({
     id: 'sync',
-    name: '协力协议',
-    code: 'SYNC PROTOCOL',
+    name: '合拍',
+    code: 'IN STEP',
     flavor: '让伙伴的手，再快一点。',
     rarity: 'common',
     maxLevel: 3,
@@ -233,7 +233,7 @@ export const UPGRADES: UpgradeDef[] = [
     describe: (lv) =>
       `完美接球的判定区域 ${b('+' + pct(0.6 * lv))}，完美接球充能 ${b('+' + pct(0.25 * lv))}。`,
   }),
-  ...(__TOY__ ? [] : [SYNC_PROTOCOL]),
+  ...[SYNC_PROTOCOL],
 
   // ───────────────────────────── RARE ─────────────────────────────
   def({
@@ -538,8 +538,8 @@ export const UPGRADES: UpgradeDef[] = [
     describe: (lv) =>
       `每有 1 点已损失的护盾，伤害 ${b('+' + pct(LAST_STAND_BONUS * lv))}（最多计入 ${b(LAST_STAND_CAP)} 点）。`,
   }),
-  ...(__TOY__ ? [] : [SYNC_SURGE]),
-  ...(__TOY__ ? [] : [SYNC_FIELD]),
+  ...[SYNC_SURGE],
+  ...[SYNC_FIELD],
 
   // ───────────────────────────── EPIC ─────────────────────────────
   def({

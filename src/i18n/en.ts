@@ -800,11 +800,11 @@ export const en: UiDict & { content: ContentOverrides } = {
         date: '2026-12-07',
         title: 'Mechanism bricks',
         notes: [
-          '<b>Mechanism bricks</b>: every ordinary wall carries them from the very first level, more of them the deeper you go, with the full set by level 10 — and every Swarm wave pours them too.',
+          '<b>Mechanism bricks</b>: from campaign level 8 on, walls mix in four kinds of mechanism bricks, each one changing how the ball travels and what to strike first.',
           '<b>Clockwork brick</b>: a geared brick that patrols back and forth across its row.',
-          '<b>Portal brick</b>: linked in pairs — a ball that strikes one continues from the other, up to three rides a flight; the brick itself takes more to break, and deeper walls carry more pairs. Break either and the route is gone.',
-          '<b>Shield generator</b>: grants its neighbours a shield that strengthens with depth — more blows absorbed the deeper the run. Burns and corrosion bite straight through, and felling the generator pops every shield at once; the generator itself now takes real effort to fell.',
-          '<b>Splitter brick</b>: breaks apart into two sturdier splinters, and takes more to break itself.',
+          '<b>Portal brick</b>: linked in pairs — a ball that strikes one continues from the other; break either and the route is gone.',
+          '<b>Shield generator</b>: grants each neighbouring brick one absorbed blow. Burns and corrosion bite straight through, and felling the generator pops every shield at once.',
+          '<b>Splitter brick</b>: breaks apart into two half-size splinters.',
         ],
       },
       {

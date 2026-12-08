@@ -23,9 +23,9 @@ import {
   CRITICAL_MASS_CAP,
   CRITICAL_MASS_KILLS,
   clockworkSway,
+  generatorShieldCharges,
   DANGER_BAND,
   DANGER_Y,
-  GEN_SHIELD_HITS,
   HURT_REPAIR,
   MAX_BALLS,
   MAX_BALL_RADIUS,
@@ -979,7 +979,7 @@ export class World {
    * unlinked and behaves as a plain brick. Boss bodies never carry mechanisms.
    */
   private wireMechanisms(): void {
-    wireWaveBricks(this.bricks, this.bricks);
+    wireWaveBricks(this.bricks, this.bricks, this.level.index);
   }
 
   private spawnBalls(): void {
@@ -3293,7 +3293,7 @@ export class World {
     }
     // The wave's generators shield their neighbours and its portals pair up — the same wiring
     // the opening wall gets, scoped to what this wave brought so older links stay untouched.
-    wireWaveBricks(this.bricks, fresh);
+    wireWaveBricks(this.bricks, fresh, depth);
     this.events.emit('summon', { count: cells.length });
   }
 
@@ -4519,14 +4519,14 @@ function compact<T extends { dead: boolean }>(items: T[]): void {
  * every brick standing; portals pair with the nearest unlinked brother from their own batch, so
  * re-wiring a wave never disturbs the links older walls already hold.
  */
-export function wireWaveBricks(bricks: Brick[], fresh: Brick[]): void {
+export function wireWaveBricks(bricks: Brick[], fresh: Brick[], level: number): void {
   for (const brick of fresh) {
     if (brick.type !== 'generator') continue;
     for (const other of bricks) {
       if (other === brick || other.boss || other.dead) continue;
       // Orthogonal neighbours only: a wide aura read as noise and cost the bot real pace.
       if (Math.abs(other.col - brick.col) + Math.abs(other.row - brick.row) <= 1) {
-        other.shield = GEN_SHIELD_HITS;
+        other.shield = generatorShieldCharges(level);
       }
     }
   }

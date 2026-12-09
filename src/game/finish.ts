@@ -161,8 +161,14 @@ function settleEconomy(
   // The per-run peaks fold beside the lifetime sums: the best single run ever showed, which is
   // what the achievement ladders grade.
   econ.counters.parries += run.parries;
+  // The paddle's own verbs join the ledger beside the parries: shots stopped, and the
+  // dead-centre stops among them — the block achievement grades the peak, like the rest.
+  econ.counters.blocks += run.blocks;
+  econ.counters.perfectBlocks += run.perfectBlocks;
   econ.counters.bestReactions = Math.max(econ.counters.bestReactions, run.reactionTriggers);
   econ.counters.bestParries = Math.max(econ.counters.bestParries, run.parries);
+  econ.counters.bestBlocks = Math.max(econ.counters.bestBlocks, run.blocks);
+  econ.counters.bestPerfectBlocks = Math.max(econ.counters.bestPerfectBlocks, run.perfectBlocks);
   econ.counters.bestOverdrives = Math.max(econ.counters.bestOverdrives, run.overdrives);
   econ.counters.bestPerfects = Math.max(econ.counters.bestPerfects, run.perfects);
   econ.counters.bestBosses = Math.max(econ.counters.bestBosses, run.bosses);

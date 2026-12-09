@@ -259,6 +259,21 @@ export class Fx {
         }
       }),
       on('character', (e) => {
+        // Her fall is a marquee moment: the lattice boss's own send-off, tuned to her colour and
+        // a beat gentler — the wall's cascade goes with it, she leaves the field standing.
+        if (e.kind === 'line' && e.moment === 'defeated') {
+          this.frameEvents += 3;
+          this.camera.slowmo(0.12, 1.4);
+          this.camera.shake(0.9);
+          this.camera.punch(0.07);
+          this.flashScreen(0xffffff, 0.5);
+          this.post.zoomBlur = Math.max(this.post.zoomBlur, 0.8);
+          this.shock(e.x, e.y, 700, 1.2);
+          this.ring(e.x, e.y, 30, 200, e.color, 1, 0.6);
+          this.sparks(e.x, e.y, 22, e.color, 360, 0.7);
+          this.sparks(e.x, e.y, 10, lightOf(e.color), 240, 0.9);
+          return;
+        }
         if (e.kind !== 'phase') return;
         this.ring(e.x, e.y, 46, 5, e.color, 1, 0.5);
         this.ring(e.x, e.y, 30, 3.4, lightOf(e.color), 0.9, 0.4);
@@ -301,7 +316,15 @@ export class Fx {
       on('boss', (e) => this.onBoss(e.phase)),
       on('summon', () => this.camera.shake(0.12)),
       on('shoot', (e) => this.flare(e.x, e.y, 6, 26, 0xff4df0, 0.1, 2)),
-      on('bulletPop', (e) => this.onBulletPop(e.x, e.y, e.blocked)),
+      on('bulletPop', (e) => this.onBulletPop(e.x, e.y, e.blocked, e.perfect)),
+      // 机关砖: a ride leaves sparks at the mouth and a ring where the ball arrives; a spent
+      // shield clangs a small steel ring; a pierce trails white where the ball passed through.
+      on('portal', (e) => {
+        this.sparks(e.x, e.y, 6, 0x8f7dff, 240, 0.3);
+        this.ring(e.twin.x, e.twin.y, 6, 40, 0x8f7dff, 0.7, 0.25);
+      }),
+      on('shieldHit', (e) => this.ring(e.x, e.y, 4, 30, 0xcfd8e6, 0.7, 0.2)),
+      on('pierce', (e) => this.sparks(e.x, e.y, 4, 0xffffff, 200, 0.25)),
       on('breach', (e) => this.onBreach(e.brick.x)),
       on('launch', () => this.onLaunch()),
       on('clear', () => this.onClear()),
@@ -920,8 +943,16 @@ export class Fx {
     this.shock(ARENA_W / 2, 260, 520, enraged ? 1.1 : 0.9);
   }
 
-  private onBulletPop(x: number, y: number, blocked: boolean): void {
+  private onBulletPop(x: number, y: number, blocked: boolean, perfect = false): void {
     this.frameEvents++;
+    // Dead-centre on the paddle: the catch's mint send-off one size up, so the block's own
+    // perfect reads apart from the plain stop without shouting over it.
+    if (blocked && perfect) {
+      this.ring(x, y, 8, 64, 0x7dffe0, 1, 0.3);
+      this.sparks(x, y, 10, 0xd6fff2, 300, 0.35, 2.2);
+      this.flare(x, y, 14, 46, 0x7dffe0, 0.16, 2);
+      return;
+    }
     const color = blocked ? 0x7dffe0 : 0xff4df0;
     this.sparks(x, y, blocked ? 7 : 3, color, blocked ? 300 : 180, 0.3, 2.2);
     if (blocked) this.ring(x, y, 6, 40, color, 0.8, 0.2);

@@ -104,10 +104,11 @@ export const FLORE: CharacterDef = {
   attackCd: [2.6, 2.2, 1.9, 1.6],
   attacks: [
     // Everything of hers drifts and blooms: aimed volleys off her hair, petals shaken loose,
-    // and the hung bud that bursts into its scatter mid-air. The volleys come off her right
-    // hair while it stands; a volley with an any-part fallback fires from every part she has
-    // left.
-    { kind: 'volley', from: ['side.R'], shots: 2, shot: PETAL },
+    // and the hung bud that bursts into its scatter mid-air. The volleys come off her hair
+    // while it stands; a volley with an any-part fallback fires from every part she has left.
+    // (The cut's side zones fold into her skirt region — `partsOf` — so `side.R` named no
+    // part and both volleys sat silent; 2026-12-09 they aim at the skirt again.)
+    { kind: 'volley', from: ['skirt'], shots: 2, shot: PETAL },
     { kind: 'rain', from: ['head'], shots: 6, shot: PETAL },
     { kind: 'orb', from: ['side.L', 'body'], scatter: 5, shot: BUD },
     // A drifting fan: petals thrown wide of the course that sway home as they close — her fan
@@ -123,7 +124,7 @@ export const FLORE: CharacterDef = {
     // into a small shower of petals where it stood. From her second phase; the leaving is the
     // defence, and the marks say where from.
     { kind: 'bloom', from: ['body', ANY_PART], phase: 2, shot: PETAL },
-    { kind: 'volley', from: ['side.R'], shots: 2, shot: PETAL },
+    { kind: 'volley', from: ['skirt'], shots: 2, shot: PETAL },
     // The closing cross of vine-light that curls back on its course: fifteenth-level stuff,
     // hers by the ladder the moment she stands.
     { kind: 'arc', from: ['skirt', ANY_PART], shot: PETAL },

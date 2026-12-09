@@ -40,6 +40,9 @@ export class HUD {
   /** Chips for the temporary buffs in force, last of the right-hand column. */
   private readonly buffs = new BuffBar();
   private readonly lives = byId('hud-lives');
+  /** 「弹反协议」的充能 pips: invisible until the build owns the card (`#hud-parry`). */
+  private readonly parryRow = byId('hud-parry');
+  private parrySignature = '';
   private readonly levelCode = byId('hud-level-code');
   private readonly levelName = byId('hud-level-name');
   private readonly progressTrack = byId('hud-progress-track');
@@ -176,6 +179,28 @@ export class HUD {
     const pips = this.lives.children;
     for (let i = 0; i < pips.length; i++) pips[i]?.classList.toggle('on', i < world.hp);
     this.lives.classList.toggle('critical', world.hp <= 1);
+
+    // ── 「弹反协议」的充能 ──
+    // The resource the riposte school spends: pips = charges in hand, the cap = card level.
+    // Invisible until the card is owned, so builds without it never see the strip.
+    const parryCap = run.stats.riposte;
+    if (parryCap > 0) {
+      const parrySignature = `${parryCap}|${world.parryCharges}`;
+      if (parrySignature !== this.parrySignature) {
+        this.parrySignature = parrySignature;
+        if (this.parryRow.children.length !== parryCap)
+          this.parryRow.replaceChildren(
+            ...Array.from({ length: parryCap }, () => el('i', { class: 'pip' })),
+          );
+        const charges = this.parryRow.children;
+        for (let i = 0; i < charges.length; i++)
+          charges[i]?.classList.toggle('on', i < world.parryCharges);
+      }
+      this.parryRow.hidden = false;
+    } else if (this.parryRow.hidden === false) {
+      this.parryRow.hidden = true;
+      this.parrySignature = '';
+    }
 
     // ── level progress, or boss health in the same slot ──
     const boss = world.boss && !world.boss.dead ? world.boss : null;
@@ -466,6 +491,9 @@ export class HUD {
     this.statsPanel.classList.remove('open');
     this.statsToggle.setAttribute('aria-expanded', 'false');
     this.buildSignature = '';
+    this.parrySignature = '';
+    this.parryRow.hidden = true;
+    this.parryRow.replaceChildren();
     this.reactionSignature = '';
     this.comboSignature = '';
     this.text.clear();

@@ -1302,6 +1302,7 @@ export const zh = {
     achNext: '当前 {v} · 下一档 {at}',
     ach: {
       parryRun: '弹返如风｜单局弹反光点的次数',
+      blockRun: '纹丝不动｜单局完美格挡的次数',
       overdriveRun: '超载脉搏｜单局释放超载的次数',
       perfectRun: '接光如练｜单局完美接球的次数',
       flawlessRun: '一尘不染｜单局无伤通过的空间数',

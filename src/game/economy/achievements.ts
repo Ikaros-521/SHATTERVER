@@ -1,6 +1,6 @@
 import { dict } from '../../core/i18n';
 import type { Records, EconomyState } from '../../core/storage';
-import { COMPANIONS } from '../companions';
+import { COMPANIONS, companionsAvailable } from '../companions';
 import { UPGRADES } from '../upgrades/defs';
 
 /**
@@ -42,12 +42,28 @@ const ownedCount = (_r: Records, e: EconomyState): number =>
 const difficultyClears = (_r: Records, e: EconomyState): number =>
   Object.values(e.winsByDifficulty).filter((wins) => (wins ?? 0) > 0).length;
 
+/** Companions this save may carry: bought, or cleared free on her own level. */
+const companionCount = (r: Records, e: EconomyState): number =>
+  companionsAvailable(
+    e.companions,
+    r.bestCampaign,
+    Object.values(e.winsByDifficulty).some((wins) => (wins ?? 0) > 0) ? 1 : 0,
+  ).length;
+
 export const ACHIEVEMENTS: AchievementDef[] = [
   // Skill peaks — the best a single run has ever shown. The peaks fold in `settleEconomy`.
   {
     id: 'parryRun',
     value: (_r, e) => e.counters.bestParries,
     tiers: [T(3, 20), T(15, 60), T(50, 150)],
+  },
+  {
+    // The block school's own peak: dead-centre stops, graded off the per-run peak like the
+    // parry ladder beside it. Tiers set from the harness (bot median 128/run, max 223 —
+    // a near-perfect ceiling; a careful human sits well under it).
+    id: 'blockRun',
+    value: (_r, e) => e.counters.bestPerfectBlocks,
+    tiers: [T(15, 20), T(40, 60), T(80, 150)],
   },
   {
     id: 'overdriveRun',
@@ -111,8 +127,11 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     tiers: [T(6, 20), T(14, 60), T(26, 150)],
   },
   {
+    // The companions a save may carry — bought with stardust **or cleared free on her own
+    // level**. Counting only the shop-bought list undercounted every player who unlocked the
+    // campaign way: her ladder now reads the same roster the party screen shows.
     id: 'companions',
-    value: (_r, e) => e.companions.length,
+    value: companionCount,
     tiers: [T(1, 20), T(3, 60), T(COMPANIONS.length, 200)],
   },
   {

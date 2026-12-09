@@ -57,6 +57,9 @@ export type Sfx =
   | 'charFall'
   | 'charPhase'
   | 'charLine'
+  | 'clang'
+  | 'portal'
+  | 'ready'
   | 'reveal';
 
 const SCALE = [0, 3, 5, 7, 10];
@@ -131,6 +134,22 @@ export function playSfx(engine: AudioEngine, name: Sfx, params: SfxParams = {}):
       // The deflect itself: a bright metallic ping chased by the air of the bat.
       engine.tone({ type: 'triangle', freq: 1720, freqEnd: 980, dur: 0.1, gain: 0.28 });
       engine.noise({ filter: 'highpass', freq: 3200, dur: 0.05, gain: 0.12 });
+      break;
+    case 'clang':
+      // A generator shield spending a blow: the parry's ping, duller and lower — steel
+      // absorbing, not sending anything back.
+      engine.tone({ type: 'triangle', freq: 700, freqEnd: 520, dur: 0.09, gain: 0.16 });
+      engine.noise({ filter: 'bandpass', freq: 1800, dur: 0.04, gain: 0.07 });
+      break;
+    case 'portal':
+      // The ride: a soft sweep up, exiting where the ball leaves and arriving where it lands.
+      engine.tone({ type: 'sine', freq: 380, freqEnd: 1240, dur: 0.16, gain: 0.1, reverb: 0.3 });
+      break;
+    case 'ready':
+      // A companion charged and waiting for her word: two soft notes rising, quieter than the
+      // cast's own fanfare — a hand raised, not a moment made.
+      engine.tone({ type: 'triangle', freq: midiHz(74), dur: 0.22, gain: 0.1, reverb: 0.35 });
+      engine.tone({ type: 'triangle', freq: midiHz(81), dur: 0.3, gain: 0.09, delay: 0.09, reverb: 0.4 });
       break;
     case 'perfect':
       engine.tone({ type: 'triangle', freq: midiHz(76), dur: 0.34, gain: 0.14, reverb: 0.45 });

@@ -214,31 +214,31 @@ describe('audio engine reverb sends', () => {
   });
 });
 
+/** A director whose sequencer interval is captured instead of looping. */
+function bootDirector(): { director: AudioDirector; cutoffs: Array<[number, number]> } {
+  const ticks: Array<() => void> = [];
+  // The heartbeat runs on the global timer since the WeChat adaptation; the document stub keeps
+  // `pageHidden()` on the DOM branch, and onShow/onShow listeners stay unregistered.
+  vi.stubGlobal('setInterval', (fn: () => void): number => {
+    ticks.push(fn);
+    return 0;
+  });
+  vi.stubGlobal('window', { AudioContext: FakeAudioContext, setTimeout });
+  vi.stubGlobal('document', { addEventListener: () => {}, hidden: false });
+  const director = new AudioDirector();
+  const cutoffs: Array<[number, number]> = [];
+  vi.spyOn(director.engine, 'setMusicCutoff').mockImplementation((hz, seconds) => {
+    cutoffs.push([hz, seconds]);
+  });
+  expect(ticks).toHaveLength(1); // the sequencer interval is captured, never fired
+  return { director, cutoffs };
+}
+
+const fakeWorld = (): { events: Emitter<WorldEvents> } & World =>
+  ({ events: new Emitter<WorldEvents>() }) as unknown as { events: Emitter<WorldEvents> } & World;
+
 describe('audio director time-stop cutoff', () => {
   afterEach(() => vi.unstubAllGlobals());
-
-  /** A director whose sequencer interval is captured instead of looping. */
-  function bootDirector(): { director: AudioDirector; cutoffs: Array<[number, number]> } {
-    const ticks: Array<() => void> = [];
-    // The heartbeat runs on the global timer since the WeChat adaptation; the document stub keeps
-    // `pageHidden()` on the DOM branch, and onShow/onShow listeners stay unregistered.
-    vi.stubGlobal('setInterval', (fn: () => void): number => {
-      ticks.push(fn);
-      return 0;
-    });
-    vi.stubGlobal('window', { AudioContext: FakeAudioContext, setTimeout });
-    vi.stubGlobal('document', { addEventListener: () => {}, hidden: false });
-    const director = new AudioDirector();
-    const cutoffs: Array<[number, number]> = [];
-    vi.spyOn(director.engine, 'setMusicCutoff').mockImplementation((hz, seconds) => {
-      cutoffs.push([hz, seconds]);
-    });
-    expect(ticks).toHaveLength(1); // the sequencer interval is captured, never fired
-    return { director, cutoffs };
-  }
-
-  const fakeWorld = (): { events: Emitter<WorldEvents> } & World =>
-    ({ events: new Emitter<WorldEvents>() }) as unknown as { events: Emitter<WorldEvents> } & World;
 
   it('restores the music filter when a new world attaches mid-time-stop', () => {
     const { director, cutoffs } = bootDirector();
@@ -260,5 +260,74 @@ describe('audio director time-stop cutoff', () => {
     const { director, cutoffs } = bootDirector();
     director.attach(fakeWorld());
     expect(cutoffs).toEqual([]);
+  });
+});
+
+describe('audio director event wiring', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A booted director with a spy on its play gate: what the wiring asks for, by name. */
+  function bootWired(): {
+    director: AudioDirector;
+    world: { events: Emitter<WorldEvents> } & World;
+    plays: Array<[string, number | undefined]>;
+  } {
+    const { director } = bootDirector();
+    const plays: Array<[string, number | undefined]> = [];
+    vi.spyOn(director, 'play').mockImplementation((name: Parameters<AudioDirector['play']>[0], pitch?: number) => {
+      plays.push([name, pitch]);
+    });
+    const world = fakeWorld();
+    director.attach(world);
+    return { director, world, plays };
+  }
+
+  it('sends a character boss\'s fall through the lattice boss\'s own send-off', () => {
+    const { world, plays } = bootWired();
+    world.events.emit('character', {
+      kind: 'line',
+      phase: 4,
+      moment: 'defeated',
+      x: 360,
+      y: 240,
+      color: 0xff9ec7,
+    });
+    expect(plays).toContainEqual(['bossDie', undefined]);
+  });
+
+  it('keeps a spoken line a quiet bell, not a fanfare', () => {
+    const { world, plays } = bootWired();
+    world.events.emit('character', {
+      kind: 'line',
+      phase: 2,
+      moment: 'partDown',
+      x: 360,
+      y: 240,
+      color: 0xff9ec7,
+    });
+    expect(plays).toContainEqual(['charLine', undefined]);
+    expect(plays).not.toContainEqual(['bossDie', undefined]);
+  });
+
+  it('wires the quiet events: portal, clang, ready, second wind', () => {
+    const { world, plays } = bootWired();
+    world.events.emit('portal', {
+      x: 10,
+      y: 10,
+      brick: {} as WorldEvents['portal']['brick'],
+      twin: {} as WorldEvents['portal']['twin'],
+    });
+    world.events.emit('shieldHit', { x: 10, y: 10, brick: {} as WorldEvents['shieldHit']['brick'] });
+    world.events.emit('companionReady', { id: 'fox' });
+    world.events.emit('secondWind', {});
+    expect(plays.map(([name]) => name)).toEqual(['portal', 'clang', 'ready', 'perfect']);
+  });
+
+  it('gives a lost combo a note only once it was worth naming', () => {
+    const { world, plays } = bootWired();
+    world.events.emit('comboLost', { combo: 4 });
+    expect(plays).toEqual([]);
+    world.events.emit('comboLost', { combo: 24 });
+    expect(plays).toEqual([['buffEnd', 300]]);
   });
 });

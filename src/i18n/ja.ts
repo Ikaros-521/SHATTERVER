@@ -1609,7 +1609,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
       },
       stasis: {
         name: 'ステイシス',
-        desc: '時停フィールド Lv1。スペースを押した瞬間、世界が止まる。',
+        desc: '時停フィールド Lv1。しばらくごとに世界がひとりで止まり、止まっている間のあらゆるダメージが倍になる。',
       },
       melt: {
         name: 'メルト',
@@ -2062,6 +2062,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
     achNext: '現在 {v} · 次の段位 {at}',
     ach: {
       parryRun: '打ち返しの風｜1局で打ち返した回数',
+      blockRun: '不動の構え｜1局のパーフェクトブロック数',
       overdriveRun: 'オーバードの鼓動｜1局でオーバードライブした回数',
       perfectRun: '完璧な受け止め｜1局のパーフェクトキャッチ数',
       flawlessRun: '無傷のステージ｜1局で無傷で抜けたステージ数',

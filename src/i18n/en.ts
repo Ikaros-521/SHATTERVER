@@ -1609,7 +1609,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       },
       stasis: {
         name: 'Stasis',
-        desc: 'Temporal Stasis Lv1. The instant you press Space, the world holds still.',
+        desc: 'Temporal Stasis Lv1. Every so often the world holds still on its own — and everything dealt while it does is doubled.',
       },
       melt: {
         name: 'Melt',
@@ -2102,6 +2102,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     achNext: '{v} now · next tier at {at}',
     ach: {
       parryRun: 'Swift Return｜Balls parried back in a single run',
+      blockRun: 'Firm Ground｜Perfect blocks in a single run',
       overdriveRun: 'Overdrive Pulse｜Overdrives released in a single run',
       perfectRun: 'Sure Hands｜Perfect catches in a single run',
       flawlessRun: 'Spotless｜Sectors cleared unhit in a single run',

@@ -29,6 +29,9 @@ const COOLDOWN: Partial<Record<Sfx, number>> = {
   strike: 0.2,
   buffEnd: 0.15,
   uiHover: 0.05,
+  clang: 0.06,
+  portal: 0.3,
+  ready: 0.5,
 };
 
 /** Sounds that are dropped first when the mix gets crowded. */
@@ -42,6 +45,7 @@ const LOW_PRIORITY = new Set<Sfx>([
   'bolt',
   'floor',
   'capsule',
+  'clang',
 ]);
 
 /**
@@ -205,6 +209,8 @@ export class AudioDirector {
       ),
       on('character', (e) => {
         if (e.kind === 'phase') this.play('charPhase', undefined, 1.3);
+        // Her fall rides the lattice boss's own send-off — the marquee moment sounds like one.
+        else if (e.moment === 'defeated') this.play('bossDie', undefined, 1.3);
         else if (e.moment) this.play('charLine', undefined, 0.9);
       }),
       on('shoot', () => this.play('shoot', undefined, 0.2)),
@@ -245,6 +251,22 @@ export class AudioDirector {
         } else if (e.blocked) this.play('bounce', 260, 0.2);
         else this.play('bounce', 170, 0.4);
       }),
+      // The quiet events, wired: a portal ride, a shield's clang, a pierced brick, a companion
+      // waiting for her word, a combo breaking, the feed's next wave, an echo's re-hit, a ball
+      // forking, a second wind catching. Pitched pops reuse the pop recipe so the mix stays one
+      // family; the three named recipes (clang/portal/ready) are new voices for new meanings.
+      on('portal', () => this.play('portal', undefined, 0.9)),
+      on('shieldHit', () => this.play('clang', undefined, 0.5)),
+      on('pierce', () => this.play('pop', 2100, 0.22)),
+      on('companionReady', () => this.play('ready', undefined, 1)),
+      on('comboLost', (e) => {
+        // Only a combo worth naming gets a note for losing it; a lost 4-chain is no event.
+        if (e.combo >= 10) this.play('buffEnd', 300, 0.4);
+      }),
+      on('summon', () => this.play('hole', undefined, 0.7)),
+      on('echo', () => this.play('pop', 1150, 0.22)),
+      on('split', () => this.play('pop', 1750, 0.26)),
+      on('secondWind', () => this.play('perfect', undefined, 0.85)),
     ];
     this.pickupChain = 0;
     return () => {

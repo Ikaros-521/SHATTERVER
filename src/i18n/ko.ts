@@ -1588,7 +1588,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
       },
       stasis: {
         name: '스테이시스',
-        desc: '시정 필드 Lv1. 스페이스를 누르는 순간, 세계가 멈춥니다.',
+        desc: '시정 필드 Lv1. 일정 시간마다 세계가 저절로 멈추고, 멈춘 동안 모든 피해가 두 배가 됩니다.',
       },
       melt: {
         name: '멜트',
@@ -2060,6 +2060,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
     achNext: '현재 {v} · 다음 단계 {at}',
     ach: {
       parryRun: '되받아치는 바람｜한 판에서 되받아친 횟수',
+      blockRun: '흔들림 없는 방어｜한 판의 퍼펙트 블록 횟수',
       overdriveRun: '오버드라이브 맥박｜한 판에서 오버드라이브한 횟수',
       perfectRun: '빛을 잡는 손｜한 판의 퍼펙트 캐치 횟수',
       flawlessRun: '무결점｜한 판에서 무피해로 통과한 구역 수',

@@ -122,6 +122,11 @@ export interface EconomyCounters {
   /** Riposte battings, lifetime and per-run peak: what the parry achievement grades. */
   parries: number;
   bestParries: number;
+  /** Blocked shots, lifetime and per-run peak: what the block achievement grades. */
+  blocks: number;
+  perfectBlocks: number;
+  bestBlocks: number;
+  bestPerfectBlocks: number;
   bestOverdrives: number;
   bestPerfects: number;
   bestFlawless: number;
@@ -332,6 +337,10 @@ export const DEFAULT_ECONOMY: EconomyState = {
     bestReactions: 0,
     parries: 0,
     bestParries: 0,
+    blocks: 0,
+    perfectBlocks: 0,
+    bestBlocks: 0,
+    bestPerfectBlocks: 0,
     bestOverdrives: 0,
     bestPerfects: 0,
     bestFlawless: 0,

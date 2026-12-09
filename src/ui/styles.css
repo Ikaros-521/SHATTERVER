@@ -740,6 +740,34 @@ button.sigil-tile:hover {
   animation: none;
 }
 
+/* 「弹反协议」的充能 pips：弹反卡在手时浮在挡板上方一点，资源可见——花掉的与回上的都读得见。
+   挂在 od-hint 的同一坐标系（arena 变量），pointer-events 关：挡板从它底下经过不受影响。 */
+.hud-parry {
+  position: fixed;
+  left: calc(var(--ax) + var(--aw) / 2);
+  top: calc(var(--ay) + var(--ah) - 52px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 14px;
+  border: 1px solid rgb(125 255 224 / 0.32);
+  border-radius: 999px;
+  background: rgb(5 6 15 / 0.55);
+  pointer-events: none;
+}
+
+.hud-parry .pip {
+  width: 12px;
+  height: 5px;
+  border-radius: 3px;
+}
+
+.hud-parry .pip.on {
+  background: #7dffe0;
+  box-shadow: 0 0 8px rgb(125 255 224 / 0.55);
+}
+
 /* Touch-only pause pill in the arena's top-right corner, the mirror of the coarse-mode overdrive
    pill in the top-left. Desktop hides it: Esc/P and blur-pause already cover that. It renders as
    two pause bars (no text), so only the aria label needs translating. It sets no z-index and sits

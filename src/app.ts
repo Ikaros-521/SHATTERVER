@@ -853,6 +853,20 @@ export class App implements UiActions {
             });
         }),
       ),
+      // Her fall is announced in the lattice boss's own voice: same banner, her colour — the
+      // swarm's boss waves have no sector clear to lean on, so this is their moment too.
+      world.events.on('character', ({ kind, moment, color }) =>
+        whenPlaying(() => {
+          if (kind !== 'line' || moment !== 'defeated') return;
+          this.ui.banner({
+            title: 'BOSS DOWN',
+            sub: t('callouts.bossDownSub'),
+            color,
+            duration: 2,
+            key: 'bossdown',
+          });
+        }),
+      ),
       world.events.on('overdrive', (phase) =>
         whenPlaying(() => {
           if (phase === 'start')
@@ -1894,7 +1908,8 @@ export class App implements UiActions {
     }
     if (draft) {
       // Number keys pick, R rerolls, S skips: the draft is fully playable from the keyboard.
-      if (key === 'Digit1' || key === 'Digit2' || key === 'Digit3') {
+      // Digit4 covers the four-card opening drafts (wildcard's banded hand).
+      if (key === 'Digit1' || key === 'Digit2' || key === 'Digit3' || key === 'Digit4') {
         const option = this.session.draft[Number(key.slice(-1)) - 1];
         if (option) this.choose(option.id);
       } else if (key === 'KeyR') this.reroll();

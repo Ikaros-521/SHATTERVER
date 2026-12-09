@@ -173,6 +173,9 @@
         <button id="od-hint" class="od-hint" type="button" hidden>
           <kbd data-i18n="hud.keySpace">空格</kbd><span data-i18n="hud.odReady">超载就绪 · 点击</span>
         </button>
+        <!-- 「弹反协议」的充能：拥有弹反才显示，pip 数 = 手上充能，上限 = 卡等级。纯指示物，
+             不是输入目标（pointer-events 关），挡板从它底下经过不受影响。 -->
+        <div id="hud-parry" class="hud-parry" hidden></div>
         <!-- The cast ceremony: a companion's portrait, flashed once as she casts. Painted only by
              the animation (opacity 0 at rest); pointer-events off, so it never eats an input. -->
         <div id="companion-flash" class="companion-flash" aria-hidden="true">

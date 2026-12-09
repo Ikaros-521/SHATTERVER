@@ -1588,7 +1588,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
       },
       stasis: {
         name: '스테이시스',
-        desc: '시정 필드 Lv1. 일정 시간마다 세계가 저절로 멈추고, 멈춘 동안 모든 피해가 두 배가 됩니다.',
+        desc: __TOY__ ? '시정 필드 Lv1. 스페이스를 누르는 순간, 세계가 멈춥니다.' : '시정 필드 Lv1. 일정 시간마다 세계가 저절로 멈추고, 멈춘 동안 모든 피해가 두 배가 됩니다.',
       },
       melt: {
         name: '멜트',

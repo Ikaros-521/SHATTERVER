@@ -86,7 +86,7 @@ export const PROTOCOLS: ShopProtocol[] = [
     id: 'stasis',
     name: '时停协议',
     en: 'STASIS',
-    desc: '时停力场 Lv1。每隔一阵，世界自行静止数秒——静止中一切伤害翻倍。',
+    desc: __TOY__ ? '时停力场 Lv1。按下空格的瞬间，世界为你静止。' : '时停力场 Lv1。每隔一阵，世界自行静止数秒——静止中一切伤害翻倍。',
     color: 0xe8f2ff,
     grants: { timestop: 1 },
     crystals: 0,

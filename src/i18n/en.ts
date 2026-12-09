@@ -1609,7 +1609,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       },
       stasis: {
         name: 'Stasis',
-        desc: 'Temporal Stasis Lv1. Every so often the world holds still on its own — and everything dealt while it does is doubled.',
+        desc: __TOY__ ? 'Temporal Stasis Lv1. The instant you press Space, the world holds still.' : 'Temporal Stasis Lv1. Every so often the world holds still on its own — and everything dealt while it does is doubled.',
       },
       melt: {
         name: 'Melt',

@@ -1195,7 +1195,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Blast Core',
         flavor: 'Every brick is a firework.',
         describe: (lv) =>
-          `Shattered bricks and boss parts ${b('explode')}: radius ${b(85 + 18 * (lv - 1))}, dealing ${b(pct(0.5 * lv))} attack damage.`,
+          `Shattered bricks and boss parts ${b('explode')}: radius ${b(72 + 12 * (lv - 1))}, dealing ${b(pct(0.5 * lv))} attack damage.`,
       },
       combo: {
         name: 'Combo Flow',
@@ -1206,7 +1206,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Chain Reaction',
         flavor: 'One brick falls, a whole wall goes with it.',
         describe: () =>
-          `Bricks shattered by an explosion ${b('explode again')} at full damage. One chain is all it takes.`,
+          `Bricks shattered by an explosion ${b('explode again')}, each hop landing ${b('60%')} of the one before. One chain is all it takes.`,
       },
       meltdown: {
         name: 'Meltdown',
@@ -1386,13 +1386,13 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Corrosion Bloom',
         flavor: 'One corrodes, the row follows.',
         describe: () =>
-          `A brick that shatters while ${b('corroded')} spreads its corrosion to every brick and boss part within ${b(150)}.`,
+          `A brick that shatters while ${b('corroded')} spreads its corrosion to every brick and boss part within ${b(110)}.`,
       },
       wildfire: {
         name: 'Wildfire',
         flavor: 'Once it catches, it does not stop.',
         describe: () =>
-          `A brick that shatters while ${b('burning')} sets every brick and boss part within ${b(140)} alight.`,
+          `A brick that shatters while ${b('burning')} sets every brick and boss part within ${b(100)} alight.`,
       },
       prism: {
         name: 'Prism',

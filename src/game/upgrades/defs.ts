@@ -408,10 +408,10 @@ export const UPGRADES: UpgradeDef[] = [
     tags: ['explosion'],
     apply: (s, lv) => {
       s.explosionDamage += 0.5 * lv;
-      s.explosionRadius = Math.max(s.explosionRadius, 85 + 18 * (lv - 1));
+      s.explosionRadius = Math.max(s.explosionRadius, 72 + 12 * (lv - 1));
     },
     describe: (lv) =>
-      `击碎砖块或 BOSS 部件时引发${b('爆炸')}：范围 ${b(85 + 18 * (lv - 1))}，造成 ${b(pct(0.5 * lv))} 攻击力伤害。`,
+      `击碎砖块或 BOSS 部件时引发${b('爆炸')}：范围 ${b(72 + 12 * (lv - 1))}，造成 ${b(pct(0.5 * lv))} 攻击力伤害。`,
   }),
   def({
     id: 'combo',
@@ -554,7 +554,7 @@ export const UPGRADES: UpgradeDef[] = [
     apply: (s) => {
       s.explosionChain = true;
     },
-    describe: () => `被爆炸击碎的砖块会${b('再次爆炸')}，伤害不衰减。一场链式反应就够了。`,
+    describe: () => `被爆炸击碎的砖块会${b('再次爆炸')}，每跳伤害衰减到上一跳的 ${b('60%')}。一场链式反应就够了。`,
   }),
   def({
     id: 'meltdown',
@@ -710,7 +710,7 @@ export const UPGRADES: UpgradeDef[] = [
     apply: (s) => {
       s.plague = true;
     },
-    describe: () => `被${b('腐蚀')}的砖块击碎时，把腐蚀扩散给半径 ${b(150)} 内的所有砖块与 BOSS 部件。`,
+    describe: () => `被${b('腐蚀')}的砖块击碎时，把腐蚀扩散给半径 ${b(110)} 内的所有砖块与 BOSS 部件。`,
   }),
   def({
     id: 'wildfire',
@@ -724,7 +724,7 @@ export const UPGRADES: UpgradeDef[] = [
     apply: (s) => {
       s.wildfire = true;
     },
-    describe: () => `${b('灼烧')}中的砖块被击碎时，点燃半径 ${b(140)} 内的所有砖块与 BOSS 部件。`,
+    describe: () => `${b('灼烧')}中的砖块被击碎时，点燃半径 ${b(100)} 内的所有砖块与 BOSS 部件。`,
   }),
   def({
     id: 'prism',

@@ -142,8 +142,14 @@ export const CRITICAL_MASS_CAP = 6;
 export const AFTERGLOW_RADIUS = 1500;
 export const AFTERGLOW_DAMAGE = 2;
 
-export const PLAGUE_RADIUS = 150;
-export const WILDFIRE_RADIUS = 140;
+/** 「腐蚀蔓延」/「野火」: contagion reach, calibrated inside the void rift's band (r=72 grind,
+ * 130 end blast) — a status spreads over a neighbourhood, not half the arena, while the nearest
+ * boss-part ring (~100-115 on the humanoid frames) stays reachable. */
+export const PLAGUE_RADIUS = 110;
+export const WILDFIRE_RADIUS = 100;
+/** 「连锁反应」: each link lands this share of the blast before it, so a chain decays
+ * geometrically instead of sweeping the field hop after hop at full loudness. */
+export const CHAIN_DECAY = 0.6;
 /** 棱镜: how far a refracted beam looks for its brick, and its damage as a fraction of attack power. */
 export const PRISM_RANGE = 240;
 export const PRISM_DAMAGE = 0.5;

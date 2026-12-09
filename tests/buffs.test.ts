@@ -983,7 +983,8 @@ describe('upgrades: everything else that is new', () => {
       const victim = plain()[0]!;
       const distance = (brick: NonNullable<World['bricks'][number]>): number =>
         Math.hypot(brick.x - victim.x, brick.y - victim.y);
-      const near = plain().find((brick) => brick !== victim && distance(brick) < 100)!;
+      // Inside the post-nerf spread radius (95) with margin, unlike the far brick outside it.
+      const near = plain().find((brick) => brick !== victim && distance(brick) < 85)!;
       const far = plain().reduce((best, brick) => (distance(brick) > distance(best) ? brick : best));
       expect(distance(far)).toBeGreaterThan(150);
       victim.poisonT = 2;
@@ -1002,7 +1003,8 @@ describe('upgrades: everything else that is new', () => {
       const victim = plain()[0]!;
       const distance = (brick: NonNullable<World['bricks'][number]>): number =>
         Math.hypot(brick.x - victim.x, brick.y - victim.y);
-      const near = plain().find((brick) => brick !== victim && distance(brick) < 100)!;
+      // Inside the post-nerf spread radius (90) with margin, unlike the far brick outside it.
+      const near = plain().find((brick) => brick !== victim && distance(brick) < 85)!;
       const far = plain().reduce((best, brick) => (distance(brick) > distance(best) ? brick : best));
       expect(distance(far)).toBeGreaterThan(140);
       victim.burnT = 2;

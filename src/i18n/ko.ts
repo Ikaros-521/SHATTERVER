@@ -1186,7 +1186,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
         name: '폭렬 코어',
         flavor: '모든 블록은 폭죽입니다.',
         describe: (lv) =>
-          `블록이나 BOSS 부위 파괴 시 ${b('폭발')}: 범위 ${b(85 + 18 * (lv - 1))}, ${b(pct(0.5 * lv))} 공격력 피해.`,
+          `블록이나 BOSS 부위 파괴 시 ${b('폭발')}: 범위 ${b(72 + 12 * (lv - 1))}, ${b(pct(0.5 * lv))} 공격력 피해.`,
       },
       combo: {
         name: '콤보 오버로드',
@@ -1197,7 +1197,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
         name: '연쇄 반응',
         flavor: '블록 하나가 쓰러지면 벽 전체가 함께 갑니다.',
         describe: () =>
-          `폭발로 깨진 블록이 ${b('다시 폭발')}하며 피해는 감쇠하지 않습니다. 연쇄 한 번이면 충분합니다.`,
+          `폭발로 깨진 블록이 ${b('다시 폭발')}하며 피해는 연쇄 단계마다 이전의 ${b('60%')}로 감쇠합니다. 연쇄 한 번이면 충분합니다.`,
       },
       meltdown: {
         name: '멜트다운 코어',
@@ -1372,13 +1372,13 @@ export const ko: UiDict & { content: ContentOverrides } = {
         name: '부식 확산',
         flavor: '하나가 부식되면 한 줄이 물든다.',
         describe: () =>
-          `${b('부식')} 중인 블록이 깨지면 반경 ${b(150)} 안의 모든 블록과 BOSS 부위에 부식을 퍼뜨립니다.`,
+          `${b('부식')} 중인 블록이 깨지면 반경 ${b(110)} 안의 모든 블록과 BOSS 부위에 부식을 퍼뜨립니다.`,
       },
       wildfire: {
         name: '들불',
         flavor: '한번 붙으면 멈추지 않는다.',
         describe: () =>
-          `${b('작열')} 중인 블록이 깨지면 반경 ${b(140)} 안의 모든 블록과 BOSS 부위에 불을 붙입니다.`,
+          `${b('작열')} 중인 블록이 깨지면 반경 ${b(100)} 안의 모든 블록과 BOSS 부위에 불을 붙입니다.`,
       },
       prism: {
         name: '프리즘',

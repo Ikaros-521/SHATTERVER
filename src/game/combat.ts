@@ -4,6 +4,7 @@ import {
   ARENA_W,
   BASE_DMG,
   BREAKPOINT_MULT,
+  CHAIN_DECAY,
   LAST_STAND_BONUS,
   LAST_STAND_CAP,
   MARK_CROSS_MULT,
@@ -57,6 +58,12 @@ export interface DamageCtx {
   crit: boolean;
   /** True when the damage came from an explosion. Gates Chain Reaction. */
   explosion: boolean;
+  /**
+   * Chain Reaction hop depth: 0 for the blast that opens a chain, +1 per re-explosion it causes.
+   * Each link lands `CHAIN_DECAY ** chain` of its base damage, so long chains taper out instead
+   * of sweeping the field at full loudness.
+   */
+  chain?: number;
   /**
    * The corrosion share of a DoT tick's damage, when the tick carried one — the part the HUD
    * names with its own green number, since percentage damage is the one nobody can see land.
@@ -525,8 +532,12 @@ export function processDeath(world: World, brick: Brick, ctx: DamageCtx): void {
   if (s.plague && brick.poisonT > 0) spreadStatus(world, brick.x, brick.y, PLAGUE_RADIUS, 'poison', power);
   if (s.wildfire && brick.burnT > 0) spreadStatus(world, brick.x, brick.y, WILDFIRE_RADIUS, 'burn', power);
   if (s.explosionDamage > 0 && (!ctx.explosion || s.explosionChain)) {
-    const dmg = power * (ctx.explosion ? Math.max(1, s.explosionDamage) : s.explosionDamage);
-    explode(world, brick.x, brick.y, s.explosionRadius, dmg, 0xff5c2b, 'normal');
+    // Each chain link lands CHAIN_DECAY of the link before it, so a wall of re-explosions
+    // tapers out geometrically instead of sweeping the field at full loudness.
+    const hops = ctx.chain ?? 0;
+    const dmg =
+      power * (ctx.explosion ? Math.max(1, s.explosionDamage) : s.explosionDamage) * Math.pow(CHAIN_DECAY, hops);
+    explode(world, brick.x, brick.y, s.explosionRadius, dmg, 0xff5c2b, 'normal', undefined, hops + 1);
   }
   if (s.iceBurst && brick.frostT > 0) explode(world, brick.x, brick.y, 130, power * 1.2, 0x9be8ff, 'ice');
   if (s.shatterCount > 0)
@@ -582,6 +593,9 @@ function spawnSplit(world: World, brick: Brick): void {
  * or a fixed fraction), so callers whose damage is not already explosion-scaled pass `poolPower`
  * to state the fire-pool strength directly; the default keeps the kill-explosion behaviour of
  * dividing by `explosionDamage`.
+ *
+ * `chain` is the Chain Reaction hop depth handed to the bricks this blast damages — 0 for any
+ * blast that opens a chain, +1 per link a Chain Reaction build appends.
  */
 export function explode(
   world: World,
@@ -592,6 +606,7 @@ export function explode(
   color: number,
   kind: ExplosionKind,
   poolPower?: number,
+  chain = 0,
 ): void {
   const s = world.live;
   let reach = radius * s.explosionRadiusMult;
@@ -614,7 +629,7 @@ export function explode(
         world,
         brick,
         amount,
-        makeCtx(brick.x, brick.y, amount, 'secondary', { explosion: true, power: dmg }),
+        makeCtx(brick.x, brick.y, amount, 'secondary', { explosion: true, power: dmg, chain }),
       );
     }
   }
@@ -635,7 +650,7 @@ export function explode(
     world.pools.push({
       x,
       y,
-      r: reach * 0.85,
+      r: reach * 0.7,
       life: 2,
       power: poolPower ?? dmg / Math.max(0.01, s.explosionDamage),
       tick: 0,

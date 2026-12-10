@@ -16,15 +16,25 @@ const GENERIC_TAGS = new Set(['ball', 'damage', 'paddle', 'greed', 'defense']);
  * exactly the cards that finish a build. From that depth on, their combined share is held above
  * a floor, each keeping its share of the other — but only where the run never ends: a campaign
  * arc closes before the share sinks that far, and its fights keep the table they were tuned on.
+ *
+ * The floor is held in card space when the caller knows how many open cards each rarity fields
+ * (`rollDraft` always does): the deal weights every card by its rarity, so the share a run
+ * actually meets is weight × card count — and plain weight-space arithmetic promised ten per
+ * cent while the table dealt about a third of it. Callers without counts keep the weight-space
+ * floor: the table's own shape is what they read.
  */
 const LEGENDARY_SHARE_FLOOR = 0.1;
 /** The level (1-based) from which the legendary-and-mythic share floor holds on a deep table. */
 const LEGENDARY_SHARE_FROM_LEVEL = 26;
 
+/** Open-card counts per rarity, as far as the caller knows them. */
+type RarityCounts = Partial<Record<UpgradeDef['rarity'], number>>;
+
 export function rarityWeights(
   level: number,
   luck: number,
   deep = false,
+  counts?: RarityCounts,
 ): Record<UpgradeDef['rarity'], number> {
   const l = Math.max(1, level) - 1;
   const k = Math.max(0, luck);
@@ -36,13 +46,30 @@ export function rarityWeights(
     mythic: Math.min(7, 0.5 + 0.25 * l) * (1 + 0.5 * k),
   };
   if (deep && level >= LEGENDARY_SHARE_FROM_LEVEL) {
-    const total = weights.common + weights.rare + weights.epic + weights.legendary + weights.mythic;
-    const top = weights.legendary + weights.mythic;
-    if (top > 0 && top / total < LEGENDARY_SHARE_FLOOR) {
-      // Solve top' / (rest + top') = floor for top', then scale both top weights to reach it.
-      const lift = (LEGENDARY_SHARE_FLOOR * (total - top)) / ((1 - LEGENDARY_SHARE_FLOOR) * top);
-      weights.legendary *= lift;
-      weights.mythic *= lift;
+    // Solve top' / (rest + top') = floor for top', then scale both top weights to reach it —
+    // over whatever the share of the deal is counted in (see the doc above).
+    if (counts) {
+      const countOf = (rarity: UpgradeDef['rarity']): number => counts[rarity] ?? 0;
+      const topWeight =
+        weights.legendary * countOf('legendary') + weights.mythic * countOf('mythic');
+      const rest =
+        weights.common * countOf('common') +
+        weights.rare * countOf('rare') +
+        weights.epic * countOf('epic');
+      if (topWeight > 0 && topWeight / (rest + topWeight) < LEGENDARY_SHARE_FLOOR) {
+        const lift = (LEGENDARY_SHARE_FLOOR * rest) / ((1 - LEGENDARY_SHARE_FLOOR) * topWeight);
+        weights.legendary *= lift;
+        weights.mythic *= lift;
+      }
+    } else {
+      const total =
+        weights.common + weights.rare + weights.epic + weights.legendary + weights.mythic;
+      const top = weights.legendary + weights.mythic;
+      if (top > 0 && top / total < LEGENDARY_SHARE_FLOOR) {
+        const lift = (LEGENDARY_SHARE_FLOOR * (total - top)) / ((1 - LEGENDARY_SHARE_FLOOR) * top);
+        weights.legendary *= lift;
+        weights.mythic *= lift;
+      }
     }
   }
   return weights;
@@ -137,7 +164,17 @@ export function rollDraft(options: DraftOptions): UpgradeDef[] {
       (withParty || !u.tags.includes('companion')),
   );
   const picked: UpgradeDef[] = [];
-  const weights = rarityWeights(level, luck, options.deep ?? false);
+  // The floor reads the open pool: a rarity's weight buys its share of the cards actually
+  // dealt, so the lift is solved over the pool's own per-rarity counts (`rarityWeights`).
+  const counts: Record<UpgradeDef['rarity'], number> = {
+    common: 0,
+    rare: 0,
+    epic: 0,
+    legendary: 0,
+    mythic: 0,
+  };
+  for (const option of pool) counts[option.rarity]++;
+  const weights = rarityWeights(level, luck, options.deep ?? false, counts);
 
   for (let i = 0; i < count; i++) {
     const remaining = pool.filter((u) => !picked.includes(u));

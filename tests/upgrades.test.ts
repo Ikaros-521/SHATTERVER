@@ -230,6 +230,59 @@ describe('draft', () => {
     });
   });
 
+  it('holds the floor in card space, where the deal actually counts', () => {
+    // The share a run meets is weight × open-card count; with the pool's counts in hand the
+    // lift is solved over that product. A committed build (every mythic's chain open) and a
+    // mythics-closed one both land on the floor — the latter delivering it whole through its
+    // legendaries alone.
+    const share = (w: ReturnType<typeof rarityWeights>, counts: Record<string, number>): number => {
+      const weighted = (rarity: keyof ReturnType<typeof rarityWeights>): number =>
+        w[rarity] * (counts[rarity] ?? 0);
+      const total =
+        weighted('common') + weighted('rare') + weighted('epic') + weighted('legendary') + weighted('mythic');
+      return (weighted('legendary') + weighted('mythic')) / total;
+    };
+    const committed = { common: 13, rare: 23, epic: 17, legendary: 8, mythic: 4 };
+    const noMythics = { common: 13, rare: 23, epic: 10, legendary: 3, mythic: 0 };
+    for (const counts of [committed, noMythics]) {
+      for (const [level, luck] of [[26, 0], [45, 0], [120, 3]] as const) {
+        expect(
+          share(rarityWeights(level, luck, true, counts), counts),
+          `card space, level ${level}, luck ${luck}`,
+        ).toBeGreaterThanOrEqual(0.1 - 1e-9);
+      }
+    }
+    // The floor never touches a campaign table, whatever the counts say.
+    expect(rarityWeights(120, 0, false, committed)).toEqual(rarityWeights(120, 0));
+  });
+
+  it('deals a card-space floor share on a deep table', () => {
+    // Through the deal itself: on a committed deep table the dealt share of legendary-and-mythic
+    // cards reaches the floor's neighbourhood, where the weight-space floor landed near a third
+    // of it. Sampling tolerance around 10% over this many draws is under half a point.
+    const levels: Record<string, number> = {
+      explosive: 2, chainreaction: 1, meltdown: 1, poison: 1, fire: 1, laser: 1, riposte: 1,
+      weakline: 1, pierce: 3, split: 3, resonator: 2, capacitor: 2, laststand: 2, void: 2,
+      singularity: 1, frost: 3, shock: 2, overclock: 1,
+    };
+    const dealt = (deep: boolean): { top: number; total: number } => {
+      const rng = new RNG(97);
+      let top = 0;
+      let total = 0;
+      for (let i = 0; i < 1500; i++) {
+        for (const option of rollDraft({ levels, level: 45, rng, deep })) {
+          if (option.rarity === 'legendary' || option.rarity === 'mythic') top++;
+          total++;
+        }
+      }
+      return { top, total };
+    };
+    const deep = dealt(true);
+    expect(deep.total).toBeGreaterThan(0);
+    expect(deep.top / deep.total).toBeGreaterThanOrEqual(0.085);
+    expect(deep.top).toBeGreaterThan(dealt(false).top);
+  });
+
   it('deals from the floored table through the deal itself, where the floor applies', () => {
     // The wiring, not the arithmetic: the same seed and build deal from the lifted weights
     // wherever the table never ends, and from the untouched ones everywhere else. The

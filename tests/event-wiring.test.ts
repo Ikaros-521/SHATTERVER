@@ -56,4 +56,12 @@ describe('event wiring audit', () => {
     expect(hudSrc).toContain('parryCharges');
     expect(indexSrc).toContain('hud-parry');
   });
+
+  it('the touch pause pill ships without a hidden attribute', () => {
+    // The stylesheet governs the pill's whole life: display:none by default, flex under a coarse
+    // pointer while data-screen is 'play'. A `hidden` attribute here would win over that rule
+    // (`[hidden] { display: none !important }`) — which is how the pill spent its whole life
+    // invisible. The markup must keep leaving it to the stylesheet.
+    expect(indexSrc).not.toMatch(/id="pause-btn"[^>]*\shidden[\s>]/);
+  });
 });

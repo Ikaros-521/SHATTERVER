@@ -771,7 +771,8 @@ button.sigil-tile:hover {
 }
 
 /* 手机竖屏：没有侧缝，改横排放进顶部保留带的右端（lives/关卡/资源三列之下的空档，
-   资源列的内容垂直居中在上半，pips 贴带底），同样是场地外的边缘带。 */
+   资源列的内容垂直居中在上半，pips 贴带底；带右端居中位让给暂停钮，pips 沿带底
+   左移一个钮位，见 pointer 粗指针区末尾的组合查询），同样是场地外的边缘带。 */
 @media (max-width: 900px) and (max-aspect-ratio: 19/20) {
   .hud-parry {
     flex-direction: row;
@@ -790,17 +791,22 @@ button.sigil-tile:hover {
   }
 }
 
-/* Touch-only pause pill in the arena's top-right corner, the mirror of the coarse-mode overdrive
-   pill in the top-left. Desktop hides it: Esc/P and blur-pause already cover that. It renders as
-   two pause bars (no text), so only the aria label needs translating. It sets no z-index and sits
-   before the screens in the DOM, so every screen overlay (tutorial/changelog sit at z-index: 5)
-   paints on top of it — and it hides itself once a screen opens, since data-screen leaves 'play'. */
+/* Touch-only pause pill, parked on the right ABOVE the arena's top edge — never inside the
+   play field (the HUD-indicator rule: nothing lives in the arena band). Where the arena has
+   room above — portrait's HUD band, landscape's side gutter — it sits fully outside; a shape
+   with none clamps to the window edge. Portrait's exact placement and the room it borrows
+   live in the coarse+portrait block near the pointer rules below. Desktop hides it: Esc/P and
+   blur-pause already cover that. It renders as two pause bars (no text), so only the aria
+   label needs translating. It sets no z-index and sits before the screens in the DOM, so every
+   screen overlay (tutorial/changelog sit at z-index: 5) paints on top of it — and it hides
+   itself once a screen opens, since data-screen leaves 'play'. */
 #pause-btn {
   position: fixed;
   display: none;
-  top: calc(var(--ay) + 10px);
-  /* 10px inside the arena's right edge, mirroring the overdrive pill's left inset. A minus here
-     would put the button outside the frame, which clips on phones (the arena spans the window). */
+  /* Its bottom never crosses the arena's top edge: a 44px pill plus its 10px gap reads -54px. */
+  top: max(10px, calc(var(--ay) - 54px));
+  /* 10px outside the arena's right edge — the side gutter on landscape; the arena spans the
+     window in portrait, where the portrait block pins it to the band instead. */
   right: calc(100vw - var(--ax) - var(--aw) + 10px);
   align-items: center;
   justify-content: center;
@@ -4099,6 +4105,25 @@ button.sigil-tile:hover {
   /* The pill has left the strip under the paddle, so the buff pills keep the whole width there. */
   .buff-bar.overlay.shared {
     width: calc(var(--aw) - 16px);
+  }
+}
+
+/* Portrait touch: the pill parks inside the top band's right end, vertically centred on the
+   band — fully outside the arena. The room is borrowed, not taken: the band's score column
+   yields its right margin, and the riposte pips keep the band's bottom edge one pill's width
+   further left. Fine-pointer windows keep the band's full width (no pill to make room for). */
+@media (pointer: coarse) and (max-width: 900px) and (max-aspect-ratio: 19/20) {
+  #pause-btn {
+    top: calc((var(--band-top, 58px) + env(safe-area-inset-top, 0px) - 44px) / 2);
+    right: 10px;
+  }
+
+  .hud-top {
+    padding-right: 64px;
+  }
+
+  .hud-parry {
+    right: 62px;
   }
 }
 

@@ -24,7 +24,7 @@ The core design goal is "game feel": every hit gets a response, builds grow endl
 | Platform      | Any browser with WebGL2 hardware acceleration (desktop + portrait mobile touch, 0 MB instant play)                                      |
 | Tech Stack    | TypeScript, custom WebGL2 pipeline (~10 draw calls/frame), procedural Web Audio SFX & music                                             |
 | Runtime Deps  | **0** (zero production npm dependencies; builds to purely static `dist/`)                                                               |
-| Content Scale | 15 Campaign sectors (3 chapters × 5 + 3 bosses) + Endless, 56 upgrades, 17 power-ups, 4 starters, 4 elemental reactions, 5 difficulties |
+| Content Scale | 45 Campaign levels (9 chapters × 5 + 9 bosses) + Endless & Swarm, 65 upgrades, 17 power-ups, 19 starter protocols, 4 elemental reactions, 5 difficulties |
 | Leaderboards  | Local top-50 history + optional cloud boards (CheddaBoards / Bilibili Toy) + shareable PNG score card                                   |
 
 ## Getting started

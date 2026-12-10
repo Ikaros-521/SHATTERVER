@@ -177,6 +177,9 @@ export const en: UiDict & { content: ContentOverrides } = {
   },
   menu: {
     tagline: 'The roguelite breakout that gets more absurd the longer you play',
+    daily: 'Daily Run',
+    dailyBest: 'Best today: {score}',
+
     play: 'Play',
     campaign: 'Campaign',
     endless: 'Endless',
@@ -377,6 +380,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     discardLocked: 'Discard "{deps}" first: it needs "{name}".',
     discardBack: 'Got it',
     // The ban corner over an offered card: pay crystals and it never deals again this run.
+    pin: __TOY__ ? '' : 'Pin',
     ban: 'Ban',
     banHint: 'Will not be offered again this run',
     banConfirm: 'Confirm ban',
@@ -619,6 +623,21 @@ export const en: UiDict & { content: ContentOverrides } = {
       astraea:
         'One whole drawing that steps through six states — arrival, stance, the shield cracking, the shield gone, the kneel, the rice ball. Hers is the quickest hand and the wildest aim: the Chrysaor light weaves as it falls, and her lunges hang a breath before they dart. Her signature is the leap: marks of light where the paddle stood, each falling there a beat later — step off a mark and it cannot touch you. From her third phase comes her great move: the ground where the paddle stands is lit first, blue-white, and hangs a breath; then a broad blue-white edge of light falls the whole lane and stands there, striking on the beat. It is no shot — nothing shreds or bats it back — and it is met like any attack: a paddle holding the light catches every beat and loses nothing, while a beat that lands where no paddle stands costs a shield. A ball that touches it is swallowed too, and is back from the paddle a beat later. Her light shield is a breakable part, a hard one, and it breaks for sure as her third phase opens, into one ring of shards; from then her cleave and her shield throw are gone from her rounds. Her skirt takes the most blows and her head the fewest — aiming pays.',
     },
+    ruleRiposte: __TOY__ ? '' : 'Riposte and perfect blocks',
+    ruleRiposteBody:
+      __TOY__ ? '' : 'With the <b>Riposte protocol</b> owned, a shot stopped square by the paddle flies back on its own. Stopping one dead centre is a <b>perfect block</b> — the same window as the perfect catch, and the fullest charge. The pills above the paddle are the riposte charges left; they refill over time.',
+    rulePins: __TOY__ ? '' : 'Pins and bans',
+    rulePinsBody:
+      __TOY__ ? '' : 'In a draft you may <b>pin</b> a card you want: pinned cards show up more often, at most two at a time, for the whole run. You may also spend crystals to <b>ban</b> a card you do not want — gone for the rest of the run.',
+    ruleMechanisms: __TOY__ ? '' : 'Mechanism bricks',
+    ruleMechanismsBody:
+      __TOY__ ? '' : 'The deeper walls hold more of them: <b>clockwork bricks</b> sway aside; <b>portal bricks</b> come in pairs and pass the ball to their twin; <b>generator bricks</b> take the blows for their neighbours and lose the shields when they break; <b>splitter bricks</b> come apart in halves.',
+    ruleCompanions: __TOY__ ? '' : 'Companions',
+    ruleCompanionsBody:
+      __TOY__ ? '' : 'The shop unlocks companions; up to three travel with you, each charging on her own clock of about 90 seconds. Tap her badge to cast by hand — casting right after a perfect catch or a parry pays the bigger share.',
+    ruleSwarm: __TOY__ ? '' : 'Swarm',
+    ruleSwarmBody:
+      __TOY__ ? '' : 'The fourth mode on the menu: walls pour in wave after wave, the damage you deal drafts your cards, and the deeper you stand the higher the rank.',
     ruleCrystals: 'Crystals',
     ruleCrystalsBody:
       'Shattered bricks drop crystals ◆ — spend them to <b>reroll</b> a draft, or <b>skip</b> the draft to bank more.',
@@ -748,12 +767,21 @@ export const en: UiDict & { content: ContentOverrides } = {
         eyebrow: 'TUTORIAL · 03',
         title: 'The shield and taking hits',
         art: 'danger',
-        html: `
+        html: __TOY__ ? `
       <p>The row of glowing cells in the top-left corner is your <b>shield</b> (your life): it starts at {maxHp}, and some upgrades raise the cap.</p>
       <p>The shield only drops in two ways:</p>
       <ul>
         <li><b>The warning line</b> — the brick wall keeps sinking; a brick that sinks past the red line at the bottom shatters and costs −1 shield.</li>
         <li><b>Barrages</b> — turrets and bosses fire at the paddle. Intercept them with the paddle; one that slips past the bottom costs −1 shield.</li>
+      </ul>
+      <p>After each hit you get about a second of grace before the next one can land, but your combo resets and some Overdrive charge drains away.</p>
+      <p>Recovery: clearing a boss restores +1; hearts occasionally drop in a level — catch one for +1. <b>At zero shields, the run ends.</b></p>` : `
+      <p>The row of glowing cells in the top-left corner is your <b>shield</b> (your life): it starts at {maxHp}, and some upgrades raise the cap.</p>
+      <p>The shield only drops in three ways:</p>
+      <ul>
+        <li><b>The warning line</b> — the brick wall keeps sinking; a brick that sinks past the red line at the bottom shatters and costs −1 shield.</li>
+        <li><b>Barrages</b> — turrets and bosses fire at the paddle. Intercept them with the paddle; one that slips past the bottom costs −1 shield.</li>
+        <li><b>Beams and ground moves</b> — a beam cannot be blocked; stand anywhere else and it cannot touch you. A ground move lands on its lit marker, beat after beat — leave the marker and it misses.</li>
       </ul>
       <p>After each hit you get about a second of grace before the next one can land, but your combo resets and some Overdrive charge drains away.</p>
       <p>Recovery: clearing a boss restores +1; hearts occasionally drop in a level — catch one for +1. <b>At zero shields, the run ends.</b></p>`,
@@ -777,8 +805,18 @@ export const en: UiDict & { content: ContentOverrides } = {
       <p>Some levels open with a <b>mutator</b> announcement: the whole level plays by altered rules — some make trouble, some pay out.</p>
       <p>Higher difficulties also field <b>ball-swallowing eraser bricks</b>; on Abyss a surplus ball is erased every 16 seconds. The longer a boss fight drags, the more dangerous it gets — past its timer the boss goes <b>enraged</b> and its wall starts pressing down faster.</p>`,
       },
-      {
-        eyebrow: 'TUTORIAL · 06',
+        ...(__TOY__ ? [] : [{
+          eyebrow: 'TUTORIAL · 06',
+          title: 'The deeper layers',
+          html: `
+      <p><b>Riposte</b>: with the Riposte protocol owned, a shot stopped square by the paddle flies back on its own. Stopping one <b>dead centre</b> is a perfect block — the same window as the perfect catch, and the fullest charge. The pills above the paddle are the riposte charges left; they refill over time.</p>
+      <p><b>Pins and bans</b>: in a draft you may <b>pin</b> a card you want (it shows up more often, at most two), or spend crystals to <b>ban</b> one you do not — gone for the rest of the run.</p>
+      <p><b>Companions</b>: the shop unlocks companions; up to three travel with you, each on her own clock. Tap her badge to cast by hand — casting right after a perfect catch or a parry pays the bigger share.</p>
+      <p><b>Mechanism bricks</b>: the deeper walls hold more of them — clockwork bricks sway aside, portal bricks pass the ball to their twin, generator bricks shield their neighbours, splitter bricks come apart in halves.</p>
+      <p><b>Swarm</b>: the fourth mode on the menu — walls pour in wave after wave, your damage drafts the cards, and the deeper you stand the higher the rank.</p>`,
+        },]),
+        {
+        eyebrow: __TOY__ ? 'TUTORIAL · 06' : 'TUTORIAL · 07',
         title: 'Ready',
         html: `
       <p>The first few sectors keep an easy pace — find your catch first. Once the build comes together, the screen gets busy.</p>
@@ -1205,7 +1243,8 @@ export const en: UiDict & { content: ContentOverrides } = {
       chainreaction: {
         name: 'Chain Reaction',
         flavor: 'One brick falls, a whole wall goes with it.',
-        describe: () =>
+        describe: __TOY__ ? () =>
+          `Bricks shattered by an explosion ${b('explode again')} at full damage. One chain is all it takes.` : () =>
           `Bricks shattered by an explosion ${b('explode again')}, each hop landing ${b('60%')} of the one before. One chain is all it takes.`,
       },
       meltdown: {
@@ -2074,6 +2113,9 @@ export const en: UiDict & { content: ContentOverrides } = {
       end20: 'Endless · sector 20｜Reach sector 20 in Endless',
       end30: 'Endless · sector 30｜Reach sector 30 in Endless',
       end50: 'Endless · sector 50｜Reach sector 50 in Endless',
+      sw10: 'Swarm · Wave 10｜Reach wave 10 in the swarm',
+      sw20: 'Swarm · Wave 20｜Reach wave 20 in the swarm',
+      sw30: 'Swarm · Wave 30｜Reach wave 30 in the swarm',
       combo100: 'Combo 100｜Reach a 100 combo in one run',
       combo300: 'Combo 300｜Reach a 300 combo in one run',
       combo1000: 'Combo 1000｜Reach a 1000 combo in one run',
@@ -2096,6 +2138,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       runs: 'Finish {n} runs',
       win: 'Win {n} campaign runs',
       combo: 'Reach a combo of {n} in one run',
+      casts: 'Cast companion skills {n} times',
     },
     achTitle: 'Achievements',
     achMaxed: 'Every tier done',
@@ -2113,6 +2156,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       bosses: 'The Ledger｜Bosses beaten, lifetime total',
       runs: 'Old Ferryman｜Runs completed, lifetime total',
       depth: 'Far Descent｜Deepest endless run reached',
+      swarmRun: 'Holding the Line｜Waves reached in a single swarm run',
       codex: 'Naturalist｜Upgrade kinds discovered in the codex',
       collection: 'The Shelf｜Skins, supplies and protocols owned',
       companions: 'Fellow Travelers｜Companions owned',

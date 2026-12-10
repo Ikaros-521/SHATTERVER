@@ -54,7 +54,14 @@ export function settleFinishedRun(
   const fresh: string[] = [];
   // A loss on level N "reached" N; a win cleared the last level.
   const reached = won ? run.level : run.levelsCleared + 1;
-  const best = run.mode === 'campaign' ? 'bestCampaign' : 'bestEndless';
+  // The swarm's ladder is its own: its waves no longer fold into the endless record, which
+  // used to read as endless depth the player never played.
+  const best =
+    run.mode === 'campaign'
+      ? 'bestCampaign'
+      : run.mode === 'swarm'
+        ? 'bestSwarm'
+        : 'bestEndless';
   if (reached > records[best]) {
     records[best] = reached;
     fresh.push('level');

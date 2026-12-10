@@ -45,6 +45,8 @@ export interface Records {
   /** Furthest level reached (1-based) in each mode. */
   bestCampaign: number;
   bestEndless: number;
+  /** Furthest wave survived in the swarm mode (its own ladder, no longer folded into endless). */
+  bestSwarm: number;
   bestScore: number;
   runs: number;
   wins: number;
@@ -168,6 +170,19 @@ export interface SeasonSettlement {
  */
 export type SeasonBest = Record<string, number>;
 
+/**
+ * The daily challenge's state (「每日挑战」, see `game/daily`): the day it was last settled,
+ * whether that day's scored run is spent, and the best score it paid.
+ */
+export interface ChallengeState {
+  /** Local day key (`YYYY-MM-DD`) this state belongs to. */
+  date: string;
+  /** True once today's scored challenge has been settled. */
+  done: boolean;
+  /** The best score today's scored run paid. */
+  best: number;
+}
+
 /** The monthly season loop (see `game/season` for the rules and the payout). */
 export interface SeasonState {
   /** Absolute month index this state belongs to; 0 means a fresh save that has not armed yet. */
@@ -233,6 +248,8 @@ export interface EconomyState {
   daily: DailyState;
   /** The monthly season loop: run count, rank snapshot and the last settlement (`game/season`). */
   season: SeasonState;
+  /** The daily challenge's day gate and best (`game/daily`). */
+  challenge: ChallengeState;
   /** Best combo ever, so combo milestones survive the 50-run history cap. */
   bestCombo: number;
   /** Campaign wins per difficulty tier; first-clear milestones read this. */
@@ -286,6 +303,7 @@ export const DEFAULT_SETTINGS: Settings = {
 export const DEFAULT_RECORDS: Records = {
   bestCampaign: 0,
   bestEndless: 0,
+  bestSwarm: 0,
   bestScore: 0,
   runs: 0,
   wins: 0,
@@ -318,6 +336,7 @@ export const DEFAULT_ECONOMY: EconomyState = {
   dailyRunCoins: 0,
   daily: { date: '', doubled: false, runs: 0, missions: [] },
   season: { index: 0, runs: 0, best: {}, settled: null },
+  challenge: { date: '', done: false, best: 0 },
   achievements: {},
   relics: [],
   relicDry: 0,
@@ -367,6 +386,7 @@ export function defaultEconomy(): EconomyState {
     counters: { ...DEFAULT_ECONOMY.counters },
     daily: { ...DEFAULT_ECONOMY.daily, missions: [] },
     season: { ...DEFAULT_ECONOMY.season, best: {} },
+    challenge: { ...DEFAULT_ECONOMY.challenge },
     achievements: {},
     relics: [],
   };
@@ -552,6 +572,14 @@ export function parseEconomyState(raw: unknown): EconomyState | null {
       economy.counters[key] = num((e.counters as unknown as Record<string, unknown>)[key]);
     }
   }
+  // The daily challenge: day key well-formed or empty (an empty date reads as a fresh day),
+  // the gate a boolean, the best a plain count.
+  if (e.challenge && typeof e.challenge === 'object') {
+    const c = e.challenge as Partial<ChallengeState>;
+    economy.challenge.date = typeof c.date === 'string' ? c.date.slice(0, 10) : '';
+    economy.challenge.done = c.done === true;
+    economy.challenge.best = num(c.best);
+  }
   return economy;
 }
 
@@ -610,6 +638,7 @@ export function loadSave(): SaveData {
   save.records = {
     bestCampaign,
     bestEndless: Math.floor(num(records.bestEndless, 0)),
+    bestSwarm: Math.floor(num(records.bestSwarm, 0)),
     bestScore: Math.floor(num(records.bestScore, 0)),
     runs: Math.floor(num(records.runs, 0)),
     wins: Math.floor(num(records.wins, 0)),

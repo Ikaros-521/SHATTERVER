@@ -44,6 +44,7 @@ function model(over: Partial<DraftModel> = {}): DraftModel {
     skipReward: 15,
     banCosts: options().map(() => 30),
     armedBan: null,
+    pins: [],
     build: [{ id: options()[0]!.id, level: 2 }],
     armedDiscard: null,
     buildOpen: false,
@@ -58,6 +59,7 @@ function actions(): {
     rerolled: number;
     skipped: number;
     banned: string[];
+    pins: string[];
     toggles: number;
     armed: (string | null)[];
   };
@@ -67,6 +69,7 @@ function actions(): {
     rerolled: 0,
     skipped: 0,
     banned: [] as string[],
+    pins: [] as string[],
     toggles: 0,
     armed: [] as (string | null)[],
   };
@@ -74,6 +77,7 @@ function actions(): {
     pick: (id) => state.picked.push(id),
     banArm: (id) => state.armed.push(id),
     ban: (id) => state.banned.push(id),
+    pinToggle: (id) => state.pins.push(id),
     discardArm: (id) => state.armed.push(id),
     discard: (id) => state.banned.push(id),
     reroll: () => state.rerolled++,
@@ -224,15 +228,17 @@ describe('draftTree', () => {
     const tree = draftTree(model(), acts, 400, 800, m);
     layoutWidget(tree, 0, 0, 400, m);
     const first = cards(tree)[0]!;
-    // The tag is the card's overlay, pinned 6px in from its top-right corner (the DOM's
+    // The corners are one transparent overlay row over the card's whole top edge — the pin
+    // pill on the left shoulder, the ban tag pinned 6px in from the top-right (the DOM's
     // `position: absolute; top: 6px; right: 6px`), over the corner of the text column.
-    const tag = first.overlay as ButtonWidget;
-    expect(tag.kind).toBe('button');
+    const corners = buttons(first.overlay as Widget);
+    const tag = corners.find((b) => b.text === `${t('draft.ban')} ◆30`)!;
     expect(tag.pill).toBe(true);
-    expect(tag.text).toBe(`${t('draft.ban')} ◆30`);
-    expect(tag.x + tag.w).toBe(first.x + first.w - 6);
-    expect(tag.y).toBe(first.y + 6);
-    expect(tag.x).toBeGreaterThan(first.x + first.w - 80);
+    // The corners panel rides the card's border box with its own 10/8 inset — the DOM card's
+    // 10px corner gap, carried over.
+    expect(tag.x + tag.w).toBe(first.x + first.w - 10);
+    expect(tag.y).toBe(first.y + 8);
+    expect(tag.x).toBeGreaterThan(first.x + first.w - 90);
     // The deepest tap target under the tag is the tag itself, not the card around it.
     const hit = hitTest(tree, tag.x + 2, tag.y + 2);
     expect(hit).toBe(tag);
@@ -241,13 +247,42 @@ describe('draftTree', () => {
     expect(state.armed).toEqual([options()[0]!.id]);
     // Armed, the corner shows the confirm pair: the gold confirm, a ghost way back.
     const asked = cards(draftTree(model({ armedBan: options()[0]!.id }), acts, 400, 800, m))[0]!;
-    const pair = buttons(asked.overlay as Widget);
+    // (The pin pill shares the corner row and carries no variant of its own, so the pair is
+    // found by its words, not by variant.)
+    const pair = buttons(asked.overlay as Widget).filter(
+      (b) => b.text === `${t('draft.banConfirm')} ◆30` || b.text === t('draft.banCancel'),
+    );
     expect(pair.map((b) => b.variant)).toEqual(['gold', 'ghost']);
     expect(pair[0]!.text).toBe(`${t('draft.banConfirm')} ◆30`);
     // A press on the card's name — a leaf with no action of its own — bubbles to the card.
     const onName = hitTest(tree, first.x + 100, first.y + 60);
     expect(onName).toBe(first);
     if (isTapTarget(onName)) onName.onTap();
+    expect(state.picked).toEqual([options()[0]?.id]);
+  });
+
+  it('the pin pill pins from its own corner, and the empty middle still picks the card', () => {
+    const { acts, state } = actions();
+    const tree = draftTree(model(), acts, 400, 800, m);
+    layoutWidget(tree, 0, 0, 400, m);
+    const first = cards(tree)[0]!;
+    const pin = buttons(first.overlay as Widget).find((b) => b.text === t('draft.pin'))!;
+    expect(pin.pill).toBe(true);
+    expect(pin.x).toBe(first.x + 10);
+    expect(pin.y).toBe(first.y + 8);
+    const hit = hitTest(tree, pin.x + 2, pin.y + 2);
+    expect(hit).toBe(pin);
+    if (isTapTarget(hit)) hit.onTap();
+    expect(state.pins).toEqual([options()[0]!.id]); // pinned, not picked
+    expect(state.picked).toEqual([]);
+    // A pinned card's pill fills: the same word, the fill reads the state.
+    const pinned = cards(draftTree(model({ pins: [options()[0]!.id] }), acts, 400, 800, m))[0]!;
+    const again = buttons(pinned.overlay as Widget).find((b) => b.text === t('draft.pin'))!;
+    expect(again.fillOverride).toBe('rgba(39, 224, 255, 0.22)');
+    // And the row's empty middle hands the press to the card, as the old overlay did.
+    const mid = hitTest(tree, first.x + first.w / 2, pin.y + 2);
+    expect(mid).toBe(first);
+    if (isTapTarget(mid)) mid.onTap();
     expect(state.picked).toEqual([options()[0]?.id]);
   });
 

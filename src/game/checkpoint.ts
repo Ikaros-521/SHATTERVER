@@ -52,6 +52,8 @@ export interface CheckpointData {
   draft: string[];
   rerolls: number;
   bans: string[];
+  /** The run's pinned card ids (`Session.pins`); absent in snapshots older than them. */
+  pins?: string[];
   introPicks: number;
   introTaken: number;
   introRarities?: Rarity[];
@@ -120,6 +122,7 @@ export function parseCheckpoint(raw: unknown): CheckpointData | null {
       ? value.filter((one): one is string => typeof one === 'string' && UPGRADE_MAP[one] !== undefined)
       : [];
   const draft = upgradeIds(data.draft);
+  const pins = upgradeIds(data.pins);
   const phase = data.phase === 'draft' && draft.length > 0 ? 'draft' : 'playing';
   const reward = parseReward(data.reward);
   const options = data.options;
@@ -154,6 +157,7 @@ export function parseCheckpoint(raw: unknown): CheckpointData | null {
     draft,
     rerolls: whole(data.rerolls),
     bans: upgradeIds(data.bans),
+    ...(pins && pins.length > 0 ? { pins } : {}),
     introPicks: whole(data.introPicks),
     introTaken: whole(data.introTaken),
     ...(introRarities && introRarities.length > 0 ? { introRarities } : {}),
@@ -241,6 +245,7 @@ function parseRun(raw: unknown): Run | null {
     totalDamage: Math.max(0, num(r.totalDamage)),
     maxCombo: whole(r.maxCombo),
     damageTaken: Math.max(0, num(r.damageTaken)),
+    companionCasts: whole(r.companionCasts),
     // The hit log and its totals: coerced record by record, so a stale or hand-edited snapshot
     // degrades to fewer lines rather than to a broken table. Old checkpoints without them
     // simply resume with an empty log.

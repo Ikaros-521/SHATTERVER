@@ -173,8 +173,8 @@
         <button id="od-hint" class="od-hint" type="button" hidden>
           <kbd data-i18n="hud.keySpace">空格</kbd><span data-i18n="hud.odReady">超载就绪 · 点击</span>
         </button>
-        <!-- 「弹反协议」的充能：拥有弹反才显示，pip 数 = 手上充能，上限 = 卡等级。纯指示物，
-             不是输入目标（pointer-events 关），挡板从它底下经过不受影响。 -->
+        <!-- 「弹反协议」的充能：拥有弹反才显示，pip 数 = 手上充能，上限 = 卡等级。挂在场地右缘
+             外的空白缝（手机竖屏在顶部保留带右端），纯指示物、pointer-events 关，永不进游玩区。 -->
         <div id="hud-parry" class="hud-parry" hidden></div>
         <!-- The cast ceremony: a companion's portrait, flashed once as she casts. Painted only by
              the animation (opacity 0 at rest); pointer-events off, so it never eats an input. -->
@@ -218,32 +218,39 @@
               >
               <span id="shop-badge" class="menu-badge" hidden></span>
             </button>
-            <button class="menu-item" type="button" data-action="tutorial">
+            <button id="menu-daily" class="menu-item" type="button" data-action="daily">
               <span class="menu-index">03</span>
+              <span class="menu-label"
+                ><span data-i18n="menu.daily">每日挑战</span><em>DAILY RUN</em></span
+              >
+              <span id="menu-daily-badge" class="menu-badge" hidden></span>
+            </button>
+            <button class="menu-item" type="button" data-action="tutorial">
+              <span class="menu-index">04</span>
               <span class="menu-label"><span data-i18n="menu.tutorial">新手说明</span><em>TUTORIAL</em></span>
             </button>
             <button class="menu-item" type="button" data-action="codex">
-              <span class="menu-index">04</span>
+              <span class="menu-index">05</span>
               <span class="menu-label"><span data-i18n="menu.codex">图鉴</span><em>CODEX</em></span>
             </button>
             <button class="menu-item" type="button" data-action="collection">
-              <span class="menu-index">05</span>
+              <span class="menu-index">06</span>
               <span class="menu-label"
                 ><span data-i18n="menu.collection">画廊</span><em>GALLERY</em></span
               >
             </button>
             <button class="menu-item" type="button" data-action="history">
-              <span class="menu-index">06</span>
+              <span class="menu-index">07</span>
               <span class="menu-label"><span data-i18n="menu.history">战绩排行</span><em>RECORDS</em></span>
             </button>
             <button id="menu-cloud" class="menu-item" type="button" data-action="cloud">
-              <span class="menu-index">07</span>
+              <span class="menu-index">08</span>
               <span class="menu-label"
                 ><span data-i18n="menu.cloud">云端排行榜</span><em>CLOUD BOARD</em></span
               >
             </button>
             <button class="menu-item" type="button" data-action="settings">
-              <span class="menu-index">08</span>
+              <span class="menu-index">09</span>
               <span class="menu-label"><span data-i18n="menu.settings">设置</span><em>SETTINGS</em></span>
             </button>
           </nav>

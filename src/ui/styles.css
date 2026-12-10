@@ -740,17 +740,19 @@ button.sigil-tile:hover {
   animation: none;
 }
 
-/* 「弹反协议」的充能 pips：弹反卡在手时浮在挡板上方一点，资源可见——花掉的与回上的都读得见。
-   挂在 od-hint 的同一坐标系（arena 变量），pointer-events 关：挡板从它底下经过不受影响。 */
+/* 「弹反协议」的充能 pips：资源可见——花掉的与回上的都读得见。放在场地右缘外的空白缝里
+   （左右栏都距场地 18px，这条缝保证是空的；竖排 15px 宽刚好放进缝里），竖排读数=一根
+   「充能柱」。pointer-events 关，永不进游玩区。 */
 .hud-parry {
   position: fixed;
-  left: calc(var(--ax) + var(--aw) / 2);
-  top: calc(var(--ay) + var(--ah) - 52px);
-  transform: translateX(-50%);
+  left: calc(var(--ax) + var(--aw) + 2px);
+  top: calc(var(--ay) + var(--ah) / 2);
+  transform: translateY(-50%);
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 7px;
-  padding: 5px 14px;
+  gap: 6px;
+  padding: 6px 5px;
   border: 1px solid rgb(125 255 224 / 0.32);
   border-radius: 999px;
   background: rgb(5 6 15 / 0.55);
@@ -758,14 +760,34 @@ button.sigil-tile:hover {
 }
 
 .hud-parry .pip {
-  width: 12px;
-  height: 5px;
-  border-radius: 3px;
+  width: 5px;
+  height: 12px;
+  border-radius: 2.5px;
 }
 
 .hud-parry .pip.on {
   background: #7dffe0;
   box-shadow: 0 0 8px rgb(125 255 224 / 0.55);
+}
+
+/* 手机竖屏：没有侧缝，改横排放进顶部保留带的右端（lives/关卡/资源三列之下的空档，
+   资源列的内容垂直居中在上半，pips 贴带底），同样是场地外的边缘带。 */
+@media (max-width: 900px) and (max-aspect-ratio: 19/20) {
+  .hud-parry {
+    flex-direction: row;
+    left: auto;
+    right: 10px;
+    top: calc(env(safe-area-inset-top, 0px) + 40px);
+    transform: none;
+    gap: 7px;
+    padding: 5px 12px;
+  }
+
+  .hud-parry .pip {
+    width: 12px;
+    height: 5px;
+    border-radius: 3px;
+  }
 }
 
 /* Touch-only pause pill in the arena's top-right corner, the mirror of the coarse-mode overdrive
@@ -2026,6 +2048,42 @@ button.sigil-tile:hover {
   flex: 1 1 auto;
 }
 
+.card-pin {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+}
+
+/* The pin pill at rest: a quiet cyan pill, the ban's gold one mirrored on the other shoulder.
+   Pinned, it fills with its own colour — the state reads at a glance, in one word either way. */
+.card-pin-btn {
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  border-radius: 999px;
+  background: rgb(8 12 28 / 0.85);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease-out,
+    box-shadow 0.2s ease-out;
+}
+
+.card-pin-btn:hover:enabled,
+.card-pin-btn:focus-visible:enabled {
+  border-color: var(--accent);
+  box-shadow: 0 0 18px -6px var(--accent);
+}
+
+.card-pin-btn.pinned {
+  border-color: var(--accent);
+  background: rgb(var(--accent-rgb) / 0.22);
+  box-shadow: 0 0 12px -4px var(--accent);
+}
+
 .card-ban {
   position: absolute;
   top: 10px;
@@ -2153,6 +2211,14 @@ button.sigil-tile:hover {
   box-shadow:
     0 0 0 1px var(--gold),
     0 0 12px rgb(255 210 74 / 0.6);
+}
+
+/* The wall that ended the run: the chart's last word, outlined so it reads as the ending,
+   not just another bar. */
+.tl-bar.fatal {
+  box-shadow:
+    0 0 0 1.5px var(--danger),
+    0 0 10px rgb(255 61 90 / 0.55);
 }
 
 /* ── codex ── */
@@ -3794,7 +3860,7 @@ button.sigil-tile:hover {
     left: var(--ax);
     width: var(--aw);
     max-width: 100vw;
-    max-height: 46px;
+    max-height: 92px;
     margin-top: 0;
     padding: 5px 12px;
     font-size: 12px;
@@ -3804,9 +3870,10 @@ button.sigil-tile:hover {
     clip-path: none;
   }
 
-  /* One line only on a phone: the newest loss. The dock's chips stand to the right of it. */
-  .panel-log .log-lines li:not(:first-child),
-  .panel-log .log-tip {
+  /* A phone reads the same expansion a desktop does, only shorter: the newest three losses and
+     the coaching tip inside the fold. Folded, the list hides whole (the HUD drives that), so
+     the cap only shapes the expanded moment — and the band below the arena is where it fits. */
+  .panel-log .log-lines li:nth-child(n + 4) {
     display: none;
   }
 

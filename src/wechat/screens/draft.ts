@@ -63,6 +63,8 @@ export interface DraftModel {
   banCosts: number[];
   /** The option with an open ban confirm (its tag shows the confirm pair), or null. */
   armedBan: string | null;
+  /** The run's pinned card ids (`Session.pins`): the pill on each card reads itself against this. */
+  pins: string[];
   /** The run's owned upgrades (id + level) — the draft's build strip. */
   build: { id: string; level: number }[];
   /** The owned upgrade with an open discard confirm, or null. */
@@ -79,6 +81,8 @@ export interface DraftActions {
   banArm(id: string | null): void;
   /** Confirms the ban: pays the cost and drops the card off this run's pool. */
   ban(id: string): void;
+  /** Pins or unpins one offered card for the rest of the run (at most two). */
+  pinToggle(id: string): void;
   /** Opens (id) or closes (null) the discard confirm over one owned upgrade. */
   discardArm(id: string | null): void;
   /** Confirms the discard: the upgrade drops one level (or leaves at its last). */
@@ -291,8 +295,24 @@ export function draftTree(
       ],
       { padding: 0, gap: 0, bg: false, stroke: false, stretch: true },
     );
-    // The whole card picks; the ban tag is the deeper tap target, so a press on it bans and
-    // never falls through to the pick.
+    // The pin corner: the ban tag's quiet twin on the other shoulder. Pinned reads at a glance
+    // (the pill fills with its own colour); the word never changes, the state rides the fill.
+    const pinned = model.pins.includes(def.id);
+    const pinPill = button(t('draft.pin'), () => actions.pinToggle(def.id), {
+      size: 11,
+      letterSpacing: 11 * 0.04,
+      paddingH: 10,
+      padV: 3,
+      pill: true,
+      textColor: 'accent',
+      fillOverride: pinned ? 'rgba(39, 224, 255, 0.22)' : 'rgba(8, 12, 28, 0.85)',
+      strokeOverride: pinned ? rgba(0x27e0ff, 1) : rgba(0x27e0ff, 0.45),
+    });
+    // The whole card picks; the corner tags are the deeper tap targets, so a press on one pins
+    // or bans and never falls through to the pick — a press anywhere else lands on the card.
+    // One transparent panel carries both shoulders (the overlay slot is single, and `fill`
+    // stretches a panel, not a row): neither the wrapper nor its row claims a press, so the
+    // empty middle hands it back to the card, exactly like the old single-corner overlay did.
     children.push(
       panel([row([sigil(def.id, color, ART), textColumn], { gap: ART_GAP, align: 'start' })], {
         paddingX: 14,
@@ -300,9 +320,15 @@ export function draftTree(
         gap: 0,
         card: rarity.color,
         onTap: () => actions.pick(def.id),
-        overlay: banCorner,
-        overlayAnchor: 'top-right',
-        overlayInset: 6,
+        overlay: panel([row([pinPill, spacer(0, { flex: true }), banCorner], { gap: 0, align: 'start' })], {
+          paddingX: 10,
+          paddingY: 8,
+          gap: 0,
+          bg: false,
+          stroke: false,
+          stretch: true,
+        }),
+        overlayAnchor: 'fill',
       }),
     );
   });

@@ -77,6 +77,16 @@ function synergyBoost(def: UpgradeDef, owned: Set<string>): number {
   return 1 + 0.7 * matches;
 }
 
+/**
+ * 「钉选」: the cards the player pinned this run draw this much heavier within their rarity —
+ * a hand on the scale, not a reroll of it. A pin cannot summon a rarity the table would not
+ * have dealt, and a bot never pins, so every balance gate holds by construction; the point is
+ * that a human's build intent outranks the tag heuristic's guess. Two pins at most: a whole
+ * pinned pool would just be a private game.
+ */
+export const PIN_BOOST = 1.4;
+export const PIN_MAX = 2;
+
 export interface DraftOptions {
   levels: Record<string, number>;
   level: number;
@@ -97,6 +107,8 @@ export interface DraftOptions {
    * Campaign and swarm tables are dealt exactly as they always were.
    */
   deep?: boolean;
+  /** The run's pinned card ids (`Session.pins`): each draws `PIN_BOOST` heavier in its rarity. */
+  pins?: readonly string[];
 }
 
 /**
@@ -110,6 +122,7 @@ export function rollDraft(options: DraftOptions): UpgradeDef[] {
   const { levels, level, rng } = options;
   const count = options.count ?? 3;
   const luck = levels.lucky ?? 0;
+  const pins = options.pins;
 
   const owned = new Set<string>();
   for (const def of UPGRADES) if ((levels[def.id] ?? 0) > 0) for (const tag of def.tags) owned.add(tag);
@@ -134,7 +147,9 @@ export function rollDraft(options: DraftOptions): UpgradeDef[] {
     const open = remaining.filter((u) => weights[u.rarity] > 0);
     const rarity = rng.weighted(open, (u) => weights[u.rarity])?.rarity;
     const tier = remaining.filter((u) => u.rarity === rarity);
-    const choice = rng.weighted(tier, (u) => synergyBoost(u, owned)) ?? rng.pick(remaining);
+    const choice =
+      rng.weighted(tier, (u) => synergyBoost(u, owned) * (pins?.includes(u.id) ? PIN_BOOST : 1)) ??
+      rng.pick(remaining);
     picked.push(choice);
   }
   return picked;

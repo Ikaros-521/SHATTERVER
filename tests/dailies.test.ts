@@ -66,8 +66,8 @@ function rolledWith(date: string, ...ids: string[]): EconomyState {
 beforeEach(() => store.clear());
 
 describe('daily mission pool', () => {
-  it('holds ten unique missions and deals three of them for sixty stardust each', () => {
-    expect(DAILY_MISSIONS).toHaveLength(10);
+  it('holds eleven unique missions and deals three of them for a fixed reward each', () => {
+    expect(DAILY_MISSIONS).toHaveLength(11);
     expect(new Set(DAILY_MISSIONS.map((mission) => mission.id)).size).toBe(DAILY_MISSIONS.length);
     expect(DAILY_MISSION_PICK).toBe(3);
     expect(DAILY_MISSION_REWARD).toBe(45);

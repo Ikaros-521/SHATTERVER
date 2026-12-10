@@ -111,6 +111,8 @@ export function hudSignature(session: Session, dps: number, extras: HudExtras = 
     world.buffs.map((buff) => `${buff.id}${Math.ceil(buff.t)}`).join(','),
     // The shield log's head line: a new hit (or a folded run growing) is a repaint.
     shieldLogLine(run) ? 'log' + run.hits.length : '-',
+    // The riposte charges: the school's resource, spent and refilled — the pip row repaints on each.
+    run.stats.riposte > 0 ? `p${world.parryCharges}` : '-',
     // The shell-owned extras: the attribute card's fold state, the cast banner's text, and the
     // cut-in's animation bucket (ten repaints across its 0.85s slide).
     extras.statsOpen ? 'stats' : '-',
@@ -312,6 +314,46 @@ export function drawHud(
 
   // ── companions' dock: one badge per carried companion, tap to cast ──
   drawCompanionDock(ctx, world, width, height, font);
+
+  // ── 「弹反协议」的充能 pips ──
+  // The riposte school's resource, in the top glass strip's free middle — the span between the
+  // shield pips (left) and the crystal count (right), the one band nothing else claims. Off the
+  // play field entirely; invisible until the card is owned, so builds without it never see it.
+  if (run.stats.riposte > 0) {
+    const cap = run.stats.riposte;
+    const pipW = 12;
+    const pipGap = 7;
+    const padH = 10;
+    const pillH = 15;
+    const rowW = cap * pipW + (cap - 1) * pipGap + padH * 2;
+    // The free span: after six shield pips (~150px), before the right-aligned crystals (~180px).
+    const spanFrom = 150;
+    const spanTo = Math.max(spanFrom + rowW, width - 180);
+    const x0 = spanFrom + (spanTo - spanFrom - rowW) / 2;
+    const y0 = 14;
+    ctx.fillStyle = 'rgba(5, 6, 15, 0.55)';
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(x0, y0, rowW, pillH, pillH / 2);
+    else ctx.rect(x0, y0, rowW, pillH);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(125, 255, 224, 0.32)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    for (let i = 0; i < cap; i++) {
+      const px = x0 + padH + i * (pipW + pipGap);
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(px, y0 + 5, pipW, 5, 2.5);
+      else ctx.rect(px, y0 + 5, pipW, 5);
+      if (i < world.parryCharges) {
+        ctx.fillStyle = '#7dffe0';
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = 'rgba(125, 255, 224, 0.28)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    }
+  }
 
   // ── build strip + buff chips, in the portrait layout's reserved bottom band ──
   // computeLayout insets the arena above `height - 122` when the shape is portrait (96px band

@@ -101,6 +101,10 @@ import { shouldAutoShow, Tutorial } from './tutorial';
 /** Everything the UI can ask the app to do. The UI never touches a session or the renderer directly. */
 export interface UiActions {
   startRun(mode: RunMode, starter: Starter, difficulty: DifficultyId): void;
+  /** 「每日挑战」: today's seeded endless run — scored once a day, practice afterwards. */
+  startDaily(): void;
+  /** Today's challenge state for the menu badge: due (unscored yet) and the best it paid. */
+  dailyChallenge(): { due: boolean; best: number };
   resume(): void;
   quitToMenu(): void;
   retry(): void;
@@ -120,6 +124,8 @@ export interface UiActions {
   discard(id: string): boolean;
   /** Bans one offered card off this run's pool for crystals. False when it cannot go. */
   ban(id: string): boolean;
+  /** Pins or unpins one offered card for this run (at most two). Null when the ask cannot go. */
+  pin(id: string): boolean | null;
   /** Fires overdrive if the meter is full. */
   overdrive(): void;
   updateSettings(patch: Partial<Settings>): void;
@@ -377,6 +383,7 @@ export class UI implements HudHost {
     };
     // 「开始游戏」一个入口：进 starter 屏后由模式页签做二次选择；上局玩过的模式默认选中。
     on('campaign', () => this.showStarter(this.starterMode));
+    on('daily', () => this.actions.startDaily());
     document.querySelectorAll<HTMLButtonElement>('#starter-mode-tabs .tab').forEach((tab) => {
       tab.addEventListener('click', () => {
         const mode = tab.dataset.mode as RunMode | undefined;
@@ -975,9 +982,11 @@ export class UI implements HudHost {
       const level = session.run.upgrades[def.id] ?? 0;
       const card = this.upgradeCard(def, level, () => this.actions.choose(def.id));
       card.style.animationDelay = `${i * 90}ms`;
-      // The card is a button, and a button cannot nest one — the ban corner sits beside it in a
-      // wrapper, which also keeps the flex row's equal heights working across the slots.
-      cards.append(el('div', { class: 'card-slot' }, card, this.banCorner(def, session)));
+      // The card is a button, and a button cannot nest one — the ban and pin corners sit beside
+      // it in a wrapper, which also keeps the flex row's equal heights working across the slots.
+      cards.append(
+        el('div', { class: 'card-slot' }, card, ...(__TOY__ ? [] : [this.pinCorner(def, session)]), this.banCorner(def, session)),
+      );
     });
     const reward = info.reward;
     setText(
@@ -1201,6 +1210,42 @@ export class UI implements HudHost {
   }
 
   /**
+   * The pin corner over one offered card — the ban's quiet twin on the other shoulder: a pinned
+   * card draws heavier in its rarity for the rest of the run, at most two at a time. Toggling is
+   * instant (no price, no confirm), so the corner flips in place and its state rides
+   * `aria-pressed`, never a second word.
+   */
+  private pinCorner(def: UpgradeDef, session: Session): HTMLElement {
+    const pinned = session.pins.includes(def.id);
+    const btn = el(
+      'button',
+      {
+        class: 'card-pin-btn',
+        type: 'button',
+        text: t('draft.pin'),
+        title: t('draft.pin'),
+        'aria-label': `${t('draft.pin')} · ${upgradeName(def)}`,
+        'aria-pressed': String(pinned),
+        onClick: () => this.togglePin(def, btn),
+      },
+    );
+    btn.classList.toggle('pinned', pinned);
+    return el('div', { class: 'card-pin' }, btn);
+  }
+
+  /** Applies a pin ask in place: the card stays on the table, only the corner's state moves. */
+  private togglePin(def: UpgradeDef, btn: HTMLButtonElement): void {
+    const result = this.actions.pin(def.id);
+    if (result === null) {
+      this.audio.ui('deny');
+      return;
+    }
+    this.audio.ui('uiClick');
+    btn.classList.toggle('pinned', result);
+    btn.setAttribute('aria-pressed', String(result));
+  }
+
+  /**
    * The ban corner over one offered card: its current price at rest, the confirm pair once asked.
    * The corner dims when the crystals cannot cover the price or when this is the table's last
    * card — a table banned empty would leave the pick nowhere to land.
@@ -1413,12 +1458,25 @@ export class UI implements HudHost {
     document.querySelector('.results-build')?.toggleAttribute('hidden', owned.length === 0);
 
     // One bar per level cleared: height is time taken, colour shifts to red as damage taken rises.
-    const longest = Math.max(1, ...run.history.map((record) => record.time));
+    // A lost run's own last wall joins the chart — the sector that ended the run is its final
+    // word, and a chart without it reads as if the run stopped one wall early. Its numbers ride
+    // the world as it stood: its own clock, its own damage taken.
+    const fatal = won
+      ? null
+      : {
+          level: run.level,
+          name: level.name,
+          time: session.world.time,
+          damageTaken: session.world.damageTaken,
+          fatal: true,
+        };
+    const bars = won ? run.history.map((record) => ({ ...record, fatal: false })) : [...run.history.map((record) => ({ ...record, fatal: false })), fatal!];
+    const longest = Math.max(1, ...bars.map((record) => record.time));
     byId('over-timeline').replaceChildren(
-      ...run.history.map((record, i) => {
+      ...bars.map((record, i) => {
         const color = mixHex(DEFAULT_ACCENT, 0xff3d5a, Math.min(1, record.damageTaken / 3));
         const bar = el('div', {
-          class: `tl-bar${record.level % 5 === 0 ? ' boss' : ''}`,
+          class: `tl-bar${record.level % 5 === 0 ? ' boss' : ''}${record.fatal ? ' fatal' : ''}`,
           style: `height:${Math.max(10, (record.time / longest) * 100).toFixed(1)}%;--c:${hexCss(color)}`,
           title: t('over.timelineTip', {
             level: record.level,
@@ -2214,6 +2272,12 @@ export class UI implements HudHost {
     const badge = byId('shop-badge');
     badge.hidden = !(affordable || !econ.firstGift);
     if (!badge.hidden) setText(badge, econ.firstGift ? t('shop.menuBadge') : t('shop.giftBadge'));
+    // The daily challenge's badge: today's best once the scored run is settled, hidden while
+    // the day is still open (an empty badge reads as an invitation, a filled one as a record).
+    const dailyBadge = byId('menu-daily-badge');
+    const challenge = this.actions.dailyChallenge();
+    dailyBadge.hidden = challenge.due;
+    if (!challenge.due) setText(dailyBadge, t('menu.dailyBest', { score: formatScore(challenge.best) }));
   }
 
   /** The wishlist nudge for the menu and the results screen, or null when there is nothing to nudge. */
@@ -3082,6 +3146,18 @@ export class UI implements HudHost {
         el('p', { html: t('codex.ruleBuildBody', { n: UPGRADES.length }) }),
         el('h3', { text: t('codex.ruleBuffs') }),
         el('p', { html: t('codex.ruleBuffsBody') }),
+        ...(__TOY__ ? [] : [
+          el('h3', { text: t('codex.ruleRiposte') }),
+          el('p', { html: t('codex.ruleRiposteBody') }),
+          el('h3', { text: t('codex.rulePins') }),
+          el('p', { html: t('codex.rulePinsBody') }),
+          el('h3', { text: t('codex.ruleMechanisms') }),
+          el('p', { html: t('codex.ruleMechanismsBody') }),
+          el('h3', { text: t('codex.ruleCompanions') }),
+          el('p', { html: t('codex.ruleCompanionsBody') }),
+          el('h3', { text: t('codex.ruleSwarm') }),
+          el('p', { html: t('codex.ruleSwarmBody') }),
+        ]),
         el('h3', { text: t('codex.ruleCrystals') }),
         el('p', { html: t('codex.ruleCrystalsBody') }),
       ),

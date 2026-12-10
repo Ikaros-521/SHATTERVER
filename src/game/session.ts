@@ -23,7 +23,7 @@ import type { CharacterDef } from './character';
 import { buildLevel, CAMPAIGN_LENGTH, isBossLevel, sectorStart, type LevelPlan } from './levels/generator';
 import { createRun, type Run, type RunMode } from './run';
 import type { Starter } from './starters';
-import { dependentsBrokenBy, meetsRequires, rollDraft } from './upgrades/draft';
+import { dependentsBrokenBy, meetsRequires, PIN_MAX, rollDraft } from './upgrades/draft';
 import { UPGRADE_MAP } from './upgrades/defs';
 import { computeStats } from './upgrades/stats';
 import type { UpgradeDef } from './upgrades/types';
@@ -147,6 +147,12 @@ export class Session {
   rerolls = 0;
   /** Cards banned off this run's pool, never to be offered again; lives and dies with the run. */
   readonly bans: string[] = [];
+  /**
+   * Cards pinned this run: each draws `PIN_BOOST` heavier in its rarity on every later deal.
+   * The player's own hand on the build's direction — at most `PIN_MAX`, draft-time only, and a
+   * pin outlives the table it was asked on (it waits for the card to come round again).
+   */
+  readonly pins: string[] = [];
   private readonly rng: RNG;
   private readonly supplies: ReadonlySet<string>;
   /** The party, as carried: valid ids once each, in the order they were named. */
@@ -239,6 +245,9 @@ export class Session {
     this.rerolls = cp.rerolls;
     this.bans.length = 0;
     this.bans.push(...cp.bans);
+    // Pins ride like the bans do; a snapshot from before they existed resumes with none.
+    this.pins.length = 0;
+    this.pins.push(...(cp.pins ?? []));
     this.introPicks = cp.introPicks;
     this.introTaken = cp.introTaken;
     this.introRarities = cp.introRarities ? [...cp.introRarities] : undefined;
@@ -296,6 +305,7 @@ export class Session {
       blocks: run.blocks + world.blocks,
       perfectBlocks: run.perfectBlocks + world.perfectBlocks,
       parries: run.parries + world.parries,
+      companionCasts: run.companionCasts + world.companionCasts,
     };
   }
 
@@ -314,6 +324,7 @@ export class Session {
       draft: this.draft.map((def) => def.id),
       rerolls: this.rerolls,
       bans: [...this.bans],
+      pins: [...this.pins],
       introPicks: this.introPicks,
       introTaken: this.introTaken,
       ...(this.introRarities ? { introRarities: [...this.introRarities] } : {}),
@@ -471,6 +482,9 @@ export class Session {
     if (!def) return false;
     const level = (this.run.upgrades[id] ?? 0) + 1;
     this.run.upgrades[id] = level;
+    // A picked card is owned, never offered again — its pin, if it had one, retires with it.
+    const pinned = this.pins.indexOf(id);
+    if (pinned >= 0) this.pins.splice(pinned, 1);
     this.refreshStats();
     this.events.emit('pick', { def, level });
     if (this.introPicks > 0) return this.spendIntroPick();
@@ -538,8 +552,31 @@ export class Session {
     if (this.run.crystals < cost) return false;
     this.run.crystals -= cost;
     this.bans.push(id);
+    // A banned card is never dealt again — a pin on it would sit dead, holding a slot.
+    const pinned = this.pins.indexOf(id);
+    if (pinned >= 0) this.pins.splice(pinned, 1);
     this.draft = this.draft.filter((option) => option.id !== id);
     this.events.emit('ban', { def, cost });
+    return true;
+  }
+
+  /**
+   * Pins or unpins one offered card: a pinned card draws `PIN_BOOST` heavier in its rarity on
+   * every later deal of this run. Toggling off is always allowed; pinning needs a free slot
+   * (`PIN_MAX`) and a card that is actually on the table — a pin is asked from a card the
+   * player can see, not from the whole pool. Returns the new pinned state, or null when the
+   * ask cannot be granted.
+   */
+  pin(id: string): boolean | null {
+    if (this.phase !== 'draft') return null;
+    const onTable = this.draft.some((option) => option.id === id);
+    const at = this.pins.indexOf(id);
+    if (at >= 0) {
+      this.pins.splice(at, 1);
+      return false;
+    }
+    if (!onTable || this.pins.length >= PIN_MAX) return null;
+    this.pins.push(id);
     return true;
   }
 
@@ -647,6 +684,7 @@ export class Session {
     run.blocks += world.blocks;
     run.perfectBlocks += world.perfectBlocks;
     run.parries += world.parries;
+    run.companionCasts += world.companionCasts;
   }
 
   /**
@@ -772,6 +810,7 @@ export class Session {
       rng: this.rng,
       companions: this.party.length > 0,
       deep: this.run.mode === 'endless',
+      ...(this.pins.length > 0 ? { pins: [...this.pins] } : {}),
       ...(intro ? { count: this.introRarities ? 4 : 3, rarities: this.introRarities } : {}),
       ...(exclude.length > 0 ? { exclude } : {}),
     });

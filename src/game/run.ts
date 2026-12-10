@@ -71,6 +71,8 @@ export interface Run {
   blocks: number;
   perfectBlocks: number;
   parries: number;
+  /** Companion skills cast this run (manual and automatic); the daily casts mission reads it. */
+  companionCasts: number;
   /**
    * Each carried companion's own clock (`companions.ts`): seconds she has charged, keyed by her
    * id, never more than one cast costs. Clocks ride the run — part-charged is part-charged on
@@ -114,6 +116,7 @@ export function createRun(mode: RunMode, seed: number): Run {
     blocks: 0,
     perfectBlocks: 0,
     parries: 0,
+    companionCasts: 0,
     companionT: {},
   };
 }

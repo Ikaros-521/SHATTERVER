@@ -53,6 +53,10 @@ export const MILESTONES: MilestoneDef[] = [
   { id: 'end20', reward: 400, check: (r) => r.bestEndless >= 20 },
   { id: 'end30', reward: 800, check: (r) => r.bestEndless >= 30 },
   { id: 'end50', reward: 1600, check: (r) => r.bestEndless >= 50 },
+  // Swarm depth — the wave ladder reads its own record, not the endless one it used to share.
+  { id: 'sw10', reward: 200, check: (r) => r.bestSwarm >= 10 },
+  { id: 'sw20', reward: 400, check: (r) => r.bestSwarm >= 20 },
+  { id: 'sw30', reward: 800, check: (r) => r.bestSwarm >= 30 },
   // Combo peaks.
   { id: 'combo100', reward: 50, check: (_r, e) => e.bestCombo >= 100 },
   { id: 'combo300', reward: 200, check: (_r, e) => e.bestCombo >= 300 },

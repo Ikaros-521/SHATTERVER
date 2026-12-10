@@ -295,6 +295,7 @@ function boot(): void {
             reward: session.sectorReward,
             banCosts: session.draft.map((def) => session.banCost(def)),
             armedBan,
+            pins: [...session.pins],
             build: Object.entries(session.run.upgrades).map(([id, level]) => ({ id, level })),
             armedDiscard,
             buildOpen: draftBuildOpen,
@@ -657,6 +658,13 @@ function boot(): void {
       armedDiscard = null;
       rebuild();
     },
+    pinToggle: (id: string): void => {
+      if (!world || current.kind !== 'draft') return;
+      // Refused (off the table, or the two-pin cap): a refusal note, never a silent nothing.
+      if (world.session.pin(id) === null) audio.ui('deny');
+      else audio.ui('uiClick');
+      rebuild();
+    },
     ban: (id: string): void => {
       if (!world || current.kind !== 'draft') return;
       armedBan = null;
@@ -906,6 +914,20 @@ function boot(): void {
       flash = { id: event.id, color: event.color };
       flashUntil = Date.now() + FLASH_MS;
       ensureArt(event.id); // a party portrait missed at preload still lands mid-flash
+    },
+    // The boss's marquee moments, in the DOM app's banner voice — the same two words, her colour
+    // on her fall. A beat shorter than the DOM's for the enrage, which is a warning, not a win.
+    onBossBanner: (phase: 'phase' | 'enrage' | 'die'): void => {
+      if (phase === 'die')
+        banner = { title: 'BOSS DOWN', sub: t('callouts.bossDownSub'), color: 0xffd24a };
+      else if (phase === 'enrage')
+        banner = { title: 'ENRAGED', sub: t('callouts.enragedSub'), color: 0xff3d5a };
+      else return;
+      bannerUntil = Date.now() + (phase === 'die' ? 2000 : 1300);
+    },
+    onCharacterDefeated: (color: number): void => {
+      banner = { title: 'BOSS DOWN', sub: t('callouts.bossDownSub'), color };
+      bannerUntil = Date.now() + 2000;
     },
     onEnding: (won: boolean): void => {
       // The beat before settlement runs on real time: the shell may be showing any screen

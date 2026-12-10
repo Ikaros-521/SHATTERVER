@@ -81,6 +81,16 @@ export interface WorldCallbacks {
    * shell banners it; skipped otherwise so a cast landing on a dying world stays quiet.
    */
   onCompanionCast?(event: { id: string; color: number; boosted: boolean }): void;
+  /**
+   * A lattice boss turned a page ('die' is her fall). The shell banners the marquee moments —
+   * the DOM app's own banner set, minus the per-phase chatter.
+   */
+  onBossBanner?(phase: 'phase' | 'enrage' | 'die'): void;
+  /**
+   * A character boss fell while playing. Her fall is announced in the lattice boss's own voice
+   * (the DOM app's banner; `color` is hers). Skipped off play, like the cast above.
+   */
+  onCharacterDefeated?(color: number): void;
 }
 
 export class WorldBinding {
@@ -247,6 +257,23 @@ export class WorldBinding {
         ? [
             world.events.on('companion', (event) => {
               if (world.state === 'playing') this.cb.onCompanionCast!(event);
+            }),
+          ]
+        : []),
+      // The boss's marquee banners ride it too: her fall, her enrage — the moments a player
+      // should feel land, which the shell draws as its own banner line.
+      ...(this.cb.onBossBanner
+        ? [
+            world.events.on('boss', (event) => {
+              if (world.state === 'playing') this.cb.onBossBanner!(event.phase);
+            }),
+          ]
+        : []),
+      ...(this.cb.onCharacterDefeated
+        ? [
+            world.events.on('character', (event) => {
+              if (world.state === 'playing' && event.kind === 'line' && event.moment === 'defeated')
+                this.cb.onCharacterDefeated!(event.color);
             }),
           ]
         : []),

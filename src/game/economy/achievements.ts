@@ -117,6 +117,13 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     tiers: [T(40, 60), T(70, 150), T(100, 400)],
   },
   {
+    // The swarm ladder's own peak, graded off its own record (10/20/30 waves — the wave count
+    // is the depth unit there, and it reads the record the milestones read).
+    id: 'swarmRun',
+    value: (r) => r.bestSwarm,
+    tiers: [T(10, 20), T(20, 60), T(30, 150)],
+  },
+  {
     id: 'codex',
     value: (r) => r.discovered.length,
     tiers: [T(20, 20), T(40, 60), T(UPGRADES.length, 200)],

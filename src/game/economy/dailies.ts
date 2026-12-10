@@ -66,6 +66,11 @@ export const DAILY_MISSIONS: DailyMissionDef[] = [
     target: 2,
     contribution: (run) => levelCount(run, (level) => level.time > 0 && level.time < SWIFT_SECONDS),
   },
+  {
+    id: 'casts',
+    target: 3,
+    contribution: (run) => run.companionCasts,
+  },
   { id: 'runs', target: 3, contribution: () => 1 },
   { id: 'win', target: 1, contribution: (run, won) => (won && run.mode === 'campaign' ? 1 : 0) },
   { id: 'combo', target: 100, contribution: (run) => run.maxCombo, aggregate: 'max' },

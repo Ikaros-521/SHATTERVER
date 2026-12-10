@@ -492,6 +492,11 @@ function rulesBody(): Widget {
     [t('codex.ruleOverdrive'), t('codex.ruleOverdriveBody')],
     [t('codex.ruleBuild'), t('codex.ruleBuildBody', { n: UPGRADES.length })],
     [t('codex.ruleBuffs'), t('codex.ruleBuffsBody')],
+    [t('codex.ruleRiposte'), t('codex.ruleRiposteBody')],
+    [t('codex.rulePins'), t('codex.rulePinsBody')],
+    [t('codex.ruleMechanisms'), t('codex.ruleMechanismsBody')],
+    [t('codex.ruleCompanions'), t('codex.ruleCompanionsBody')],
+    [t('codex.ruleSwarm'), t('codex.ruleSwarmBody')],
     [t('codex.ruleCrystals'), t('codex.ruleCrystalsBody')],
   ];
   // `.rules`: an 18px margin over every heading but the first, 6px under it, 8px under a body.

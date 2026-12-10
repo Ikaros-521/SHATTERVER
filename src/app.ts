@@ -8,6 +8,8 @@ import { clearCheckpoint, loadCheckpoint, saveCheckpoint } from './game/checkpoi
 import { ARENA_W } from './game/config';
 import { difficultyOf, type DifficultyId } from './game/difficulty';
 import { settleFinishedRun } from './game/finish';
+import { challengeDue, dailySeed } from './game/daily';
+import { dayKey } from './game/economy/coins';
 import { advanceSeason } from './game/season';
 import { BUFF_MAP, isBuffId } from './game/buffs/defs';
 import { buffColor } from './game/buffs/present';
@@ -265,6 +267,8 @@ export class App implements UiActions {
   private frozen = false;
   /** False for runs opened at a deeper level through the debug hook: they must not touch records. */
   private scoring = true;
+  /** True while the live run is the daily challenge (「每日挑战」): its finish burns the day's gate. */
+  private dailyRun = false;
   /** Which records the just-finished run set, shown on the results screen and the share card. */
   private lastFresh: string[] = [];
   /**
@@ -644,6 +648,7 @@ export class App implements UiActions {
     this.endRevealFlow();
     this.session = session;
     this.inRun = !demo;
+    this.dailyRun = false;
     this.paused = false;
     this.resultsTimer = -1;
     this.demoTimer = -1;
@@ -987,6 +992,12 @@ export class App implements UiActions {
 
   // ───────────────────────────── run control (called by the UI) ─────────────────────────────
 
+  /** Today's challenge state for the menu badge (`UiActions`). */
+  dailyChallenge(): { due: boolean; best: number } {
+    const challenge = this.save.economy.challenge;
+    return { due: challengeDue(challenge, dayKey()), best: challenge.best };
+  }
+
   startRun(mode: RunMode, starter: Starter, difficulty: DifficultyId = 'standard', level = 1): void {
     this.audio.unlock();
     this.lastRun = { mode, starter, difficulty };
@@ -1007,6 +1018,7 @@ export class App implements UiActions {
       swarm: mode === 'swarm',
     });
     this.ui.clearCallouts();
+    this.dailyRun = false;
     this.adopt(session, false);
     if (this.scoring) {
       // A real run spends the trial the moment it opens, whatever happens later in the run;
@@ -1025,6 +1037,40 @@ export class App implements UiActions {
     session.start();
   }
 
+  /**
+   * 「每日挑战」: today's seeded endless run. The seed derives from the local day key (`game/daily`),
+   * the frame is the pure one — blank protocol, standard tier, no carried supplies or party — so
+   * everyone who starts it that day plays the same walls. The first settled run of the day is the
+   * scored one (it lands on the cloud boards through the ordinary path, whose Toy overall slot
+   * already keeps a `day` window); anything after that is practice, unrecorded.
+   */
+  startDaily(): void {
+    this.audio.unlock();
+    const today = dayKey();
+    const starter = STARTERS.find((entry) => entry.id === 'blank') ?? STARTERS[0]!;
+    const econ = this.save.economy;
+    this.lastRun = { mode: 'endless', starter, difficulty: 'standard' };
+    this.scoring = challengeDue(econ.challenge, today);
+    this.dailyRun = true;
+    const session = new Session('endless', dailySeed(today), {
+      starter,
+      difficulty: difficultyOf('standard'),
+      supplies: [],
+      companions: [],
+      characterBoss: true,
+    });
+    this.ui.clearCallouts();
+    this.adopt(session, false);
+    if (this.scoring) {
+      this.save.records.runs++;
+      econ.picksByStarter[starter.id] = (econ.picksByStarter[starter.id] ?? 0) + 1;
+      clearCheckpoint();
+      storeSave(this.save);
+      this.cloud?.beginRun();
+    }
+    session.start();
+  }
+
   // ───────────────────────────── training ground (never recorded) ─────────────────────────────
 
   /** Opens the training run a panel config describes: its level, its boss, its build, unrecorded. */
@@ -1036,6 +1082,7 @@ export class App implements UiActions {
     // No ordinary retry may rise from a training run, and nothing here may score.
     this.lastRun = null;
     this.scoring = false;
+    this.dailyRun = false;
     const session = new Session('campaign', this.resolveSeed(), trainingSessionOptions(config));
     this.ui.clearCallouts();
     this.adopt(session, false);
@@ -1181,6 +1228,11 @@ export class App implements UiActions {
 
   ban(id: string): boolean {
     return this.session.ban(id);
+  }
+
+  /** Pins or unpins one offered card for this run. Null when the ask cannot be granted. */
+  pin(id: string): boolean | null {
+    return this.session.pin(id);
   }
 
   overdrive(): void {
@@ -1562,6 +1614,22 @@ export class App implements UiActions {
     if (result.record && result.cloudEligible) {
       this.lastCloudRecord = result.record;
       void this.submitRun(result.record);
+    }
+    // The daily gate burns on a completed run, never on an opened one: quitting a bad start
+    // leaves today open for a fresh scored attempt, while a settled day retries as practice.
+    if (this.dailyRun) {
+      const challenge = this.save.economy.challenge;
+      const today = dayKey();
+      if (challenge.date !== today) {
+        challenge.date = today;
+        challenge.done = false;
+        challenge.best = 0;
+      }
+      if (this.scoring) {
+        challenge.done = true;
+        challenge.best = Math.max(challenge.best, Math.round(this.session.run.score));
+        storeSave(this.save);
+      }
     }
   }
 

@@ -154,9 +154,11 @@ export class Session {
   /** Cards banned off this run's pool, never to be offered again; lives and dies with the run. */
   readonly bans: string[] = [];
   /**
-   * Cards pinned this run: each draws `PIN_BOOST` heavier in its rarity on every later deal.
-   * The player's own hand on the build's direction — at most `PIN_MAX`, draft-time only, and a
-   * pin outlives the table it was asked on (it waits for the card to come round again).
+   * Cards pinned this run. On the table a pin was asked on, the card itself stays: a reroll
+   * re-deals the other slots and leaves it where it is (`reroll`). Past that table, the pin
+   * draws `PIN_BOOST` heavier in its rarity on every later deal. The player's own hand on the
+   * build's direction — at most `PIN_MAX`, draft-time only, and a pin outlives the table it was
+   * asked on (it waits for the card to come round again).
    */
   readonly pins: string[] = [];
   private readonly rng: RNG;
@@ -497,13 +499,23 @@ export class Session {
     return this.spendRewardPick();
   }
 
+  /**
+   * Re-deals the table for crystals. Its pinned cards are not re-dealt: each stays in the slot
+   * it was pinned in, still pinned, and only the open slots change — a pin is asked from a card
+   * the player means to keep, and a reroll that took it would undo the pin with it. (A pin whose
+   * card already left this table, the pick having gone elsewhere, is not called back: it keeps
+   * its weight alone, as on any deal.) False, and nothing charged, when the crystals cannot
+   * cover the cost or when every card left on the table is pinned.
+   */
   reroll(): boolean {
     if (this.phase !== 'draft') return false;
     const cost = this.rerollCost;
     if (this.run.crystals < cost) return false;
+    const held = this.draft.filter((option) => this.pins.includes(option.id));
+    if (held.length === this.draft.length) return false;
     this.run.crystals -= cost;
     this.rerolls++;
-    this.rollNewDraft();
+    this.rollNewDraft(held);
     return true;
   }
 
@@ -567,8 +579,9 @@ export class Session {
   }
 
   /**
-   * Pins or unpins one offered card: a pinned card draws `PIN_BOOST` heavier in its rarity on
-   * every later deal of this run. Toggling off is always allowed; pinning needs a free slot
+   * Pins or unpins one offered card: a pinned card stays on the table through its rerolls, and
+   * draws `PIN_BOOST` heavier in its rarity on every later deal of this run. Toggling off is
+   * always allowed; pinning needs a free slot
    * (`PIN_MAX`) and a card that is actually on the table — a pin is asked from a card the
    * player can see, not from the whole pool. Returns the new pinned state, or null when the
    * ask cannot be granted.
@@ -805,23 +818,46 @@ export class Session {
     return this.rewardPicks > 1 ? this.run.level - (this.rewardPicks - 1) : this.run.level;
   }
 
-  private rollNewDraft(): void {
+  /**
+   * Deals the table: a whole fresh hand, or — on a reroll, given the pinned cards to keep — the
+   * open slots around them. The cards kept are never re-dealt into an open slot beside
+   * themselves, and the table comes back at its full width even if bans had taken it down.
+   */
+  private rollNewDraft(held: readonly UpgradeDef[] = []): void {
     // Opening drafts run on the protocol's rarity band, if it set one, and a wider hand: the
     // free head start keeps its three cards, a banded draft shows four to choose from. Past the
     // first spent pick, what is already owned no longer comes back — and nothing this run has
     // banned ever comes back anywhere.
     const intro = this.introPicks > 0;
-    const exclude = [...(intro && this.introTaken > 0 ? Object.keys(this.run.upgrades) : []), ...this.bans];
-    this.draft = rollDraft({
+    const width = intro ? (this.introRarities ? 4 : 3) : 3;
+    const exclude = [
+      ...(intro && this.introTaken > 0 ? Object.keys(this.run.upgrades) : []),
+      ...this.bans,
+      ...held.map((def) => def.id),
+    ];
+    const fresh = rollDraft({
       levels: this.run.upgrades,
       level: this.draftLevel(),
       rng: this.rng,
+      // A reroll re-deals the open slots only, so the table comes back at its full width.
+      count: held.length > 0 ? width - held.length : width,
+      // An opening draft runs on its protocol's rarity band, rerolls included.
+      ...(intro ? { rarities: this.introRarities } : {}),
       companions: this.party.length > 0,
       deep: this.run.mode === 'endless',
       ...(this.pins.length > 0 ? { pins: [...this.pins] } : {}),
-      ...(intro ? { count: this.introRarities ? 4 : 3, rarities: this.introRarities } : {}),
       ...(exclude.length > 0 ? { exclude } : {}),
     });
+    if (held.length === 0) {
+      this.draft = fresh;
+    } else {
+      // Each kept card holds the slot it was pinned in; the fresh cards fill the rest in the
+      // order they were dealt.
+      const keep = new Set(held.map((def) => def.id));
+      let next = 0;
+      const table = this.draft.map((option) => (keep.has(option.id) ? option : fresh[next++]));
+      this.draft = [...table, ...fresh.slice(next)].filter((option) => option !== undefined);
+    }
     this.announceDraft();
   }
 

@@ -1236,7 +1236,7 @@ export class App implements UiActions {
     return this.session.ban(id);
   }
 
-  /** Pins or unpins one offered card for this run. Null when the ask cannot be granted. */
+  /** Pins or unpins one offered card, for crystals: a pinned card stays on the table through its rerolls. Null when the ask cannot be granted. */
   pin(id: string): boolean | null {
     return this.session.pin(id);
   }

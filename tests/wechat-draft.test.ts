@@ -2,13 +2,15 @@
  * The draft screen: card contents, level notes, rarity tints, the build strip and the footer.
  */
 import { describe, expect, it } from 'vitest';
-import { t } from '../src/core/i18n';
+import { setLang, t } from '../src/core/i18n';
 import { formatNumber } from '../src/core/math';
+import { PIN_COST, PIN_MAX } from '../src/game/config';
 import { UPGRADES, UPGRADE_MAP } from '../src/game/upgrades/defs';
 import { RARITY_INFO } from '../src/game/upgrades/present';
 import type { UpgradeDef } from '../src/game/upgrades/types';
 import { rarityName, upgradeDescribe, upgradeName } from '../src/i18n/content';
 import { rgba } from '../src/ui/canvas/theme';
+import type { TextMeasurer } from '../src/ui/canvas/text';
 import { uniformMeasurer } from '../src/ui/canvas/text';
 import {
   hitTest,
@@ -16,6 +18,7 @@ import {
   layoutWidget,
   type ButtonWidget,
   type ChipWidget,
+  type LabelWidget,
   type PanelWidget,
   type RowWidget,
   type TileWidget,
@@ -45,6 +48,7 @@ function model(over: Partial<DraftModel> = {}): DraftModel {
     banCosts: options().map(() => 30),
     armedBan: null,
     pins: [],
+    pinCost: PIN_COST,
     build: [{ id: options()[0]!.id, level: 2 }],
     armedDiscard: null,
     buildOpen: false,
@@ -189,7 +193,10 @@ describe('draftTree', () => {
 
   it('lights the NEW note like the DOM (.card-level.new), and leaves a level jump unlit', () => {
     const { acts } = actions();
-    const notes = cards(draftTree(model(), acts, 400, 800, m)).map((card) => ofKind(card, 'label').at(-1)!);
+    // The note is the card body's last label; the corner overlay (the pin's price) is not body.
+    const notes = cards(draftTree(model(), acts, 400, 800, m)).map((card) =>
+      card.children.flatMap((child) => ofKind(child, 'label')).at(-1)!,
+    );
     expect(notes[0]!.text).toBe(t('draft.newUpgrade'));
     expect(notes[0]!.colorOverride).toBe('#7dffe0');
     expect(notes[0]!.glow).toBe('rgba(125, 255, 224, 0.7)');
@@ -198,7 +205,8 @@ describe('draftTree', () => {
     expect(notes[1]!.color).toBe('inkDim');
     // The max level says so.
     const maxed = cards(draftTree(model({ levels: [0, 0, 99] }), acts, 400, 800, m));
-    expect(ofKind(maxed[2]!, 'label').at(-1)!.text).toContain(t('draft.maxed'));
+    const maxedNote = maxed[2]!.children.flatMap((child) => ofKind(child, 'label')).at(-1)!;
+    expect(maxedNote.text).toContain(t('draft.maxed'));
   });
 
   it('disables reroll when the crystals cannot cover the cost, and wires the actions', () => {
@@ -266,7 +274,7 @@ describe('draftTree', () => {
     const tree = draftTree(model(), acts, 400, 800, m);
     layoutWidget(tree, 0, 0, 400, m);
     const first = cards(tree)[0]!;
-    const pin = buttons(first.overlay as Widget).find((b) => b.text === t('draft.pin'))!;
+    const pin = buttons(first.overlay as Widget).find((b) => b.text.startsWith(t('draft.pin')))!;
     expect(pin.pill).toBe(true);
     expect(pin.x).toBe(first.x + 10);
     expect(pin.y).toBe(first.y + 8);
@@ -284,6 +292,71 @@ describe('draftTree', () => {
     expect(mid).toBe(first);
     if (isTapTarget(mid)) mid.onTap();
     expect(state.picked).toEqual([options()[0]?.id]);
+  });
+
+  it('the pin pill carries its price beside it, and dims while no pin can go', () => {
+    const { acts } = actions();
+    const pillOf = (tree: Widget, index: number): ButtonWidget =>
+      buttons(cards(tree)[index]!.overlay as Widget).find((b) => b.text === t('draft.pin'))!;
+    const priceOf = (tree: Widget, index: number): LabelWidget | undefined =>
+      ofKind(cards(tree)[index]!.overlay as Widget, 'label').find((l) => l.text.startsWith('◆'));
+    // Affordable: the word — and beside it, not inside it, the price of asking for it.
+    const open = draftTree(model({ crystals: PIN_COST }), acts, 400, 800, m);
+    expect(pillOf(open, 0).text).toBe(t('draft.pin'));
+    expect(priceOf(open, 0)?.text).toBe(`◆${formatNumber(PIN_COST)}`);
+    expect(pillOf(open, 0).disabled).toBe(false);
+    // One crystal short: dimmed, like the ban's tag.
+    expect(pillOf(draftTree(model({ crystals: PIN_COST - 1 }), acts, 400, 800, m), 0).disabled).toBe(true);
+    // Both slots standing: a pinned pill still unpins (the word alone, no price to pay); the
+    // third cannot pin.
+    const full = model({
+      pins: options()
+        .slice(0, PIN_MAX)
+        .map((def) => def.id),
+    });
+    const tree = draftTree(full, acts, 400, 800, m);
+    for (let i = 0; i < PIN_MAX; i++) {
+      expect(pillOf(tree, i).text).toBe(t('draft.pin'));
+      expect(pillOf(tree, i).disabled).toBe(false);
+      expect(priceOf(tree, i)).toBeUndefined();
+    }
+    expect(pillOf(tree, PIN_MAX).disabled).toBe(true);
+  });
+
+  it('the pin corner stops short of the rarity line in every language', () => {
+    // Device-shaped metrics: kana, han and the crystal glyph run a full em, digits and Latin a
+    // little over half. The half-em-every-character stand-in hides how wide a corner really is.
+    const device: TextMeasurer = {
+      measure: (text, size) =>
+        [...text].reduce(
+          (sum, ch) => sum + size * (/[\u2e80-\u9fff\uf900-\ufaff\u25c6]/.test(ch) ? 1 : 0.58),
+          0,
+        ),
+    };
+    const { acts } = actions();
+    try {
+      for (const lang of ['zh', 'en', 'ja', 'ko'] as const) {
+        setLang(lang);
+        const tree = draftTree(model({ crystals: PIN_COST }), acts, 400, 800, device);
+        layoutWidget(tree, 0, 0, 400, device);
+        for (const [index, card] of cards(tree).entries()) {
+          const overlay = card.overlay as Widget;
+          const pill = buttons(overlay).find((b) => b.text === t('draft.pin'))!;
+          const price = ofKind(overlay, 'label').find((l) => l.text === `◆${formatNumber(PIN_COST)}`)!;
+          // The price stands beside its pill, on the pill's line…
+          expect(price.x).toBeGreaterThanOrEqual(pill.x + pill.w);
+          expect(price.y).toBeGreaterThanOrEqual(pill.y);
+          expect(price.y + price.h).toBeLessThanOrEqual(pill.y + pill.h);
+          // …and the whole corner ends before the text column, where the rarity line begins.
+          const rarityLine = ofKind(card, 'label').find(
+            (l) => l.text === rarityName(options()[index]!.rarity),
+          )!;
+          expect(Math.max(pill.x + pill.w, price.x + price.w)).toBeLessThan(rarityLine.x);
+        }
+      }
+    } finally {
+      setLang('zh');
+    }
   });
 
   it('uses the head-start eyebrow on the intro draft', () => {

@@ -266,6 +266,17 @@ export const BAN_COST_BASE: Record<Rarity, number> = {
 };
 export const BAN_COST_ESCALATION = 30;
 
+/**
+ * What it costs to pin one offered card to its table (`session.ts`): flat, and under a reroll —
+ * a pin only keeps a card the player has already been dealt, so it is worth less than the fresh
+ * look a reroll buys. It is paid when the pin is asked for and refunded whenever the pin is
+ * dropped without having kept anything (unpinned before a reroll, or released with the table),
+ * so a pin is only ever paid for once it has done its work. Two stand at most: with the whole
+ * table pinned there would be nothing left to reroll.
+ */
+export const PIN_COST = 20;
+export const PIN_MAX = 2;
+
 /** Safety valves. They should never bind in normal play; they exist so a runaway build cannot freeze the frame. */
 export const MAX_BALLS = 180;
 export const MAX_BULLETS = 36;

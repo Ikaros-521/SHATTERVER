@@ -52,8 +52,16 @@ export interface CheckpointData {
   draft: string[];
   rerolls: number;
   bans: string[];
-  /** The run's pinned card ids (`Session.pins`); absent in snapshots older than them. */
+  /**
+   * The cards pinned on the draft's table (`Session.pins`); absent in snapshots older than them.
+   * A pin lives and dies with its table, so this is empty away from a draft.
+   */
   pins?: string[];
+  /**
+   * The pinned cards a reroll has already kept (`Session.pinKept`): dropping one of these
+   * refunds nothing. Absent in snapshots older than the rule, and wherever `pins` is.
+   */
+  pinKept?: string[];
   introPicks: number;
   introTaken: number;
   introRarities?: Rarity[];
@@ -123,6 +131,8 @@ export function parseCheckpoint(raw: unknown): CheckpointData | null {
       : [];
   const draft = upgradeIds(data.draft);
   const pins = upgradeIds(data.pins);
+  // A kept mark only means something on a card that is pinned.
+  const pinKept = upgradeIds(data.pinKept).filter((id) => pins.includes(id));
   const phase = data.phase === 'draft' && draft.length > 0 ? 'draft' : 'playing';
   const reward = parseReward(data.reward);
   const options = data.options;
@@ -158,6 +168,7 @@ export function parseCheckpoint(raw: unknown): CheckpointData | null {
     rerolls: whole(data.rerolls),
     bans: upgradeIds(data.bans),
     ...(pins && pins.length > 0 ? { pins } : {}),
+    ...(pinKept.length > 0 ? { pinKept } : {}),
     introPicks: whole(data.introPicks),
     introTaken: whole(data.introTaken),
     ...(introRarities && introRarities.length > 0 ? { introRarities } : {}),

@@ -58,6 +58,7 @@ const draft: DraftModel = {
   crystals: 85,
   rerollCost: 63,
   pins: [],
+  pinCost: 20,
   skipReward: 20,
   banCosts: [30, 30, 30],
   armedBan: null,

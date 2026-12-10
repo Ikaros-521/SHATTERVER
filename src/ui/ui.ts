@@ -38,6 +38,7 @@ import { buildCause, diagnosticText, type CauseData } from './causeText';
 import { BUFFS } from '../game/buffs/defs';
 import { buffColor } from '../game/buffs/present';
 import { difficultyOf, DIFFICULTIES, type DifficultyId } from '../game/difficulty';
+import { PIN_MAX } from '../game/config';
 import type { TrainingSummary } from '../game/training';
 import { CAMPAIGN_LENGTH } from '../game/levels/generator';
 import { CHAPTERS, REACTIONS } from '../game/levels/definitions';
@@ -124,7 +125,7 @@ export interface UiActions {
   discard(id: string): boolean;
   /** Bans one offered card off this run's pool for crystals. False when it cannot go. */
   ban(id: string): boolean;
-  /** Pins or unpins one offered card for this run (at most two). Null when the ask cannot go. */
+  /** Pins or unpins one offered card, for crystals (at most two). It then stays on the table through its rerolls. Null when the ask cannot go. */
   pin(id: string): boolean | null;
   /** Fires overdrive if the meter is full. */
   overdrive(): void;
@@ -1211,38 +1212,65 @@ export class UI implements HudHost {
 
   /**
    * The pin corner over one offered card — the ban's quiet twin on the other shoulder: a pinned
-   * card draws heavier in its rarity for the rest of the run, at most two at a time. Toggling is
-   * instant (no price, no confirm), so the corner flips in place and its state rides
-   * `aria-pressed`, never a second word.
+   * card stays on the table through its rerolls, for `PIN_COST` crystals, at most two at a time.
+   * The price hangs under the pill instead of riding inside it: a priced pill is as wide as the
+   * ban's, and the two of them leave the centred rarity row no room on a 254px card. (Narrow
+   * row cards keep their rarity row in a column of its own, so there the price sits beside the
+   * pill — `styles.css`.) Once pinned, the corner only turns the pin off (refunded, unless a
+   * reroll has already kept the card), so it shows the word alone and its state rides
+   * `aria-pressed` — never a second word. Dimmed while no pin can go: the crystals cannot cover
+   * it, or both slots stand.
    */
   private pinCorner(def: UpgradeDef, session: Session): HTMLElement {
     const pinned = session.pins.includes(def.id);
-    const btn = el(
-      'button',
-      {
-        class: 'card-pin-btn',
-        type: 'button',
-        text: t('draft.pin'),
-        title: t('draft.pin'),
-        'aria-label': `${t('draft.pin')} · ${upgradeName(def)}`,
-        'aria-pressed': String(pinned),
-        onClick: () => this.togglePin(def, btn),
-      },
-    );
+    const price = `◆${formatNumber(session.pinCost)}`;
+    const btn = el('button', {
+      class: 'card-pin-btn',
+      type: 'button',
+      'data-id': def.id,
+      text: t('draft.pin'),
+      title: t('draft.pin'),
+      'aria-label': `${t('draft.pin')} · ${upgradeName(def)}${pinned ? '' : ` · ${price}`}`,
+      'aria-pressed': String(pinned),
+      onClick: () => this.togglePin(def),
+    });
     btn.classList.toggle('pinned', pinned);
-    return el('div', { class: 'card-pin' }, btn);
+    const dimmed =
+      !pinned && (session.run.crystals < session.pinCost || session.pins.length >= PIN_MAX);
+    btn.disabled = dimmed;
+    return el(
+      'div',
+      { class: 'card-pin' },
+      btn,
+      // The pill's label already says the price, so the caption is not read out a second time.
+      ...(pinned
+        ? []
+        : [
+            el('span', {
+              class: `card-pin-price${dimmed ? ' is-dim' : ''}`,
+              'aria-hidden': 'true',
+              text: price,
+            }),
+          ]),
+    );
   }
 
-  /** Applies a pin ask in place: the card stays on the table, only the corner's state moves. */
-  private togglePin(def: UpgradeDef, btn: HTMLButtonElement): void {
+  /**
+   * Applies a pin ask. The card stays on the table, but the crystals moved — and with them the
+   * price of every other corner and of the reroll — so the table is redrawn where it stands,
+   * and focus returns to the corner that was pressed.
+   */
+  private togglePin(def: UpgradeDef): void {
     const result = this.actions.pin(def.id);
     if (result === null) {
       this.audio.ui('deny');
       return;
     }
     this.audio.ui('uiClick');
-    btn.classList.toggle('pinned', result);
-    btn.setAttribute('aria-pressed', String(result));
+    const current = this.lastDraft;
+    if (!current) return;
+    this.renderDraft(current.info, current.session, false);
+    byId('draft-cards').querySelector<HTMLButtonElement>(`.card-pin-btn[data-id="${def.id}"]`)?.focus();
   }
 
   /**

@@ -4,6 +4,8 @@ import {
   BAN_COST_BASE,
   BAN_COST_ESCALATION,
   MAX_HP_BASE,
+  PIN_COST,
+  PIN_MAX,
   SECTOR_CLEAR_CRYSTALS_BASE,
   SECTOR_CLEAR_CRYSTALS_PER_LEVEL,
   SECTOR_CLEAR_SHIELD,
@@ -23,7 +25,7 @@ import type { CharacterDef } from './character';
 import { buildLevel, CAMPAIGN_LENGTH, isBossLevel, sectorStart, type LevelPlan } from './levels/generator';
 import { createRun, type Run, type RunMode } from './run';
 import type { Starter } from './starters';
-import { dependentsBrokenBy, meetsRequires, PIN_MAX, rollDraft } from './upgrades/draft';
+import { dependentsBrokenBy, meetsRequires, rollDraft } from './upgrades/draft';
 import { UPGRADE_MAP } from './upgrades/defs';
 import { computeStats } from './upgrades/stats';
 import type { UpgradeDef } from './upgrades/types';
@@ -154,13 +156,18 @@ export class Session {
   /** Cards banned off this run's pool, never to be offered again; lives and dies with the run. */
   readonly bans: string[] = [];
   /**
-   * Cards pinned this run. On the table a pin was asked on, the card itself stays: a reroll
-   * re-deals the other slots and leaves it where it is (`reroll`). Past that table, the pin
-   * draws `PIN_BOOST` heavier in its rarity on every later deal. The player's own hand on the
-   * build's direction — at most `PIN_MAX`, draft-time only, and a pin outlives the table it was
-   * asked on (it waits for the card to come round again).
+   * Cards pinned on the table in front of the player: each stays where it is through the
+   * table's rerolls (`reroll`), for `PIN_COST` crystals a pin. A pin lives and dies with its
+   * table — the pick spent, every pin is released — so a pin is never held by a card the player
+   * cannot see, and the next table starts clean. At most `PIN_MAX` stand at once.
    */
   readonly pins: string[] = [];
+  /**
+   * The pinned cards that a reroll has already kept. A pin is paid for when it is asked for and
+   * refunded when it is dropped without having kept anything, so it is only ever paid for once
+   * it has done its work.
+   */
+  readonly pinKept: string[] = [];
   private readonly rng: RNG;
   private readonly supplies: ReadonlySet<string>;
   /** The party, as carried: valid ids once each, in the order they were named. */
@@ -253,15 +260,24 @@ export class Session {
     this.rerolls = cp.rerolls;
     this.bans.length = 0;
     this.bans.push(...cp.bans);
-    // Pins ride like the bans do; a snapshot from before they existed resumes with none.
+    // Pins ride like the bans do; a snapshot from before they existed resumes with none. A pin
+    // is only restored with the card it kept — see the table below.
     this.pins.length = 0;
     this.pins.push(...(cp.pins ?? []));
+    this.pinKept.length = 0;
+    this.pinKept.push(...(cp.pinKept ?? []).filter((id) => this.pins.includes(id)));
     this.introPicks = cp.introPicks;
     this.introTaken = cp.introTaken;
     this.introRarities = cp.introRarities ? [...cp.introRarities] : undefined;
     this.reward = cp.reward ? { ...cp.reward } : null;
     this.rewardPicks = cp.rewardPicks;
     this.draft = cp.draft.map((id) => UPGRADE_MAP[id]).filter((def) => def !== undefined);
+    // Only a card still on the restored table keeps its pin. One whose card is gone — a snapshot
+    // from when a pin outlived its table, or one taken at a level's boundary — would hold a slot
+    // the player can neither see nor free. Dropped, not retired: whatever was paid for it is
+    // already in the snapshot's crystals.
+    const restored = new Set(this.draft.map((def) => def.id));
+    for (const id of [...this.pins]) if (!restored.has(id)) this.forgetPin(id);
     // The protocol the run opened with rides in the checkpoint's options: a restore does not pass
     // a starter through the constructor, so without this the second checkpoint of a resumed run
     // would forget it — and with it the retry button and the starter-win tallies.
@@ -333,6 +349,7 @@ export class Session {
       rerolls: this.rerolls,
       bans: [...this.bans],
       pins: [...this.pins],
+      pinKept: [...this.pinKept],
       introPicks: this.introPicks,
       introTaken: this.introTaken,
       ...(this.introRarities ? { introRarities: [...this.introRarities] } : {}),
@@ -490,9 +507,8 @@ export class Session {
     if (!def) return false;
     const level = (this.run.upgrades[id] ?? 0) + 1;
     this.run.upgrades[id] = level;
-    // A picked card is owned, never offered again — its pin, if it had one, retires with it.
-    const pinned = this.pins.indexOf(id);
-    if (pinned >= 0) this.pins.splice(pinned, 1);
+    // The pick is spent: the table closes, and its pins go with it.
+    this.releasePins();
     this.refreshStats();
     this.events.emit('pick', { def, level });
     if (this.introPicks > 0) return this.spendIntroPick();
@@ -502,10 +518,9 @@ export class Session {
   /**
    * Re-deals the table for crystals. Its pinned cards are not re-dealt: each stays in the slot
    * it was pinned in, still pinned, and only the open slots change — a pin is asked from a card
-   * the player means to keep, and a reroll that took it would undo the pin with it. (A pin whose
-   * card already left this table, the pick having gone elsewhere, is not called back: it keeps
-   * its weight alone, as on any deal.) False, and nothing charged, when the crystals cannot
-   * cover the cost or when every card left on the table is pinned.
+   * the player means to keep, and a reroll that took it would undo the pin with it. False, and
+   * nothing charged, when the crystals cannot cover the cost or when every card on the table
+   * is pinned.
    */
   reroll(): boolean {
     if (this.phase !== 'draft') return false;
@@ -515,17 +530,21 @@ export class Session {
     if (held.length === this.draft.length) return false;
     this.run.crystals -= cost;
     this.rerolls++;
+    // Kept once, paid for: these pins have done the work they were asked for.
+    for (const option of held) if (!this.pinKept.includes(option.id)) this.pinKept.push(option.id);
     this.rollNewDraft(held);
     return true;
   }
 
   /**
    * Trade the pick for crystals — or, on an opening draft, forfeit that one pick: a skipped
-   * pick is spent without a card, and whatever picks remain still stand.
+   * pick is spent without a card, and whatever picks remain still stand. The table closes all
+   * the same, and its pins go with it.
    */
   skip(): boolean {
     if (this.phase !== 'draft') return false;
     this.events.emit('skip', {});
+    this.releasePins();
     if (this.introPicks > 0) return this.spendIntroPick();
     this.run.crystals += this.skipReward;
     return this.spendRewardPick();
@@ -550,6 +569,8 @@ export class Session {
     if (next <= 0) delete this.run.upgrades[id];
     else this.run.upgrades[id] = next;
     this.draft = this.draft.filter((option) => meetsRequires(option, this.run.upgrades));
+    // A pinned card that left the table with the level takes its pin with it.
+    for (const id of [...this.pins]) if (!this.draft.some((option) => option.id === id)) this.retirePin(id);
     this.refreshStats();
     this.events.emit('discard', { def, level });
     return true;
@@ -570,35 +591,66 @@ export class Session {
     if (this.run.crystals < cost) return false;
     this.run.crystals -= cost;
     this.bans.push(id);
-    // A banned card is never dealt again — a pin on it would sit dead, holding a slot.
-    const pinned = this.pins.indexOf(id);
-    if (pinned >= 0) this.pins.splice(pinned, 1);
+    // The card is gone from the table for good — its pin, if it had one, goes with it.
+    this.retirePin(id);
     this.draft = this.draft.filter((option) => option.id !== id);
     this.events.emit('ban', { def, cost });
     return true;
   }
 
+  /** What pinning a card costs right now (`PIN_COST`). */
+  get pinCost(): number {
+    return PIN_COST;
+  }
+
   /**
-   * Pins or unpins one offered card: a pinned card stays on the table through its rerolls, and
-   * draws `PIN_BOOST` heavier in its rarity on every later deal of this run. Toggling off is
-   * always allowed; pinning needs a free slot
-   * (`PIN_MAX`) and a card that is actually on the table — a pin is asked from a card the
-   * player can see, not from the whole pool. Returns the new pinned state, or null when the
-   * ask cannot be granted.
+   * Pins or unpins one offered card, for `PIN_COST` crystals: a pinned card stays on the table
+   * through its rerolls. Unpinning is always allowed, and refunds the pin unless a reroll has
+   * already kept the card; pinning needs a free slot (`PIN_MAX`), the crystals, and a card that
+   * is actually on the table — a pin is asked from a card the player can see, not from the
+   * whole pool. Returns the new pinned state, or null when the ask cannot be granted.
    */
   pin(id: string): boolean | null {
     if (this.phase !== 'draft') return null;
-    const onTable = this.draft.some((option) => option.id === id);
-    const at = this.pins.indexOf(id);
-    if (at >= 0) {
-      this.pins.splice(at, 1);
+    if (this.pins.includes(id)) {
+      this.retirePin(id);
       this.events.emit('pin', { id, pinned: false });
       return false;
     }
-    if (!onTable || this.pins.length >= PIN_MAX) return null;
+    const onTable = this.draft.some((option) => option.id === id);
+    if (!onTable || this.pins.length >= PIN_MAX || this.run.crystals < this.pinCost) return null;
+    this.run.crystals -= this.pinCost;
     this.pins.push(id);
     this.events.emit('pin', { id, pinned: true });
     return true;
+  }
+
+  /**
+   * Drops one pin and refunds it — unless a reroll has already kept its card. A card that was
+   * never pinned passes through untouched: nothing is dropped, and nothing is refunded.
+   */
+  private retirePin(id: string): void {
+    if (!this.pins.includes(id)) return;
+    const kept = this.pinKept.includes(id);
+    this.forgetPin(id);
+    if (!kept) this.run.crystals += this.pinCost;
+  }
+
+  /** Forgets one pin outright: no refund, whatever was or was not paid for it. */
+  private forgetPin(id: string): void {
+    const at = this.pins.indexOf(id);
+    if (at >= 0) this.pins.splice(at, 1);
+    const kept = this.pinKept.indexOf(id);
+    if (kept >= 0) this.pinKept.splice(kept, 1);
+  }
+
+  /**
+   * The table is closing: every pin on it goes, each refunded that no reroll had kept its
+   * card. A pin belongs to the table it was asked on and never outlives it, so no pin is ever
+   * held past the cards the player can see.
+   */
+  private releasePins(): void {
+    for (const id of [...this.pins]) this.retirePin(id);
   }
 
   /** Takes the rarest option. Used by the attract-mode demo. */
@@ -845,7 +897,6 @@ export class Session {
       ...(intro ? { rarities: this.introRarities } : {}),
       companions: this.party.length > 0,
       deep: this.run.mode === 'endless',
-      ...(this.pins.length > 0 ? { pins: [...this.pins] } : {}),
       ...(exclude.length > 0 ? { exclude } : {}),
     });
     if (held.length === 0) {

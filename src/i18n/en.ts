@@ -628,7 +628,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       __TOY__ ? '' : 'With the <b>Riposte protocol</b> owned, a shot stopped square by the paddle flies back on its own. Stopping one dead centre is a <b>perfect block</b> — the same window as the perfect catch, and the fullest charge. The pills above the paddle are the riposte charges left; they refill over time.',
     rulePins: __TOY__ ? '' : 'Pins and bans',
     rulePinsBody:
-      __TOY__ ? '' : 'In a draft you may <b>pin</b> a card you want: pinned cards show up more often, at most two at a time, for the whole run. You may also spend crystals to <b>ban</b> a card you do not want — gone for the rest of the run.',
+      __TOY__ ? '' : 'In a draft you may spend crystals to <b>pin</b> a card you want: a pinned card is kept when you reroll, at most two at a time, and every pin is released when the draft ends. A pin that kept nothing is refunded. You may also spend crystals to <b>ban</b> a card you do not want — gone for the rest of the run.',
     ruleMechanisms: __TOY__ ? '' : 'Mechanism bricks',
     ruleMechanismsBody:
       __TOY__ ? '' : 'The deeper walls hold more of them: <b>clockwork bricks</b> sway aside; <b>portal bricks</b> come in pairs and pass the ball to their twin; <b>generator bricks</b> take the blows for their neighbours and lose the shields when they break; <b>splitter bricks</b> come apart in halves.',
@@ -810,7 +810,7 @@ export const en: UiDict & { content: ContentOverrides } = {
           title: 'The deeper layers',
           html: `
       <p><b>Riposte</b>: with the Riposte protocol owned, a shot stopped square by the paddle flies back on its own. Stopping one <b>dead centre</b> is a perfect block — the same window as the perfect catch, and the fullest charge. The pills above the paddle are the riposte charges left; they refill over time.</p>
-      <p><b>Pins and bans</b>: in a draft you may <b>pin</b> a card you want (it shows up more often, at most two), or spend crystals to <b>ban</b> one you do not — gone for the rest of the run.</p>
+      <p><b>Pins and bans</b>: in a draft you may spend crystals to <b>pin</b> a card you want (it is kept when you reroll), or spend crystals to <b>ban</b> one you do not — gone for the rest of the run.</p>
       <p><b>Companions</b>: the shop unlocks companions; up to three travel with you, each on her own clock. Tap her badge to cast by hand — casting right after a perfect catch or a parry pays the bigger share.</p>
       <p><b>Mechanism bricks</b>: the deeper walls hold more of them — clockwork bricks sway aside, portal bricks pass the ball to their twin, generator bricks shield their neighbours, splitter bricks come apart in halves.</p>
       <p><b>Swarm</b>: the fourth mode on the menu — walls pour in wave after wave, your damage drafts the cards, and the deeper you stand the higher the rank.</p>`,

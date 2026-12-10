@@ -17,6 +17,7 @@
 
 import { t } from '../../core/i18n';
 import { formatNumber } from '../../core/math';
+import { PIN_MAX } from '../../game/config';
 import type { SectorReward } from '../../game/session';
 import { dependentsBrokenBy } from '../../game/upgrades/draft';
 import type { UpgradeDef } from '../../game/upgrades/types';
@@ -63,8 +64,10 @@ export interface DraftModel {
   banCosts: number[];
   /** The option with an open ban confirm (its tag shows the confirm pair), or null. */
   armedBan: string | null;
-  /** The run's pinned card ids (`Session.pins`): the pill on each card reads itself against this. */
+  /** The cards pinned on this table (`Session.pins`): the pill on each card reads itself against this. */
   pins: string[];
+  /** What pinning a card costs (`Session.pinCost`). */
+  pinCost: number;
   /** The run's owned upgrades (id + level) — the draft's build strip. */
   build: { id: string; level: number }[];
   /** The owned upgrade with an open discard confirm, or null. */
@@ -81,7 +84,7 @@ export interface DraftActions {
   banArm(id: string | null): void;
   /** Confirms the ban: pays the cost and drops the card off this run's pool. */
   ban(id: string): void;
-  /** Pins or unpins one offered card for the rest of the run (at most two). */
+  /** Pins or unpins one offered card, for crystals: it then stays on the table through rerolls. */
   pinToggle(id: string): void;
   /** Opens (id) or closes (null) the discard confirm over one owned upgrade. */
   discardArm(id: string | null): void;
@@ -295,19 +298,39 @@ export function draftTree(
       ],
       { padding: 0, gap: 0, bg: false, stroke: false, stretch: true },
     );
-    // The pin corner: the ban tag's quiet twin on the other shoulder. Pinned reads at a glance
-    // (the pill fills with its own colour); the word never changes, the state rides the fill.
+    // The pin corner: the ban tag's quiet twin on the other shoulder. Its price sits beside the
+    // pill instead of inside it — the corner has only the art column and its margins to fit in,
+    // and a Japanese pill is four kana wide before any price — so it still stops short of the
+    // text column's rarity line. Pinned reads at a glance (the pill fills with its own colour)
+    // and shows the word alone — the word never changes, the state rides the fill. Dimmed while
+    // no pin can go: the crystals cannot cover it, or both slots stand.
     const pinned = model.pins.includes(def.id);
+    const pinLocked = !pinned && (model.crystals < model.pinCost || model.pins.length >= PIN_MAX);
     const pinPill = button(t('draft.pin'), () => actions.pinToggle(def.id), {
       size: 11,
       letterSpacing: 11 * 0.04,
-      paddingH: 10,
+      paddingH: 6,
       padV: 3,
       pill: true,
       textColor: 'accent',
       fillOverride: pinned ? 'rgba(39, 224, 255, 0.22)' : 'rgba(8, 12, 28, 0.85)',
       strokeOverride: pinned ? rgba(0x27e0ff, 1) : rgba(0x27e0ff, 0.45),
+      disabled: pinLocked,
     });
+    const pinCorner: Widget = pinned
+      ? pinPill
+      : row(
+          [
+            pinPill,
+            label(`◆${formatNumber(model.pinCost)}`, {
+              size: 11,
+              weight: '700',
+              color: 'accent',
+              alpha: pinLocked ? 0.45 : 0.78,
+            }),
+          ],
+          { gap: 3, align: 'center' },
+        );
     // The whole card picks; the corner tags are the deeper tap targets, so a press on one pins
     // or bans and never falls through to the pick — a press anywhere else lands on the card.
     // One transparent panel carries both shoulders (the overlay slot is single, and `fill`
@@ -320,7 +343,7 @@ export function draftTree(
         gap: 0,
         card: rarity.color,
         onTap: () => actions.pick(def.id),
-        overlay: panel([row([pinPill, spacer(0, { flex: true }), banCorner], { gap: 0, align: 'start' })], {
+        overlay: panel([row([pinCorner, spacer(0, { flex: true }), banCorner], { gap: 0, align: 'start' })], {
           paddingX: 10,
           paddingY: 8,
           gap: 0,

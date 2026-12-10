@@ -314,6 +314,7 @@ function boot(): void {
             banCosts: session.draft.map((def) => session.banCost(def)),
             armedBan,
             pins: [...session.pins],
+            pinCost: session.pinCost,
             build: Object.entries(session.run.upgrades).map(([id, level]) => ({ id, level })),
             armedDiscard,
             buildOpen: draftBuildOpen,
@@ -681,7 +682,8 @@ function boot(): void {
     },
     pinToggle: (id: string): void => {
       if (!world || current.kind !== 'draft') return;
-      // Refused (off the table, or the two-pin cap): a refusal note, never a silent nothing.
+      // Refused (off the table, past the two-pin cap, or the crystals cannot cover it): a
+      // refusal note, never a silent nothing.
       if (world.session.pin(id) === null) audio.ui('deny');
       else audio.ui('uiClick');
       rebuild();

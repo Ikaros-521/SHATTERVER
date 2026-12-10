@@ -2059,6 +2059,10 @@ button.sigil-tile:hover {
   top: 10px;
   left: 10px;
   z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
 }
 
 /* The pin pill at rest: a quiet cyan pill, the ban's gold one mirrored on the other shoulder.
@@ -2088,6 +2092,27 @@ button.sigil-tile:hover {
   border-color: var(--accent);
   background: rgb(var(--accent-rgb) / 0.22);
   box-shadow: 0 0 12px -4px var(--accent);
+}
+
+/* No pin can go — the crystals cannot cover it, or both slots stand. */
+.card-pin-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The pin's price, hung under its pill. Carried inside the pill it would make it as wide as the
+   ban's, and between the two of them the centred rarity row has no room left on a 254px card:
+   the pill keeps the width it had before a pin cost anything. */
+.card-pin-price {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--accent) 78%, transparent);
+  pointer-events: none;
+}
+
+.card-pin-price.is-dim {
+  opacity: 0.45;
 }
 
 .card-ban {
@@ -4142,6 +4167,23 @@ button.sigil-tile:hover {
     flex-direction: row;
     align-items: center;
     gap: 4px;
+  }
+
+  /* A row card keeps its rarity row in a column of its own, clear of the pin, so there the
+     price sits beside the pill instead of under it. The corner has only the art column and its
+     margins to do it in — a Japanese pill is four kana wide — so the pill takes the ban's
+     compact phone size and the corner tucks in as the ban does. */
+  .card-pin {
+    top: 6px;
+    left: 6px;
+    flex-direction: row;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .card-pin-btn {
+    padding: 3px 8px;
+    font-size: 11px;
   }
 
   .card-ban-btn,

@@ -39,6 +39,8 @@ export interface MenuModel {
   wishText: string | null;
   /** The shop entry's trailing badge (first gift, affordable items), or null for none. */
   badgeText: string | null;
+  /** The daily entry's trailing badge (today's settled best), or null while the day is due. */
+  dailyBadge: string | null;
   /** The season ladder's countdown (plus the settled payout), always present. */
   seasonText: string;
 }
@@ -46,6 +48,8 @@ export interface MenuModel {
 export interface MenuActions {
   campaign(): void;
   endless(): void;
+  /** 「每日挑战」: today's seeded endless run (scored once a day, practice afterwards). */
+  daily(): void;
   shop(): void;
   tutorial(): void;
   codex(): void;
@@ -60,6 +64,7 @@ export interface MenuActions {
 const CAPTIONS = {
   campaign: 'CAMPAIGN · 45 SECTORS',
   endless: 'ENDLESS',
+  daily: 'DAILY RUN',
   shop: 'STARDUST SHOP',
   tutorial: 'TUTORIAL',
   codex: 'CODEX',
@@ -112,6 +117,10 @@ export function menuTree(
   const bare = height <= 640;
   const itemPadV = compact ? 6 : padV;
   const itemPadH = compact ? 12 : padH;
+  // The entries' own vertical padding joins the margins as a compressible line: with nine
+  // entries (the daily joined the list), a phone that eight fit can only find the ninth's
+  // room inside the padding — the DOM's small-screen tightening, made continuous here.
+  const PAD_MARGIN: [number, number] = [4, itemPadV];
   const itemLabel = compact ? 13.5 : labelSize;
   const gap = compact ? 4 : listGap;
   const listMargin = compact ? 10 : listTop;
@@ -124,14 +133,22 @@ export function menuTree(
     tag: [4, compact ? 4 : tagGap],
     list: [8, listMargin],
     foot: [6, footMargin],
+    pad: PAD_MARGIN,
   } as const;
   type Margins = Record<keyof typeof MARGINS, number>;
-  const full: Margins = { en: enGap, tag: compact ? 4 : tagGap, list: listMargin, foot: footMargin };
+  const full: Margins = {
+    en: enGap,
+    tag: compact ? 4 : tagGap,
+    list: listMargin,
+    foot: footMargin,
+    pad: PAD_MARGIN[1],
+  };
   const least: Margins = {
     en: MARGINS.en[0],
     tag: MARGINS.tag[0],
     list: MARGINS.list[0],
     foot: MARGINS.foot[0],
+    pad: MARGINS.pad[0],
   };
 
   const build = (g: Margins): Widget => {
@@ -176,14 +193,17 @@ export function menuTree(
 
     const list = panel(
       [
-        entry('01', t('menu.campaign'), CAPTIONS.campaign, actions.campaign, null),
-        entry('02', t('menu.endless'), CAPTIONS.endless, actions.endless, null),
-        entry('03', t('shop.menuEntry'), CAPTIONS.shop, actions.shop, model.badgeText),
-        entry('04', t('menu.tutorial'), CAPTIONS.tutorial, actions.tutorial, null),
-        entry('05', t('menu.codex'), CAPTIONS.codex, actions.codex, null),
-        entry('06', t('menu.history'), CAPTIONS.history, actions.history, null),
-        entry('07', t('menu.cloud'), CAPTIONS.cloud, actions.cloud, null),
-        entry('08', t('menu.settings'), CAPTIONS.settings, actions.settings, null),
+        entry('01', t('menu.campaign'), CAPTIONS.campaign, actions.campaign, null, g.pad),
+        entry('02', t('menu.endless'), CAPTIONS.endless, actions.endless, null, g.pad),
+        entry('03', t('shop.menuEntry'), CAPTIONS.shop, actions.shop, model.badgeText, g.pad),
+        // The daily challenge: the badge reads the settled day's best (due days show none —
+        // an empty row is the invitation, the DOM menu's same rule).
+        entry('04', t('menu.daily'), CAPTIONS.daily, actions.daily, model.dailyBadge, g.pad),
+        entry('05', t('menu.tutorial'), CAPTIONS.tutorial, actions.tutorial, null, g.pad),
+        entry('06', t('menu.codex'), CAPTIONS.codex, actions.codex, null, g.pad),
+        entry('07', t('menu.history'), CAPTIONS.history, actions.history, null, g.pad),
+        entry('08', t('menu.cloud'), CAPTIONS.cloud, actions.cloud, null, g.pad),
+        entry('09', t('menu.settings'), CAPTIONS.settings, actions.settings, null, g.pad),
       ],
       { padding: 0, gap, bg: false, stroke: false },
     );
@@ -229,6 +249,7 @@ export function menuTree(
       tag: MARGINS.tag[0] + (full.tag - MARGINS.tag[0]) * k,
       list: MARGINS.list[0] + (full.list - MARGINS.list[0]) * k,
       foot: MARGINS.foot[0] + (full.foot - MARGINS.foot[0]) * k,
+      pad: MARGINS.pad[0] + (full.pad - MARGINS.pad[0]) * k,
     };
   }
   const block = build(g);
@@ -249,13 +270,14 @@ export function menuTree(
     caption: string,
     onTap: () => void,
     badge: string | null,
+    padV: number,
   ): Widget {
     // `.menu-item`: a hairline of white at 12%, the navy fill at 66%, the full-ink label at 700
     // with 0.06em tracking, and a 10px caption in the faint ink at 0.3em.
     return button(text, onTap, {
       size: itemLabel,
       paddingH: itemPadH,
-      paddingV: itemPadV,
+      paddingV: padV,
       sub: bare ? undefined : caption,
       subSize: 10,
       subColor: 'inkFaint',

@@ -22,6 +22,9 @@ import { GL } from '../render/gl';
 import { loadSave, storeSave, type SaveData, type Settings } from '../core/storage';
 import { setLang, t, type Lang } from '../core/i18n';
 import { AudioDirector } from '../audio/director';
+import { isLighter, QualityGovernor, tierOf, type Tier } from '../render/governor';
+import { challengeDue, dailySeed } from '../game/daily';
+import { dayKey } from '../game/economy/coins';
 
 import { PROTOCOLS, SUPPLY_MAP, isSupplyId, slotLimit, supplyCost } from '../game/economy/catalog';
 import { STARTERS, type Starter, type StarterSortId } from '../game/starters';
@@ -150,6 +153,8 @@ function boot(): void {
   let clock = 0;
   /** The last scored run's choices, for the results screen's retry. */
   let lastRun: { mode: RunMode; starter: Starter; difficulty: DifficultyId } | null = null;
+  /** True while the live run is the daily challenge (「每日挑战」); its finish burns the day's gate. */
+  let dailyRun = false;
   let resultsModel: ResultsModel | null = null;
   /** True while a board is open on top of the results screen; its back button returns there. */
   let resultsReturn = false;
@@ -159,6 +164,19 @@ function boot(): void {
   let pauseLegendOpen = false;
   /** Frame times of the whole session, behind the settings readout (the DOM `App.frameTimes`). */
   const frameTimes = new FrameTimes();
+  // The quality governor (the DOM `App`'s port): start where the player asked, unless this
+  // device has already proven that is too much — the learned step rides the save.
+  const wantedTier = tierOf(save.settings.quality);
+  const learnedTier = save.device;
+  const governor = new QualityGovernor(
+    wantedTier,
+    learnedTier && isLighter(learnedTier, wantedTier) ? learnedTier : wantedTier,
+  );
+  /** The binding options' quality half, read fresh at every world construction. */
+  const qualityOpts = (): { quality: Tier['quality']; scale: number } => ({
+    quality: governor.current.quality,
+    scale: governor.current.scale,
+  });
   let perfTickAt = 0;
   /** The HUD's fold state and cast banner — the shell's half of {@link HudExtras}. */
   let statsOpen = false;
@@ -219,7 +237,7 @@ function boot(): void {
           demoTimer = 2.2;
         },
       },
-      { bot: true, level: demoLevel(new RNG(randomSeed())), demo: true },
+      { bot: true, level: demoLevel(new RNG(randomSeed())), demo: true, ...qualityOpts() },
       audio,
     );
   /** The DOM `App.tick`'s demo half: a draft or an ending restarts the show after a short beat. */
@@ -446,6 +464,7 @@ function boot(): void {
   };
 
   const menuActions: MenuActions = {
+    daily: (): void => startDaily(),
     campaign: (): void => {
       current = {
         kind: 'starter',
@@ -551,6 +570,8 @@ function boot(): void {
       : null;
     lastRun = starter ? { mode: cp.run.mode, starter, difficulty: cp.run.difficulty } : null;
     current = { kind: 'run' };
+    dailyRun = false;
+
     world = new WorldBinding(
       screen,
       save,
@@ -562,7 +583,7 @@ function boot(): void {
       height,
       dpr,
       worldCallbacks(cp.options.scoring),
-      { scoring: cp.options.scoring, restore: cp, supplies: cp.options.supplies },
+      { scoring: cp.options.scoring, restore: cp, supplies: cp.options.supplies, ...qualityOpts() },
       audio,
     );
     if ((current as ShellScreen).kind === 'draft') rebuild();
@@ -756,6 +777,14 @@ function boot(): void {
     },
     update: (patch: Partial<Settings>): void => {
       Object.assign(save.settings, patch);
+      // A hand choice outranks everything the governor has learned (the DOM updateSettings):
+      // the learned step is forgotten and the live binding moves at once — the FX capacity
+      // still waits for the next world, as it does in the DOM.
+      if (patch.quality !== undefined) {
+        governor.choose(tierOf(patch.quality));
+        save.device = null;
+        world?.applyQuality(governor.current);
+      }
       storeSave(save);
       if (patch.music !== undefined || patch.sfx !== undefined) {
         audio.setVolumes(save.settings.music, save.settings.sfx);
@@ -937,6 +966,22 @@ function boot(): void {
         if (!finished) return;
         // Records, 星尘, the stored entry and its rank — the shared game rule (`game/finish.ts`).
         const result = settleFinishedRun(save, finished.session, won, scoring, lastRun?.starter.id ?? null);
+        // The daily gate burns on a completed run, never on an opened one (the DOM finishRun):
+        // quitting a bad start leaves today open, a settled day retries as practice.
+        if (dailyRun) {
+          const challenge = save.economy.challenge;
+          const today = dayKey();
+          if (challenge.date !== today) {
+            challenge.date = today;
+            challenge.done = false;
+            challenge.best = 0;
+          }
+          if (scoring) {
+            challenge.done = true;
+            challenge.best = Math.max(challenge.best, Math.round(finished.session.run.score));
+            storeSave(save);
+          }
+        }
         // The final build is read before the session is let go of.
         const build = Object.entries(finished.session.run.upgrades).map(([id, level]) => ({ id, level }));
         // The loss, in words, read off the session while it still stands (`ui/causeText.ts`,
@@ -1002,6 +1047,52 @@ function boot(): void {
     },
   });
 
+  /**
+   * 「每日挑战」(the DOM `App.startDaily`'s shell twin): today's seeded endless run on the pure
+   * frame — blank protocol, standard tier, no carried supplies or party. The seed derives from
+   * the local day key (`game/daily`), so everyone starting it that day plays the same walls.
+   * The first settled run of the day is the scored one (it reaches the cloud boards through the
+   * ordinary path, whose overall slot already keeps a day window); anything after is practice.
+   */
+  const startDaily = (): void => {
+    if (world) {
+      world.dispose();
+      world = null;
+    }
+    const today = dayKey();
+    const due = challengeDue(save.economy.challenge, today);
+    const starter = STARTERS.find((entry) => entry.id === 'blank') ?? STARTERS[0]!;
+    dailyRun = true;
+    lastRun = { mode: 'endless', starter, difficulty: 'standard' };
+    resultsModel = null;
+    statsOpen = false;
+    banner = null;
+    flash = null;
+    lastCharLine = null;
+    current = { kind: 'run' };
+    world = new WorldBinding(
+      screen,
+      save,
+      'endless',
+      starter,
+      'standard',
+      width,
+      height,
+      dpr,
+      worldCallbacks(due),
+      { scoring: due, seed: dailySeed(today), ...qualityOpts() },
+      audio,
+    );
+    if (due) {
+      save.records.runs++;
+      save.economy.picksByStarter[starter.id] = (save.economy.picksByStarter[starter.id] ?? 0) + 1;
+      storeSave(save);
+    }
+    preloadPartyArt();
+    if ((current as ShellScreen).kind === 'draft') rebuild();
+    ui.markDirty();
+  };
+
   /** Starts a scoring run: the world takes the screen canvas over, menus yield. */
   const startRunFor = (mode: RunMode, starter: Starter, difficulty: DifficultyId): void => {
     if (world) {
@@ -1009,6 +1100,7 @@ function boot(): void {
       world = null;
     }
     lastRun = { mode, starter, difficulty };
+    dailyRun = false;
     resultsModel = null;
     statsOpen = false;
     banner = null;
@@ -1034,7 +1126,7 @@ function boot(): void {
       height,
       dpr,
       worldCallbacks(true),
-      { supplies, scoring: true },
+      { supplies, scoring: true, ...qualityOpts() },
       audio,
     );
     econ.trialSupply = null;
@@ -1077,6 +1169,7 @@ function boot(): void {
     const starter: Starter = { id: 'debug', name: '', en: '', desc: '', color: 0, grants, crystals: 0 };
     // The debug run's results screen gets a working retry too: replay the same shape of run.
     lastRun = { mode, starter, difficulty: save.settings.difficulty };
+    dailyRun = false;
     world = new WorldBinding(
       screen,
       save,
@@ -1087,7 +1180,7 @@ function boot(): void {
       height,
       dpr,
       worldCallbacks((level ?? 1) <= 1),
-      { bot, level, scoring: (level ?? 1) <= 1 },
+      { bot, level, scoring: (level ?? 1) <= 1, ...qualityOpts() },
       audio,
     );
     preloadPartyArt();
@@ -1316,7 +1409,22 @@ function boot(): void {
     const dt = Math.min(0.05, Math.max(0, (stamp - lastTime) / 1000));
     lastTime = stamp;
     clock += dt;
-    if (dt > 0) frameTimes.push(dt * 1000);
+    if (dt > 0) {
+      frameTimes.push(dt * 1000);
+      // The governor eats only fully worked frames; a step moves the live binding and is
+      // remembered on the save when it proved itself (the DOM `tickQuality`, minus the toasts
+      // — the canvas has no toast surface, and a stepping phone needs no announcement).
+      const event = governor.frame(dt * 1000);
+      if (event) {
+        if (event.stepped || event.gaveUp) world?.applyQuality(governor.current);
+        if (event.relieved || event.gaveUp) {
+          save.device = isLighter(governor.current, tierOf(save.settings.quality))
+            ? { ...governor.current }
+            : null;
+          storeSave(save);
+        }
+      }
+    }
     // The watchdog compares against Date.now(), so the clock recorded here must be wall time
     // too — the rAF timestamp is page-relative and a difference across the two is meaningless.
     lastFrameAt = Date.now();

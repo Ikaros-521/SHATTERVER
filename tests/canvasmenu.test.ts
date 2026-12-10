@@ -29,6 +29,7 @@ const actions: MenuActions = {
   campaign: () => fired.push('campaign'),
   endless: () => fired.push('endless'),
   shop: () => fired.push('shop'),
+  daily: () => fired.push('daily'),
   tutorial: () => fired.push('tutorial'),
   codex: () => fired.push('codex'),
   history: () => fired.push('history'),
@@ -42,6 +43,7 @@ const MODEL = {
   stardustText: '星尘 420',
   wishText: '心愿:轨道打击 · 还差 60',
   badgeText: '首礼',
+  dailyBadge: null,
   seasonText: '赛季2026-12 · 余30天',
 };
 
@@ -71,7 +73,7 @@ describe('menuTree', () => {
   const footOf = (root: Widget): { children: Widget[] } =>
     blockOf(root).children[4] as { children: Widget[] };
 
-  it('builds the eight entries inside one block that scrolls with its footer, the DOM way', () => {
+  it('builds the nine entries inside one block that scrolls with its footer, the DOM way', () => {
     const root = menu();
     expect(root.kind).toBe('panel');
     const [top, scroller] = (root as { children: Widget[] }).children;
@@ -82,13 +84,15 @@ describe('menuTree', () => {
     expect(list?.kind).toBe('panel');
     expect(foot?.kind).toBe('panel');
     const all = buttons(root);
-    expect(all).toHaveLength(8);
-    // The shop entry carries the badge as its gold pill; the others carry none.
+    expect(all).toHaveLength(9);
+    // The shop entry carries the badge as its gold pill; the daily one the day's best, here due (none).
     expect(all[2]?.badge).toBe('首礼');
     expect(all[3]?.badge).toBeUndefined();
-    // Every entry shows its index in the leading column, the DOM menu's 01..08.
+    // Every entry shows its index in the leading column, the DOM menu's 01..09.
     expect(all[0]?.index).toBe('01');
-    expect(all[7]?.index).toBe('08');
+    expect(all[3]?.index).toBe('04');
+    expect(all[3]?.text).toBe('每日挑战');
+    expect(all[8]?.index).toBe('09');
     expect(all[0]?.sub).toBe('CAMPAIGN · 45 SECTORS');
   });
 
@@ -171,6 +175,7 @@ describe('menuTree', () => {
       'campaign',
       'endless',
       'shop',
+      'daily',
       'tutorial',
       'codex',
       'history',

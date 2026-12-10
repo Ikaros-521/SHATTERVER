@@ -13,6 +13,8 @@ import { t } from '../core/i18n';
 import { formatNumber, formatScore } from '../core/math';
 import type { SaveData } from '../core/storage';
 import { PROTOCOLS, PROTOCOL_MAP, SUPPLIES, SUPPLY_MAP, isSupplyId } from '../game/economy/catalog';
+import { dayKey } from '../game/economy/coins';
+import { challengeDue } from '../game/daily';
 import { CAMPAIGN_LENGTH } from '../game/levels/generator';
 import { seasonDaysLeft, seasonIndexAt, seasonTagOf } from '../game/season';
 import { starterName } from '../i18n/content';
@@ -83,11 +85,17 @@ export function buildMenuModel(save: SaveData): MenuModel {
     : econ.firstGift
       ? t('shop.menuBadge')
       : t('shop.giftBadge');
+  // The daily badge: today's settled best once the scored run is done, none while due.
+  const daily = econ.challenge;
+  const dailyBadge = challengeDue(daily, dayKey())
+    ? null
+    : t('menu.dailyBest', { score: formatScore(daily.best) });
   return {
     recordsText: recordsLine(save),
     stardustText: started ? t('shop.stardustLine', { n: formatNumber(econ.stardust) }) : '',
     wishText: wishlistLine(save),
     badgeText: badge,
+    dailyBadge,
     seasonText: seasonLine(save),
   };
 }

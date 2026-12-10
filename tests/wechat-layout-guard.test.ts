@@ -28,6 +28,7 @@ const SIZES: [string, number, number][] = [
 const menuActions: MenuActions = {
   campaign(): void {},
   endless(): void {},
+  daily(): void {},
   shop(): void {},
   tutorial(): void {},
   codex(): void {},
@@ -76,6 +77,7 @@ function screens(width: number, height: number): [string, Widget][] {
           stardustText: '✦ 420',
           wishText: '心愿 轨道打击 · 还差 60',
           badgeText: '可兑换',
+          dailyBadge: null,
           seasonText: '赛季2026-12 · 余30天',
         },
         width,

@@ -32,6 +32,7 @@ import type { Starter } from '../game/starters';
 import type { RunMode } from '../game/run';
 import type { World } from '../game/world';
 import { BossLayer, frameOf } from '../render/boss/layer';
+import type { Tier } from '../render/governor';
 import { HIYOU_SHEET, HIYOU_SCALE } from '../render/boss/hiyou/draw/pieces';
 import { stageSource } from '../render/boss/stage/source';
 import { loadFOX } from '../render/boss/fox/art';
@@ -57,7 +58,7 @@ import { ASTRAEA_STAGES } from '../render/boss/astraea/layout';
 import { astraeaMotion } from '../render/boss/astraea/motion';
 import { Fx, particleCapacity } from '../render/fx';
 import { fxPrefs } from '../render/fxPrefs';
-import { computeLayout, type Layout } from '../render/layout';
+import { computeLayout, type Layout, type QualityLevel } from '../render/layout';
 import { Renderer, type ThemeFrame } from '../render/renderer';
 import { applyBgSkin, isBallSkinId, isBgSkinId, isPaddleSkinId, SKIN_MAP } from '../render/skins';
 import { drawScene, type BallSkinOverride, type PaddleSkinOverride, type SceneInfo } from '../render/scene';
@@ -103,6 +104,11 @@ export class WorldBinding {
   /** The worn themes, worn per frame from the save's equips (the DOM App's `this.theme`). */
   private readonly theme: ThemeLayer;
   private layout: Layout;
+  /** The quality step this binding was built at; `applyQuality` moves a live binding onto it. */
+  private tier: Tier;
+  private readonly viewW: number;
+  private readonly viewH: number;
+  private readonly viewDpr: number;
   /** Filled in by `drawScene` every frame (danger/energy); the shell only owns the object. */
   private readonly info: SceneInfo = { danger: 0, energy: 0 };
   /** Shader faults the renderer swallowed here (theme scenes, boss atlases), for the harness. */
@@ -138,6 +144,11 @@ export class WorldBinding {
       supplies?: readonly string[];
       /** True while the run records and pays: only such runs write checkpoints. */
       scoring?: boolean;
+      /** A fixed seed (「每日挑战」); absent, the run rolls its own. */
+      seed?: number;
+      /** The quality governor's current step and pixel-ratio scale (the DOM boot's same pair). */
+      quality?: QualityLevel;
+      scale?: number;
       /** A checkpoint to put back (`game/checkpoint.ts`); mode/seed/level ride in through it. */
       restore?: CheckpointData;
       /**
@@ -162,7 +173,7 @@ export class WorldBinding {
           characterBoss: cp.options.characterBoss,
           restore: cp,
         })
-      : new Session(mode, randomSeed(), {
+      : new Session(mode, options.seed ?? randomSeed(), {
           starter,
           difficulty: options.demo ? undefined : difficultyOf(difficultyId),
           supplies: options.supplies ?? (options.demo ? [] : save.economy.loadout),
@@ -178,16 +189,22 @@ export class WorldBinding {
     this.demo = options.demo ?? false;
     const settings = save.settings;
     this.audio = audio ?? null;
+    // The quality governor's step: the package used to run high throughout — the governor's
+    // port (game.ts) now hands the learned tier in, and `applyQuality` moves a live binding.
+    this.tier = { quality: options.quality ?? 'high', scale: options.scale ?? 1 };
+    this.viewW = width;
+    this.viewH = height;
+    this.viewDpr = dpr;
     // The theme painters' one `Fx`-less read follows the save, as the DOM app does in `fxSettings()`.
     fxPrefs.paddleFx = settings.paddleFx;
-    this.fx = new Fx(particleCapacity('high'), {
+    this.fx = new Fx(particleCapacity(this.tier.quality), {
       shake: settings.shake,
       flashes: settings.flashes,
       paddleFx: settings.paddleFx,
       glow: settings.glow,
-      quality: 'high',
+      quality: this.tier.quality,
     });
-    this.layout = computeLayout(width, height, 'high', dpr, 1);
+    this.layout = computeLayout(width, height, this.tier.quality, dpr, this.tier.scale);
     this.renderer = new Renderer(canvas, { surfaces: 16384, lights: 46000, glyphs: 4096 });
     // Who can be drawn, and how — the same registration the DOM App makes: 绯樱 is drawn with
     // Canvas 2D the moment she is wanted; every one of the cast since 灼华 is cut from her cleaned
@@ -216,7 +233,7 @@ export class WorldBinding {
     this.boss.register(ASTRAEA.id, astraea);
     void astraea.preload();
     // The package runs at the high quality step throughout; the layer's own capacity follows it.
-    this.theme = new ThemeLayer('high');
+    this.theme = new ThemeLayer(this.tier.quality);
 
     this.wires.push(
       this.session.events.on('level', () => {
@@ -283,6 +300,25 @@ export class WorldBinding {
   /** Writes the run's checkpoint, only where the run records at all (the DOM app's same gate). */
   private maybeSaveCheckpoint(): void {
     if (this.scoring) saveCheckpoint(this.session, this.scoring);
+  }
+
+  /**
+   * Moves the binding onto a new quality step (the governor's port, `game.ts`): the layout
+   * recomputes at the tier's pixel count, the FX settings re-apply (capacity stays from boot —
+   * the DOM app's same rule), and the theme layer moves its own scene resolution.
+   */
+  applyQuality(tier: Tier): void {
+    this.tier = tier;
+    this.layout = computeLayout(this.viewW, this.viewH, tier.quality, this.viewDpr, tier.scale);
+    const settings = this.save.settings;
+    this.fx.applySettings({
+      shake: settings.shake,
+      flashes: settings.flashes,
+      paddleFx: settings.paddleFx,
+      glow: settings.glow,
+      quality: tier.quality,
+    });
+    this.theme.setQuality(tier.quality);
   }
 
   /** The arena's CSS-px rect, for overlay drawing that anchors to the field (the cast cut-in). */

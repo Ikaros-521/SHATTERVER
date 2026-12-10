@@ -184,6 +184,7 @@ import { BUFFS, BUFF_MAP, COVER, OFFENCE, type ActiveBuff, type BuffDef, type Bu
 import { withBuffs } from './buffs/live';
 import {
   allocId,
+  resetIds,
   BOSS_HP,
   BRICK_HP,
   makeBall,
@@ -835,6 +836,9 @@ export class World {
       resumeWave?: number;
     } = {},
   ) {
+    // Ids restart with the world: brick, ball and bullet ids read the same in a fresh process
+    // as in one that has already played a hundred levels (see `resetIds` in entities.ts).
+    resetIds();
     this.party = (opts.party ?? []).filter((pick) => isCompanionId(pick.id));
     // A companion the run has not charged yet opens at her place's share of a clock
     // (`START_CHARGE`): part-charged is part-charged on the very first frame of play.

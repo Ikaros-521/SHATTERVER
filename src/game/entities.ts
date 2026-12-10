@@ -4,6 +4,16 @@ import type { ShotOrigin } from './damageLog';
 
 let nextId = 1;
 export const allocId = (): number => nextId++;
+/**
+ * Restarts entity ids at 1 for a newly opened world: an id becomes a function of that world's
+ * own allocation order (its seed and code), never of whatever the process allocated before it.
+ * Every id use is an intra-world equality (portal links, guidance locks, a ball's ignore map),
+ * so this cannot change any trajectory — what it buys is that the same seed builds the same
+ * ids in any context, the precondition a replay or share feature would stand on.
+ */
+export const resetIds = (): void => {
+  nextId = 1;
+};
 
 export type BrickType =
   | 'normal'

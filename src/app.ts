@@ -726,6 +726,12 @@ export class App implements UiActions {
         if (!demo) this.audio.ui('discard');
         if (!demo && this.trainingConfig === null && this.scoring) saveCheckpoint(session, this.scoring);
       }),
+      // A pin leans on every later deal: the snapshot follows the toggle, so a page that goes
+      // away at the table comes back to the pins as they stood, not as they were when the table
+      // opened. (Both directions ride this — a stale pin returning is the same bug in reverse.)
+      session.events.on('pin', () => {
+        if (!demo && this.trainingConfig === null && this.scoring) saveCheckpoint(session, this.scoring);
+      }),
       session.events.on('phase', ({ phase, previous }) => {
         if (!this.inRun) return;
         // A training run never reaches the results flow: it folds back into its panel instead.

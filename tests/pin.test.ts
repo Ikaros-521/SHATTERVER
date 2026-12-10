@@ -128,4 +128,23 @@ describe('pins ride a checkpoint', () => {
     const aged = parseCheckpoint({ ...JSON.parse(JSON.stringify(data)), pins: undefined });
     expect(aged?.pins ?? []).toEqual([]);
   });
+
+  it('announces every granted toggle, the cue the checkpoint write hangs on', () => {
+    // The app snapshots on this event; without it a refresh at the table resumes from the
+    // snapshot the table opened with and the pins never left the page.
+    const session = draftSession();
+    const seen: { id: string; pinned: boolean }[] = [];
+    session.events.on('pin', (e) => seen.push({ ...e }));
+    const [first] = session.draft;
+    expect(session.pin(first!.id)).toBe(true);
+    expect(session.pin(first!.id)).toBe(false);
+    expect(session.pin(first!.id)).toBe(true);
+    // A refused ask (off the table, past the cap, out of the draft) says nothing.
+    expect(session.pin('nope')).toBeNull();
+    expect(seen).toEqual([
+      { id: first!.id, pinned: true },
+      { id: first!.id, pinned: false },
+      { id: first!.id, pinned: true },
+    ]);
+  });
 });

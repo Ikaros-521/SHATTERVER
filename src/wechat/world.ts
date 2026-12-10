@@ -246,9 +246,11 @@ export class WorldBinding {
         // The cards just went up: the table stands again if the game goes away.
         this.maybeSaveCheckpoint();
       }),
-      // A discard or a ban rewrites the build without a fresh deal — the snapshot follows.
+      // A discard, a ban or a pin toggle rewrites the build or its direction without a fresh
+      // deal — the snapshot follows, so a page that goes away at the table keeps the pins.
       this.session.events.on('discard', () => this.maybeSaveCheckpoint()),
       this.session.events.on('ban', () => this.maybeSaveCheckpoint()),
+      this.session.events.on('pin', () => this.maybeSaveCheckpoint()),
       this.session.events.on('phase', ({ phase }) => {
         if (phase === 'over' || phase === 'won') this.cb.onEnding(phase === 'won');
       }),

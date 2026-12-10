@@ -67,6 +67,12 @@ export interface SessionEvents {
   discard: { def: UpgradeDef; level: number };
   /** An offered card was banned off this run's draft pool; `cost` is the crystals it took. */
   ban: { def: UpgradeDef; cost: number };
+  /**
+   * A pin toggled on or off a run's draft pool. Carries the id rather than the def: an unpin may
+   * name a card no longer on the table (a pin outlives the table it was asked on), and the app
+   * only needs the fact that persisted state moved.
+   */
+  pin: { id: string; pinned: boolean };
   skip: Record<string, never>;
 }
 
@@ -573,10 +579,12 @@ export class Session {
     const at = this.pins.indexOf(id);
     if (at >= 0) {
       this.pins.splice(at, 1);
+      this.events.emit('pin', { id, pinned: false });
       return false;
     }
     if (!onTable || this.pins.length >= PIN_MAX) return null;
     this.pins.push(id);
+    this.events.emit('pin', { id, pinned: true });
     return true;
   }
 

@@ -699,11 +699,13 @@ const BEAM_STEP = 0.22;
 
 /**
  * A laser: beams of light told of where they will fall, hanging in their lanes a breath, then
- * striking — where standing in one costs what any shot that reaches the floor costs. It is met
- * by leaving, not by standing under something: the lane is lit the whole while, so the paddle
- * that was there is gone before it strikes, and the pattern's pressure falls on wherever the
- * paddle *was*, not wherever it is going. Several beams are laid about the aim — the paddle's
- * column, or hers straight down — a gap apart, so where they crowd a wall they are one.
+ * striking — met the way any strike is met: the paddle holding a lane blocks it, and the block
+ * buys the same breath a wound would have, so one lane held meets the whole volley; a beam
+ * landing where no paddle stands costs what anything past the paddle costs. The lanes are lit
+ * the whole while, so the pressure falls on wherever the paddle *was*, not wherever it is going
+ * — the leaving is still there to be read, but the holding meets it too. Several beams are laid
+ * about the aim — the paddle's column, or hers straight down — a gap apart, so where they crowd
+ * a wall they are one.
  */
 const laser: Pattern = (ctx, parts, attack) => {
   const part = parts[0];

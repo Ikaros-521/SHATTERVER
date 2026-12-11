@@ -182,7 +182,7 @@ export class AudioDirector {
       }),
       on('bolt', () => this.play('bolt', undefined, 0.4)),
       on('laser', () => this.play('laser', undefined, 0.35)),
-      on('beam', () => this.play('tier', undefined, 0.8)),
+      on('beam', (e) => this.play('tier', undefined, e.blocked ? 0.3 : 0.8)),
       on('hole', (e) => {
         if (e.phase === 'spawn') this.play('hole', undefined, 1);
       }),

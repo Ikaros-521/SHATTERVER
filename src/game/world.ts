@@ -464,7 +464,7 @@ export interface WorldEvents {
   bolt: { x0: number; y0: number; x1: number; y1: number; color: number };
   /** A beam drawn from one point to another: a laser's lance, or a strike of a companion's column. */
   laser: { x0: number; y0: number; x1: number; y1: number; color?: number };
-  beam: { x: number; color: number; width: number };
+  beam: { x: number; color: number; width: number; blocked?: boolean };
   hole: { hole: Hole; phase: 'spawn' | 'end' };
   freeze: { x: number; y: number };
   echo: { x: number; y: number };
@@ -2693,9 +2693,12 @@ export class World {
 
   /**
    * Counts the told-of beams down. When one has hung long enough it strikes: the flash is the
-   * world's to show, and the cost is the paddle's to pay only where it stood in the lane — the
-   * whole point of a beam is that the leaving was the defence, and a paddle that left pays
-   * nothing. A beam the level outlived (its thrower fell, the fight ended) is dropped, not struck.
+   * world's to show, and the lane is met the way any strike is met — the paddle holding the
+   * light's column blocks it, and a beam landing where no paddle stands costs what anything
+   * past the paddle costs. The lanes of one volley fall a breath apart, so a block buys the
+   * same grace window a hit would have opened: hold the first lane to strike and the lanes
+   * behind it fall inside that breath — a whole volley met by standing in any one of its
+   * lanes. A beam the level outlived (its thrower fell, the fight ended) is dropped, not struck.
    */
   private stepBeams(dt: number): void {
     if (this.beamList.length === 0) return;
@@ -2710,8 +2713,13 @@ export class World {
         this.beamList[keep++] = beam;
         continue;
       }
-      this.events.emit('beam', { x: beam.x, color: beam.color, width: beam.width });
-      if (Math.abs(this.paddle.x - beam.x) <= this.paddle.halfW + beam.width / 2 + 4)
+      // The same hold the song and the blade are met by, down to the slack: touching the lane
+      // blocks, standing clear of it pays — and the block spends the breath a hit would have,
+      // so the lanes behind a held one are covered by the hold, not by another wound.
+      const blocked = Math.abs(this.paddle.x - beam.x) <= this.paddle.halfW + beam.width / 2;
+      this.events.emit('beam', { x: beam.x, color: beam.color, width: beam.width, blocked });
+      if (blocked) this.invuln = Math.max(this.invuln, 0.9);
+      else
         this.damagePlayer(beam.damage, {
           kind: 'beam',
           ...(beam.origin ? { origin: beam.origin } : {}),

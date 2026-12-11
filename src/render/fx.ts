@@ -284,7 +284,7 @@ export class Fx {
       on('bolt', (e) => this.onBolt(e.x0, e.y0, e.x1, e.y1, e.color)),
       on('laser', (e) => this.onLaser(e.x0, e.y0, e.x1, e.y1, e.color)),
       on('companion', (e) => this.flare(e.x, e.y, e.boosted ? 16 : 10, 60, e.color, 0.16, 2.4)),
-      on('beam', (e) => this.onBeam(e.x, e.color)),
+      on('beam', (e) => this.onBeam(e.x, e.color, e.blocked)),
       on('plunge', (e) => this.onPlunge(e.x, e.y, e.width, e.depth, e.moment, e.color)),
       // Pallas: pale-cyan hexagon panels assembling in, a face spent where the blow landed, and
       // the whole either shattering spent or loosening away on its own clock.
@@ -807,10 +807,16 @@ export class Fx {
     this.flare(x1, y1, 14, 44, color, 0.1, 1.8);
   }
 
-  private onBeam(x: number, color: number): void {
+  private onBeam(x: number, color: number, blocked = false): void {
     this.frameEvents += 2;
     if (this.beams.length < MAX_BEAMS) {
       this.beams.push({ x0: x, y0: 0, x1: x, y1: ARENA_H, width: 38, life: 0.46, maxLife: 0.46, color });
+    }
+    if (blocked) {
+      // A held lane meets the light: the lane still flashes its whole height, but the ground was
+      // not struck — a small shock where the paddle stands, and the screen is not told of it.
+      this.shock(x, ARENA_H * 0.45, 140, 0.3);
+      return;
     }
     this.shock(x, ARENA_H * 0.45, 300, 0.5);
     this.flashScreen(color, 0.12);

@@ -348,7 +348,7 @@ describe('the told-of and the beams, through the world', () => {
     expect(world.beams().length, 'lanes lit').toBe(3);
   }
 
-  it('strikes its told-of beams where they were lit, and only where the paddle stood in one', () => {
+  it('strikes its told-of beams where they were lit, met like any strike: the held lane blocks, an unheld lane pays', () => {
     const under = stand(30, false, false);
     play(under);
     enduring(under);
@@ -358,27 +358,37 @@ describe('the told-of and the beams, through the world', () => {
     itsBeams(under);
     itsBeams(aside);
     const [left, middle] = under.beams();
-    // In the middle lane when it strikes: one shield, no more — the side lanes are a stride away.
-    under.input.x = middle!.x;
+    // Holding the first lane to strike blocks it outright: no shield, and the event says so. The
+    // later lanes strike unheld ground — but they fall inside the grace window that first tell
+    // opened, so a held soonest lane is a whole volley met.
+    const told: { blocked?: boolean }[] = [];
+    under.events.on('beam', (e) => told.push(e));
+    under.input.x = left!.x;
     for (let t = 0; t < 2 && under.beams().length > 0; t += DT) under.update(DT);
-    expect(under.hp).toBe(98);
-    // Standing between the lanes when they strike: nothing at all.
-    aside.input.x = (left!.x + middle!.x) / 2;
+    expect(under.hp).toBe(99);
+    expect(told.map((e) => e.blocked)).toEqual([true, false, false]);
+    // Holding a later lane instead: the first lane to strike lands where no paddle holds it and
+    // costs once — the held lane blocks, the last rides the grace window.
+    const seen: { blocked?: boolean }[] = [];
+    aside.events.on('beam', (e) => seen.push(e));
+    aside.input.x = middle!.x;
     for (let t = 0; t < 2 && aside.beams().length > 0; t += DT) aside.update(DT);
-    expect(aside.hp).toBe(99);
+    expect(aside.hp).toBe(98);
+    expect(seen.map((e) => e.blocked)).toEqual([false, true, false]);
   });
 
-  it('is met by leaving: the driver steps out of a lit lane and is no shield shorter for it', () => {
-    const world = stand(30, false);
+  it('is met by holding, not by leaving: a paddle clear of every lane pays for the ground none of them held', () => {
+    const world = stand(30, false, false);
     play(world);
     enduring(world);
     itsBeams(world);
-    // Under the first lane to strike, as a player who has not read the tell yet would be.
-    const lane = world.beams()[0]!;
-    world.paddle.x = lane.x;
-    world.paddle.targetX = lane.x;
+    // Between the lanes, as a player who read the lanes as something to step out of would be.
+    const [left, middle] = world.beams();
+    const spot = (left!.x + middle!.x) / 2;
+    world.paddle.x = spot;
+    world.paddle.targetX = spot;
     for (let t = 0; t < 2 && world.beams().length > 0; t += DT) world.update(DT);
-    expect(world.hp).toBe(99);
+    expect(world.hp).toBe(98);
   });
 
   it('the marks hang low over the paddle’s ground and burst into showers, five petals to a mark', () => {

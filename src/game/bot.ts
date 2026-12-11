@@ -126,28 +126,16 @@ export function botTarget(world: World): number {
   const minX = WALL + paddle.halfW;
   const maxX = ARENA_W - WALL - paddle.halfW;
 
-  // A beam told of is dodged, not blocked: standing in a lit lane when it strikes costs what any
-  // shot past the paddle costs, and the tell gives the time to be somewhere else. The soonest
-  // lane that will strike under the paddle sends it out of the lane now — before any catch or
-  // block — and a distracted slice sees none of them, as it sees none of the bullets. The side
-  // it leaves by is the lane's own, not the paddle's: a side chosen afresh every frame flips as
-  // the paddle crosses the lane's middle, and a paddle that flips never leaves.
+  // A beam told of is held, the way a strike is held now: the paddle goes and stands in the
+  // light's column, and the lane it holds is blocked — whatever another lane costs rides the
+  // grace window the held lane's own tell opens. The soonest lane to strike claims the paddle,
+  // from the moment the lanes are told of — and a distracted slice sees none of them, as it
+  // sees none of the bullets.
   if (!sloppy || !world.botMind.blind) {
-    for (const beam of world.beams()) {
-      const margin = beam.width / 2 + 12;
-      if (beam.left > 0.35) continue;
-      if (Math.abs(paddle.x - beam.x) > paddle.halfW + margin) continue;
-      const toward = beam.x < ARENA_W / 2 ? 1 : -1;
-      const target = clamp(beam.x + toward * (paddle.halfW + margin + 8), minX, maxX);
-      // A lane beside this one still to strike: out the other way instead.
-      if (
-        world
-          .beams()
-          .some((other) => other.left <= 0.35 && Math.abs(target - other.x) <= other.width / 2 + 12)
-      )
-        return clamp(beam.x - toward * (paddle.halfW + margin + 8), minX, maxX);
-      return target;
-    }
+    let soonest: { x: number; left: number } | null = null;
+    for (const beam of world.beams())
+      if (!soonest || beam.left < soonest.left) soonest = { x: beam.x, left: beam.left };
+    if (soonest) return clamp(soonest.x, minX, maxX);
   }
 
   let ball: Ball | null = null;
@@ -255,15 +243,9 @@ export function botTarget(world: World): number {
   else if (bulletDue) chosen = blockX as number;
   else if (catchX !== null) chosen = catchX;
   else chosen = idleSpot(world);
-  // A lane told of and about to strike is no place to be: whatever the paddle chose, it chooses
-  // just outside it — the one already standing in a lane is leaving (above), and one drawn
-  // towards a lane by a catch or a block never arrives. Out by the lane's own side, as above.
-  for (const beam of world.beams()) {
-    if (beam.left > 0.3) continue;
-    const reach = paddle.halfW + beam.width / 2 + 4;
-    if (Math.abs(chosen - beam.x) <= reach)
-      chosen = beam.x + (beam.x < ARENA_W / 2 ? 1 : -1) * (reach + 10);
-  }
+  // A lane told of is a fine place to be now — standing in it blocks the strike — so a catch or
+  // a block that draws the paddle under a pending lane may keep it there; the hold above only
+  // claims the paddle once the lanes are told of, and from then it is already on its way.
   // A standing strike, met the way any attack is met now: the paddle under its column blocks
   // the beat, so whatever was chosen, the paddle goes and holds the light's centre — the song
   // and the blade alike are told of before they land, and there is time to be there.

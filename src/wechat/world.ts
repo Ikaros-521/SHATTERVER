@@ -184,6 +184,10 @@ export class WorldBinding {
           // The character bosses are part of the game now: their art rides in this package and
           // the boss layer below draws them, so the build can raise its hand for them.
           characterBoss: !options.demo,
+          // The starter screen's clock toggle, read once here as the DOM `startRun` does; the
+          // campaign and the title-screen demo always play at the standard pace.
+          speedScale:
+            !options.demo && mode !== 'campaign' && save.settings.speed === 'double' ? 2 : 1,
         });
     this.scoring = options.scoring ?? false;
     this.demo = options.demo ?? false;
@@ -331,10 +335,13 @@ export class WorldBinding {
   /** Advances the simulation and renders one frame. `dt` in seconds, clamped by the caller. */
   frame(dt: number, timeSeconds: number): void {
     const world = this.session.world;
-    const timeScale = this.fx.update(dt, world);
+    // A doubled run fast-forwards the picture with the play, as the DOM frame loop does; the
+    // session multiplies its own dt in (`Session.update`), so the two compose here.
+    const speed = this.session.speedScale;
+    const timeScale = this.fx.update(dt * speed, world);
     if (this.session.phase !== 'draft') this.session.update(dt * timeScale);
     // The theme follows the same slowed clock as the gameplay FX, after the world has moved.
-    this.theme.update(themeDt(dt, timeScale), world);
+    this.theme.update(themeDt(dt * speed, timeScale), world);
     // The music sequencer feeds off this; 'quiet' keeps it from ramping up mid-draft, and the
     // attract mode sits under the menu's own mix (the DOM `App.frame`'s rule).
     this.audio?.update(

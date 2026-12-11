@@ -280,6 +280,8 @@ export class UI implements HudHost {
   private starterMode: RunMode = 'campaign';
   /** Difficulty preselected on the starter screen; remembered across sessions via settings. */
   private difficulty: DifficultyId;
+  /** Clock rate preselected for the endless and swarm starters; remembered via settings. */
+  private speed: 'normal' | 'double';
   /** Roster sort on the starter screen; remembered across sessions via settings. */
   private starterSort: StarterSortId;
   private codexTab: 'upgrades' | 'reactions' | 'buffs' | 'bosses' | 'relics' | 'rules' = 'upgrades';
@@ -336,6 +338,7 @@ export class UI implements HudHost {
     private readonly trainingPanel: TrainingPanel | null,
   ) {
     this.difficulty = save.settings.difficulty;
+    this.speed = save.settings.speed;
     this.starterSort = save.settings.starterSort;
     this.hud = new HUD(this);
     this.cloudPanel = actions.cloud ? new CloudPanel(actions.cloud, audio) : null;
@@ -785,6 +788,7 @@ export class UI implements HudHost {
           ? t('starter.swarmEyebrow')
           : t('starter.endlessEyebrow');
     this.renderDifficulty();
+    this.renderSpeed();
     this.renderStarterSort();
     const grid = byId('starter-grid');
     // The four free protocols first, then whatever the shop has unlocked, in price order —
@@ -954,6 +958,36 @@ export class UI implements HudHost {
       }),
     );
     setText(byId('diff-detail'), difficultyDetail(this.difficulty).join(' · '));
+  }
+
+  /**
+   * The clock toggle beside the difficulty row. Endless and swarm only — the campaign tab hides
+   * it and its runs always open at the standard pace — and whatever it says is read once, when
+   * a run opens; a run already in play keeps the pace it began with.
+   */
+  private renderSpeed(): void {
+    const row = byId('speed-row');
+    const double = this.speed === 'double';
+    row.hidden = this.starterMode === 'campaign';
+    const button = el(
+      'button',
+      {
+        class: `diff-btn speed-btn${double ? ' on' : ''}`,
+        type: 'button',
+        style: '--c:#ffb84d',
+        'aria-pressed': String(double),
+        title: t('starter.speedHint'),
+      },
+      el('b', { text: double ? t('starter.speedDouble') : t('starter.speedNormal') }),
+      el('span', { text: double ? '2×' : '1×' }),
+    );
+    button.addEventListener('click', () => {
+      this.speed = this.speed === 'double' ? 'normal' : 'double';
+      this.actions.updateSettings({ speed: this.speed });
+      this.audio.ui('uiClick');
+      this.renderSpeed();
+    });
+    row.replaceChildren(button);
   }
 
   showDraft(info: SessionEvents['draft'], session: Session): void {
@@ -1399,6 +1433,7 @@ export class UI implements HudHost {
     const level = session.world.level;
     const tier = difficultyOf(run.difficulty);
     const tierSuffix = tier.id !== 'standard' ? t('over.diffSuffix', { name: difficultyName(tier) }) : '';
+    const speedSuffix = run.speedScale === 2 ? t('over.speedSuffix') : '';
     // Where a character boss stands the sector is hers, by her own name.
     const localizedLevel = session.world.character
       ? t(`characterBoss.${session.world.character.def.id}.name`)
@@ -1410,8 +1445,8 @@ export class UI implements HudHost {
     setText(
       byId('over-sub'),
       won
-        ? `${t('over.subWon')}${tierSuffix ? `（${difficultyName(tier)}）` : ''}`
-        : `${tierSuffix}${
+        ? `${t('over.subWon')}${speedSuffix}${tierSuffix ? `（${difficultyName(tier)}）` : ''}`
+        : `${tierSuffix}${speedSuffix}${
             run.mode === 'campaign'
               ? t('over.campaignMode')
               : run.mode === 'swarm'
@@ -3586,6 +3621,11 @@ export class UI implements HudHost {
           difficultyDetail(session.run.difficulty).join(' · '),
           tier.color,
         );
+      }
+      // A doubled run announces itself, so the pace on screen is never a surprise — and the
+      // player always knows which clock the score on the boards was played against.
+      if (session.run.speedScale === 2) {
+        this.toast(t('callouts.speedToast'), t('callouts.speedToastBody'), 0xffb84d);
       }
       this.toast(t('callouts.firstToastTitle'), t('callouts.firstToastBody'), 0x7dffe0);
     }

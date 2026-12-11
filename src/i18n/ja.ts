@@ -351,6 +351,10 @@ export const ja: UiDict & { content: ContentOverrides } = {
     swarmEyebrow: 'SWARM · 波は止まらない · ダメージでプロトコルを',
     crystals: '+{n} クリスタル',
     diffRowLabel: '難易度',
+    speedRowLabel: '速度',
+    speedNormal: '標準速度',
+    speedDouble: '2倍速',
+    speedHint: 'エンドレスとウェーブを2倍速で開始：フィールドのすべてが2倍になり、スコアと報酬は通常どおり',
     sort: {
       label: '並び順',
       default: '既定',
@@ -408,6 +412,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
     titleLost: 'シールド撃破',
     subWon: '9体のBOSS、45のセクター、突飛の極みのビルド。',
     diffSuffix: '{name} · ',
+    speedSuffix: '2倍速 · ',
     campaignMode: 'キャンペーン',
     endlessMode: 'エンドレス',
     swarmMode: '連波',
@@ -717,6 +722,8 @@ export const ja: UiDict & { content: ContentOverrides } = {
     reactionToast: '元素反応 · {name}',
     reactionDetail: '{recipe}：{desc}',
     difficultyToast: '{en} · {name}',
+    speedToast: '2倍速 · 2×',
+    speedToastBody: 'この局はフィールドのすべてが2倍の速度。スコアと報酬は通常どおり。',
     firstToastTitle: 'マウスでパドルを操作',
     firstToastBody:
       '底に落ちたボールは失われません。端で受ければ大きく跳び、ど真ん中のキャッチはチャージ最大。',

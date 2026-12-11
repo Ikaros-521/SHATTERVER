@@ -344,6 +344,10 @@ export const ko: UiDict & { content: ContentOverrides } = {
     swarmEyebrow: 'SWARM · 멈추지 않는 웨이브 · 데미지로 프로토콜을',
     crystals: '+{n} 크리스털',
     diffRowLabel: '난이도',
+    speedRowLabel: '속도',
+    speedNormal: '표준 속도',
+    speedDouble: '2배속',
+    speedHint: '엔드리스와 웨이브를 2배속으로 시작: 필드의 모든 것이 2배가 되며 점수와 보상은 그대로',
     sort: {
       label: '정렬',
       default: '기본',
@@ -401,6 +405,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
     titleLost: '실드 파괴',
     subWon: '아홉 보스, 마흔다섯 섹터, 터무니없기 짝이 없는 빌드.',
     diffSuffix: '{name} · ',
+    speedSuffix: '2배속 · ',
     campaignMode: '캠페인',
     endlessMode: '엔드리스',
     swarmMode: '연파',
@@ -712,6 +717,8 @@ export const ko: UiDict & { content: ContentOverrides } = {
     reactionToast: '원소 반응 · {name}',
     reactionDetail: '{recipe}: {desc}',
     difficultyToast: '{en} · {name}',
+    speedToast: '2배속 · 2×',
+    speedToastBody: '이번 국은 필드의 모든 속도가 2배. 점수와 보상은 그대로.',
     firstToastTitle: '마우스로 패들 조작',
     firstToastBody:
       '바닥에 떨어진 공은 사라지지 않습니다. 가장자리로 받으면 크게 튀고, 정중앙 캐치는 충전량이 최대입니다.',

@@ -59,6 +59,7 @@ function actions(seed: Partial<StarterActions> = {}): StarterActions {
   return {
     back(): void {},
     setDifficulty(): void {},
+    toggleSpeed(): void {},
     setSort(): void {},
     toggleLoadout(): void {},
     toggleParty(): void {},
@@ -75,7 +76,14 @@ function tree(
   difficulty: DifficultyId = 'standard',
   sort: StarterSortId = 'default',
 ): Widget {
-  const root = starterTree(save, { mode: 'campaign', difficulty, sort }, acts, 400, 800, m);
+  const root = starterTree(
+    save,
+    { mode: 'campaign', difficulty, speed: 'normal', sort },
+    acts,
+    400,
+    800,
+    m,
+  );
   layoutWidget(root, 0, 0, 400, m); // re-lay so nested probe rows carry final frames too
   return root;
 }
@@ -269,5 +277,46 @@ describe('starterTree', () => {
     expect(
       big.filter((c) => c.children.some((k) => k.kind === 'label' && k.text.startsWith('PROTOCOL'))),
     ).toHaveLength(5);
+  });
+});
+
+describe('starterTree: clock toggle', () => {
+  const speedLabels = [t('starter.speedNormal'), t('starter.speedDouble')];
+
+  function endlessTree(save: SaveData, acts: StarterActions, speed: 'normal' | 'double'): Widget {
+    const root = starterTree(
+      save,
+      { mode: 'endless', difficulty: 'standard', speed, sort: 'default' },
+      acts,
+      400,
+      800,
+      m,
+    );
+    layoutWidget(root, 0, 0, 400, m);
+    return root;
+  }
+
+  it('shows the speed chip on the endless tab and taps through to toggleSpeed', () => {
+    const toggles: number[] = [];
+    const chip = chipsOf(
+      endlessTree(defaultSave(), actions({ toggleSpeed: () => void toggles.push(1) }), 'normal'),
+      speedLabels,
+    )[0];
+    expect(chip).toBeDefined();
+    chip?.onTap?.();
+    expect(toggles).toHaveLength(1);
+  });
+
+  it('lights the chip in its amber when the doubled pace is preselected', () => {
+    const chip = chipsOf(endlessTree(defaultSave(), actions(), 'double'), [
+      t('starter.speedDouble'),
+    ])[0];
+    expect(chip?.box?.stroke).toBe(rgba(0xffb84d, 1));
+  });
+
+  it('hides the toggle on the campaign tab whatever the save says', () => {
+    const save = defaultSave();
+    save.settings.speed = 'double';
+    expect(chipsOf(tree(save), speedLabels)).toHaveLength(0);
   });
 });

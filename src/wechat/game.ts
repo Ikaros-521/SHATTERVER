@@ -92,7 +92,7 @@ const DPR_CAP = 2;
 /** The screens the shell can show so far. Remaining screens join as they are ported. */
 type ShellScreen =
   | { kind: 'menu' }
-  | { kind: 'starter'; mode: RunMode; difficulty: DifficultyId; sort: StarterSortId }
+  | { kind: 'starter'; mode: RunMode; difficulty: DifficultyId; speed: 'normal' | 'double'; sort: StarterSortId }
   | ({ kind: 'history' } & HistoryState)
   | { kind: 'run' }
   | { kind: 'pause' }
@@ -286,7 +286,7 @@ function boot(): void {
       ui.setTree(
         starterTree(
           save,
-          { mode: current.mode, difficulty: current.difficulty, sort: current.sort },
+          { mode: current.mode, difficulty: current.difficulty, speed: current.speed, sort: current.sort },
           starterActions,
           width,
           uiH,
@@ -471,6 +471,7 @@ function boot(): void {
         kind: 'starter',
         mode: 'campaign',
         difficulty: save.settings.difficulty,
+        speed: save.settings.speed,
         sort: save.settings.starterSort,
       };
       rebuild();
@@ -480,6 +481,7 @@ function boot(): void {
         kind: 'starter',
         mode: 'endless',
         difficulty: save.settings.difficulty,
+        speed: save.settings.speed,
         sort: save.settings.starterSort,
       };
       rebuild();
@@ -619,6 +621,14 @@ function boot(): void {
       current = { ...current, sort: id };
       // Same persistence path as the DOM's `updateSettings({ starterSort })`.
       save.settings.starterSort = id;
+      storeSave(save);
+      rebuild();
+    },
+    toggleSpeed: (): void => {
+      if (current.kind !== 'starter') return;
+      current = { ...current, speed: current.speed === 'double' ? 'normal' : 'double' };
+      // Same persistence path as the DOM's `updateSettings({ speed })`; read once when a run opens.
+      save.settings.speed = current.speed;
       storeSave(save);
       rebuild();
     },

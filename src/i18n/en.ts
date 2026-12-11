@@ -347,6 +347,10 @@ export const en: UiDict & { content: ContentOverrides } = {
     swarmEyebrow: 'SWARM · WAVES NEVER STOP · DAMAGE TRADES FOR PROTOCOLS',
     crystals: '+{n} crystals',
     diffRowLabel: 'Difficulty',
+    speedRowLabel: 'Speed',
+    speedNormal: 'Standard',
+    speedDouble: 'Double Speed',
+    speedHint: 'Endless and swarm runs open at double speed: everything on the field moves twice as fast; score and rewards unchanged',
     sort: {
       label: 'SORT',
       default: 'Default',
@@ -404,6 +408,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     titleLost: 'Shield breached',
     subWon: 'Nine bosses, forty-five sectors, one completely absurd build.',
     diffSuffix: '{name} · ',
+    speedSuffix: 'Double Speed · ',
     campaignMode: 'Campaign',
     endlessMode: 'Endless',
     swarmMode: 'Swarm',
@@ -717,6 +722,8 @@ export const en: UiDict & { content: ContentOverrides } = {
     reactionToast: 'Elemental reaction · {name}',
     reactionDetail: '{recipe}: {desc}',
     difficultyToast: '{en} · {name}',
+    speedToast: 'Double Speed · 2×',
+    speedToastBody: 'Everything on the field runs twice as fast this run. Score and rewards unchanged.',
     firstToastTitle: 'Move the mouse to steer',
     firstToastBody:
       'Balls that fall off the bottom are never lost. Edge catches send the ball wide; dead-center catches charge the most.',

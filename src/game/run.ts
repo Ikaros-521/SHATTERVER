@@ -21,6 +21,13 @@ export interface Run {
   seed: number;
   /** Difficulty tier the run was started on. */
   difficulty: DifficultyId;
+  /**
+   * The run's clock rate, fixed when it opens: 2 plays the whole simulation (balls, bullets,
+   * swaying bricks, cooldowns, timers) at double speed. Endless and swarm only — the campaign
+   * and the daily challenge always run at 1. Plain data, so a checkpoint carries it like any
+   * other field and a restored run keeps the pace it began with.
+   */
+  speedScale: number;
   /** 1-based index of the level currently being played. */
   level: number;
   levelsCleared: number;
@@ -86,6 +93,7 @@ export function createRun(mode: RunMode, seed: number): Run {
     mode,
     seed,
     difficulty: 'standard',
+    speedScale: 1,
     level: 1,
     levelsCleared: 0,
     upgrades: {},

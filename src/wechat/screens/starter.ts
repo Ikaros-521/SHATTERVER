@@ -52,12 +52,15 @@ import { cutChip, dialogHead, dialogPadX, dialogScreen, dialogWidth, type Dialog
 export interface StarterState {
   mode: RunMode;
   difficulty: DifficultyId;
+  /** Clock rate for the endless mode; the campaign tab hides the toggle and runs at normal. */
+  speed: 'normal' | 'double';
   sort: StarterSortId;
 }
 
 export interface StarterActions {
   back(): void;
   setDifficulty(id: DifficultyId): void;
+  toggleSpeed(): void;
   setSort(id: StarterSortId): void;
   /** Toggling is validated and persisted by the shell; the screen just rebuilds. */
   toggleLoadout(id: string): void;
@@ -139,8 +142,55 @@ export function starterTree(
       align: 'center',
       lineHeight: 1.4,
     }),
-    spacer(16),
   ];
+  // The clock toggle rides under the modifier line, endless only — the campaign tab keeps its
+  // pace whatever the save says. Same chip anatomy as a tier, lit in the toggle's amber.
+  if (state.mode !== 'campaign') {
+    const on = state.speed === 'double';
+    const amber = 0xffb84d;
+    body.push(
+      spacer(10),
+      row(
+        [
+          cutChip(
+            [
+              label(on ? t('starter.speedDouble') : t('starter.speedNormal'), {
+                size: 14,
+                weight: '800',
+                spacing: 14 * 0.12,
+                lineHeight: 19.2 / 14,
+                align: 'center',
+                ...(on ? { colorOverride: rgba(amber, 1), glow: rgba(amber, 0.7), glowBlur: 12 } : {}),
+              }),
+              label(on ? '2×' : '1×', {
+                size: 9,
+                weight: '700',
+                spacing: 9 * 0.14,
+                lineHeight: 10.4 / 9,
+                align: 'center',
+                color: on ? 'inkDim' : 'inkFaint',
+              }),
+            ],
+            {
+              paddingX: 14,
+              paddingTop: 7,
+              paddingBottom: 6,
+              gap: 1,
+              colour: amber,
+              on,
+              tint: 0.14,
+              glow: true,
+              onTap: () => actions.toggleSpeed(),
+            },
+          ),
+        ],
+        { gap: 6, align: 'start', wrap: true, justify: 'center' },
+      ),
+      spacer(16),
+    );
+  } else {
+    body.push(spacer(16));
+  }
 
   // Carried supplies, only when the player owns any (the DOM hides the row otherwise): the
   // `.loadout-row` — a quiet title, pill chips with a hairline (gold once carried), the slot count.

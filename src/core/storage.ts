@@ -26,6 +26,12 @@ export interface Settings {
   seed: string;
   /** The difficulty tier preselected on the starter screen. */
   difficulty: DifficultyId;
+  /**
+   * The clock rate preselected on the starter screen for the endless and swarm modes: 'double'
+   * opens those runs at double speed. The campaign and the daily challenge ignore it, and a
+   * run already in play keeps the pace it opened with.
+   */
+  speed: 'normal' | 'double';
   /** The sort order the starter screen arranges its protocol roster in. */
   starterSort: StarterSortId;
   /** True once the first-run tutorial has been shown (finished or skipped) on this device. */
@@ -294,6 +300,7 @@ export const DEFAULT_SETTINGS: Settings = {
   quality: 'high',
   seed: '',
   difficulty: DEFAULT_DIFFICULTY,
+  speed: 'normal',
   starterSort: 'default',
   tutorialSeen: false,
   changelogSeen: APP_VERSION,
@@ -619,6 +626,7 @@ export function loadSave(): SaveData {
         : 'high',
     seed: typeof settings.seed === 'string' ? settings.seed.slice(0, 24) : '',
     difficulty: isDifficultyId(settings.difficulty) ? settings.difficulty : DEFAULT_DIFFICULTY,
+    speed: settings.speed === 'double' ? 'double' : 'normal',
     starterSort: isStarterSort(settings.starterSort) ? settings.starterSort : DEFAULT_SETTINGS.starterSort,
     tutorialSeen: bool(settings.tutorialSeen, DEFAULT_SETTINGS.tutorialSeen),
     // Deliberately not the default: only a save that predates the field lacks it, and that

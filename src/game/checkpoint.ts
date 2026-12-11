@@ -237,6 +237,8 @@ function parseRun(raw: unknown): Run | null {
     // fixed-seed runs never score, and unscored runs never checkpoint.
     seed: Math.floor(num(r.seed)),
     difficulty: isDifficultyId(r.difficulty) ? r.difficulty : 'standard',
+    // A doubled run resumes doubled; snapshots from before the field existed read as normal.
+    speedScale: r.speedScale === 2 ? 2 : 1,
     level: Math.max(1, whole(r.level, 1)),
     levelsCleared,
     upgrades,

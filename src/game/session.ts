@@ -118,6 +118,12 @@ export interface SessionOptions {
   restore?: CheckpointData;
   /** The swarm feed: bricks keep pouring in, bosses stand on every Nth wave, drafts ride damage. */
   swarm?: boolean;
+  /**
+   * The run's clock rate, fixed here for the whole run: 2 doubles every simulated speed. Only
+   * the endless and swarm starters pass it; the campaign, the daily challenge and every test
+   * and bot run keep the default 1, so no balance gate ever sees the doubled clock.
+   */
+  speedScale?: number;
 }
 
 /**
@@ -212,6 +218,9 @@ export class Session {
     this.rng = new RNG(hashCombine(seed, 0xd1a7));
     this.run = createRun(mode, seed);
     this.run.difficulty = this.difficulty.id;
+    // Clamped, not trusted: a restored checkpoint carries its own value in through the run,
+    // and the constructor's option only sets the pace of a run opened from scratch.
+    this.run.speedScale = options.speedScale === 2 ? 2 : 1;
     if (options.level) this.run.level = Math.max(1, Math.floor(options.level));
     this.supplies = new Set((options.supplies ?? []).filter(isSupplyId));
     const seen = new Set<string>();
@@ -410,10 +419,19 @@ export class Session {
     return true;
   }
 
+  /** The run's clock rate (1 or 2), fixed at open. The render layers read it to keep pace. */
+  get speedScale(): number {
+    return this.run.speedScale;
+  }
+
   update(dt: number): void {
     if (this.phase !== 'playing') return;
-    this.world.update(dt);
-    this.run.time += dt;
+    // The doubled clock is a fast-forward of the same simulation: one multiplication before
+    // anything moves, so balls, bullets, swaying bricks, cooldowns and timers all keep their
+    // relative speeds — no system is retuned, and the bot gates never see the doubled clock.
+    const scaled = dt * this.run.speedScale;
+    this.world.update(scaled);
+    this.run.time += scaled;
     if (this.world.state === 'cleared') this.finishLevel();
     else if (this.world.state === 'dead') this.endRun(false);
     else if (this.swarm) this.tickSwarmXp();

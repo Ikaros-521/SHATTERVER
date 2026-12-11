@@ -1022,6 +1022,10 @@ export class App implements UiActions {
       // the campaign); the WeChat shell has no layer for her, so it never turns this on.
       characterBoss: true,
       swarm: mode === 'swarm',
+      // The starter screen's clock toggle: endless and swarm only. The campaign always runs at
+      // the standard pace whatever the save says, and a run already in play keeps the pace it
+      // opened with — the setting is read here and never again.
+      speedScale: mode !== 'campaign' && this.save.settings.speed === 'double' ? 2 : 1,
     });
     this.ui.clearCallouts();
     this.dailyRun = false;
@@ -2055,10 +2059,14 @@ export class App implements UiActions {
       if (!this.paused && !this.frozen) {
         if (!this.revealHold) {
           const world = this.session.world;
-          const timeScale = this.fx.update(dt, world);
+          // A doubled run fast-forwards the picture with the play: FX particles and theme
+          // backgrounds ride the same scaled clock, so the whole frame reads as one pace. The
+          // session multiplies its own dt in (`Session.update`), so the two compose here.
+          const speed = this.session.speedScale;
+          const timeScale = this.fx.update(dt * speed, world);
           this.session.update(dt * timeScale);
           // The theme follows the same slowed clock as the gameplay FX, after the world has moved.
-          this.theme.update(themeDt(dt, timeScale), world);
+          this.theme.update(themeDt(dt * speed, timeScale), world);
           // Damage per second as a short exponential average: it should jump on a burst and settle quickly.
           const dealt = Math.max(0, world.totalDamage - this.lastDamage);
           this.lastDamage = world.totalDamage;
@@ -2348,9 +2356,10 @@ export class App implements UiActions {
     for (let left = Math.min(seconds, 120); left > 1e-6; left -= step) {
       if (this.paused || this.frozen || this.revealHold) break;
       const world = this.session.world;
-      const timeScale = this.fx.update(step, world);
+      const speed = this.session.speedScale;
+      const timeScale = this.fx.update(step * speed, world);
       this.session.update(step * timeScale);
-      this.theme.update(themeDt(step, timeScale), world);
+      this.theme.update(themeDt(step * speed, timeScale), world);
       this.tick(step);
     }
     this.render(performance.now() / 1000);

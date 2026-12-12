@@ -1111,11 +1111,13 @@ const INFERNO_HOLD = 0.6;
 const INFERNO_ACCEL = 160;
 const INFERNO_TOP = 290;
 /**
- * How far its burst reaches either side of where it comes down: a paddle's stride clear of the
- * ball is still inside it. That is the whole of the shot — meeting the ball is the only way to
- * be done with it, and standing beside where it lands is not standing clear.
+ * How far its burst reaches either side of where it comes down: twice a paddle's own reach,
+ * grown until it is the field's own width — there is no standing clear of it, and that is the
+ * whole of the shot. Meeting the ball is the only way to be done with it, and the blast takes
+ * what it touches: her shots go with it, and the player's balls go back to the paddle, the same
+ * core of two always left in the air.
  */
-const INFERNO_BURST = 180;
+export const INFERNO_BURST = 360;
 
 /**
  * How long the great fireball is on the wing, thrown from `y` to the paddle's line: its hang off

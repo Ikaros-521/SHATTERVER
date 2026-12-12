@@ -3,6 +3,7 @@ import { MAX_REBOUNDS, stepFlight, type FlightDrift } from '../src/game/bulletFl
 import { ARENA_W, WALL } from '../src/game/config';
 import {
   fireAttack,
+  INFERNO_BURST,
   INFERNO_RADIUS,
   PATTERNS,
   PATTERN_LEVELS,
@@ -638,7 +639,7 @@ describe('what the ladder brings', () => {
     expect(ball!.visual).toBe('inferno');
     expect(ball!.big).toBe(true);
     expect(ball!.r).toBe(INFERNO_RADIUS);
-    expect(ball!.burst).toBe(180);
+    expect(ball!.burst).toBe(INFERNO_BURST);
     expect(ball!.detonate).toBeUndefined();
     // It answers a place and never re-aims: where the paddle stood as it left her, to the unit.
     expect(Math.abs(landsAt(ball!)! - 300)).toBeLessThan(2);

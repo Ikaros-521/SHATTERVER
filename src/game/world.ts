@@ -1770,13 +1770,16 @@ export class World {
   /**
    * The great fireball, come down: it goes off — always, and where it was stopped
    * (`bossShots.ts`'s `inferno`). Held by the paddle, or by the Aegis line behind it, it goes off
-   * on the paddle and costs nothing, and takes every shot of hers within its reach with it, as
-   * the arrow's blast does: meeting the ball is the one answer to it, and meeting it is worth
-   * something. Come down where no paddle holds it, it goes off where it was stopped — its own
-   * width above the paddle's line, where its edge first reaches the line behind the paddle — and
-   * the paddle anywhere inside its reach pays what anything past the paddle pays, judged to the
-   * paddle's edge, for the burst is what touches it: standing beside where the ball landed is
-   * not standing clear of it.
+   * on the paddle and costs nothing; come down where no paddle holds it, it goes off where it was
+   * stopped — its own width above the paddle's line, where its edge first reaches the line behind
+   * the paddle — and the paddle anywhere inside its reach pays what anything past the paddle
+   * pays, judged to the paddle's edge. Its reach is the field's own, so holding the ball is the
+   * one answer to it.
+   *
+   * One explosion, one rule, held or not: her shots within the blast go with it, the way the
+   * arrow's blast takes them; and the player's balls inside it are taken the way the standing
+   * strikes take them — gone where they flew, back on the paddle in a breath, the same core of
+   * two always left in the air.
    */
   private burstBall(bullet: Bullet, held: boolean): void {
     const radius = bullet.burst ?? 0;
@@ -1788,16 +1791,33 @@ export class World {
       kind: 'inferno',
       ...(held ? { blocked: true } : {}),
     });
-    if (held) {
-      this.blastShots(bullet, radius);
-      return;
-    }
-    if (Math.abs(this.paddle.x - bullet.x) <= radius + this.paddle.halfW)
+    this.blastShots(bullet, radius);
+    this.blastTakes(bullet, radius);
+    if (!held && Math.abs(this.paddle.x - bullet.x) <= radius + this.paddle.halfW)
       this.damagePlayer(bullet.damage ?? 1, {
         kind: 'bullet',
         ...(bullet.origin ? { origin: bullet.origin } : {}),
         x: bullet.x,
       });
+  }
+
+  /**
+   * Loses to the blast every ball of the player's inside its reach, sparing the same core the
+   * standing strikes spare (`STRIKE_SPARE`): docked balls are at the paddle and not in the air to
+   * take, and whatever the blast covers, two balls are always still flying.
+   */
+  private blastTakes(bullet: Bullet, radius: number): void {
+    for (const ball of this.balls) {
+      if (this.freeBallCount() <= STRIKE_SPARE) return;
+      if (!ball.alive || ball.docked || ball.child || ball.ghost || ball.voided) continue;
+      const dx = ball.x - bullet.x;
+      const dy = ball.y - bullet.y;
+      const rr = radius + ball.radius;
+      if (dx * dx + dy * dy < rr * rr) {
+        this.loseBall(ball);
+        ball.respawnT = STRIKE_RESPAWN;
+      }
+    }
   }
 
   // ───────────────────────────── boss ─────────────────────────────

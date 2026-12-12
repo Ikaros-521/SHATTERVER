@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RNG } from '../src/core/rng';
 import { AEGIS_Y, ARENA_W, MAX_BULLETS, PADDLE_H, PADDLE_W, PADDLE_Y } from '../src/game/config';
-import { INFERNO_RADIUS } from '../src/game/bossShots';
+import { INFERNO_BURST, INFERNO_RADIUS } from '../src/game/bossShots';
 import { buildLevel } from '../src/game/levels/generator';
 import { createRun } from '../src/game/run';
 import type { CharacterAttack } from '../src/game/character';
@@ -250,7 +250,7 @@ describe('the great fireball, through the world', () => {
     // Nearly a paddle's width across — read at once as the one shot on the field meant to be met.
     expect(ball.big).toBe(true);
     expect(ball.r).toBe(INFERNO_RADIUS);
-    expect(ball.burst).toBe(180);
+    expect(ball.burst).toBe(INFERNO_BURST);
     expect(ball.visual).toBe('inferno');
     // It names her, its pattern and the cry the fight announced — the hit log reads that name.
     expect(ball.origin).toEqual({ boss: 'chaos', move: 'inferno', skill: 'skillInferno' });
@@ -298,7 +298,7 @@ describe('the great fireball, through the world', () => {
     until(world, () => fell.length > 0);
     expect(fell).toHaveLength(1);
     expect(fell[0]!.kind).toBe('inferno');
-    expect(fell[0]!.radius).toBe(180);
+    expect(fell[0]!.radius).toBe(INFERNO_BURST);
     expect(fell[0]!.blocked).toBe(true);
     // On the paddle, where its edge met the paddle's top — not a step past it.
     expect(fell[0]!.y).toBeLessThan(AEGIS_Y);
@@ -307,15 +307,16 @@ describe('the great fireball, through the world', () => {
     expect(world.bullets.some((shot) => shot.burst !== undefined && !shot.dead)).toBe(false);
   });
 
-  it('come down where no paddle holds it, it goes off over the paddle\u2019s line: a paddle beside where it landed pays once, one well clear pays nothing', () => {
+  it('come down where no paddle holds it, it goes off over the paddle\u2019s line: the reach is the field\u2019s own, and any paddle on it pays once', () => {
     // The ball answers the place the paddle stood as it left her (`letGo` parks it mid-field), and
-    // how far the paddle has moved off it by the time it comes down: a stride aside, past what the
-    // paddle could have caught and inside the burst; and clear of the burst altogether.
+    // how far the paddle has moved off it by the time it comes down. The burst is grown to the
+    // field's own width, so there is no standing clear of it any more: the one answer is the
+    // hold, and every aside here is inside the blast.
     const home = ARENA_W / 2;
     const cases: [aside: number, paid: number][] = [
       [160, 1],
       [200, 1],
-      [260, 0],
+      [300, 1],
     ];
     for (const [aside, paid] of cases) {
       const { world } = letGo();
@@ -325,7 +326,7 @@ describe('the great fireball, through the world', () => {
       until(world, () => fell.length > 0);
       expect(fell, `paddle ${aside} aside`).toHaveLength(1);
       expect(fell[0]!.kind, `paddle ${aside} aside`).toBe('inferno');
-      expect(fell[0]!.radius, `paddle ${aside} aside`).toBe(180);
+      expect(fell[0]!.radius, `paddle ${aside} aside`).toBe(INFERNO_BURST);
       expect(fell[0]!.blocked ?? false, `paddle ${aside} aside`).toBe(false);
       // At the place it was stopped: its own width above the paddle's line, where its edge first
       // reaches the line behind the paddle — and over where the paddle stood.
@@ -336,12 +337,11 @@ describe('the great fireball, through the world', () => {
     }
   });
 
-  it('held, it takes her shots near the paddle with it — hers only, and only near — and costs nothing', () => {
+  it('held, it takes her shots across the field with it — hers only, and a stolen ball is not hers to burn — and costs nothing', () => {
     const { world, ball } = letGo();
     until(world, () => ball.y > 700);
     const x = ball.x;
-    const near = [lay(world, x - 150), lay(world, x + 150)];
-    const far = lay(world, x + 260);
+    const near = [lay(world, x - 150), lay(world, x + 150), lay(world, 40), lay(world, 690)];
     // A shot of hers made of a stolen ball is the player's ball waiting to be taken back.
     const stolen = lay(world, x + 110, { stolen: true });
     const fell: WorldEvents['explode'][] = [];
@@ -352,11 +352,74 @@ describe('the great fireball, through the world', () => {
       near.every((shot) => shot.dead),
       'her shots within the burst are taken',
     ).toBe(true);
-    expect(far.dead, 'a shot beyond the burst stands').toBe(false);
     expect(stolen.dead, 'a stolen ball is not hers to burn').toBe(false);
     expect(world.hp).toBe(99);
   });
 
+  it('the blast takes the player\u2019s balls with it, down to the same core the standing strikes spare', () => {
+    const { world, ball } = letGo();
+    // The world's own balls sit out of this: the floor is counted against what the test brings,
+    // so it stays deterministic whatever the level opened with.
+    for (const ball of world.balls) {
+      ball.voided = true;
+      ball.alive = false;
+      ball.docked = false;
+    }
+    until(world, () => ball.y > 780);
+    // Laid low, a breath before the ball comes down on the paddle (`letGo` holds the paddle at
+    // its mark): the burst reaches every one of them, and none has the time to leave it.
+    const inside = [
+      makeBall({
+        x: ball.x - 300,
+        y: 812,
+        angle: -Math.PI / 2,
+        speed: 400,
+        radius: 7,
+        mult: 1,
+        child: false,
+      }),
+      makeBall({
+        x: ball.x + 300,
+        y: 812,
+        angle: -Math.PI / 2,
+        speed: 400,
+        radius: 7,
+        mult: 1,
+        child: false,
+      }),
+      makeBall({
+        x: ball.x - 150,
+        y: 792,
+        angle: -Math.PI / 2,
+        speed: 400,
+        radius: 7,
+        mult: 1,
+        child: false,
+      }),
+      makeBall({
+        x: ball.x + 240,
+        y: 792,
+        angle: -Math.PI / 2,
+        speed: 400,
+        radius: 7,
+        mult: 1,
+        child: false,
+      }),
+    ];
+    world.balls.push(...inside);
+    const fell: WorldEvents['explode'][] = [];
+    world.events.on('explode', (event) => fell.push(event));
+    until(world, () => fell.length > 0);
+    expect(fell[0]!.radius).toBe(INFERNO_BURST);
+    expect(fell[0]!.blocked ?? false).toBe(true);
+    // Down to the core of two: two of the four are gone where they flew, each back on the
+    // paddle in a breath, and two balls are always still in the air.
+    const taken = inside.filter((gone) => !gone.alive);
+    expect(taken.length).toBe(2);
+    for (const gone of taken) expect(gone.respawnT).toBeGreaterThan(0);
+    expect(world.balls.filter((b) => b.alive && !b.child && !b.ghost).length).toBe(2);
+    expect(inside.filter((gone) => gone.alive).length).toBe(2);
+  });
   it('slipping past the paddle, it is taken by the Aegis line behind it as held: it goes off there, for nothing', () => {
     const { world } = letGo();
     world.activateBuff('aegis');

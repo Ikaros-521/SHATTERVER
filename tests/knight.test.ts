@@ -54,13 +54,13 @@ function play(world: World): void {
 
 describe('the loop she stood at the end of', () => {
   it('walks one character boss every five levels from the tenth, and stretches the campaign past her', () => {
-    expect(BOSS_LOOP.map((one) => one.level)).toEqual([10, 15, 20, 25, 30, 35, 40, 45]);
+    expect(BOSS_LOOP.map((one) => one.level)).toEqual([10, 15, 20, 25, 30, 35, 40, 45, 50]);
     expect(CAMPAIGN_LENGTH).toBe(BOSS_EVERY * CHAPTERS.length);
-    expect(CAMPAIGN_LENGTH).toBe(45);
+    expect(CAMPAIGN_LENGTH).toBe(50);
     expect(chapterOf(21)).toBe(4);
     expect(chapterOf(25)).toBe(4);
     for (const entry of BOSS_LOOP) expect(characterFor(entry.level)).toBe(entry.def);
-    expect(characterFor(55)).toBeNull(); // past the campaign the endless boss levels alternate
+    expect(characterFor(60)).toBeNull(); // past the campaign the endless boss levels alternate
   });
 
   it('hands the twenty-fifth to her and keeps the keep for the endless mode', () => {

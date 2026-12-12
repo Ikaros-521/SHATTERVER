@@ -227,11 +227,11 @@ describe('the lattice bosses through the world', () => {
   it('deep in the endless mode has the last rung too: the stream that dashes and the pair that steer', () => {
     // The throne's endless lap: past the campaign the lattice counts its own rungs, and the
     // second of them is its — deep enough for the rung the stream and the pair stand on.
-    const world = stand(70, false);
+    const world = stand(80, false);
     play(world);
     expect(world.boss!.def.id).toBe('sovereign');
     enduring(world);
-    const thrown = barrage(world, 70);
+    const thrown = barrage(world, 80);
     expect(thrown.get('dart') ?? 0).toBeGreaterThanOrEqual(4);
     expect(thrown.get('seeker') ?? 0).toBeGreaterThanOrEqual(2);
   });

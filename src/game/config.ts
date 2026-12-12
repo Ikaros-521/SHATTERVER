@@ -214,12 +214,12 @@ export const MAX_HP_BASE = 4;
  * one is scaled down so the whole brick is worth what a brick at the line is. Score then grows
  * about linearly with the level and stays near 1e10 at level 400.
  *
- * Every campaign brick on every difficulty sits under the line — the toughest, a sky-gate
- * level-44 wall on the abyss tier, reads 9458 against the line — and the endless mode only
- * crosses it at its first ordinary level, the forty-sixth (whose second-lap multiplier doubles
+ * Every campaign brick on every difficulty sits under the line — the toughest, a deep-black-sea
+ * level-49 wall on the abyss tier, reads 19865 against the line — and the endless mode only
+ * crosses it at its first ordinary level, the fifty-first (whose second-lap multiplier doubles
  * the walls), so every campaign score is exactly the damage dealt.
  */
-export const SCORE_BRICK_CAP = 9500;
+export const SCORE_BRICK_CAP = 20000;
 
 export const OVERDRIVE_DURATION = 6;
 /** Seconds of typical play needed to fill the overdrive meter, whatever the hit rate is. */

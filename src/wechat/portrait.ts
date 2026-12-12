@@ -23,6 +23,7 @@ import floreStage0 from '../render/boss/flore/art/stage-0.webp';
 import ikarosStage0 from '../render/boss/ikaros/art/stage-0.webp';
 import nymphStage0 from '../render/boss/nymph/art/stage-0.webp';
 import astraeaStage0 from '../render/boss/astraea/art/stage-0.webp';
+import chaosStage0 from '../render/boss/chaos/art/stage-0.webp';
 
 /** A drawn portrait: what a 2D context can `drawImage`, and how big it natively is. */
 export interface Portrait {
@@ -39,6 +40,7 @@ const STAGE0: Record<string, string> = {
   ikaros: ikarosStage0,
   nymph: nymphStage0,
   astraea: astraeaStage0,
+  chaos: chaosStage0,
 };
 
 const cache = new Map<string, Promise<Portrait | null>>();

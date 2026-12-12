@@ -11,6 +11,7 @@ import { IKAROS } from '../src/game/ikaros';
 import { KNIGHT } from '../src/game/knight';
 import { NYMPH } from '../src/game/nymph';
 import { ASTRAEA } from '../src/game/astraea';
+import { CHAOS } from '../src/game/chaos';
 import { BOSSES } from '../src/game/levels/definitions';
 import { BOSS_EVERY, CAMPAIGN_LENGTH, buildLevel } from '../src/game/levels/generator';
 import { en } from '../src/i18n/en';
@@ -30,7 +31,7 @@ import { VESPER } from '../src/game/vesper';
 describe('the boss codex walks with the bosses', () => {
   it('names everyone the registries know, once each', () => {
     const entries = bossCodexEntries();
-    const cast = [FOX, VESPER, HIYOU, KNIGHT, FLORE, IKAROS, NYMPH, ASTRAEA].map((def) => def.id);
+    const cast = [FOX, VESPER, HIYOU, KNIGHT, FLORE, IKAROS, NYMPH, ASTRAEA, CHAOS].map((def) => def.id);
     const rosters = [...cast, ...BOSSES.map((boss) => boss.id)];
     expect(entries.map((entry) => entry.id).sort(), 'every boss, and only bosses').toEqual(
       [...new Set(rosters)].sort(),

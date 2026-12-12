@@ -151,6 +151,24 @@ const characterBossCopy: CharacterBossCopy = {
       skillPlunge: 'Watch this — the Super-Vibrating Photon Sword!',
     },
   },
+  chaos: {
+    name: 'Chaos of the Jet Wings',
+    title: 'The visitor risen from the Deep Black Sea',
+    code: 'EPSILON',
+    armor: 'Steel-wing integrity',
+    shieldUp: 'The deep sea sleeps',
+    lines: {
+      intro: '…Found you. A new opponent, floated up from the deep black sea. …Play with me. Keep playing.',
+      phase2: 'Evolve — more wings now. This time, stronger.',
+      phase3: 'Not enough yet… a little more, and I can be a good child…',
+      phase4: 'I understand now. No more taking — the rest, I will show you all of it.',
+      partDown: 'A wing came off… it is fine. It grows back.',
+      defeated: 'Thank you… so you can play together without getting stronger. Next time… you come find me.',
+      skillMedusa: 'Watch this — Medusa!',
+      skillChimera: 'Burn — Chimera!',
+      skillPandora: 'Evolve — Pandora System!',
+    },
+  },
 };
 
 export const en: UiDict & { content: ContentOverrides } = {
@@ -342,7 +360,7 @@ export const en: UiDict & { content: ContentOverrides } = {
 
     partyTitle: 'Companions',
     sub: 'The protocol is where your build begins. Every three-way draft after that is yours to call.',
-    campaignEyebrow: 'CAMPAIGN · 45 SECTORS · 9 BOSSES',
+    campaignEyebrow: 'CAMPAIGN · 50 SECTORS · 10 BOSSES',
     endlessEyebrow: 'ENDLESS · NO FINAL SECTOR',
     swarmEyebrow: 'SWARM · WAVES NEVER STOP · DAMAGE TRADES FOR PROTOCOLS',
     crystals: '+{n} crystals',
@@ -406,7 +424,7 @@ export const en: UiDict & { content: ContentOverrides } = {
   over: {
     titleWon: 'The rift has been shattered',
     titleLost: 'Shield breached',
-    subWon: 'Nine bosses, forty-five sectors, one completely absurd build.',
+    subWon: 'Ten bosses, fifty sectors, one completely absurd build.',
     diffSuffix: '{name} · ',
     speedSuffix: 'Double Speed · ',
     campaignMode: 'Campaign',
@@ -627,6 +645,8 @@ export const en: UiDict & { content: ContentOverrides } = {
         'One whole drawing that steps through six states — arms crossed, the intrusion, the song, wings lost, one grown back, the truce. She casts a field of interference: told of first, then standing as a dome of light — balls that fly through it come out with their course rewritten, spun and dragged down, so route around it. Her signature is Paradise Song: a green light, white at its core, poured from her mouth onto a patch of ground where the paddle stands, where it stays and strikes again and again. It is met like any attack — a paddle holding the light catches every beat and loses nothing, while a beat that lands where no paddle stands costs a shield. A ball that flies into the light is swallowed for a beat before it is back off the paddle. Aphrodite is the foretold lanes of light — hold a lane and it is blocked; standing clear of the lanes, it costs a shield. Everything of hers weaves on its course (the landing marks have the curve reckoned), and her drone terminals hang a breath before dashing down one after another. Her last stand lights six marks at once, each bursting where it stood, and takes the balls themselves: a few marked where they fly, falling again as shots of hers — block one and the ball comes straight back. Her skirt takes the most blows and her head the fewest — aiming pays.',
       astraea:
         'One whole drawing that steps through six states — arrival, stance, the shield cracking, the shield gone, the kneel, the rice ball. Hers is the quickest hand and the wildest aim: the Chrysaor light weaves as it falls, and her lunges hang a breath before they dart. Her signature is the leap: marks of light where the paddle stood, each falling there a beat later — step off a mark and it cannot touch you. From her third phase comes her great move: the ground where the paddle stands is lit first, blue-white, and hangs a breath; then a broad blue-white edge of light falls the whole lane and stands there, striking on the beat. It is no shot — nothing shreds or bats it back — and it is met like any attack: a paddle holding the light catches every beat and loses nothing, while a beat that lands where no paddle stands costs a shield. A ball that touches it is swallowed too, and is back from the paddle a beat later. Her light shield is a breakable part, a hard one, and it breaks for sure as her third phase opens, into one ring of shards; from then her cleave and her shield throw are gone from her rounds. Her skirt takes the most blows and her head the fewest — aiming pays.',
+      chaos:
+        'One whole drawing that steps through six states — adrift, planted, shattered, reborn, kneeling with her arms open. Her phases land exactly on her pictures: every picture broken is an evolution on the spot, and the new picture opens with one ring of wing-shards. Her signature is Medusa — a volley fired from her head, her body and her dress at once, two waves running, as if there were suddenly more of her than one; Chimera is a fireball that hangs a beat and bursts into burning embers over the open field; her steel wing-edges weave on their course and curl back into a cross. All of her motes snake as they fall — the landing markers have the curve figured in. Her last stand is the Pandora System: three rings thrown one after another, then a chain of edges, each aimed anew as it leaves her. She also floats the deep sea’s pieces back into the wall where it had come down. The dress takes the most breaking, the head the least — aim pays.',
     },
     ruleRiposte: __TOY__ ? '' : 'Riposte and perfect blocks',
     ruleRiposteBody:
@@ -670,6 +690,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       ikaros: 'Uranus System',
       nymph: 'Paradise Song',
       astraea: 'Photon Sword',
+      chaos: 'Pandora System',
     },  },
   settings: {
     title: 'Settings',
@@ -757,7 +778,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         title: 'Welcome to the rift',
         html: `
       <p>SHATTERVERSE is a <b>roguelite brick-breaker that gets more absurd the longer you play</b>: shatter every level's bricks and grow the paddle and the balls into your own ridiculous school of thought.</p>
-      <p>The campaign runs 45 sectors and 9 bosses; Endless has no final sector — the deeper you go, the harder it gets.</p>
+      <p>The campaign runs 50 sectors and 10 bosses; Endless has no final sector — the deeper you go, the harder it gets.</p>
       <p>The next few pages take a minute. In a hurry? <b>Skip</b> at any time — you can always come back via "How to play" in the main menu.</p>`,
       },
       {
@@ -842,6 +863,18 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuLabel: 'Release notes',
     menuAria: 'Release notes',
     versions: [
+      {
+        version: '0.17.0',
+        date: '2026-12-12',
+        title: 'Chapter Ten, the Deep Black Sea, and a new opponent',
+        notes: [
+          '<b>New chapter</b>: the campaign grows to 50 sectors, with Chapter Ten, the Deep Black Sea.',
+          '<b>New opponent</b>: a new opponent stands on the fiftieth level, her whole portrait changing with the fight.',
+          '<b>New mechanic</b>: her phases land on her picture changes — every picture broken is an evolution, opened with one ring of wing shards.',
+          '<b>Endless</b>: the endless opponent rotation gains a new member, one every five levels.',
+          '<b>Codex</b>: the codex gains her barrage notes.',
+        ],
+      },
       {
         version: '0.16.0',
         date: '2026-12-07',
@@ -1053,7 +1086,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         date: '2026-11-25',
         title: 'Launch',
         notes: [
-          'The roguelite breakout that gets more absurd the longer you play: a 45-sector campaign and an endless mode, 62 upgrades, elemental reactions, 9 multi-part bosses and a local leaderboard.',
+          'The roguelite breakout that gets more absurd the longer you play: a 50-sector campaign and an endless mode, 62 upgrades, elemental reactions, 10 multi-part bosses and a local leaderboard.',
         ],
       },
     ],
@@ -1793,6 +1826,17 @@ export const en: UiDict & { content: ContentOverrides } = {
           'Stair of Light',
           'Light Beyond the Gate',
           'The Sky Gate',
+        ],
+      },
+      {
+        places: [
+          'Sunken-light Trench',
+          'Still-water Corridor',
+          'Abyss Stair',
+          'Deep-sea Spring',
+          'Current Belt',
+          'Lantern Shoal',
+          'Heart of the Sea',
         ],
       },
     ],

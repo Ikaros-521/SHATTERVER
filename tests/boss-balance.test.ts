@@ -249,7 +249,7 @@ const KNIGHT_FLOOR = 44;
  */
 const FLORE_FLOOR = 52;
 const FLORE_SEEDS = Array.from({ length: 36 }, (_, at) => at + 13);
-const DEEP_LEVELS = [30, 35, 40, 45] as const;
+const DEEP_LEVELS = [30, 35, 40, 45, 50] as const;
 let deepRuns: Promise<Map<number, Fight>[]> | null = null;
 const deepFights = async (level: number): Promise<Fight[]> => {
   deepRuns ??= runBossBatch(FLORE_SEEDS, DEEP_LEVELS);
@@ -456,6 +456,55 @@ describe("the forty-fifth level's boss, through campaigns", () => {
     // for it; the band's floor follows one step down.
     const deep = rows.filter(([, fight]) => fight.phases[3]! >= 6);
     expect(deep.length, 'fights that reached her last phase').toBeGreaterThanOrEqual(4);
+  }, 420_000);
+});
+
+/**
+ * 卡奥斯, the one who floated up from under the crack, on the fiftieth level — the campaign's
+ * new end. Same sample as her sisters', and the thinnest funnel of them: five more walls of
+ * attrition before her. Her phases are her pictures, so every fight that reaches her sees her
+ * evolve or does not reach her at all. What must hold: the hardiest reach her, most of those
+ * beat her, no win is a walk-over, she is no war of attrition, and everything of hers is one
+ * of her three lights.
+ */
+const CHAOS_FLOOR = 45;
+const CHAOS_SEEDS = FLORE_SEEDS;
+
+describe("the fiftieth level's boss, through campaigns", () => {
+  const fights = (): Promise<Fight[]> => deepFights(50);
+  const hers = async (): Promise<[number, Fight][]> => {
+    const rows = await fights();
+    return CHAOS_SEEDS.map((seed, at) => [seed, rows[at]!]);
+  };
+
+  it('is reached by the hardiest of the drafts, and beaten by most of those', async () => {
+    const reached = (await hers()).filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+    const won = reached.filter(([, fight]) => fight.cleared);
+    expect(reached.length, 'fights that reached her').toBeGreaterThanOrEqual(5);
+    expect(won.length, 'fights that beat her').toBeGreaterThanOrEqual(3);
+    for (const [, fight] of won) {
+      expect(fight.time, 'seconds').toBeGreaterThan(CHAOS_FLOOR);
+    }
+  }, 420_000);
+
+  it('is no war of attrition: the median win sits under four minutes', async () => {
+    const won = (await hers())
+      .filter(([, fight]) => fight.cleared)
+      .map(([, fight]) => fight.time)
+      .sort((a, b) => a - b);
+    expect(won.length).toBeGreaterThan(0);
+    expect(won[Math.floor(won.length / 2)], 'median seconds').toBeLessThan(240);
+  }, 420_000);
+
+  it('throws nothing but her three lights — the mote, the wing edge, the flame — and nothing is plain', async () => {
+    const hers_looks = new Set(['mote', 'shard', 'flame', 'orb']);
+    const rows = await hers();
+    const reached = rows.filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+    for (const [seed, fight] of reached) {
+      expect(fight.visuals.has('mote'), `seed ${seed}: her motes`).toBe(true);
+      for (const look of fight.visuals)
+        expect(hers_looks.has(look!), `seed ${seed}: ${look} is hers`).toBe(true);
+    }
   }, 420_000);
 });
 

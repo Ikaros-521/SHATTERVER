@@ -86,6 +86,14 @@ export const CHAPTERS: ChapterDef[] = [
     accent: 0xffd27a,
     places: ['云顶天梯', '黄金前庭', '门扉回廊', '静风平台', '光之长阶', '门后之光', '穹界正门'],
   },
+  {
+    name: '深黑之海',
+    en: 'DEEP BLACK SEA',
+    bg: [0x0e1c3e, 0x3a1660, 0x04070f],
+    bricks: [0x9f8cff, 0x58e8d8, 0xffd98a, 0xc8b0ff],
+    accent: 0x9f8cff,
+    places: ['沉光海沟', '静水回廊', '渊底石阶', '深海泉眼', '暗流层带', '浮灯海台', '海心深处'],
+  },
 ];
 
 export type ModifierId = 'gravity' | 'rush' | 'regen' | 'stealth' | 'flak' | 'gold';
@@ -312,10 +320,15 @@ export const BOSSES: BossDef[] = [
     sway: 1.0,
     ampY: 30,
     bob: 2.2,
-    shootInterval: 1.7,
+    // The moon over water is the patient one of the roster: it stands on the campaign's
+    // fiftieth wherever the characters are off (the platform package), and at that rank its
+    // old patience ran out before a modest build could finish it — the crush that followed was
+    // a wall, not a boss. Deep in the endless mode the same patience only reads as a longer
+    // first minute.
+    shootInterval: 1.85,
     summonInterval: 7,
     summon: 'wings',
-    enrage: 85,
+    enrage: 120,
     // The moon over the last chapter hangs where the fourth character stands in the campaign, so
     // what it throws matters in the endless mode, from the fortieth level on. Its own: the
     // lanterns — hung foxfire that waits, then dashes — and the tenth-level curtain and fan.

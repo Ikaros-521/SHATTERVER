@@ -1121,6 +1121,24 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
     pen.surface(bullet.x, bullet.y, hw * 0.5, hh * 0.42, 0xeaffff, { rot: angle, radius: hh * 0.42 });
     if (dash < 0.35) pen.ring(bullet.x, bullet.y, bullet.r + 7, 1.2, 0xffffff, 0.5 - 0.3 * dash);
   },
+  // A flame: 卡奥斯's fire, the deep-sea cast's one warm shot — a gold-orange teardrop that
+  // flickers as it waits and stretches as it dashes, a pale heart at the head. Where the
+  // foxfire is cold azure, this is hearth-warm: the two never share a field, and never could.
+  flame(pen, bullet, time) {
+    const color = bullet.tint ?? 0xffa63c;
+    const angle = Math.atan2(bullet.vy, bullet.vx);
+    const dash = clamp((Math.hypot(bullet.vx, bullet.vy) / (bullet.top ?? 1) - 0.2) / 0.8, 0, 1);
+    // The flicker: two out-of-step wobbles, quicker than the foxfire's — fire is the more restless.
+    const flicker = 1 + 0.16 * Math.sin(time * 15 + bullet.id * 1.3) + 0.07 * Math.sin(time * 31 + bullet.id * 2.1);
+    const round = bullet.r * 0.8;
+    const hw = (round + 11 * dash) * flicker;
+    const hh = (round - (round - 3.4) * dash) / flicker;
+    pen.light(bullet.x, bullet.y, 16 + 24 * dash, 12 + 4 * dash, [2.6, 1.5, 0.5], 0.4 + 0.3 * dash, 0.45, angle);
+    rimmed(pen, bullet.x, bullet.y, hw, hh, angle, hh);
+    pen.surface(bullet.x, bullet.y, hw, hh, color, { rot: angle, radius: hh });
+    pen.surface(bullet.x, bullet.y, hw * 0.5, hh * 0.45, 0xfff3d6, { rot: angle, radius: hh * 0.45 });
+    if (dash < 0.35) pen.ring(bullet.x, bullet.y, bullet.r + 7, 1.2, 0xffe9b0, 0.5 - 0.3 * dash);
+  },
   // Apollo's arrow: an arrow, drawn as one — a kite-shaped head at the point, a slim shaft
   // behind it, two swept feathers at its tail and a plume of violet fire guttering off the end. Near a
   // paddle's own length, and the one huge, named thing on the field: the eye reads it as the

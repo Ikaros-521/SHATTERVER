@@ -47,7 +47,7 @@ describe('the card gallery walks with the cast', () => {
   it('is one card per character boss, derived from the roster itself', () => {
     const cards = bossCodexEntries().filter((entry) => entry.kind === 'character');
     expect(cards.map((entry) => entry.id)).toEqual(BOSS_LOOP.map((one) => one.def.id));
-    expect(cards.length).toBe(8);
+    expect(cards.length).toBe(9);
   });
 
   it('carries a skill name for every card, in every language', () => {
@@ -135,7 +135,8 @@ describe('the defeat record lights the cards', () => {
     // Reached 11 means the fox at 10 fell on the way; a loss ON 10 would read 10.
     expect(bossesDownedThrough(11)).toEqual(['fox']);
     expect(bossesDownedThrough(25)).toEqual(['fox', 'vesper', 'hiyou']);
-    expect(bossesDownedThrough(46)).toEqual(BOSS_LOOP.map((one) => one.def.id));
+    expect(bossesDownedThrough(46)).toEqual(["fox", "vesper", "hiyou", "knight", "flore", "ikaros", "nymph", "astraea"]);
+    expect(bossesDownedThrough(51)).toEqual(BOSS_LOOP.map((one) => one.def.id));
   });
 
   it('keeps the record through a save round-trip', () => {

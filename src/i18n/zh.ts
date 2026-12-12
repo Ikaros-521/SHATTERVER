@@ -62,12 +62,15 @@ type CharacterBossPlate = {
     skillSong?: string;
     skillUranus?: string;
     skillApollo?: string;
+    skillMedusa?: string;
+    skillChimera?: string;
+    skillPandora?: string;
   };
 };
 
 /** The plates, by boss id — the shape of `characterBoss` in every locale, platform or web. */
 export type CharacterBossCopy = Record<
-  'fox' | 'hiyou' | 'vesper' | 'knight' | 'flore' | 'ikaros' | 'nymph' | 'astraea',
+  'fox' | 'hiyou' | 'vesper' | 'knight' | 'flore' | 'ikaros' | 'nymph' | 'astraea' | 'chaos',
   CharacterBossPlate
 >;
 
@@ -194,6 +197,24 @@ const characterBossCopy: CharacterBossCopy = {
       partDown: '护甲掉了一块……没关系，还能打。',
       defeated: '肚子饿了……任务什么的，以后再说！先吃饭——门那边，随时再来。',
       skillPlunge: '看好了——超振动光子剑！',
+    },
+  },
+  chaos: {
+    name: '漆黑之翼·卡奥斯',
+    title: '深黑之海浮上的来客',
+    code: 'EPSILON',
+    armor: '钢翼完整度',
+    shieldUp: '深黑之海未醒',
+    lines: {
+      intro: '……找到了。从深黑之海里浮上来的、新的对手。……陪我玩吧，一直玩下去。',
+      phase2: '进化——翅膀变多了。这一次，会变得更强。',
+      phase3: '还不够……再吸收一点，就能变成「好孩子」了……',
+      phase4: '想明白了。不用再吸收了——剩下的，全部给你看。',
+      partDown: '翼装掉了……没关系，还会再长出来。',
+      defeated: '谢谢你……原来不用变强，也可以一起玩。下次……换你找我。',
+      skillMedusa: '看好了——美杜莎！',
+      skillChimera: '燃起来吧——奇美拉！',
+      skillPandora: '进化——潘多拉系统！',
     },
   },
 };
@@ -382,7 +403,7 @@ export const zh = {
 
     partyTitle: '伙伴',
     sub: '协议决定这局构筑的起点。之后的每一次三选一，都由你决定。',
-    campaignEyebrow: 'CAMPAIGN · 45 SECTORS · 9 BOSSES',
+    campaignEyebrow: 'CAMPAIGN · 50 SECTORS · 10 BOSSES',
     endlessEyebrow: 'ENDLESS · 没有终点',
     swarmEyebrow: 'SWARM · 波浪不停 · 伤害换协议',
     crystals: '+{n} 碎晶',
@@ -446,7 +467,7 @@ export const zh = {
   over: {
     titleWon: '深渊已被碾碎',
     titleLost: '护盾击穿',
-    subWon: '九个 BOSS，四十五个扇区，一套离谱到没边的构筑。',
+    subWon: '十个 BOSS，五十个扇区，一套离谱到没边的构筑。',
     diffSuffix: '{name}难度 · ',
     speedSuffix: '二倍速 · ',
     campaignMode: '闯关模式',
@@ -655,6 +676,8 @@ export const zh = {
         '整幅立绘随战局六段换图：抱臂、入侵、歌唱、失翼、新生、和解。她会放下干扰力场——预告后在场上亮起一片圆形光域，飞进去的光球会被带偏、被拖向下方，绕开它走就好；招牌是「Paradise Song」——从口中倾泻出一道绿光（芯是白的），落在挡板所在的一片地面上按拍打击：挡板顶在光下就把每一拍整拍接住，站得稳就不受损；挡板不在，每一拍照常落下、护盾照常受损；飞进光波里的球也会被吞掉、要等一等才从挡板重新发出；「Aphrodite」是干扰光柱，亮起后击发，挡在道内就能挡下，离开光道反而受损。她的光点都会蛇形游走，落点标记已把弧线算好；浮游终端会悬停一拍再逐个窜落。最后一程「全盘入侵」一次点亮六处光标，随后逐个炸开；被夺走的光球会化作她的光点坠落——接住它，球就立刻回来。裙摆最耐打、头最脆——瞄准有回报。',
       astraea:
         '整幅立绘随战局六段换图：登场、认真、盾裂、失盾、力竭、收场。她是出手最快、却算不准的一位——「Chrysaor」光斩会左右摇摆着落下，突进会悬停一拍再窜出。招牌是跃斩——挡板站过的地方亮起光标，一拍后光斩落在那里，离开光标就接不到。第三阶段起是她的大招：挡板所在的一片地面先亮起蓝白色预告、挂一拍，随后一道蓝白色的宽光斩顺着整条亮道直落下来、钉在原地按拍持续打击；它不是光点，切不碎、也弹不回去——挡板顶在光下就把每一拍整拍接住，站得稳就不受损；挡板不在，每一拍照常落下、护盾照常受损；碰到它的球也会被吞掉、要等一等才从挡板重新发出。她的光盾是一个可击破的部位，很硬，但第三阶段开场必定破碎、碎成一圈碎片，此后横扫与掷盾不再出现。裙摆最耐打、头最脆——瞄准有回报。',
+      chaos:
+        '整幅立绘随战局六段换图：漂游、立定、碎裂、新生、跪地张臂。她的阶段与换图严格同步——每打破一张图，她当场进化，新图开场先放一圈翼刃环射。招牌是「美杜莎」——从她的头、身、裙三个位置同时发出的分身连发，两波接连落下，像场上突然多出了几个她；「奇美拉」是悬停一拍的火球，绽开成一片燃烧的余烬；钢翼的刃会摆着弧线落下、也会回卷成十字。她的光点都会蛇形游走，落点标记已把弧线算好。最后一程「潘多拉系统」三重环射一次倾泻，随后是逐发重新瞄准的钢刃连发。她还会把深黑之海的碎块浮回墙上拆开的位置。裙摆最耐打、头最脆——瞄准有回报。',
     },
     ruleRiposte: __TOY__ ? '' : '弹反与完美格挡',
     ruleRiposteBody:
@@ -696,6 +719,7 @@ export const zh = {
       ikaros: '乌拉诺斯系统',
       nymph: 'Paradise Song',
       astraea: '超振动光子剑',
+      chaos: '潘多拉系统',
     },  },
   settings: {
     title: '设置',
@@ -781,7 +805,7 @@ export const zh = {
           title: '欢迎来到碎界',
           html: `
       <p>《碎界》是一款<b>越打越离谱的肉鸽打砖块</b>：击碎每一关的砖块，一路把挡板和球养成你的离谱流派。</p>
-      <p>闯关模式共 45 个扇区、9 个 BOSS；无尽模式没有终点，越往深走越难。</p>
+      <p>闯关模式共 50 个扇区、10 个 BOSS；无尽模式没有终点，越往深走越难。</p>
       <p>下面几页一分钟就能翻完。赶时间也可以随时点<b>跳过</b>——之后随时能在主菜单的「新手说明」里回来看。</p>`,
         },
         {
@@ -870,6 +894,18 @@ export const zh = {
     // play, in the words the game itself uses for things, and within the platform review vocabulary
     // (no combat-flavoured terms, no inflated numbers, nothing that points off-platform).
     versions: [
+      {
+        version: '0.17.0',
+        date: '2026-12-12',
+        title: '第十章「深黑之海」与新的关卡对手',
+        notes: [
+          '<b>新章节</b>：战役扩充到 50 个扇区，新增第十章「深黑之海」。',
+          '<b>新对手</b>：第 50 关迎来新的关卡对手，整幅立绘随战局换图。',
+          '<b>新机制</b>：她的阶段与换图同步——每换一张图就当场进化，开场放出一次翼刃环射。',
+          '<b>无尽</b>：无尽关卡对手的轮换加入新成员，每五关一位。',
+          '<b>图鉴</b>：图鉴新增她的弹幕应对。',
+        ],
+      },
       {
         version: '0.16.0',
         date: '2026-12-07',
@@ -1081,7 +1117,7 @@ export const zh = {
         date: '2026-11-25',
         title: '初版上线',
         notes: [
-          '越打越离谱的肉鸽打砖块：45 个扇区的闯关模式与无尽模式，62 种强化、元素反应、9 个多部件 BOSS，以及本地战绩排行。',
+          '越打越离谱的肉鸽打砖块：50 个扇区的闯关模式与无尽模式，62 种强化、元素反应、10 个多部件 BOSS，以及本地战绩排行。',
         ],
       },
     ] as ChangelogEntry[],

@@ -28,6 +28,7 @@ import { FLORE } from '../game/flore';
 import { IKAROS } from '../game/ikaros';
 import { NYMPH } from '../game/nymph';
 import { ASTRAEA } from '../game/astraea';
+import { CHAOS } from '../game/chaos';
 import type { Starter } from '../game/starters';
 import type { RunMode } from '../game/run';
 import type { World } from '../game/world';
@@ -56,6 +57,9 @@ import { nymphMotion } from '../render/boss/nymph/motion';
 import { loadASTRAEA } from '../render/boss/astraea/art';
 import { ASTRAEA_STAGES } from '../render/boss/astraea/layout';
 import { astraeaMotion } from '../render/boss/astraea/motion';
+import { loadCHAOS } from '../render/boss/chaos/art';
+import { CHAOS_STAGES } from '../render/boss/chaos/layout';
+import { chaosMotion } from '../render/boss/chaos/motion';
 import { Fx, particleCapacity } from '../render/fx';
 import { fxPrefs } from '../render/fxPrefs';
 import { computeLayout, type Layout, type QualityLevel } from '../render/layout';
@@ -236,6 +240,9 @@ export class WorldBinding {
     const astraea = stageSource(loadASTRAEA, ASTRAEA_STAGES, astraeaMotion, ASTRAEA.figure);
     this.boss.register(ASTRAEA.id, astraea);
     void astraea.preload();
+    const chaos = stageSource(loadCHAOS, CHAOS_STAGES, chaosMotion, CHAOS.figure);
+    this.boss.register(CHAOS.id, chaos);
+    void chaos.preload();
     // The package runs at the high quality step throughout; the layer's own capacity follows it.
     this.theme = new ThemeLayer(this.tier.quality);
 

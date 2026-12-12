@@ -33,7 +33,7 @@ const DT = 1 / 60;
 
 describe('training roster', () => {
   it('offers every campaign boss level, fifth sectors through the end', () => {
-    expect(TRAINING_LEVELS).toEqual([5, 10, 15, 20, 25, 30, 35, 40, 45]);
+    expect(TRAINING_LEVELS).toEqual([5, 10, 15, 20, 25, 30, 35, 40, 45, 50]);
   });
 
   it('derives one option per boss, straight from the codex roster', () => {
@@ -101,6 +101,7 @@ describe('the one-press deal', () => {
     expect(campaignPicksAt(5)).toBe(4);
     expect(campaignPicksAt(35)).toBe(34);
     expect(campaignPicksAt(45)).toBe(44);
+    expect(campaignPicksAt(50)).toBe(49);
   });
 
   it('deals exactly the sector count, never past a card cap', () => {

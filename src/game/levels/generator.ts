@@ -98,6 +98,13 @@ const CAMPAIGN: Record<number, Recipe> = {
   42: () => P.wave(6),
   43: () => P.cross(9),
   44: () => P.diamond(7),
+  // The deep black sea's stair is the lightest of the campaign: five sectors deeper than the
+  // gate, the bricks are twice the gate's toughness, and the drafts that arrive here are the
+  // ones the funnel left — so the last stair is walked on single, light walls, or not at all.
+  46: () => P.checker(4),
+  47: () => P.wave(4),
+  48: () => P.pyramid(6),
+  49: () => P.diamond(6),
 };
 
 /** Building blocks for the endless mode, where layouts are stacked at random. */

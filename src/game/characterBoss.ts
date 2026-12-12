@@ -24,6 +24,7 @@ import { FLORE } from './flore';
 import { IKAROS } from './ikaros';
 import { NYMPH } from './nymph';
 import { ASTRAEA } from './astraea';
+import { CHAOS } from './chaos';
 import type { BossPartId } from '../render/boss/types';
 
 /**
@@ -49,6 +50,9 @@ export type LineMoment =
   | 'skillSong'
   | 'skillUranus'
   | 'skillApollo'
+  | 'skillMedusa'
+  | 'skillChimera'
+  | 'skillPandora'
 
 
 /**
@@ -78,6 +82,7 @@ export const BOSS_LOOP: readonly BossLoopEntry[] = [
   { level: 35, def: IKAROS },
   { level: 40, def: NYMPH },
   { level: 45, def: ASTRAEA },
+  { level: 50, def: CHAOS },
 ];
 
 /**

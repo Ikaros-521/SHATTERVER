@@ -22,6 +22,7 @@ import { KNIGHT } from '../src/game/knight';
 import { FLORE } from '../src/game/flore';
 import { IKAROS } from '../src/game/ikaros';
 import { ASTRAEA } from '../src/game/astraea';
+import { CHAOS } from '../src/game/chaos';
 import { NYMPH } from '../src/game/nymph';
 import { makeBall } from '../src/game/entities';
 import { buildLevel } from '../src/game/levels/generator';
@@ -57,7 +58,7 @@ function play(world: World): void {
 }
 
 describe('薇斯珀 as a fight', () => {
-  it('stands on the third boss sector of the campaign, as 灼华 does on the second and 妮姆芙 closes it', () => {
+  it('stands on the third boss sector of the campaign, as 灼华 does on the second and 卡奥斯 closes it', () => {
     expect(characterFor(5)).toBeNull();
     expect(characterFor(10)).toBe(FOX);
     expect(characterFor(15)).toBe(VESPER);
@@ -67,8 +68,9 @@ describe('薇斯珀 as a fight', () => {
     expect(characterFor(35)).toBe(IKAROS);
     expect(characterFor(40)).toBe(NYMPH);
     expect(characterFor(45)).toBe(ASTRAEA);
+    expect(characterFor(50)).toBe(CHAOS);
     expect(characterFor(7)).toBeNull();
-    expect(characterFor(55)).toBeNull(); // past the campaign the endless boss levels alternate
+    expect(characterFor(57)).toBeNull(); // past the campaign the endless boss levels alternate
   });
 
   it('is five regions of one drawing that are all of her, each laid over with hitboxes', () => {

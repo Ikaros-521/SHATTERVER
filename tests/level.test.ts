@@ -62,7 +62,7 @@ describe('level generation', () => {
   });
 
   it('schedules a boss every fifth level and nothing else', () => {
-    for (let level = 1; level <= 40; level++) {
+    for (let level = 1; level <= 45; level++) {
       const plan = buildLevel(level, new RNG(level));
       expect(plan.boss !== null, `level ${level}`).toBe(isBossLevel(level));
       if (plan.boss) {
@@ -70,14 +70,14 @@ describe('level generation', () => {
         expect(plan.descent).toBe(0);
       }
     }
-    expect(CAMPAIGN_LENGTH).toBe(45);
+    expect(CAMPAIGN_LENGTH).toBe(50);
   });
 
-  it('walks through the nine chapters in order and wraps in endless', () => {
-    expect([1, 5, 6, 10, 11, 15, 16, 20, 21, 25, 26, 30, 31, 35, 36, 40, 41, 45, 46].map(chapterOf)).toEqual([
-      0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 0,
+  it('walks through the ten chapters in order and wraps in endless', () => {
+    expect([1, 5, 6, 10, 11, 15, 16, 20, 21, 25, 26, 30, 31, 35, 36, 40, 41, 45, 46, 50, 51].map(chapterOf)).toEqual([
+      0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 0,
     ]);
-    expect([1, 15, 45, 46].map(cycleOf)).toEqual([0, 0, 0, 1]);
+    expect([1, 15, 45, 50, 51].map(cycleOf)).toEqual([0, 0, 0, 0, 1]);
     expect(buildLevel(16, new RNG(1)).code).toBe('4-1');
     expect(buildLevel(20, new RNG(1)).code).toBe('4-5');
     expect(buildLevel(21, new RNG(1)).code).toBe('5-1');
@@ -145,7 +145,7 @@ describe('level generation', () => {
   });
 
   it('uses every chapter and place name', () => {
-    expect(CHAPTERS).toHaveLength(9);
+    expect(CHAPTERS).toHaveLength(10);
     for (const chapter of CHAPTERS) expect(chapter.places.length).toBeGreaterThanOrEqual(5);
   });
 });

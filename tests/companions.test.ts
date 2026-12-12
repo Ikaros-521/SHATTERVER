@@ -22,10 +22,16 @@ import {
 } from '../src/game/companions';
 import { normalizeTrainingConfig, trainingSessionOptions } from '../src/game/training';
 import { parseEconomyState } from '../src/core/storage';
-import { BEAM_TICK, companionMayCast } from '../src/game/companionSkills';
+import { BEAM_TICK, REWIND_SPAN, companionMayCast } from '../src/game/companionSkills';
+import { INFERNO_BURST } from '../src/game/bossShots';
+import { PADDLE_H } from '../src/game/config';
+import { en } from '../src/i18n/en';
+import { ja } from '../src/i18n/ja';
+import { ko } from '../src/i18n/ko';
+import { zh } from '../src/i18n/zh';
 import { basePower } from '../src/game/combat';
 import { computeStats } from '../src/game/upgrades/stats';
-import { allocId } from '../src/game/entities';
+import { allocId, makeBall } from '../src/game/entities';
 import { buildLevel } from '../src/game/levels/generator';
 import { createRun } from '../src/game/run';
 import { Session } from '../src/game/session';
@@ -347,6 +353,7 @@ describe('the casts', () => {
       ['fox', 2.5],
       ['vesper', 2],
       ['hiyou', 3],
+      ['chaos', 3.5],
     ] as const) {
       const world = makeWorld([{ id, auto: false }]);
       startPlaying(world);
@@ -516,7 +523,17 @@ describe('the casts', () => {
   });
 
   it('every companion skill clears enemy shots it meets without spending hits or touching stolen balls', () => {
-    for (const id of ['fox', 'vesper', 'hiyou', 'knight', 'flore', 'ikaros', 'nymph', 'astraea'] as const) {
+    for (const id of [
+      'fox',
+      'vesper',
+      'hiyou',
+      'knight',
+      'flore',
+      'ikaros',
+      'nymph',
+      'astraea',
+      'chaos',
+    ] as const) {
       const world = makeWorld([{ id, auto: false }]);
       startPlaying(world);
       parkUnderLowest(world);
@@ -567,16 +584,19 @@ describe('the casts', () => {
       });
       const stolen = world.bullets[world.bullets.length - 1]!;
       expect(world.castCompanion(), id).toBe(true);
-      // Apollo's arrow no longer flies up the paddle's column: its clearing is the burst at the
-      // landing, so the shot it must take is the one put where it lands.
-      const landing = world.companionShots.find((shot) => shot.visual === 'arrow')?.place;
+      // Apollo's arrow and the great fireball no longer fly up the paddle's column: their clearing
+      // is the burst at the landing, so the shot one must take is the one put where it lands.
+      const landing = world.companionShots.find(
+        (shot) => shot.visual === 'arrow' || shot.visual === 'inferno',
+      )?.place;
       if (landing) {
         enemy.x = landing.x;
         enemy.y = landing.y;
         stolen.x = landing.x + 4;
         stolen.y = landing.y;
       }
-      step(world, 2);
+      // The fireball gathers for a beat before it flies: it needs a second longer to land.
+      step(world, id === 'chaos' ? 3 : 2);
       expect(enemy.dead, `${id} clears enemy shot`).toBe(true);
       expect(stolen.dead, `${id} leaves stolen ball alone`).toBe(false);
     }
@@ -884,5 +904,292 @@ describe('companions: the shelf and the party', () => {
         Math.hypot(brick.x - waves[0]!.x, brick.y - waves[0]!.y) <= 240,
     );
     expect(worn.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('companions: what the shelf and the badge call her cast', () => {
+  it('names every companion and says what she throws, in all four languages', () => {
+    // A companion the dictionaries do not know reads as her raw key on the shelf, on her badge
+    // and on her cast's banner — the two latest did, until their casts were given names.
+    const copyOf = (dict: unknown): Record<string, { name?: string; desc?: string }> =>
+      (dict as { companion: Record<string, { name?: string; desc?: string }> }).companion;
+    const tongues: readonly (readonly [string, unknown])[] = [
+      ['zh', zh],
+      ['en', en],
+      ['ja', ja],
+      ['ko', ko],
+    ];
+    for (const [lang, dict] of tongues) {
+      const copy = copyOf(dict);
+      for (const companion of COMPANIONS) {
+        const entry = copy[companion.id];
+        expect(entry?.name, `${lang}: ${companion.id} is named`).toBeTruthy();
+        expect(entry?.desc, `${lang}: ${companion.id} is described`).toBeTruthy();
+        expect(entry!.name).not.toContain('.');
+      }
+    }
+  });
+});
+
+describe("卡奥斯's great fireball", () => {
+  const CHAOS = { id: 'chaos', auto: false } as CompanionPick;
+
+  /** A plain level, playing, her clock full, the balls out of the way, and an ear on the bursts she opens. */
+  function armed(): { world: World; waves: { x: number; y: number; radius: number }[] } {
+    const world = makeWorld([CHAOS]);
+    startPlaying(world);
+    for (const ball of world.balls) world.voidBall(ball);
+    wind(world);
+    const waves: { x: number; y: number; radius: number }[] = [];
+    world.events.on('explode', (event) => {
+      if (event.kind === 'inferno') waves.push({ x: event.x, y: event.y, radius: event.radius });
+    });
+    return { world, waves };
+  }
+
+  it('hangs off the paddle for a beat, then bursts in a wave as wide as her own', () => {
+    const { world, waves } = armed();
+    parkUnderLowest(world);
+    expect(world.castCompanion()).toBe(true);
+    const fireball = world.companionShots.find((shot) => shot.visual === 'inferno');
+    expect(fireball).toBeDefined();
+    // Born whole above the paddle it gathers over, not sunk into it.
+    expect(fireball!.x).toBe(world.paddle.x);
+    expect(fireball!.y + fireball!.r).toBeLessThanOrEqual(world.paddle.y - PADDLE_H / 2);
+    // Gathering: it hangs where it was made, a light going nowhere until its beat is up.
+    const born = fireball!.y;
+    step(world, 0.3);
+    expect(world.companionShots.length).toBe(1);
+    expect(Math.abs(fireball!.y - born)).toBeLessThan(10);
+    expect(waves).toHaveLength(0);
+    expect(world.companionHits).toBe(0);
+    step(world, 3.5);
+    expect(world.companionShots.length).toBe(0);
+    expect(waves).toHaveLength(1);
+    expect(waves[0]!.radius).toBe(INFERNO_BURST);
+    expect(world.companionHits).toBeGreaterThan(0);
+    expect(world.companionHits).toBeLessThanOrEqual(COMPANION_MAP.chaos!.skill.hits);
+  });
+
+  it('the wave itself strikes: everything standing in it wears splash beyond the two counted hits', () => {
+    const { world, waves } = armed();
+    parkUnderLowest(world);
+    expect(world.castCompanion()).toBe(true);
+    step(world, 3.5);
+    expect(waves).toHaveLength(1);
+    const worn = world.bricks.filter(
+      (brick) =>
+        !brick.dead &&
+        brick.hp < brick.maxHp &&
+        Math.hypot(brick.x - waves[0]!.x, brick.y - waves[0]!.y) <= INFERNO_BURST,
+    );
+    // Two bricks at most were struck for the cast's own count: the rest of the wave wore splash.
+    expect(worn.length).toBeGreaterThanOrEqual(COMPANION_MAP.chaos!.skill.hits + 5);
+  });
+
+  it("goes for her first — the boss's own body over the wall — and on herself every other strike is turned away", () => {
+    const world = makeWorld([CHAOS], { level: 50, character: true, durable: false });
+    startPlaying(world);
+    for (const ball of world.balls) world.voidBall(ball);
+    wind(world);
+    // No wall in her way: what the fireball finds standing is her, and her only.
+    world.bricks.length = 0;
+    world.bullets.length = 0;
+    const discs = world.strikableDiscs();
+    expect(discs.length).toBeGreaterThan(0);
+    const waves: { x: number; y: number }[] = [];
+    world.events.on('explode', (event) => {
+      if (event.kind === 'inferno') waves.push({ x: event.x, y: event.y });
+    });
+    expect(world.companionFactor('chaos')).toBe(0.5);
+    expect(world.castCompanion()).toBe(true);
+    step(world, 3.5);
+    expect(waves).toHaveLength(1);
+    // Its landing within the wave's own reach of a part of hers: what "first to the boss" means.
+    const nearest = Math.min(...discs.map((disc) => Math.hypot(disc.x - waves[0]!.x, disc.y - waves[0]!.y)));
+    expect(nearest).toBeLessThanOrEqual(INFERNO_BURST);
+    // Two strikes on herself, every other one turned away: one of the two counts.
+    expect(world.companionHits).toBe(1);
+  });
+
+  it('never takes the balls in flight, where her own fireball takes them', () => {
+    const world = makeWorld([CHAOS]);
+    startPlaying(world);
+    parkUnderLowest(world);
+    world.balls.length = 0;
+    wind(world);
+    expect(world.castCompanion()).toBe(true);
+    const landing = world.companionShots[0]!.place!;
+    // Open a lane under the landing, and set three balls crossing it inside the wave's reach —
+    // one more than the two a blast always leaves flying, so a wave that took balls would take one.
+    for (const brick of world.bricks) {
+      if (brick.y > landing.y + 40 && Math.abs(brick.x - landing.x) < 240) brick.dead = true;
+    }
+    const crossing = [150, 210, 270].map((off) =>
+      makeBall({ x: landing.x, y: landing.y + off, angle: 0, speed: 220, radius: 8, mult: 1 }),
+    );
+    world.balls.push(...crossing);
+    let burstAt = -1;
+    world.events.on('explode', (event) => {
+      if (event.kind === 'inferno') burstAt = frame;
+    });
+    const flying: boolean[] = [];
+    let frame = 0;
+    for (; frame < 210; frame++) {
+      world.update(DT);
+      // The frames about the burst are the ones a take would show in.
+      if (burstAt >= 0 && frame <= burstAt + 2) {
+        for (const ball of crossing) flying.push(ball.alive && !ball.docked);
+      }
+    }
+    expect(burstAt).toBeGreaterThanOrEqual(0);
+    expect(flying.length).toBeGreaterThan(0);
+    expect(flying.every(Boolean)).toBe(true);
+  });
+
+  it('reach widens: the wave swells past her own width under the companion school', () => {
+    const world = syncWorld({ syncfield: 3 }, [CHAOS]);
+    startPlaying(world);
+    parkUnderLowest(world);
+    for (const ball of world.balls) world.voidBall(ball);
+    wind(world);
+    const waves: number[] = [];
+    world.events.on('explode', (event) => {
+      if (event.kind === 'inferno') waves.push(event.radius);
+    });
+    expect(world.castCompanion()).toBe(true);
+    step(world, 3.5);
+    expect(waves).toHaveLength(1);
+    expect(waves[0]).toBeCloseTo(INFERNO_BURST * 1.54, 6);
+  });
+});
+
+describe("日和's clock, turned back for the player", () => {
+  const HIYORI = { id: 'hiyori', auto: false } as CompanionPick;
+
+  /** Steps the world with nothing in it to hurt or mend the shield on its own. */
+  function stepQuiet(world: World, seconds: number): void {
+    for (let t = 0; t < seconds; t += DT) {
+      world.bullets.length = 0;
+      world.pickups.length = 0;
+      world.update(DT);
+    }
+  }
+
+  /** The same perfect catch the player's own timing makes: it opens the hand window a cast rides. */
+  const openWindow = (world: World): void => {
+    const ball = world.balls.find((one) => one.alive)!;
+    ball.x = world.paddle.x;
+    world.paddleBounce(ball);
+  };
+
+  it('has nothing to turn back to while the shield stands as it did: nothing thrown, nothing spent', () => {
+    const world = makeWorld([HIYORI]);
+    startPlaying(world);
+    stepQuiet(world, REWIND_SPAN + 2);
+    wind(world);
+    expect(world.companionWaitingAt(0)).toBe(true);
+    expect(world.castCompanion()).toBe(false);
+    expect(world.companionCasts).toBe(0);
+    expect(world.companionChargeAt(0)).toBe(1);
+  });
+
+  it('gives back a hit inside its span — the shield to what it stood — and strikes nothing', () => {
+    const world = makeWorld([HIYORI]);
+    startPlaying(world);
+    wind(world);
+    const full = world.hp;
+    world.damagePlayer(1);
+    expect(world.hp).toBe(full - 1);
+    const turns: { from: number | null; to: number | null; gained: number; soft?: boolean }[] = [];
+    world.events.on('rewind', (event) => turns.push(event));
+    expect(world.companionWaitingAt(0)).toBe(false);
+    expect(world.castCompanion()).toBe(true);
+    expect(world.hp).toBe(full);
+    expect(turns).toHaveLength(1);
+    expect(turns[0]).toMatchObject({ from: full - 1, to: full, gained: 1, soft: true });
+    expect(world.companionCasts).toBe(1);
+    expect(world.companionHits).toBe(0);
+    expect(world.companionShots.length).toBe(0);
+    expect(world.companionChargeAt(0)).toBe(0);
+  });
+
+  it('gives no more than her cap, and a hand-thrown cast inside a window gives more', () => {
+    const plain = makeWorld([HIYORI]);
+    startPlaying(plain);
+    wind(plain);
+    const full = plain.hp;
+    // Three hits a breath apart: more than one turn of the clock gives back.
+    for (let hit = 0; hit < 3; hit++) {
+      plain.damagePlayer(1);
+      stepQuiet(plain, 1);
+    }
+    expect(plain.hp).toBe(full - 3);
+    expect(plain.castCompanion()).toBe(true);
+    expect(plain.hp).toBe(full - 1);
+
+    const handed = makeWorld([HIYORI]);
+    startPlaying(handed);
+    wind(handed);
+    for (let hit = 0; hit < 3; hit++) {
+      handed.damagePlayer(1);
+      stepQuiet(handed, 1);
+    }
+    expect(handed.hp).toBe(full - 3);
+    openWindow(handed);
+    expect(handed.castCompanion(0, true)).toBe(true);
+    expect(handed.hp).toBe(full);
+  });
+
+  it('turns back no further than her span: a hit older than that is beyond the clock', () => {
+    const world = makeWorld([HIYORI]);
+    startPlaying(world);
+    wind(world);
+    const full = world.hp;
+    world.damagePlayer(1);
+    stepQuiet(world, REWIND_SPAN + 1.5);
+    expect(world.hp).toBe(full - 1);
+    expect(world.castCompanion()).toBe(false);
+    expect(world.companionCasts).toBe(0);
+    // A cast thrown inside a window turns the clock further back, and reaches it still.
+    openWindow(world);
+    expect(world.castCompanion(0, true)).toBe(true);
+    expect(world.hp).toBe(full);
+  });
+
+  it('on her own she waits for the hit, and turns the clock back a breath after it', () => {
+    const world = makeWorld([{ id: 'hiyori', auto: true }]);
+    startPlaying(world);
+    const full = world.hp;
+    wind(world);
+    // Nothing lost: her clock is full, and she does not spend it however long she holds it.
+    stepQuiet(world, AUTO_HOLD + 5);
+    expect(world.companionCasts).toBe(0);
+    expect(world.companionChargeAt(0)).toBe(1);
+    world.damagePlayer(1);
+    stepQuiet(world, AUTO_HOLD - 0.5);
+    expect(world.companionCasts).toBe(0);
+    stepQuiet(world, 1);
+    expect(world.companionCasts).toBe(1);
+    expect(world.hp).toBe(full);
+  });
+
+  it('is a clock, not a striker: nothing is halved on herself, and a striker goes first while she waits', () => {
+    const hers = makeWorld([HIYORI], { level: 55, character: true, durable: false });
+    startPlaying(hers);
+    expect(hers.companionFactor('hiyori')).toBe(1);
+
+    const both = makeWorld([HIYORI, { id: 'fox', auto: false }]);
+    startPlaying(both);
+    parkUnderLowest(both);
+    wind(both);
+    // Her clock is full with nothing to give back: left out, the cast is the striker's.
+    expect(both.companionWaitingAt(0)).toBe(true);
+    const told: string[] = [];
+    both.events.on('companion', (event) => told.push(event.id));
+    expect(both.castCompanion()).toBe(true);
+    expect(told).toEqual(['fox']);
+    expect(both.companionChargeAt(0)).toBe(1);
+    expect(both.companionChargeAt(1)).toBe(0);
   });
 });

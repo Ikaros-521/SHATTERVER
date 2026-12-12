@@ -322,6 +322,18 @@ export class Fx {
       on('gale', () => this.camera.shake(0.05)),
       // Her clock turned back: the picture she was showing undone, and some of her with it.
       on('rewind', (e) => {
+        if (e.soft) {
+          // Turned back for the player (`companionSkills.ts`'s rewind): the same turn of the wheel
+          // for a breath of it — the shield coming back is the thing to watch, not the screen.
+          this.frameEvents++;
+          this.camera.slowmo(0.55, 0.4);
+          this.camera.shake(0.08);
+          this.flashScreen(0xdff4ff, 0.12);
+          this.ring(e.x, e.y, 18, 110, e.color, 0.8, 0.45);
+          this.ring(e.x, e.y, 10, 170, 0xeaffff, 0.6, 0.6);
+          this.sparks(e.x, e.y, 10, e.color, 170, 0.5);
+          return;
+        }
         this.frameEvents += 2;
         this.camera.slowmo(0.3, 1.1);
         this.camera.shake(0.4);

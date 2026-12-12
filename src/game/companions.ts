@@ -16,7 +16,8 @@ const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnPro
  * grows but her one line. What a companion *does* is her own signature barrage turned round
  * (`companionSkills.ts`): the fox's embers that find their own way, the stargazer's lamp volley,
  * the knight's cold light, the garden's blooms — thrown up the field from the paddle instead of
- * down it at the paddle.
+ * down it at the paddle. The one exception strikes nothing at all: 日和's clock turns back for
+ * the player, and gives the shield back what it lost a breath ago (`rewind`).
  *
  * Each companion keeps a clock of her own (`World`): a cast costs her the same every time, she
  * holds it until it is spent, and no one's readiness holds anyone else back — three carried
@@ -35,13 +36,22 @@ export type CompanionSkillKind =
   | 'bloom'
   | 'arrow'
   | 'song'
-  | 'plunge';
+  | 'plunge'
+  | 'inferno'
+  | 'rewind';
 
 export interface CompanionSkill {
   kind: CompanionSkillKind;
-  /** The most hits one cast lands before the momentum bonus. A hard cap: never an estimate. */
+  /**
+   * The most hits one cast lands before the momentum bonus. A hard cap: never an estimate.
+   * For `rewind` — the one cast that strikes nothing — it is the most shield points one cast
+   * gives back.
+   */
   hits: number;
-  /** Damage multiplier per hit relative to `basePower(world)`: narrower or single-target casts hit harder. */
+  /**
+   * Damage multiplier per hit relative to `basePower(world)`: narrower or single-target casts
+   * hit harder. Unused by `rewind`, which deals no damage at all.
+   */
   power: number;
 }
 
@@ -74,6 +84,12 @@ const SKILLS: Readonly<Record<string, CompanionSkill>> = {
   nymph: { kind: 'song', hits: 8, power: 1.25 },
   // 黄金之翼·阿斯特蕾亚: full-column piercing blade with lane clear across 8 strikes.
   astraea: { kind: 'plunge', hits: 8, power: 1.5 },
+  // 漆黑之翼·卡奥斯: her great fireball thrown up — hung a beat, then a burst as wide as her
+  // own, two counted strikes and a light splash over everything standing in the wave.
+  chaos: { kind: 'inferno', hits: 2, power: 3.0 },
+  // 古钟之风·日和: her clock turned back for the player, the shield to what it stood seconds
+  // ago. She strikes nothing: her hits are the shield points one cast gives back.
+  hiyori: { kind: 'rewind', hits: 2, power: 1 },
 };
 
 /** What a boss throws for the player who has not been given a line of her own above. */

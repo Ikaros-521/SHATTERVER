@@ -385,6 +385,14 @@ export const en: UiDict & { content: ContentOverrides } = {
       name: 'Super-Vibrating Photon Sword',
       desc: 'Raises a broad blue-white photon beam straight through bricks and the boss, clearing enemy shots in its lane and striking targets along it on the beat for 150% attack power up to 8 times.',
     },
+    chaos: {
+      name: 'Gathered Fireball',
+      desc: 'A black-violet fireball gathers over the paddle, hangs for a beat, then races to the densest part of the field and bursts: every enemy shot in reach is swept away, the mark and its neighbour are struck for 300% attack power each, and the rest of the burst wears 120% splash.',
+    },
+    hiyori: {
+      name: 'Rewind',
+      desc: 'Turns the clock back: the shield returns to what it stood six seconds ago, giving back up to 2 points (a longer reach and up to 3 with Momentum). With nothing lost in that time she holds her cast, and turns the clock only once the shield has taken a hit.',
+    },
     boost: 'Momentum',
     boostNote:
       'By hand: +50% within 2 seconds of a perfect catch, block or parry. On auto: +25% after a perfect catch or parry only.',

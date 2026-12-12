@@ -78,11 +78,13 @@ export function hudSignature(session: Session, dps: number, extras: HudExtras = 
     ? `C${char.def.id}${Math.round(char.state.integrity * 60)}${char.state.shielded ? 'S' : ''}`
     : null;
   // The dock: per carried companion her charge percent (a repaint ~1/s while she charges), her
-  // ready flag and the momentum window that lights a cast gold.
+  // ready flag and the momentum window that lights a cast gold. A cast held back — nothing
+  // for it to do yet — reads as not ready, and lights with the hit it was waiting for.
   const dock = world.party
     .map((pick, at) => {
       const charge = Math.round(world.companionChargeAt(at) * 50);
-      const ready = world.companionReadyAt(at) && world.state === 'playing' ? 1 : 0;
+      const ready =
+        world.companionReadyAt(at) && world.state === 'playing' && !world.companionWaitingAt(at) ? 1 : 0;
       const boost = ready && world.companionMomentum > 0 ? 1 : 0;
       const self = world.companionFactor(pick.id) < 1 ? 1 : 0;
       return `${pick.id}:${charge}:${ready}:${boost}:${self}`;
@@ -776,7 +778,8 @@ function drawCompanionDock(
     const cy = rect.y + rect.h / 2;
     const r = DOCK_SIZE / 2;
     const charge = Math.max(0, Math.min(1, world.companionChargeAt(at)));
-    const ready = playing && world.companionReadyAt(at);
+    // Held back with nothing to do yet, her ring is full and her sigil stays dim.
+    const ready = playing && world.companionReadyAt(at) && !world.companionWaitingAt(at);
     const boost = ready && momentum;
 
     // Glass circle + the ring: track under, charge over, brighter when her cast is in hand.

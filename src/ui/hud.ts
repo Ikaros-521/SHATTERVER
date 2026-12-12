@@ -454,7 +454,9 @@ export class HUD {
         this.chargeDrawn[at] = percent;
         chip.style.setProperty('--charge', String(percent));
       }
-      const ready = world.companionReadyAt(at) && playing;
+      // A cast held because it has nothing to do yet — the clock waiting for a lost shield —
+      // keeps its full ring and stays dim, the way a charge still filling does.
+      const ready = world.companionReadyAt(at) && playing && !world.companionWaitingAt(at);
       chip.classList.toggle('ready', ready);
       chip.classList.toggle('boost', ready && momentum);
       chip.classList.toggle('self', world.companionFactor(pick.id) < 1);

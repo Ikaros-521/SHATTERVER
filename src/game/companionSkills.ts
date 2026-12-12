@@ -1,6 +1,7 @@
 import { ARENA_H, ARENA_W, PADDLE_H, PADDLE_Y, WALL } from './config';
 import { clamp, easeInCubic } from '../core/math';
-import { applyDamage, basePower, explode, makeCtx } from './combat';
+import { applyDamage, basePower, explode, makeCtx, type ExplosionKind } from './combat';
+import { INFERNO_BURST, INFERNO_RADIUS } from './bossShots';
 import type { BossDisc } from './character';
 import { COMPANION_MAP, SELF_FACTOR, castHits } from './companions';
 import { allocId, type Brick, type Bullet } from './entities';
@@ -17,7 +18,9 @@ import type { World } from './world';
  * lookahead and the floor never see it). It is a light going to a place it was already promised.
  *
  * Every hit goes through `landCompanionHit`, which is the whole of the strength rule: a cast
- * lands no more than its cap, and against herself every other one is turned away.
+ * lands no more than its cap, and against herself every other one is turned away. The one cast
+ * that strikes nothing — 日和's clock (`rewind`) — gives instead: the shield back to what it stood
+ * seconds ago, no more than her cap, and only where something was lost for it to give back.
  */
 
 /** A companion's light on its way: where it is, what it flies to, and the cast it belongs to. */
@@ -153,6 +156,20 @@ function marks(world: World): Mark[] {
 export function companionMayCast(world: World): boolean {
   if (world.bricks.some((brick) => !brick.dead)) return true;
   return world.strikableDiscs().length > 0;
+}
+
+/**
+ * Whether a cast of hers has anything to do right now, beyond her clock being full. A striker
+ * needs something on the field to strike. Her clock needs something lost: with the shield as it
+ * stood, there is nothing to turn back to, and she holds her cast until the hit — never spending
+ * the clock on a turn that would give nothing back.
+ */
+export function companionWorth(world: World, id: string, bonus = 0): boolean {
+  const skill = COMPANION_MAP[id]?.skill;
+  if (skill?.kind === 'rewind') {
+    return rewindGain(world, castHits(skill, bonus), REWIND_SPAN * (1 + bonus)) > 0;
+  }
+  return companionMayCast(world);
 }
 
 // ───────────────────────────── courses ─────────────────────────────
@@ -396,7 +413,7 @@ function launch(
   return shot;
 }
 
-// ───────────────────────────── the five ─────────────────────────────
+// ───────────────────────────── the casts ─────────────────────────────
 
 /** Default seek fallback: emits embers directly towards the lowest marks on the field. */
 function castSeek(world: World, cast: CompanionCast): void {
@@ -516,24 +533,73 @@ function castBeam(world: World, cast: CompanionCast): void {
   world.companionBeam = { left: cast.cap * BEAM_TICK, whole: cast.cap * BEAM_TICK, tick: 0, cast };
 }
 
-/** How far an Apollo burst reaches, and how far from the walls and the paddle its landing is laid. */
-const ARROW_BURST = ARENA_W / 3;
-const ARROW_MARGIN = 90;
-/** The share of one strike the burst wears off everything standing in it — the explosion's own splash share. */
-const ARROW_SPLASH = 0.5;
+/** How far from the walls and the paddle a landing is laid. */
+const LANDING_MARGIN = 90;
 
 /**
- * 伊卡洛斯's Apollo, turned round for the player's side: one giant violet arrow that goes first
- * for whatever of hers is standing — the boss herself, then the wall of bricks — and, with
- * neither on the field, for the crowded sky. It bursts where it lands in a wave two thirds of the
- * field wide, wearing half a strike of splash off everything standing in it (not counted as
- * hits), sweeping every falling shot of hers about it; the mark and a neighbour are struck
- * besides, in the same order the landing was chosen (hers, then the wall), and the clearing itself
- * is the rest of the cast, not counted as hits.
+ * A cast thrown as one heavy thing that goes off where it lands (`castLanding`): how it looks on
+ * the wing, how far the burst reaches either side of its landing (world units, before
+ * `companionRangeMult`), what kind of blast it opens, and what share of one strike the wave wears
+ * off everything standing in it — the explosion's own splash share, never counted among the cast's
+ * hits.
  */
-function castArrow(world: World, cast: CompanionCast): void {
+interface Landing {
+  visual: string;
+  r: number;
+  /** The colour it flies and bursts in; null is her own (`cast.color`). */
+  tint: number | null;
+  burst: number;
+  splash: number;
+  kind: ExplosionKind;
+  /**
+   * Thrown slow, hung off the paddle for a beat, then gathering to a plunge — where a cast
+   * without one flies its course at one speed.
+   */
+  gather?: { hold: number; drift: number; speed: number; accel: number; top: number; ttl: number };
+}
+
+/** Apollo: one arrow, a wave a third of the field wide, half a strike of splash. */
+const APOLLO: Landing = {
+  visual: 'arrow',
+  r: 11,
+  tint: 0xb06bff,
+  burst: ARENA_W / 3,
+  splash: 0.5,
+  kind: 'arrow',
+};
+
+/**
+ * The great fireball, thrown up: her own ball at half its width — the paddle's ground is not the
+ * sky she throws it across — hung off the paddle for the beat hers hangs off her, then gathering
+ * to the plunge. Its wave is her own width (`INFERNO_BURST`, the one the field cannot stand clear
+ * of), and for that it wears the lighter: two fifths of a strike of splash, where Apollo's narrower
+ * wave wears half.
+ */
+const FIREBALL: Landing = {
+  visual: 'inferno',
+  r: INFERNO_RADIUS / 2,
+  tint: null,
+  burst: INFERNO_BURST,
+  splash: 0.4,
+  kind: 'inferno',
+  gather: { hold: 0.45, drift: 14, speed: 180, accel: 700, top: 560, ttl: 3.0 },
+};
+
+/**
+ * 伊卡洛斯's Apollo and 卡奥斯's great fireball, turned round for the player's side — `Landing`
+ * tells the two apart. One heavy thing that goes first for whatever of hers is standing — the boss
+ * herself, then the wall of bricks — and, with neither on the field, for the crowded sky. It
+ * bursts where it lands in a wave, wearing a share of a strike of splash off everything standing
+ * in it (not counted as hits), sweeping every falling shot of hers about it; the mark and a
+ * neighbour are struck besides, in the same order the landing was chosen (hers, then the wall),
+ * and the clearing itself is the rest of the cast, not counted as hits.
+ *
+ * What the fireball does not do here is what her own does on the paddle (`World.burstBall`): a
+ * wave thrown for the player never takes his balls.
+ */
+function castLanding(world: World, cast: CompanionCast, profile: Landing): void {
   const s = world.live;
-  const burst = ARROW_BURST * s.companionRangeMult;
+  const burst = profile.burst * s.companionRangeMult;
   const all = marks(world);
   // The same order the cast strikes in: what of hers stands, then the wall, and only with
   // neither does the falling sky choose the landing.
@@ -567,7 +633,7 @@ function castArrow(world: World, cast: CompanionCast): void {
       return value * 10_000 - y;
     };
   } else return;
-  const ceiling = PADDLE_Y - ARROW_MARGIN;
+  const ceiling = PADDLE_Y - LANDING_MARGIN;
   let landing = { x: ARENA_W / 2, y: ceiling };
   let best = -1;
   for (const spot of spots) {
@@ -579,27 +645,42 @@ function castArrow(world: World, cast: CompanionCast): void {
       landing = { x, y };
     }
   }
+  const tint = profile.tint ?? cast.color;
   const from = muzzle(world);
-  const arrow = launch(
+  // A gathered thing is a wide thing, and it hangs where it was born: clear above the paddle,
+  // not sunk into it for the beat it gathers.
+  if (profile.gather) from.y -= profile.r;
+  const shot = launch(
     world,
     cast,
     from,
     { brick: null, disc: null, place: landing },
-    { visual: 'arrow', tint: 0xb06bff, r: 11 },
+    { visual: profile.visual, tint, r: profile.r },
     false,
   );
-  arrow.onArrive = () => {
-    // The burst strikes, too: everything standing in the wave wears half a strike of splash,
-    // the explosion's own share — the two strikes picked below stay the cast's counted hits,
+  const gather = profile.gather;
+  if (gather) {
+    // Hung off the paddle for a beat, drifting up all the while, before it gathers to the plunge.
+    shot.vx = 0;
+    shot.vy = -gather.drift;
+    shot.speed = gather.speed;
+    shot.accel = gather.accel;
+    shot.top = gather.top;
+    shot.hold = gather.hold;
+    shot.ttl = gather.ttl;
+  }
+  shot.onArrive = () => {
+    // The burst strikes, too: everything standing in the wave wears its share of a strike of
+    // splash, the explosion's own — the two strikes picked below stay the cast's counted hits,
     // and the splash is never booked among them.
     explode(
       world,
       landing.x,
       landing.y,
       burst,
-      basePower(world) * cast.power * s.companionPowerMult * ARROW_SPLASH,
-      0xb06bff,
-      'arrow',
+      basePower(world) * cast.power * s.companionPowerMult * profile.splash,
+      tint,
+      profile.kind,
     );
     // The sky about the landing is emptied of her shots — the whole point of the cast, and not
     // counted among its hits. Stolen balls are the player's own, and are left alone.
@@ -782,6 +863,41 @@ function castPlunge(world: World, cast: CompanionCast): void {
   });
 }
 
+/** How far back 日和's clock turns for the player: the shield returns to what it stood this many seconds ago. */
+export const REWIND_SPAN = 6;
+
+/**
+ * What one turn of her clock would give back just now: the shield as it stood `span` seconds ago
+ * against what stands at the moment — never more than `cap` points, and never past the shield's
+ * own top. Nothing lost in its reach, or all of it given back since, and it is nothing.
+ */
+export function rewindGain(world: World, cap: number, span: number): number {
+  const back = world.shieldAgo(span) - world.hp;
+  return Math.max(0, Math.min(cap, back, world.maxHp - world.hp));
+}
+
+/**
+ * 日和's clock, turned round for the player's side: what her own does for her — what was worn a
+ * breath ago stands again — done for the shield. A cast inside a window turns the clock further
+ * back as well as giving more back. Nothing flies and nothing is struck: the turn is the cast.
+ */
+function castRewind(world: World, cast: CompanionCast, bonus: number): void {
+  const span = REWIND_SPAN * (1 + bonus);
+  const gained = rewindGain(world, cast.cap, span);
+  if (gained <= 0) return;
+  const from = world.hp;
+  world.restoreShield(gained);
+  world.events.emit('rewind', {
+    x: world.paddle.x,
+    y: world.paddle.y - PADDLE_H / 2,
+    from,
+    to: world.hp,
+    gained,
+    color: cast.color,
+    soft: true,
+  });
+}
+
 /** Throws the companion's cast. The clock has been paid and the rotation moved on; this is only what flies. */
 export function castCompanionSkill(world: World, id: string, bonus: number): CompanionCast {
   const cast = openCast(world, id, bonus);
@@ -791,7 +907,9 @@ export function castCompanionSkill(world: World, id: string, bonus: number): Com
   else if (kind === 'burst') castBurst(world, cast);
   else if (kind === 'beam') castBeam(world, cast);
   else if (kind === 'bloom') castBloom(world, cast);
-  else if (kind === 'arrow') castArrow(world, cast);
+  else if (kind === 'arrow') castLanding(world, cast, APOLLO);
+  else if (kind === 'inferno') castLanding(world, cast, FIREBALL);
+  else if (kind === 'rewind') castRewind(world, cast, bonus);
   else if (kind === 'song') castSong(world, cast);
   else if (kind === 'plunge') castPlunge(world, cast);
   else castSeek(world, cast);

@@ -261,9 +261,10 @@ export class AudioDirector {
       // A wind rises: a low rush — the weather itself, and no attack. And her clock turns back:
       // the same held breath a time stop has, for time is the thing she touched.
       on('gale', () => this.play('dodge', undefined, 0.5)),
-      on('rewind', () => {
-        this.play('timeStop', undefined, 1.1);
-        this.play('reveal', undefined, 0.5);
+      // Turned back for the player, the same breath is softer: the shield coming back, not her.
+      on('rewind', (e) => {
+        this.play('timeStop', undefined, e.soft ? 0.5 : 1.1);
+        this.play('reveal', undefined, e.soft ? 0.3 : 0.5);
       }),
       on('steal', () => this.play('void', undefined, 0.9)),
       on('reclaim', () => this.play('perfect', undefined, 0.7)),

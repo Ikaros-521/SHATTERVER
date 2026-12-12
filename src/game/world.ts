@@ -161,7 +161,8 @@ import {
 } from './bossShots';
 import {
   castCompanionSkill,
-  companionMayCast,
+  companionWorth,
+  REWIND_SPAN,
   stepCompanionBeam,
   stepCompanionPlunges,
   stepCompanionShots,
@@ -174,6 +175,7 @@ import {
 import {
   AUTO_HOLD,
   COMPANION_COST,
+  COMPANION_MAP,
   MOMENTUM_BONUS,
   MOMENTUM_BONUS_MANUAL,
   MOMENTUM_WINDOW,
@@ -438,6 +440,11 @@ const STEAL_CORE = 2;
  * all would leave the paddle with nothing to answer her with while the patch is still striking.
  */
 const STRIKE_SPARE = 2;
+/**
+ * Seconds of the shield's changes kept in memory: twice the furthest 日和's clock turns for the
+ * player (`REWIND_SPAN`), and so past the longest turn a boosted cast ever asks of it.
+ */
+const SHIELD_TRAIL = REWIND_SPAN * 2;
 /** Seconds a ball a standing strike took is gone before it is re-launched from the paddle. */
 const STRIKE_RESPAWN = 0.8;
 /** Seconds one marked ball's rewrite starts after the one before it. */
@@ -611,8 +618,20 @@ export interface WorldEvents {
   ward: { kind: 'raise' | 'absorb' | 'break' | 'fade'; x: number; y: number; faces: number };
   /** A wind rose where it was told of: `dir` is which way it runs across the field. */
   gale: { dir: number; seconds: number; x: number; y: number };
-  /** Her clock turned back: the picture she was showing, the one she went back to, and how much of her came back with it. */
-  rewind: { x: number; y: number; from: number | null; to: number | null; gained: number; color: number };
+  /**
+   * Her clock turned back: the picture she was showing, the one she went back to, and how much
+   * of her came back with it. `soft` is the turn she makes for the player (`companionSkills.ts`'s
+   * `rewind`): the same wheel, a breath of it.
+   */
+  rewind: {
+    x: number;
+    y: number;
+    from: number | null;
+    to: number | null;
+    gained: number;
+    color: number;
+    soft?: boolean;
+  };
 }
 
 export function comboTierOf(combo: number): number {
@@ -740,6 +759,12 @@ export class World {
   hp: number;
   readonly maxHp: number;
   damageTaken = 0;
+  /**
+   * The shield's changes this level, oldest first: what it stood from each moment it moved until
+   * the next. Kept for 日和's clock (`companionSkills.ts`'s `rewind`), which turns the shield back
+   * to what it was — the opening value standing for every moment before the first change.
+   */
+  private shieldTrail: { t: number; hp: number }[] = [];
 
   /** Overdrive meter, 0..100. */
   energy = 0;
@@ -932,6 +957,7 @@ export class World {
     this.secondWind = opts.secondWind ?? false;
     this.maxHp = run.maxHp;
     this.hp = Math.min(run.hp, run.maxHp);
+    this.shieldTrail.push({ t: 0, hp: this.hp });
     if (this.stats.timeStopInterval > 0) this.timeStopCd = Math.max(5, this.stats.timeStopInterval - 8);
     if (this.stats.singularity) this.singularity = { t: 0, tick: 0 };
     // A protocol that waits on a clock starts wound up: charges full at the gate, the first
@@ -1256,6 +1282,7 @@ export class World {
     this.stepCaching = true;
     try {
       this.time += dt;
+      this.trackShield();
       if (this.combo > 0) {
         this.comboTimer -= dt;
         if (this.comboTimer <= 0) this.breakCombo();
@@ -1593,6 +1620,32 @@ export class World {
   /** Files dealt damage under its category, for the run's damage composition. */
   countDealt(source: DamageSource, amount: number): void {
     this.dealtBy[source] += amount;
+  }
+
+  /**
+   * Notes the shield where it has moved since the last step, and lets the oldest of the trail go:
+   * twice her longest turn is as far back as it is ever asked of.
+   */
+  private trackShield(): void {
+    const trail = this.shieldTrail;
+    if (trail[trail.length - 1]!.hp !== this.hp) trail.push({ t: this.time, hp: this.hp });
+    while (trail.length > 1 && trail[1]!.t <= this.time - SHIELD_TRAIL) trail.shift();
+  }
+
+  /** The shield as it stood `seconds` ago this level — its opening value where the level is younger than that. */
+  shieldAgo(seconds: number): number {
+    const at = this.time - seconds;
+    let hp = this.shieldTrail[0]!.hp;
+    for (const entry of this.shieldTrail) {
+      if (entry.t > at) break;
+      hp = entry.hp;
+    }
+    return hp;
+  }
+
+  /** Gives the shield back — 日和's clock (`rewind`), never past its own top. */
+  restoreShield(points: number): void {
+    this.hp = Math.min(this.maxHp, this.hp + points);
   }
 
   private shoot(x: number, y: number, origin?: ShotOrigin, depth = this.shotDepth()): void {
@@ -3631,28 +3684,33 @@ export class World {
 
   /** What a cast of hers is worth right now: half, when it is herself she would be landing on. */
   companionFactor(id: string): number {
+    // A clock that strikes nothing has nothing to be turned away on herself.
+    if (COMPANION_MAP[id]?.skill.kind === 'rewind') return 1;
     return this.character?.def.id === id ? 0.5 : 1;
   }
 
   /**
+   * Whether the companion at `index` holds a cast she is waiting to throw: her clock is full and
+   * what she would do has nothing to do yet — 日和's clock with no lost shield in its reach. A
+   * striker is never waiting: her badge says what her clock says and no more.
+   */
+  companionWaitingAt(index: number): boolean {
+    const pick = this.party[index];
+    if (!pick || !this.companionReadyAt(index)) return false;
+    return !companionWorth(this, pick.id, this.momentumT > 0 ? MOMENTUM_BONUS : 0);
+  }
+
+  /**
    * Throws a companion's cast: `index` names her, left out it is the first of them holding one.
-   * Her own clock must hold a cast and there must be something to hit; a cast inside the
-   * momentum window lands harder — half again when the player's own hand threw it, a quarter
-   * when her autopilot did — and the cast costs her clock alone. False, and nothing thrown,
-   * when any of that fails.
+   * Her own clock must hold a cast, and the cast must have something to do — something on the
+   * field to strike or, for the one who turns the clock, a lost shield to give back; a cast
+   * inside the momentum window lands harder — half again when the player's own hand threw it, a
+   * quarter when her autopilot did — and the cast costs her clock alone. False, and nothing
+   * thrown, when any of that fails.
    */
   castCompanion(index?: number, manual = false): boolean {
     const party = this.party;
     if (party.length === 0 || this.state !== 'playing') return false;
-    if (!companionMayCast(this)) return false;
-    const at =
-      index === undefined
-        ? party.findIndex((_, each) => this.companionReadyAt(each))
-        : Math.max(0, Math.min(party.length - 1, Math.floor(index)));
-    if (at < 0 || at >= party.length || !this.companionReadyAt(at)) return false;
-    const pick = party[at];
-    const run = this.run;
-    run.companionT[pick.id] = Math.max(0, (run.companionT[pick.id] ?? 0) - this.companionCost);
     // Momentum pays the player's own timing first and the autopilot's patience second: the
     // bigger share belongs to a hand-thrown cast inside a window. Any perfect touch —
     // catch, parry or centre block — opens the hand window a manual cast rides; the
@@ -3661,6 +3719,17 @@ export class World {
     const riding = this.momentumT > 0;
     const handy = Math.max(this.momentumT, this.handT) > 0;
     const bonus = manual ? (handy ? MOMENTUM_BONUS_MANUAL : 0) : riding ? MOMENTUM_BONUS : 0;
+    // Left out, it is the first of them whose clock holds a cast that has something to do.
+    const able = (at: number): boolean =>
+      this.companionReadyAt(at) && companionWorth(this, party[at]!.id, bonus);
+    const at =
+      index === undefined
+        ? party.findIndex((_, each) => able(each))
+        : Math.max(0, Math.min(party.length - 1, Math.floor(index)));
+    if (at < 0 || at >= party.length || !able(at)) return false;
+    const pick = party[at];
+    const run = this.run;
+    run.companionT[pick.id] = Math.max(0, (run.companionT[pick.id] ?? 0) - this.companionCost);
     const cast = castCompanionSkill(this, pick.id, bonus);
     this.companionCasts++;
     this.autoHold[at] = 0;
@@ -3708,6 +3777,9 @@ export class World {
     stepCompanionPlunges(this, dt);
     this.party.forEach((pick, at) => {
       if (!pick.auto || !this.companionReadyAt(at)) return;
+      // A clock that would give nothing back holds her cast until the shield has lost something
+      // her turn can still reach: the wait is not spent, and the hold below begins with the hit.
+      if (!companionWorth(this, pick.id, this.momentumT > 0 ? MOMENTUM_BONUS : 0)) return;
       if (this.momentumT > 0 || (this.autoHold[at] ?? 0) >= AUTO_HOLD) this.castCompanion(at);
       else this.autoHold[at] = (this.autoHold[at] ?? 0) + dt;
     });

@@ -70,7 +70,7 @@ describe('daily mission pool', () => {
     expect(DAILY_MISSIONS).toHaveLength(11);
     expect(new Set(DAILY_MISSIONS.map((mission) => mission.id)).size).toBe(DAILY_MISSIONS.length);
     expect(DAILY_MISSION_PICK).toBe(3);
-    expect(DAILY_MISSION_REWARD).toBe(45);
+    expect(DAILY_MISSION_REWARD).toBe(30);
   });
 
   it('deals the same three missions for the same date, and exactly three', () => {
@@ -259,7 +259,7 @@ describe('advanceDaily', () => {
       reward += advanceDaily(econ, run({ perfects: 15, mode: 'campaign' }), true).missionReward;
     }
     expect(econ.daily.runs).toBe(3);
-    expect(reward).toBe(135);
+    expect(reward).toBe(3 * DAILY_MISSION_REWARD);
     expect(econ.daily.missions.every((mission) => mission.done)).toBe(true);
   });
 });

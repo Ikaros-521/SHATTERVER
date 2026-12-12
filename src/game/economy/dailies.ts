@@ -28,8 +28,8 @@ const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnPro
  * filled by the caller as `progress/target`.
  */
 
-/** Stardust per completed mission. Three missions, so a full day pays 135. */
-export const DAILY_MISSION_REWARD = 45;
+/** Stardust per completed mission. Three missions, so a full day pays 90. */
+export const DAILY_MISSION_REWARD = 30;
 /** How many missions a day deals out of the pool. */
 export const DAILY_MISSION_PICK = 3;
 

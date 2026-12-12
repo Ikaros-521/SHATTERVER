@@ -27,7 +27,8 @@ const playedAllStyles = (economy: EconomyState): boolean =>
   ['blank', 'barrage', 'battery', 'element'].every((id) => (economy.winsByStarter[id] ?? 0) > 0);
 
 export const MILESTONES: MilestoneDef[] = [
-  // Exploration — they teach, then they pay.
+  // Exploration — they teach, then they pay. Untouched by the pacing pass: the first week's
+  // surprises are the tutorial, not shop funding.
   { id: 'perfect', reward: 20, check: (_r, e) => counter(e, 'perfects') > 0 },
   { id: 'capsule', reward: 20, check: (_r, e) => counter(e, 'capsules') > 0 },
   { id: 'overdrive', reward: 20, check: (_r, e) => counter(e, 'overdrives') > 0 },
@@ -36,39 +37,39 @@ export const MILESTONES: MilestoneDef[] = [
   { id: 'flawless', reward: 30, check: (_r, e) => counter(e, 'flawless') > 0 },
   { id: 'swift', reward: 30, check: (_r, e) => counter(e, 'swift') > 0 },
   // Variety — the four free protocols each finish a campaign.
-  { id: 'styles', reward: 120, check: (_r, e) => playedAllStyles(e) },
+  { id: 'styles', reward: 80, check: (_r, e) => playedAllStyles(e) },
   // Wins.
-  { id: 'win1', reward: 50, check: (r) => r.wins >= 1 },
-  { id: 'win5', reward: 100, check: (r) => r.wins >= 5 },
-  { id: 'win15', reward: 300, check: (r) => r.wins >= 15 },
+  { id: 'win1', reward: 40, check: (r) => r.wins >= 1 },
+  { id: 'win5', reward: 80, check: (r) => r.wins >= 5 },
+  { id: 'win15', reward: 200, check: (r) => r.wins >= 15 },
   // Difficulty first-clears, campaign only.
-  { id: 'diff-standard', reward: 300, check: (_r, e) => (e.winsByDifficulty['standard'] ?? 0) > 0 },
-  { id: 'diff-advanced', reward: 400, check: (_r, e) => (e.winsByDifficulty['advanced'] ?? 0) > 0 },
-  { id: 'diff-hard', reward: 600, check: (_r, e) => (e.winsByDifficulty['hard'] ?? 0) > 0 },
-  { id: 'diff-nightmare', reward: 900, check: (_r, e) => (e.winsByDifficulty['nightmare'] ?? 0) > 0 },
-  { id: 'diff-abyss', reward: 1500, check: (_r, e) => (e.winsByDifficulty['abyss'] ?? 0) > 0 },
+  { id: 'diff-standard', reward: 200, check: (_r, e) => (e.winsByDifficulty['standard'] ?? 0) > 0 },
+  { id: 'diff-advanced', reward: 300, check: (_r, e) => (e.winsByDifficulty['advanced'] ?? 0) > 0 },
+  { id: 'diff-hard', reward: 450, check: (_r, e) => (e.winsByDifficulty['hard'] ?? 0) > 0 },
+  { id: 'diff-nightmare', reward: 650, check: (_r, e) => (e.winsByDifficulty['nightmare'] ?? 0) > 0 },
+  { id: 'diff-abyss', reward: 1000, check: (_r, e) => (e.winsByDifficulty['abyss'] ?? 0) > 0 },
   // Endless depth.
-  { id: 'end10', reward: 100, check: (r) => r.bestEndless >= 10 },
-  { id: 'end15', reward: 200, check: (r) => r.bestEndless >= 15 },
-  { id: 'end20', reward: 400, check: (r) => r.bestEndless >= 20 },
-  { id: 'end30', reward: 800, check: (r) => r.bestEndless >= 30 },
-  { id: 'end50', reward: 1600, check: (r) => r.bestEndless >= 50 },
+  { id: 'end10', reward: 80, check: (r) => r.bestEndless >= 10 },
+  { id: 'end15', reward: 150, check: (r) => r.bestEndless >= 15 },
+  { id: 'end20', reward: 300, check: (r) => r.bestEndless >= 20 },
+  { id: 'end30', reward: 500, check: (r) => r.bestEndless >= 30 },
+  { id: 'end50', reward: 900, check: (r) => r.bestEndless >= 50 },
   // Swarm depth — the wave ladder reads its own record, not the endless one it used to share.
-  { id: 'sw10', reward: 200, check: (r) => r.bestSwarm >= 10 },
-  { id: 'sw20', reward: 400, check: (r) => r.bestSwarm >= 20 },
-  { id: 'sw30', reward: 800, check: (r) => r.bestSwarm >= 30 },
+  { id: 'sw10', reward: 120, check: (r) => r.bestSwarm >= 10 },
+  { id: 'sw20', reward: 250, check: (r) => r.bestSwarm >= 20 },
+  { id: 'sw30', reward: 450, check: (r) => r.bestSwarm >= 30 },
   // Combo peaks.
-  { id: 'combo100', reward: 50, check: (_r, e) => e.bestCombo >= 100 },
-  { id: 'combo300', reward: 200, check: (_r, e) => e.bestCombo >= 300 },
-  { id: 'combo1000', reward: 500, check: (_r, e) => e.bestCombo >= 1000 },
+  { id: 'combo100', reward: 40, check: (_r, e) => e.bestCombo >= 100 },
+  { id: 'combo300', reward: 120, check: (_r, e) => e.bestCombo >= 300 },
+  { id: 'combo1000', reward: 300, check: (_r, e) => e.bestCombo >= 1000 },
   // Volume.
-  { id: 'runs10', reward: 100, check: (r) => r.runs >= 10 },
-  { id: 'runs30', reward: 300, check: (r) => r.runs >= 30 },
-  { id: 'runs100', reward: 600, check: (r) => r.runs >= 100 },
-  { id: 'runs300', reward: 2000, check: (r) => r.runs >= 300 },
-  { id: 'bricks1k', reward: 100, check: (r) => r.bricks >= 1000 },
-  { id: 'bricks10k', reward: 400, check: (r) => r.bricks >= 10000 },
-  { id: 'bricks100k', reward: 2000, check: (r) => r.bricks >= 100000 },
+  { id: 'runs10', reward: 80, check: (r) => r.runs >= 10 },
+  { id: 'runs30', reward: 150, check: (r) => r.runs >= 30 },
+  { id: 'runs100', reward: 350, check: (r) => r.runs >= 100 },
+  { id: 'runs300', reward: 800, check: (r) => r.runs >= 300 },
+  { id: 'bricks1k', reward: 80, check: (r) => r.bricks >= 1000 },
+  { id: 'bricks10k', reward: 250, check: (r) => r.bricks >= 10000 },
+  { id: 'bricks100k', reward: 800, check: (r) => r.bricks >= 100000 },
 ];
 
 export const MILESTONE_MAP: Record<string, MilestoneDef> = Object.fromEntries(

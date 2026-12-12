@@ -7,16 +7,20 @@
  * Run earnings pass through a daily soft cap: full price up to the cap, half beyond it. It
  * slows farming scripts without ever zeroing out a session, and one-time rewards (first-use
  * bonuses, milestones) bypass it entirely.
+ *
+ * Pacing contract (tests/economy.test.ts pins it): the cheapest half of the shop shelf must cost
+ * more than two weeks of the daily ceiling, and the one-time ladders together must stay under
+ * that same half so daily play, not a reward landslide, funds the shop.
  */
 
 /** Seconds of play per coin of the time share. */
-export const COIN_SECONDS = 15;
+export const COIN_SECONDS = 25;
 /** √score divided by this is the score share. ×4 score is only ×2 coins. */
-export const COIN_SCORE_DIVISOR = 24;
+export const COIN_SCORE_DIVISOR = 40;
 /** Paid once per finished winning campaign run. */
-export const CAMPAIGN_CLEAR_BONUS = 40;
+export const CAMPAIGN_CLEAR_BONUS = 25;
 /** Daily soft cap for run earnings; beyond it the remainder pays half. */
-export const DAILY_RUN_SOFT_CAP = 1000;
+export const DAILY_RUN_SOFT_CAP = 500;
 /** First finished run after the shop exists, whatever the outcome. */
 export const FIRST_GIFT = 250;
 /** Paid the first time a run carries each upgrade kind. The pool has 56 upgrades. */

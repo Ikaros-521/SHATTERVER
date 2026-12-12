@@ -35,6 +35,12 @@ export interface AchievementDef {
 }
 
 const T = (at: number, reward: number): AchievementTier => ({ at, reward });
+// Reward scale, kept deliberately below the milestone ladder: achievements are the long tail of
+// one-time income (most tiers land weeks in), so they ride the same pacing contract without
+// front-loading the shop.
+const T1 = 15;
+const T2 = 45;
+const T3 = 120;
 
 const ownedCount = (_r: Records, e: EconomyState): number =>
   e.skins.length + e.protocols.length + e.supplies.length;
@@ -55,7 +61,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'parryRun',
     value: (_r, e) => e.counters.bestParries,
-    tiers: [T(3, 20), T(15, 60), T(50, 150)],
+    tiers: [T(3, T1), T(15, T2), T(50, T3)],
   },
   {
     // The block school's own peak: dead-centre stops, graded off the per-run peak like the
@@ -63,75 +69,75 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     // a near-perfect ceiling; a careful human sits well under it).
     id: 'blockRun',
     value: (_r, e) => e.counters.bestPerfectBlocks,
-    tiers: [T(15, 20), T(40, 60), T(80, 150)],
+    tiers: [T(15, T1), T(40, T2), T(80, T3)],
   },
   {
     id: 'overdriveRun',
     value: (_r, e) => e.counters.bestOverdrives,
-    tiers: [T(3, 20), T(6, 60), T(10, 150)],
+    tiers: [T(3, T1), T(6, T2), T(10, T3)],
   },
   {
     id: 'perfectRun',
     value: (_r, e) => e.counters.bestPerfects,
-    tiers: [T(10, 20), T(25, 60), T(50, 150)],
+    tiers: [T(10, T1), T(25, T2), T(50, T3)],
   },
   {
     id: 'flawlessRun',
     value: (_r, e) => e.counters.bestFlawless,
-    tiers: [T(3, 20), T(5, 60), T(8, 150)],
+    tiers: [T(3, T1), T(5, T2), T(8, T3)],
   },
   {
     id: 'bossRun',
     value: (_r, e) => e.counters.bestBosses,
-    tiers: [T(2, 20), T(3, 60), T(5, 150)],
+    tiers: [T(2, T1), T(3, T2), T(5, T3)],
   },
   // Long accumulation — lifetime counters the milestones never graded.
   {
     id: 'bricks',
     value: (_r, e) => e.counters.bricks,
-    tiers: [T(10_000, 20), T(50_000, 60), T(200_000, 150), T(1_000_000, 400)],
+    tiers: [T(10_000, T1), T(50_000, T2), T(200_000, T3), T(1_000_000, 300)],
   },
   {
     id: 'reactions',
     value: (_r, e) => e.counters.reactions,
-    tiers: [T(50, 20), T(300, 60), T(1500, 150)],
+    tiers: [T(50, T1), T(300, T2), T(1500, T3)],
   },
   {
     id: 'perfects',
     value: (_r, e) => e.counters.perfects,
-    tiers: [T(50, 20), T(300, 60), T(1500, 150)],
+    tiers: [T(50, T1), T(300, T2), T(1500, T3)],
   },
   {
     id: 'bosses',
     value: (_r, e) => e.counters.bosses,
-    tiers: [T(10, 20), T(50, 60), T(200, 150)],
+    tiers: [T(10, T1), T(50, T2), T(200, T3)],
   },
   {
     id: 'runs',
     value: (r) => r.runs,
-    tiers: [T(30, 20), T(150, 60), T(600, 150)],
+    tiers: [T(30, T1), T(150, T2), T(600, T3)],
   },
   {
     id: 'depth',
     value: (r) => r.bestEndless,
-    tiers: [T(40, 60), T(70, 150), T(100, 400)],
+    tiers: [T(40, T2), T(70, T3), T(100, 300)],
   },
   {
     // The swarm ladder's own peak, graded off its own record (10/20/30 waves — the wave count
     // is the depth unit there, and it reads the record the milestones read).
     id: 'swarmRun',
     value: (r) => r.bestSwarm,
-    tiers: [T(10, 20), T(20, 60), T(30, 150)],
+    tiers: [T(10, T1), T(20, T2), T(30, T3)],
   },
   {
     id: 'codex',
     value: (r) => r.discovered.length,
-    tiers: [T(20, 20), T(40, 60), T(UPGRADES.length, 200)],
+    tiers: [T(20, T1), T(40, T2), T(UPGRADES.length, 150)],
   },
   {
     id: 'collection',
     value: ownedCount,
-    tiers: [T(6, 20), T(14, 60), T(26, 150)],
+    tiers: [T(6, T1), T(14, T2), T(26, T3)],
   },
   {
     // The companions a save may carry — bought with stardust **or cleared free on her own
@@ -139,12 +145,12 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     // campaign way: her ladder now reads the same roster the party screen shows.
     id: 'companions',
     value: companionCount,
-    tiers: [T(1, 20), T(3, 60), T(COMPANIONS.length, 200)],
+    tiers: [T(1, T1), T(3, T2), T(COMPANIONS.length, 150)],
   },
   {
     id: 'alltier',
     value: difficultyClears,
-    tiers: [T(5, 500)],
+    tiers: [T(5, 300)],
   },
 ];
 

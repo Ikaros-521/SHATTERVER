@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { defaultEconomy, DEFAULT_RECORDS, type Records } from '../src/core/storage';
 import {
   CAMPAIGN_CLEAR_BONUS,
+  COIN_SCORE_DIVISOR,
+  COIN_SECONDS,
   DAILY_RUN_SOFT_CAP,
   FIRST_GIFT,
   FIRST_USE_REWARD,
@@ -21,11 +23,15 @@ import {
   supplyCost,
 } from '../src/game/economy/catalog';
 import { MILESTONES, MILESTONE_TOTAL, settleMilestones } from '../src/game/economy/milestones';
+import { ACHIEVEMENTS } from '../src/game/economy/achievements';
+import { DAILY_MISSION_REWARD } from '../src/game/economy/dailies';
+import { SKINS } from '../src/render/skins';
+import { themePartDefs } from '../src/render/themes/catalog';
 import { en } from '../src/i18n/en';
 import { ja } from '../src/i18n/ja';
 import { ko } from '../src/i18n/ko';
 import { zh } from '../src/i18n/zh';
-import { UPGRADE_MAP } from '../src/game/upgrades/defs';
+import { UPGRADES, UPGRADE_MAP } from '../src/game/upgrades/defs';
 import { MAX_HP_BASE } from '../src/game/config';
 import { STARTERS, type Starter } from '../src/game/starters';
 import { Session } from '../src/game/session';
@@ -35,19 +41,19 @@ const blank = (): Starter => STARTERS.find((starter) => starter.id === 'blank')!
 describe('run coins', () => {
   it('pays the measured archetypes the rates the design promises', () => {
     // A weak first run, ~2.5 minutes, ~10k score.
-    expect(runCoins(150, 10_000, false)).toEqual({ timeCoins: 10, scoreCoins: 4, clearBonus: 0, total: 14 });
+    expect(runCoins(150, 10_000, false)).toEqual({ timeCoins: 6, scoreCoins: 2, clearBonus: 0, total: 8 });
     // A standard campaign win, ~5.5 minutes, ~700k score.
     expect(runCoins(330, 700_000, true)).toEqual({
-      timeCoins: 22,
-      scoreCoins: 34,
+      timeCoins: 13,
+      scoreCoins: 20,
       clearBonus: CAMPAIGN_CLEAR_BONUS,
-      total: 96,
+      total: 58,
     });
   });
 
   it('quadruples score into double coins (square-root share)', () => {
-    expect(runCoins(0, 1_000_000, false).scoreCoins).toBe(41);
-    expect(runCoins(0, 4_000_000, false).scoreCoins).toBe(83);
+    expect(runCoins(0, 1_000_000, false).scoreCoins).toBe(25);
+    expect(runCoins(0, 4_000_000, false).scoreCoins).toBe(50);
   });
 
   it('never goes negative', () => {
@@ -135,9 +141,12 @@ describe('milestones', () => {
     ...overrides,
   });
 
-  it('pays a lifetime ceiling above thirteen thousand', () => {
+  it('pays a lifetime ceiling inside the shop-pacing budget', () => {
     expect(MILESTONE_TOTAL).toBe(MILESTONES.reduce((sum, m) => sum + m.reward, 0));
-    expect(MILESTONE_TOTAL).toBeGreaterThan(13_000);
+    // The pacing pass (2026-12) sized the ladder so one-time income cannot fund half the shelf
+    // on its own; the bound works both ways, so silent reward inflation fails here too.
+    expect(MILESTONE_TOTAL).toBeGreaterThan(8_000);
+    expect(MILESTONE_TOTAL).toBeLessThan(9_500);
   });
 
   it('settles only what the record supports, then stays settled', () => {
@@ -274,11 +283,52 @@ describe('supplies in a session', () => {
 
 describe('economy constants', () => {
   it('keeps the reward constants tied to the design', () => {
+    expect(COIN_SECONDS).toBe(25);
+    expect(COIN_SCORE_DIVISOR).toBe(40);
+    expect(CAMPAIGN_CLEAR_BONUS).toBe(25);
+    expect(DAILY_RUN_SOFT_CAP).toBe(500);
     expect(FIRST_GIFT).toBe(250);
     expect(FIRST_USE_REWARD).toBe(15);
     expect(FIRST_USE_REWARD * 56).toBe(840);
     expect(SECOND_WIND_HP).toBe(2);
     expect(SUPPLY_CRYSTALS).toBe(40);
     expect(PRECHARGE_ENERGY).toBe(50);
+  });
+});
+
+describe('shop pacing', () => {
+  /**
+   * The whole purchasable shelf as one price list: opening protocols, carried supplies, the
+   * legacy skin shelf and every theme part — the same rows the shop tabs list.
+   */
+  const shelfPrices = (): number[] =>
+    [
+      ...PROTOCOLS.map((protocol) => protocol.price),
+      ...SUPPLIES.map((supply) => supply.price),
+      ...SKINS.map((skin) => skin.price),
+      ...themePartDefs().map((part) => part.price),
+    ].sort((a, b) => a - b);
+
+  it('keeps half the shelf out of reach for the first two weeks of play', () => {
+    const prices = shelfPrices();
+    const half = prices.slice(0, Math.ceil(prices.length / 2)).reduce((sum, price) => sum + price, 0);
+    // Worst case per day: the run soft cap plus a full mission hand (missions bypass the cap).
+    // "Half a month" is the design floor, so fourteen ceiling days must still fall short.
+    const dayCeiling = DAILY_RUN_SOFT_CAP + 3 * DAILY_MISSION_REWARD;
+    expect(half).toBeGreaterThan(14 * dayCeiling);
+  });
+
+  it('keeps the one-time ladders from funding half the shelf on their own', () => {
+    const prices = shelfPrices();
+    const half = prices.slice(0, Math.ceil(prices.length / 2)).reduce((sum, price) => sum + price, 0);
+    const achievementTotal = ACHIEVEMENTS.reduce(
+      (sum, def) => sum + def.tiers.reduce((tierSum, tier) => tierSum + tier.reward, 0),
+      0,
+    );
+    // Every one-time source at once: the gift, first-use of the whole pool, milestones and all
+    // achievement tiers. Even taking them all leaves the halfway mark for daily play to cover.
+    const oneTimeCeiling =
+      FIRST_GIFT + FIRST_USE_REWARD * UPGRADES.length + MILESTONE_TOTAL + achievementTotal;
+    expect(oneTimeCeiling).toBeLessThan(half);
   });
 });

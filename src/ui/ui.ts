@@ -235,6 +235,9 @@ const SCREENS: ScreenId[] = [
   'training',
 ];
 
+/** The shop's shelf: which card list `#shop-body` holds. */
+type ShopTab = 'protocols' | 'supplies' | 'companions' | 'skins' | 'progress';
+
 /** One run's 星尘 payout, quoted on the results screen. Lives in `core/storage` next to the save
  * shape it settles into; the game rule (`game/finish.ts`) and the WeChat shell share it. */
 export type { EconomyPayout } from '../core/storage';
@@ -290,7 +293,10 @@ export class UI implements HudHost {
   // around them stays hidden, so the labels render empty under __TOY__.
   private collectionTab: 'cards' | 'relics' | 'achievements' = 'cards';
   private historyTab: 'campaign' | 'endless' | 'swarm' = 'campaign';
-  private shopTab: 'protocols' | 'supplies' | 'companions' | 'skins' | 'progress' = 'protocols';
+  private shopTab: ShopTab = 'protocols';
+  /** The shelf `renderShop` last drew; a same-tab redraw (a purchase, a wishlist toggle) keeps
+   * the card list's scroll position, and only a tab switch rewinds it to the top. */
+  private lastShopTab: ShopTab | null = null;
   private accent = DEFAULT_ACCENT;
   /** Levels of the run currently on screen, for tooltips. */
   private levels: Record<string, number> = {};
@@ -1617,13 +1623,18 @@ export class UI implements HudHost {
     const econ = this.save.economy;
     setText(byId('shop-balance'), t('shop.stardustLine', { n: formatNumber(econ.stardust) }));
     const body = byId('shop-body');
+    // `replaceChildren` collapses the scrollable content and the browser clamps the scroller to
+    // 0, so the old offset has to be captured first and re-applied after the cards are in.
+    const keepScroll = this.lastShopTab === this.shopTab ? body.scrollTop : 0;
     body.replaceChildren();
-    body.scrollTop = 0;
     if (this.shopTab === 'protocols') body.append(...this.protocolCards());
     else if (this.shopTab === 'supplies') body.append(...this.supplyCards());
     else if (this.shopTab === 'companions') body.append(...this.companionCards());
     else if (this.shopTab === 'skins') body.append(...this.skinCards());
     else body.append(...this.progressRows());
+    // Setting a too-large offset is safe: the browser clamps it to the new scrollable range.
+    body.scrollTop = keepScroll;
+    this.lastShopTab = this.shopTab;
   }
 
   private protocolCards(): HTMLElement[] {

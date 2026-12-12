@@ -53,6 +53,7 @@ export type LineMoment =
   | 'skillMedusa'
   | 'skillChimera'
   | 'skillPandora'
+  | 'skillInferno'
 
 
 /**

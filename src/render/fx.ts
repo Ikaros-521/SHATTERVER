@@ -1,5 +1,6 @@
 import { formatNumber, TAU, clamp, hexToRgb, lerp, mixHex } from '../core/math';
 import { AEGIS_Y, ARENA_H, ARENA_W, DANGER_Y, PADDLE_H, PADDLE_Y } from '../game/config';
+import type { WingTips } from '../game/character';
 import { DEALT_COLORS, hitColor } from '../game/damageColors';
 import type { Brick, PickupKind } from '../game/entities';
 import type { BuffId } from '../game/buffs/defs';
@@ -237,7 +238,7 @@ export class Fx {
     const off = [
       on('hit', (e) => this.onHit(e)),
       on('kill', (e) => this.onKill(e.brick, e.big)),
-      on('explode', (e) => this.onExplode(e.x, e.y, e.radius, e.color, e.kind)),
+      on('explode', (e) => this.onExplode(e.x, e.y, e.radius, e.color, e.kind, e.blocked)),
       on('bounce', (e) => this.onBounce(e.x, e.y)),
       on('paddle', (e) => this.onPaddle(e.x, e.perfect)),
       on('miss', (e) => this.onMiss(e.x, e.child)),
@@ -284,7 +285,11 @@ export class Fx {
       on('bolt', (e) => this.onBolt(e.x0, e.y0, e.x1, e.y1, e.color)),
       on('laser', (e) => this.onLaser(e.x0, e.y0, e.x1, e.y1, e.color)),
       on('companion', (e) => this.flare(e.x, e.y, e.boosted ? 16 : 10, 60, e.color, 0.16, 2.4)),
-      on('beam', (e) => this.onBeam(e.x, e.color, e.blocked)),
+      on('beam', (e) =>
+        e.form === 'lance'
+          ? this.onLance(e.x, e.color, e.blocked ?? false, e.tips)
+          : this.onBeam(e.x, e.color, e.blocked),
+      ),
       on('plunge', (e) => this.onPlunge(e.x, e.y, e.width, e.depth, e.moment, e.color)),
       // Pallas: pale-cyan hexagon panels assembling in, a face spent where the blow landed, and
       // the whole either shattering spent or loosening away on its own clock.
@@ -533,6 +538,7 @@ export class Fx {
     radius: number,
     color: number,
     kind: WorldEvents['explode']['kind'],
+    blocked = false,
   ): void {
     this.frameEvents += 3;
     const nova = kind === 'nova';
@@ -616,6 +622,82 @@ export class Fx {
       this.camera.stop(0.055);
       this.post.zoomBlur = Math.max(this.post.zoomBlur, 0.18);
       this.post.aberration = Math.max(this.post.aberration, 2.6);
+      return;
+    }
+
+    // Her great fireball, gone off (`World.burstBall`) — always where it was stopped, and the
+    // paddle decides which of two things it is. Held, it is the catch that was worth making: a
+    // violet bloom about the paddle and the pale shell of the ball thrown off it as plates, and
+    // no flash of the screen — the paddle stopped this. Come down on the paddle's line, it is
+    // the heaviest thing she throws: the bloom, a violet wave out to the whole reach of the burst
+    // — the circle drawn is the circle that burns — and the screen held for a beat.
+    if (kind === 'inferno') {
+      const pale = 0xe9dcff;
+      // The shell: pale plates off the ball — further, and to every side, when the ground broke it.
+      const plates = Math.round((blocked ? 12 : 22) * q);
+      for (let i = 0; i < plates; i++) {
+        const angle = blocked ? rand(-Math.PI, 0.15) : rand(0, TAU);
+        const speed = reach * rand(0.7, blocked ? 1.5 : 2.1);
+        this.spawn(
+          PK_SHARD,
+          x,
+          y,
+          Math.cos(angle) * speed,
+          Math.sin(angle) * speed,
+          rand(0.6, 1.1),
+          i % 3 === 0 ? 0xffffff : pale,
+          {
+            size: rand(5, blocked ? 9 : 12),
+            rot: rand(0, TAU),
+            rotV: rand(-11, 11),
+            grav: blocked ? 520 : 420,
+            drag: 1.4,
+          },
+        );
+      }
+      if (blocked) {
+        this.flare(x, y, reach * 0.12, reach * 0.72, 0xffffff, 0.1, 1);
+        this.flare(x, y, reach * 0.22, reach * 1.1, color, 0.5, 1.3);
+        this.ring(x, y, reach * 0.1, reach * 0.92, color, 0.9, 0.5);
+        this.ring(x, y, reach * 0.14, reach * 0.5, pale, 0.6, 0.28);
+        this.sparks(x, y, Math.round(16 * q), lightOf(color), reach * 1.5, 0.5, 2.2);
+        this.shock(x, y, reach * 1.2, 0.5);
+        this.camera.shake(0.16);
+        this.camera.punch(0.012);
+        return;
+      }
+      this.flare(x, y, reach * 0.16, reach * 0.95, 0xffffff, 0.16, 1.2);
+      this.flare(x, y, reach * 0.3, reach * 1.5, color, 0.5, 1.7);
+      // The main wave lands exactly on the burst's own reach.
+      this.ring(x, y, reach * 0.14, reach * 1.0, color, 1, 0.62);
+      this.ring(x, y, reach * 0.2, reach * 1.35, color, 0.55, 0.95);
+      this.ring(x, y, reach * 0.1, reach * 0.7, pale, 0.5, 0.3);
+      // Lightning off the burst: streaks along the spokes, every other one leaning off its own
+      // radius, so the wave reads as a sweep and not a starburst.
+      const spokes = 26;
+      for (let i = 0; i < spokes; i++) {
+        const base = (i / spokes) * TAU + rand(-0.04, 0.04);
+        const spin = i % 2 === 0 ? 0.22 : -0.22;
+        const speed = reach * rand(2.0, 3.2);
+        this.spawn(
+          PK_STREAK,
+          x,
+          y,
+          Math.cos(base + spin) * speed,
+          Math.sin(base + spin) * speed,
+          rand(0.45, 0.7),
+          i % 3 === 0 ? 0xffffff : 0xff7bff,
+          { size: rand(3.2, 6), sizeEnd: 0.4, drag: 2.2, intensity: 3 },
+        );
+      }
+      this.sparks(x, y, Math.round(26 * q), color, reach * 2.0, 0.6, 2.2);
+      this.shock(x, y, reach * 1.7, 0.8);
+      this.flashScreen(color, 0.14);
+      this.camera.shake(0.34);
+      this.camera.punch(0.026);
+      this.camera.stop(0.055);
+      this.post.zoomBlur = Math.max(this.post.zoomBlur, 0.2);
+      this.post.aberration = Math.max(this.post.aberration, 2.8);
       return;
     }
 
@@ -821,6 +903,58 @@ export class Fx {
     this.shock(x, ARENA_H * 0.45, 300, 0.5);
     this.flashScreen(color, 0.12);
     this.camera.shake(0.17);
+  }
+
+  /**
+   * A wing thrust's stroke (`bossShots.ts`'s `lance`): an edge out of each end of her wings runs
+   * in to the point the lane strikes — two long cold streaks closing on one spot — with a hair of
+   * pale light down the lane itself, all gone in a breath. Held, the stroke breaks on the paddle:
+   * steel thrown up off it and a small shock, and the screen is not told of it. Unheld, the
+   * ground where it closed is struck — a flare, a shock, and the screen told of it.
+   */
+  private onLance(x: number, color: number, blocked: boolean, tips?: WingTips): void {
+    this.frameEvents += 2;
+    const pale = lightOf(color);
+    const ground = PADDLE_Y;
+    if (tips) {
+      for (const end of [tips.left, tips.right]) {
+        if (this.beams.length >= MAX_BEAMS) break;
+        this.beams.push({
+          x0: end.x,
+          y0: end.y,
+          x1: x,
+          y1: ground,
+          width: 13,
+          life: 0.3,
+          maxLife: 0.3,
+          color,
+        });
+      }
+    }
+    // The stroke itself: one cold line down the lane, the two edges running in to meet it at the
+    // ground.
+    if (this.beams.length < MAX_BEAMS)
+      this.beams.push({
+        x0: x,
+        y0: ground - 520,
+        x1: x,
+        y1: ground,
+        width: 17,
+        life: 0.27,
+        maxLife: 0.27,
+        color: 0xf4f0ff,
+      });
+    this.flare(x, ground, 16, blocked ? 80 : 96, color, blocked ? 0.24 : 0.44, 1.8);
+    this.ring(x, ground, 8, blocked ? 66 : 150, pale, blocked ? 0.6 : 0.9, 0.24);
+    if (blocked) {
+      this.sparks(x, ground, 12, pale, 300, 0.4, 2.4);
+      this.shock(x, ARENA_H * 0.62, 130, 0.3);
+      return;
+    }
+    this.sparks(x, ground, 18, color, 420, 0.55, 2.2);
+    this.shock(x, ARENA_H * 0.58, 280, 0.5);
+    this.flashScreen(color, 0.1);
+    this.camera.shake(0.2);
   }
 
   /**

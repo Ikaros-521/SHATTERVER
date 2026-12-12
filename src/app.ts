@@ -2419,15 +2419,16 @@ export class App implements UiActions {
         ]),
       /**
        * Every shot on the field, as [x, y, how it is drawn] in world units — `orb` for a heavy
-       * one, `standard` for the plain diamond — and the attacks gathering to be thrown, as
-       * [x, y, seconds left]: for watching a boss's barrage without playing it.
+       * one, `inferno` for the great fireball, `standard` for the plain diamond — and the attacks
+       * gathering to be thrown, as [x, y, seconds left]: for watching a boss's barrage without
+       * playing it.
        */
       shots: world.bullets
         .filter((bullet) => !bullet.dead)
         .map((bullet) => [
           Math.round(bullet.x),
           Math.round(bullet.y),
-          bullet.big ? 'orb' : (bullet.visual ?? 'standard'),
+          bullet.burst !== undefined ? 'inferno' : bullet.big ? 'orb' : (bullet.visual ?? 'standard'),
         ]),
       charges: world
         .charges()

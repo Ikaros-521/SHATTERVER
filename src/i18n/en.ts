@@ -167,6 +167,7 @@ const characterBossCopy: CharacterBossCopy = {
       skillMedusa: 'Watch this — Medusa!',
       skillChimera: 'Burn — Chimera!',
       skillPandora: 'Evolve — Pandora System!',
+      skillInferno: 'Gather — and fall.',
     },
   },
 };
@@ -277,13 +278,19 @@ export const en: UiDict & { content: ContentOverrides } = {
       arrow: 'Light arrow',
       jam: 'Jamming',
       steal: 'Theft',
+      lance: 'Wing lane',
+      inferno: 'Gathered fireball',
     },
-    // The four cried skills show their own names, as the codex spells them.
+    // A cried skill shows its own name, as the codex spells it.
     skills: {
       skillUranus: 'Uranus System',
       skillApollo: 'Apollo',
       skillSong: 'Paradise Song',
       skillPlunge: 'Photon Sword',
+      skillMedusa: 'Medusa',
+      skillChimera: 'Chimera',
+      skillPandora: 'Pandora System',
+      skillInferno: 'Gathered fireball',
     },
     dealt: { ball: 'Ball hits', trigger: 'Procs', dot: 'Damage over time', area: 'Zones' },
     // Each channel's first coping tip, shown once per run.
@@ -646,7 +653,7 @@ export const en: UiDict & { content: ContentOverrides } = {
       astraea:
         'One whole drawing that steps through six states — arrival, stance, the shield cracking, the shield gone, the kneel, the rice ball. Hers is the quickest hand and the wildest aim: the Chrysaor light weaves as it falls, and her lunges hang a breath before they dart. Her signature is the leap: marks of light where the paddle stood, each falling there a beat later — step off a mark and it cannot touch you. From her third phase comes her great move: the ground where the paddle stands is lit first, blue-white, and hangs a breath; then a broad blue-white edge of light falls the whole lane and stands there, striking on the beat. It is no shot — nothing shreds or bats it back — and it is met like any attack: a paddle holding the light catches every beat and loses nothing, while a beat that lands where no paddle stands costs a shield. A ball that touches it is swallowed too, and is back from the paddle a beat later. Her light shield is a breakable part, a hard one, and it breaks for sure as her third phase opens, into one ring of shards; from then her cleave and her shield throw are gone from her rounds. Her skirt takes the most blows and her head the fewest — aiming pays.',
       chaos:
-        'One whole drawing that steps through six states — adrift, planted, shattered, reborn, kneeling with her arms open. Her phases land exactly on her pictures: every picture broken is an evolution on the spot, and the new picture opens with one ring of wing-shards. Her signature is Medusa — a volley fired from her head, her body and her dress at once, two waves running, as if there were suddenly more of her than one; Chimera is a fireball that hangs a beat and bursts into burning embers over the open field; her steel wing-edges weave on their course and curl back into a cross. All of her motes snake as they fall — the landing markers have the curve figured in. Her last stand is the Pandora System: three rings thrown one after another, then a chain of edges, each aimed anew as it leaves her. She also floats the deep sea’s pieces back into the wall where it had come down. The dress takes the most breaking, the head the least — aim pays.',
+        'One whole drawing that steps through six states — adrift, planted, shattered, reborn, kneeling with her arms open. Her phases land on her picture changes: each of the first three changes opens a new phase, and what she kept for it is the first thing she throws in it. Her steady attack is the wing lane: a lane lit where the paddle stood, then her steel wings coming down it in one stroke — hold the lane and the stroke is blocked. Her signature is Medusa — a volley fired from her head, her body and her dress at once, two waves running, as if there were suddenly more of her than one; Chimera is a fireball that hangs a beat and bursts into burning embers over the open field; her steel wing-edges weave on their course and curl back into a cross. From her third phase her wings fold together into the gathered fireball: a black-violet ball nearly a paddle’s width across, rolling down to where the paddle stood and going off across a wide reach when it reaches the shield line. Meet it with the paddle and it breaks on the paddle for nothing; standing beside where it lands is not standing clear. Her last stand is the Pandora System: three rings thrown one after another, then a chain of edges, each aimed anew as it leaves her. She also floats the deep sea’s pieces back into the wall where it had come down. All of her motes snake as they fall — the landing markers have the curve figured in. The dress takes the most breaking, the head the least — aim pays.',
     },
     ruleRiposte: __TOY__ ? '' : 'Riposte and perfect blocks',
     ruleRiposteBody:
@@ -870,7 +877,9 @@ export const en: UiDict & { content: ContentOverrides } = {
         notes: [
           '<b>New chapter</b>: the campaign grows to 50 sectors, with Chapter Ten, the Deep Black Sea.',
           '<b>New opponent</b>: a new opponent stands on the fiftieth level, her whole portrait changing with the fight.',
-          '<b>New mechanic</b>: her phases land on her picture changes — every picture broken is an evolution, opened with one ring of wing shards.',
+          '<b>New mechanic</b>: her portrait changes as she wears, and her phase changes land on those picture changes.',
+          '<b>New skill</b>: the wing lane — a lane lights up first, then her wings come down it. Hold the lane to block it.',
+          '<b>New skill</b>: the gathered fireball — a large fireball goes off across a wide reach at the shield line. Catch it with the paddle to block it.',
           '<b>Endless</b>: the endless opponent rotation gains a new member, one every five levels.',
           '<b>Codex</b>: the codex gains her barrage notes.',
         ],

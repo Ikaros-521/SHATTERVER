@@ -29,6 +29,7 @@ import {
   BRICK_HP,
   makeBall,
   makeBrick,
+  paddleAlone,
   MIN_FREE_BALLS,
   type Ball,
   type Brick,
@@ -71,7 +72,7 @@ export interface DamageCtx {
   poison?: number;
 }
 
-export type ExplosionKind = 'normal' | 'nova' | 'ice' | 'hole' | 'summon' | 'brick' | 'arrow';
+export type ExplosionKind = 'normal' | 'nova' | 'ice' | 'hole' | 'summon' | 'brick' | 'arrow' | 'inferno';
 
 export const DOT_PERIOD = 0.4;
 export const BURN_TIME = 3;
@@ -776,12 +777,12 @@ export function fireLasers(world: World): void {
     // a flash at the paddle's own height.
     if (!target && !discTarget) reach = WALL;
     // The beam burns only the lane it actually crosses — down to the paddle, up to whatever
-    // obstructed it. Her arrow is not swept either: the paddle alone sets it off, and it is never
-    // silently deleted without its blast.
+    // obstructed it. Her arrow and her great fireball are not swept either: the paddle alone
+    // sets them off, and neither is ever silently deleted without its blast.
     for (const bullet of world.bullets) {
       if (
         !bullet.dead &&
-        !bullet.detonate &&
+        !paddleAlone(bullet) &&
         bullet.y > reach &&
         bullet.y < paddle.y &&
         Math.abs(bullet.x - x) < 12

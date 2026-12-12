@@ -177,8 +177,10 @@ import {
   bossDurabilityAt,
   bossWardAbsorb,
   WARD_FORMING,
+  wingTipsOf,
   type BossDisc,
   type CharacterDef,
+  type WingTips,
 } from './character';
 import { BUFFS, BUFF_MAP, COVER, OFFENCE, type ActiveBuff, type BuffDef, type BuffId } from './buffs/defs';
 import { withBuffs } from './buffs/live';
@@ -189,6 +191,7 @@ import {
   BRICK_HP,
   makeBall,
   makeBrick,
+  paddleAlone,
   MIN_FREE_BALLS,
   type Ball,
   type Brick,
@@ -262,12 +265,15 @@ export interface Charge {
   whole: number;
   /** 0xRRGGBB: the colour of whoever is gathering it. */
   color: number;
+  /** Set where her wings fold in on the shot: the light runs in from their ends to this place (`bossShots.ts`). */
+  form?: 'converge';
 }
 
 /**
  * A beam of light told of where it will fall, and not yet struck: its lane, how much of its
  * hanging is left and how long it was told of for. Plain state, for the renderer to draw the lane
- * and for the driver to leave it — a beam is dodged, not blocked (`bossShots.ts`).
+ * and for the driver to go and hold it — the paddle standing in the lane is what blocks the
+ * strike (`bossShots.ts`). A wing thrust is told the same way, and says so.
  */
 export interface BeamTell {
   x: number;
@@ -278,6 +284,8 @@ export interface BeamTell {
   color: number;
   /** Who lit it (`damageLog.ts`), so a strike that lands names its attack. */
   origin?: ShotOrigin;
+  /** A wing thrust's lane (`lance`): judged as any beam's, drawn as an edge coming down. */
+  form?: 'lance';
 }
 
 /**
@@ -460,11 +468,21 @@ export interface WorldEvents {
     secondWind?: boolean;
   };
   pickup: { x: number; y: number; kind: PickupKind; value: number };
-  explode: { x: number; y: number; radius: number; color: number; kind: ExplosionKind };
+  /**
+   * Something went off: where, how far its light reaches, in whose colour, and of what sort.
+   * `blocked` on a shot that bursts where it is stopped (`World.burstBall`): the paddle held it,
+   * the burst broke on the paddle and cost nothing.
+   */
+  explode: { x: number; y: number; radius: number; color: number; kind: ExplosionKind; blocked?: boolean };
   bolt: { x0: number; y0: number; x1: number; y1: number; color: number };
   /** A beam drawn from one point to another: a laser's lance, or a strike of a companion's column. */
   laser: { x0: number; y0: number; x1: number; y1: number; color?: number };
-  beam: { x: number; color: number; width: number; blocked?: boolean };
+  /**
+   * A told-of lane struck: where, in whose colour, how wide, and whether the paddle held it. A
+   * wing thrust's strike says where its edges ran in from — the ends of her wings as they stood
+   * (`wingTipsOf`) — for the feel to draw them by.
+   */
+  beam: { x: number; color: number; width: number; blocked?: boolean; form?: 'lance'; tips?: WingTips };
   hole: { hole: Hole; phase: 'spawn' | 'end' };
   freeze: { x: number; y: number };
   echo: { x: number; y: number };
@@ -1632,21 +1650,33 @@ export class World {
         if (bullet.stolen) this.reclaimStolen(bullet);
         // Her violet arrow: stopped, it goes off — see `arrowBlast`.
         if (bullet.detonate) this.arrowBlast({ ...bullet, x: meet.x, y: meet.y });
+        // Her great fireball: stopped, it goes off on the paddle, and costs nothing — see `burstBall`.
+        if (bullet.burst !== undefined) this.burstBall({ ...bullet, x: meet.x, y: meet.y }, true);
         // The block itself is unchanged; with a charge in hand the shot is batted back as well.
         if (this.stats.riposte > 0 && this.parryCharges > 0) this.parry(bullet);
       }
       // Aegis: while it stands, a line just under the paddle takes whatever slips past it — and
-      // an arrow it takes counts as stopped: the blast goes off there all the same.
-      if (!bullet.dead && this.live.aegis && bullet.vy > 0 && bullet.y + bullet.r >= AEGIS_Y) {
+      // an arrow it takes counts as stopped: the blast goes off there all the same. Her great
+      // fireball is judged at the same line, so that the line is one and not two: taken by the
+      // Aegis if it stands, and otherwise gone off there — the paddle anywhere inside its reach
+      // pays, for standing beside where it landed is not standing clear of it (`burstBall`).
+      const underPaddle = bullet.vy > 0 && bullet.y + bullet.r >= AEGIS_Y;
+      if (!bullet.dead && this.live.aegis && underPaddle) {
         bullet.dead = true;
         this.gainEnergy(1.5);
         this.events.emit('bulletPop', { x: bullet.x, y: AEGIS_Y, blocked: true });
         this.events.emit('aegis', { x: bullet.x });
         if (bullet.detonate) this.arrowBlast(bullet);
+        if (bullet.burst !== undefined) this.burstBall(bullet, true);
+      }
+      if (!bullet.dead && bullet.burst !== undefined && underPaddle) {
+        bullet.dead = true;
+        this.burstBall(bullet, false);
+        continue;
       }
       // The singularity's core circle, hoisted above: a shot in flight dies the frame it enters —
-      // the named arrow excepted, for the paddle alone is what sets Apollo off.
-      if (core && !bullet.dead && !bullet.detonate) {
+      // the named arrow and the great fireball excepted, for the paddle alone is what sets them off.
+      if (core && !bullet.dead && !paddleAlone(bullet)) {
         const dx = bullet.x - core.x;
         const dy = bullet.y - core.y;
         const rr = SINGULARITY_CLEAR_RADIUS + bullet.r;
@@ -1716,6 +1746,15 @@ export class World {
       color: bullet.tint ?? 0xb06bff,
       kind: 'arrow',
     });
+    this.blastShots(bullet, radius);
+  }
+
+  /**
+   * Takes every shot of hers within `radius` of where something went off, the way Apollo's blast
+   * does — bounded by that reach, and never a roaming screen-wide clearer (the singularity's
+   * warning above holds here too).
+   */
+  private blastShots(bullet: Bullet, radius: number): void {
     for (const shot of this.bullets) {
       if (shot === bullet || shot.dead || shot.stolen) continue;
       const dx = shot.x - bullet.x;
@@ -1726,6 +1765,39 @@ export class World {
         this.events.emit('bulletPop', { x: shot.x, y: shot.y, blocked: false });
       }
     }
+  }
+
+  /**
+   * The great fireball, come down: it goes off — always, and where it was stopped
+   * (`bossShots.ts`'s `inferno`). Held by the paddle, or by the Aegis line behind it, it goes off
+   * on the paddle and costs nothing, and takes every shot of hers within its reach with it, as
+   * the arrow's blast does: meeting the ball is the one answer to it, and meeting it is worth
+   * something. Come down where no paddle holds it, it goes off where it was stopped — its own
+   * width above the paddle's line, where its edge first reaches the line behind the paddle — and
+   * the paddle anywhere inside its reach pays what anything past the paddle pays, judged to the
+   * paddle's edge, for the burst is what touches it: standing beside where the ball landed is
+   * not standing clear of it.
+   */
+  private burstBall(bullet: Bullet, held: boolean): void {
+    const radius = bullet.burst ?? 0;
+    this.events.emit('explode', {
+      x: bullet.x,
+      y: bullet.y,
+      radius,
+      color: bullet.tint ?? this.character?.def.color ?? 0x7a3fd6,
+      kind: 'inferno',
+      ...(held ? { blocked: true } : {}),
+    });
+    if (held) {
+      this.blastShots(bullet, radius);
+      return;
+    }
+    if (Math.abs(this.paddle.x - bullet.x) <= radius + this.paddle.halfW)
+      this.damagePlayer(bullet.damage ?? 1, {
+        kind: 'bullet',
+        ...(bullet.origin ? { origin: bullet.origin } : {}),
+        x: bullet.x,
+      });
   }
 
   // ───────────────────────────── boss ─────────────────────────────
@@ -2432,6 +2504,17 @@ export class World {
   }
 
   /**
+   * The middle of her, this moment, in world units — the eye anchor's line, `heartDrop` under it
+   * where she has one and her mouth's height where she has not, riding her sway: where a shot
+   * made of her whole self gathers (`bossShots.ts`'s great fireball). Nothing, where no character
+   * stands.
+   */
+  private heart(): { x: number; y: number } | undefined {
+    const her = this.character;
+    return her ? { x: her.state.x, y: her.state.y + (her.def.heartDrop ?? her.def.mouthDrop ?? 30) } : undefined;
+  }
+
+  /**
    * The field a boss's attack fires into (`bossShots.ts`): the whole of the world a pattern may
    * touch, and nothing of her states. Built fresh for every attack and every batch of due waves.
    */
@@ -2441,13 +2524,17 @@ export class World {
       paddle: this.paddle,
       // Her mouth: the eye anchor rides her sway, and her `mouthDrop` hangs the lips under it.
       mouthY: character ? character.state.y + (character.def.mouthDrop ?? 30) : undefined,
+      heart: this.heart(),
       level: depth,
       rank: bossRank(depth),
       pace: 1 - this.live.slowField,
       rng: this.rng,
       capacity: () => this.bullets.length < MAX_BULLETS,
       spawn: (bullet) => {
-        if (this.bullets.length >= MAX_BULLETS) return;
+        // A full field refuses a pattern's shots, but never the one shot a cry has named: the
+        // arrow and the great fireball are announced before they leave, and a field one shot over
+        // is nothing to a field one shot under.
+        if (this.bullets.length >= MAX_BULLETS && !paddleAlone(bullet)) return;
         this.bullets.push({ ...bullet, id: allocId(), ...(origin ? { origin } : {}) });
       },
       shootStandard: (x, y) => this.shoot(x, y, origin ?? undefined),
@@ -2472,8 +2559,9 @@ export class World {
           left: spec.seconds,
           whole: spec.seconds,
           damage: spec.damage,
-          color,
+          color: spec.tint ?? color,
           ...(origin ? { origin } : {}),
+          ...(spec.form ? { form: spec.form } : {}),
         });
         // The lane lighting up is sounded like any wind-up: what is about to fall is told of.
         this.events.emit('charge', { x: spec.x, y: this.paddle.y - 240, seconds: spec.seconds });
@@ -2717,7 +2805,17 @@ export class World {
       // blocks, standing clear of it pays — and the block spends the breath a hit would have,
       // so the lanes behind a held one are covered by the hold, not by another wound.
       const blocked = Math.abs(this.paddle.x - beam.x) <= this.paddle.halfW + beam.width / 2;
-      this.events.emit('beam', { x: beam.x, color: beam.color, width: beam.width, blocked });
+      // A wing thrust's edges ran in from the ends of her wings: said here, as they stood the
+      // moment the stroke landed, for the feel to draw them from there.
+      const tips = beam.form === 'lance' && this.character ? wingTipsOf(this.characterDiscs()) : null;
+      this.events.emit('beam', {
+        x: beam.x,
+        color: beam.color,
+        width: beam.width,
+        blocked,
+        ...(beam.form ? { form: beam.form } : {}),
+        ...(tips ? { tips } : {}),
+      });
       if (blocked) this.invuln = Math.max(this.invuln, 0.9);
       else
         this.damagePlayer(beam.damage, {
@@ -2786,9 +2884,18 @@ export class World {
   /** The attacks gathering to be thrown — where, and how far into their wind-up — for the renderer to draw. */
   charges(): Charge[] {
     const out: Charge[] = [];
+    const heart = this.heart();
     for (const shot of this.shotQueue) {
       const tell = shot.tell;
-      if (tell) out.push({ ...tell, left: shot.in });
+      if (!tell) continue;
+      // A gathering her wings fold in on rides her as she sways: it is at her middle, and she is
+      // what moves — told of at one place and left there, it would be a light she had drifted
+      // away from, and the ball would leave her from somewhere else again.
+      out.push(
+        tell.form === 'converge' && heart
+          ? { ...tell, x: heart.x, y: heart.y, left: shot.in }
+          : { ...tell, left: shot.in },
+      );
     }
     return out;
   }
@@ -3743,10 +3850,11 @@ export class World {
         ball.stallT = 0;
       }
 
-      // Balls shred bullets they fly through, so good coverage is also defence — but not her
-      // named arrow: Apollo flies through balls untouched, because the paddle alone sets it off.
+      // Balls shred bullets they fly through, so good coverage is also defence — but not the
+      // shots a cry has named: Apollo and the great fireball fly through balls untouched, because
+      // the paddle alone sets them off.
       for (const bullet of this.bullets) {
-        if (bullet.dead || bullet.detonate) continue;
+        if (bullet.dead || paddleAlone(bullet)) continue;
         const dx = bullet.x - ball.x;
         const dy = bullet.y - ball.y;
         const rr = bullet.r + ball.radius;

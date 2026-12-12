@@ -12,6 +12,8 @@ import {
   WALL,
 } from '../game/config';
 import { chargeOf, flightLanding, isLive } from '../game/bulletFlight';
+import { INFERNO_RADIUS } from '../game/bossShots';
+import { wingTipsOf } from '../game/character';
 import { BEAM_TICK, BEAM_WIDTH } from '../game/companionSkills';
 import type { Brick, Bullet } from '../game/entities';
 import { BUFF_MAP, type BuffId } from '../game/buffs/defs';
@@ -548,16 +550,70 @@ function drawHazards(pen: Pen, world: World, time: number): void {
   for (const charge of world.charges()) {
     const far = clamp(1 - charge.left / charge.whole, 0, 1);
     const color = charge.color;
+    // Her wings folding in on a shot (`ChargeTell`): the light of them runs in from both their ends
+    // to the place it gathers, and what it gathers into is drawn growing there — the ball itself,
+    // assembling a size at a time, so that what leaves her is something the eye watched being made.
+    const ends = charge.form === 'converge' && world.character ? wingTipsOf(world.characterDiscs()) : null;
+    if (ends) {
+      const run = easeInCubic(far);
+      for (const end of [ends.left, ends.right]) {
+        pen.beam(
+          end.x + (charge.x - end.x) * run,
+          end.y + (charge.y - end.y) * run,
+          charge.x,
+          charge.y,
+          2.5 + 6 * far,
+          color,
+          0.1 + 0.6 * far,
+          0.9,
+        );
+        pen.light(end.x, end.y, 9 + 18 * far, 9 + 18 * far, color, 0.22 + 0.55 * far, 0.5);
+      }
+      const born = clamp((far - 0.2) / 0.8, 0, 1);
+      infernoBall(pen, charge.x, charge.y, INFERNO_RADIUS * (0.25 + 0.75 * easeOutCubic(born)), time, 7, 0.45 + 0.55 * born);
+    }
     pen.light(charge.x, charge.y, 30 + 30 * far, 30 + 30 * far, color, 0.2 + 0.55 * far, 0.5);
     pen.ring(charge.x, charge.y, 12 + 50 * (1 - easeOutCubic(far)), 2.2, color, 0.25 + 0.75 * far);
     pen.ring(charge.x, charge.y, 7 + 2 * pulse, 1.4, 0xffffff, 0.3 + 0.6 * far);
   }
   // The lanes an attack has told of: a column that gathers from haze toward a bright hair the
   // longer it hangs, and a tick on the paddle's line where it will strike. What is lit is the
-  // whole of the attack — the leaving is the defence — so the lane reads plain and grows only
-  // brighter, never wider than the lane it will strike down.
+  // whole of the attack, so the lane reads plain and grows only brighter, never wider than the
+  // lane it will strike down.
   for (const beam of world.beams()) {
     const far = clamp(1 - beam.left / beam.whole, 0, 1);
+    if (beam.form === 'lance') {
+      // A wing thrust's telling (`lance`): a cold column of steel the width of the stroke, told
+      // the way a laser's lane is — haze gathering toward a lit edge the longer it hangs — with a
+      // line run in from each end of her wings to the point it strikes, so the eye reads both
+      // where the edge will come from and where it will close. The red bracket is any lane's, for
+      // the hold that meets it is the same hold.
+      const ends = world.character ? wingTipsOf(world.characterDiscs()) : null;
+      const ground = world.paddle.y;
+      const top = ends ? Math.max(WALL, Math.min(ends.left.y, ends.right.y)) : ground - 420;
+      const middle = (top + ground) / 2;
+      const half = (ground - top) / 2;
+      pen.light(beam.x, middle, beam.width * (1.1 + 0.5 * far), half, beam.color, 0.1 + 0.26 * far, 0.25);
+      pen.light(beam.x, middle, beam.width * 0.45, half, 0xf4f0ff, 0.06 + 0.3 * far, 0.6);
+      pen.beam(beam.x, top, beam.x, ground, 1.8 + 1.2 * far, 0xf4f0ff, 0.3 + 0.55 * far, 0.9);
+      if (ends)
+        for (const end of [ends.left, ends.right]) {
+          pen.beam(end.x, end.y, beam.x, ground, 1.4, beam.color, 0.1 + 0.55 * far, 0.8);
+          pen.light(end.x, end.y, 7 + 15 * far, 7 + 15 * far, beam.color, 0.22 + 0.55 * far, 0.5);
+        }
+      pen.light(beam.x, ground, beam.width * (0.55 + 0.45 * far), 3.5, beam.color, 0.3 + 0.55 * far, 0.6);
+      pen.stroke(
+        beam.x,
+        ground,
+        beam.width * 0.62 + 6,
+        3.2,
+        0xff3d5a,
+        1.6,
+        0.12 + 0.62 * far * (0.6 + 0.4 * pulse),
+        3,
+      );
+      continue;
+    }
     pen.light(
       beam.x,
       ARENA_H * 0.52,
@@ -809,6 +865,18 @@ function drawHazards(pen: Pen, world: World, time: number): void {
         2.5,
       );
     }
+    // A shot that goes off where it lands tells the whole of its reach on the floor line, in the
+    // same red: the bracket is as wide as the burst, so that standing beside the mark reads for
+    // what it is — inside it. Wide enough to read across the field, with a tick up at each end,
+    // and it is hers alone: nothing else she throws is marked further than a paddle's width.
+    if (bullet.burst !== undefined && bullet.vy > 0 && bullet.y > ARENA_H * 0.45) {
+      const near = clamp((bullet.y - ARENA_H * 0.45) / (ARENA_H * 0.4), 0, 1);
+      const lit = 0.16 + 0.6 * near * (0.6 + 0.4 * pulse);
+      const floor = ARENA_H - 9;
+      pen.stroke(bullet.x, floor, bullet.burst, 4.5, 0xff3d5a, 2, lit, 4.5);
+      for (const side of [-1, 1])
+        pen.stroke(bullet.x + side * bullet.burst, floor - 7, 2.4, 9, 0xff3d5a, 2, lit, 2.4);
+    }
     // What a projectile looks like is a painter's key on the bullet (`game/bossShots.ts` names
     // it); a key with no painter falls back to the standard diamond, so an unknown shot is a
     // known shot rather than nothing.
@@ -1004,6 +1072,148 @@ function rimmed(pen: Pen, x: number, y: number, hw: number, hh: number, rot: num
   pen.surface(x, y, hw + SHOT_RIM, hh + SHOT_RIM, 0x180a22, { rot, radius: radius + SHOT_RIM });
 }
 
+/**
+ * 卡奥斯's great fireball, drawn off the picture it was designed from. From the rim in: a crust
+ * of pale plates cracked apart, the deep violet of the body showing through every crack and off
+ * the pieces that have fallen in towards the heart; a blue-white core with dark cracks about its
+ * rim; and lightning crawling the inside of the crust. Off the rim, black-purple flame.
+ *
+ * Everything dark here is a surface, and there are only three kinds of light — the core, the
+ * lightning, a breath of aura. The scene lays every light over every surface, so a ball built of
+ * light came out a white ball: what has to read black-purple has to be painted black-purple.
+ *
+ * `r` is the ball's hit radius — the crust's own — and everything else keeps its share of it, so
+ * the ball may be drawn small while it is still being made, and `alpha` fades it in. Given its
+ * `heading`, the flame leans back off the course it flies. The lightning is redrawn eight times a
+ * second and holds still between: it steps, as lightning does, instead of shimmering.
+ */
+function infernoBall(
+  pen: Pen,
+  x: number,
+  y: number,
+  r: number,
+  time: number,
+  seed: number,
+  alpha = 1,
+  heading?: number,
+): void {
+  // A cheap deterministic hash: the same arc is the same arc until the lightning steps.
+  const hash = (n: number): number => {
+    const s = Math.sin(n * 127.1 + seed * 311.7) * 43758.5453;
+    return s - Math.floor(s);
+  };
+  const tick = Math.floor(time * 8);
+  const blink = 0.55 + 0.45 * Math.sin(time * 31 + seed);
+  const spin = time * 0.35;
+  const plate = 0x948ab8;
+  const plateDark = 0x6f6699;
+  const deep = 0x1c0c48;
+
+  // The black-purple flame off the rim: a few bold tongues, each flickering on its own and the
+  // longest those lying against the course it flies. The renderer haloes every shape it draws,
+  // and against this ball the halo reads as the rim light of a flame — so the tongues are drawn
+  // few and wide, to be read as tongues and not as bolts.
+  const tongues = 8;
+  for (let at = 0; at < tongues; at++) {
+    const angle = spin * 0.7 + (at / tongues) * TAU + (hash(at * 7 + 3) - 0.5) * 0.8;
+    const lean = heading === undefined ? 0 : Math.max(0, -Math.cos(angle - heading));
+    const length = r * (0.22 + 0.3 * hash(at * 5 + 1) + 0.1 * Math.sin(time * 17 + at * 2.1) + 0.7 * lean);
+    const thick = r * (0.07 + 0.03 * hash(at * 11 + 5));
+    const reach = r * 0.96 + length / 2;
+    pen.surface(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, length / 2, thick, 0x241242, {
+      rot: angle,
+      radius: thick,
+      alpha,
+    });
+  }
+
+  // A breath of aura, and the dark rim that keeps it legible over her own bright picture.
+  pen.light(x, y, r * 1.7, r * 1.7, 0x5a2fd6, 0.1 * alpha, 0.3);
+  rimmed(pen, x, y, r, r, 0, r);
+  // The body: deep violet — the cracks read off it, so it stays dark; the lightning is what
+  // lights it.
+  pen.surface(x, y, r * 0.99, r * 0.99, deep, { radius: r * 0.99, alpha });
+  // The lightning first: five arcs crawling the inside of the crust, each a different arc every
+  // step — bright violet in the cracks, and what the shell is made of.
+  for (let arc = 0; arc < 5; arc++) {
+    const from = spin + (arc / 5) * TAU + hash(tick * 6 + arc) * 1.2;
+    const span = 0.3 + hash(tick * 6 + arc + 40) * 0.4;
+    let px = x + Math.cos(from) * r * 0.82;
+    let py = y + Math.sin(from) * r * 0.82;
+    for (let k = 1; k <= 3; k++) {
+      const at = from + span * (k / 3);
+      const reach = r * (0.55 + 0.22 * hash(tick * 31 + arc * 7 + k));
+      const qx = x + Math.cos(at) * reach;
+      const qy = y + Math.sin(at) * reach;
+      pen.beam(px, py, qx, qy, 2.2, 0xd95cff, 0.75 * blink * alpha, 1);
+      px = qx;
+      py = qy;
+    }
+  }
+  // The crust: eleven plates laid in a ring over the violet, none of them alike — width and
+  // depth and angle all their own, one ring in three left out altogether — so the cracks read as
+  // breaks and not as a wheel. Their own glow is turned down (`halo`), or every plate reads as a
+  // lit sticker; a darker plate every so often carries the shell's shading.
+  const plates = 11;
+  for (let at = 0; at < plates; at++) {
+    if (at % 3 === 2 && hash(at * 4 + 8) < 0.7) continue;
+    const angle = spin + (at / plates) * TAU + (hash(at * 3 + 2) - 0.5) * 0.3;
+    const width = (TAU / plates) * (0.42 + 0.4 * hash(at * 9 + 4)) * r * 0.8;
+    const outer = r * (0.9 + 0.08 * hash(at * 6));
+    const inner = r * (0.5 + 0.2 * hash(at * 13 + 7));
+    const across = (outer + inner) / 2;
+    pen.surface(
+      x + Math.cos(angle) * across,
+      y + Math.sin(angle) * across,
+      (outer - inner) / 2,
+      width / 2,
+      hash(at * 17 + 1) < 0.3 ? plateDark : plate,
+      { rot: angle, radius: Math.min((outer - inner) / 2, width / 2) * 0.3, alpha, halo: -0.2 },
+    );
+  }
+  // Pieces that have broken off the crust and drift in the violet under it: thin, dark, and
+  // none of them a ring — clear of the heart, whose light would pale them.
+  for (let piece = 0; piece < 4; piece++) {
+    const angle = spin * 1.4 + hash(piece * 17 + 3) * TAU;
+    const distance = r * (0.56 + 0.18 * hash(piece * 7 + 9));
+    pen.surface(
+      x + Math.cos(angle) * distance,
+      y + Math.sin(angle) * distance,
+      r * (0.11 + 0.08 * hash(piece * 5 + 2)),
+      r * (0.035 + 0.02 * hash(piece * 11 + 6)),
+      0x565075,
+      { rot: angle + (hash(piece * 3) - 0.5) * 2.2, radius: 2, alpha, halo: -0.2 },
+    );
+  }
+  // The heart: a blue-white core off the ball's centre, a ragged ring of dark cracks about its
+  // rim, and three dark cracks branching into it. One light makes it glow; more washed the
+  // plates out.
+  const cx = x + r * 0.06;
+  const cy = y + r * 0.04;
+  pen.light(cx, cy, r * 0.42, r * 0.4, 0xa8ccff, 0.38 * alpha, 0.5);
+  pen.surface(cx, cy, r * 0.29, r * 0.28, 0xd6ecff, { radius: r * 0.27, alpha });
+  pen.surface(cx + r * 0.02, cy, r * 0.14, r * 0.14, 0xffffff, { radius: r * 0.13, alpha });
+  for (let at = 0; at < 7; at++) {
+    const angle = spin * 0.3 + (at / 7) * TAU + (hash(at * 13 + 5) - 0.5) * 0.5;
+    const reach = r * (0.29 + 0.06 * hash(at * 17 + 2));
+    pen.surface(cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach, r * 0.1, 1.6, 0x201228, {
+      rot: angle + (hash(at + 9) - 0.5) * 1.4,
+      radius: 1.4,
+      alpha: 0.9 * alpha,
+    });
+  }
+  for (let at = 0; at < 3; at++) {
+    pen.surface(
+      cx + (hash(at + 71) - 0.5) * r * 0.22,
+      cy + (hash(at + 81) - 0.5) * r * 0.18,
+      r * 0.12,
+      1.5,
+      0x341532,
+      { rot: hash(at * 23 + 61) * TAU + spin * 0.2, radius: 1.3, alpha: 0.7 * alpha },
+    );
+  }
+}
+
 /** The shot painters a character boss's attacks may name. Adding a projectile is an entry here. */
 export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: number) => void> = {
   // The standard pink diamond, trailing a little of itself.
@@ -1138,6 +1348,14 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
     pen.surface(bullet.x, bullet.y, hw, hh, color, { rot: angle, radius: hh });
     pen.surface(bullet.x, bullet.y, hw * 0.5, hh * 0.45, 0xfff3d6, { rot: angle, radius: hh * 0.45 });
     if (dash < 0.35) pen.ring(bullet.x, bullet.y, bullet.r + 7, 1.2, 0xffe9b0, 0.5 - 0.3 * dash);
+  },
+  // The great fireball: 卡奥斯's one enormous shot, the one on the field meant to be met — see
+  // `infernoBall`. What is drawn is what is hit, as the orb's is: a hitbox wider or narrower than
+  // the drawing would read as the ball missing, or as the ball vanishing unstruck. On the wing
+  // its flame leans back off its course.
+  inferno(pen, bullet, time) {
+    const speed = Math.hypot(bullet.vx, bullet.vy);
+    infernoBall(pen, bullet.x, bullet.y, bullet.r, time, bullet.id, 1, speed > 40 ? Math.atan2(bullet.vy, bullet.vx) : undefined);
   },
   // Apollo's arrow: an arrow, drawn as one — a kite-shaped head at the point, a slim shaft
   // behind it, two swept feathers at its tail and a plume of violet fire guttering off the end. Near a

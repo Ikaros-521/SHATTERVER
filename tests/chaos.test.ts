@@ -15,9 +15,12 @@ import { World } from '../src/game/world';
  * 卡奥斯 as a fight and through the world. She is shown in pictures like her three sisters, so
  * what is checked here above all is that her cut stands up to the same tests — and to hers: her
  * phases are cut exactly on her pictures, the self-evolving program, so that every break of her
- * is a change she comes back from other, and every evolution opens with its pulse of wing shards,
- * once. Her copy keeps the platform's vocabulary (AGENTS.md §2.7) — hers are a child of the deep
- * water learning what playing together is, and nothing in them reads as anything else.
+ * is a change she comes back from other, and what she kept for the phase she has come to is the
+ * first thing she throws in it. Her copy keeps the platform's vocabulary (AGENTS.md §2.7) — hers
+ * are a child of the deep water learning what playing together is, and nothing in them reads as
+ * anything else.
+ *
+ * How her two attacks of the wings themselves play out is `chaos-skills.test.ts`.
  */
 
 const DT = 1 / 60;
@@ -133,16 +136,28 @@ describe('卡奥斯 as a fight', () => {
     expect(world.level.boss!.id).toBe('moon');
   });
 
-  it('throws nothing but her four lights, and everything of hers weaves', () => {
-    const hers = ['mote', 'shard', 'flame'];
+  it('throws nothing but her lights — her wings\u2019 own stroke throws nothing — and everything that flies of hers weaves, or hangs', () => {
+    const hers = ['mote', 'shard', 'flame', 'inferno'];
     for (const attack of CHAOS.attacks) {
+      // A lane told of, then struck once: nothing of it is thrown, so it throws no light of hers.
+      if (attack.kind === 'lance') {
+        expect(attack.shot?.visual, `${attack.kind} of hers throws nothing`).toBeUndefined();
+        continue;
+      }
+      // The great fireball carries no shot of its own in the table: the ball the pattern throws
+      // is its one shape (`bossShots.ts`).
+      if (attack.kind === 'inferno') {
+        expect(attack.shot, 'the great fireball is its pattern\u2019s own shot').toBeUndefined();
+        continue;
+      }
       expect(hers, `${attack.kind} of hers is one of her lights`).toContain(attack.shot?.visual);
     }
     // The deep sea carries nothing straight: everything she throws that is not the hanging pod
     // has a sway to it. The fireball is the pod's family — thrown slow, hung a beat, dropped fast —
-    // and no sister's pod weaves either.
+    // and no sister's pod weaves either; the great fireball answers a place, and comes down on
+    // the line to it.
     for (const attack of CHAOS.attacks) {
-      if (attack.kind === 'orb') continue;
+      if (attack.kind === 'orb' || attack.kind === 'inferno' || attack.kind === 'lance') continue;
       expect((attack.shot?.sway ?? 0) > 0, `${attack.kind} of hers weaves`).toBe(true);
     }
     // Her fireball bursts, as her sisters' pods and packets do.
@@ -150,9 +165,10 @@ describe('卡奥斯 as a fight', () => {
     expect(thrown.scatter ?? 0).toBeGreaterThan(0);
   });
 
-  it('opens every evolution with its pulse, once — and keeps for a phase only what falls back to whatever stands', () => {
+  it('keeps for a phase only what falls back to whatever stands — and says the name of each system it opens on', () => {
     // The self-evolving program's last word: three pulses of the whole of her wings, one after
-    // another, and never again.
+    // another, and never again. Hers alone is once: her other openings — Medusa, and the arc her
+    // third opens on — come round again every round of their phase.
     const once = CHAOS.attacks.filter((attack) => attack.once);
     expect(once.map((attack) => [attack.kind, attack.phase])).toEqual([['ring', 4]]);
     // Medusa — the counter-perception volley — is held for her second phase and announced.
@@ -170,9 +186,36 @@ describe('卡奥斯 as a fight', () => {
       if ((attack.phase ?? 1) > 1 && attack !== medusa)
         expect(attack.from!.at(-1), `${attack.kind} of hers`).toBe('*');
     }
+    // The great fireball is kept for her third phase and announced like her systems, and throws
+    // nothing before its gathering: what it carries is the pattern's own, and nothing of the table.
+    const inferno = CHAOS.attacks.find((attack) => attack.cry === 'skillInferno')!;
+    expect(inferno.kind).toBe('inferno');
+    expect(inferno.phase).toBe(3);
     // Each cry the fight can say is one the plates carry, and the other way about.
     const cried = new Set(CHAOS.attacks.map((attack) => attack.cry).filter(Boolean));
-    expect([...cried].sort()).toEqual(['skillChimera', 'skillMedusa', 'skillPandora']);
+    expect([...cried].sort()).toEqual(['skillChimera', 'skillInferno', 'skillMedusa', 'skillPandora']);
+  });
+
+  it('strikes a lane where the paddle stood all through the fight — twice a round from her first picture, from three lanes once her third has come — and never cries it', () => {
+    const thrusts = CHAOS.attacks.filter((attack) => attack.kind === 'lance');
+    expect(thrusts.map((attack) => [attack.phase ?? 1, attack.shots ?? 1])).toEqual([
+      [1, 1],
+      [1, 1],
+      [3, 3],
+    ]);
+    for (const thrust of thrusts) {
+      // Hers to make all through the fight: a wing's own stroke is no system of hers to cry.
+      expect(thrust.cry, 'the stroke of her wings is not cried').toBeUndefined();
+      // Only the colour of the lane and of the edges is read off its shot — nothing of it flies.
+      expect(Object.keys(thrust.shot ?? {})).toEqual(['tint']);
+      // A lane is fair by its telling: told of for most of a second before the stroke.
+      expect(thrust.windup ?? 0.8).toBeGreaterThanOrEqual(0.7);
+    }
+    // Her first picture's round of five, the stroke in it twice and never two turns running —
+    // and in her third it opens out to a fan of three. (The aimed pair after her second picture's
+    // five is every phase's, and comes after them all.)
+    const first = CHAOS.attacks.filter((attack) => (attack.phase ?? 1) === 1).map((attack) => attack.kind);
+    expect(first.slice(0, 5)).toEqual(['volley', 'lance', 'rain', 'orb', 'lance']);
   });
 
   it('mends the wall as her sisters hold it over the field, a little sooner once her third phase has come', () => {

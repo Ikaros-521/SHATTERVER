@@ -496,7 +496,10 @@ describe("the fiftieth level's boss, through campaigns", () => {
     expect(won[Math.floor(won.length / 2)], 'median seconds').toBeLessThan(240);
   }, 420_000);
 
-  it('throws nothing but her three lights — the mote, the wing edge, the flame — and nothing is plain', async () => {
+  it('throws nothing but her three lights and the one ball of her wings — the mote, the wing edge, the flame, the great fireball — and nothing is plain', async () => {
+    // The great fireball is drawn as the orb's kind: the tally reads a big shot as `orb`, whatever
+    // its painter (`sim-worker.ts`). Her wing thrust throws no shot at all, and is not here: it is
+    // judged like a beam, and held like one (`chaos-skills.test.ts`).
     const hers_looks = new Set(['mote', 'shard', 'flame', 'orb']);
     const rows = await hers();
     const reached = rows.filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));

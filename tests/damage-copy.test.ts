@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { PATTERNS } from '../src/game/bossShots';
+import { BOSS_LOOP } from '../src/game/characterBoss';
 import { en } from '../src/i18n/en';
 import { ja } from '../src/i18n/ja';
 import { ko } from '../src/i18n/ko';
 import { zh } from '../src/i18n/zh';
+
+const isSome = <T>(value: T | undefined): value is T => value !== undefined;
 
 /**
  * The hit log adds a lot of player-facing copy at once — source labels, move names, coping tips,
@@ -75,18 +79,27 @@ describe('the hit log copy stays inside the platform review vocabulary', () => {
   it('names every move key the patterns throw, so a shot never reads as its raw key', () => {
     // The registry keys (`bossShots.ts` PATTERNS plus the world's two synthetic ones) must all
     // have wording in every locale — `t('log.moves.<key>')` falls back to the raw key only for
-    // keys that have not been invented yet.
+    // keys that have not been invented yet. Read off the registry, so a pattern yet to be
+    // written cannot arrive without its name.
     const keys = [
-      'aimed', 'volley', 'orb', 'rain', 'ring', 'sweep', 'lanterns', 'fan', 'arc', 'spiral',
-      'bloom', 'laser', 'stream', 'song', 'plunge', 'arrow', 'jam', 'steal',
+      ...Object.keys(PATTERNS),
+      'aimed',
+      'jam',
+      'steal',
     ];
+    // And every skill the cast cries, read off the roster the same way: a cried attack shows its
+    // name in the log, and a name missing from the table reads as its raw key.
+    const skills = [
+      ...new Set(BOSS_LOOP.flatMap((entry) => entry.def.attacks.map((attack) => attack.cry).filter(isSome))),
+    ];
+    expect(skills.length).toBeGreaterThanOrEqual(8);
     for (const dict of [zh, en, ja, ko]) {
       for (const key of keys) {
         const move = (dict.log.moves as Record<string, string>)[key];
         expect(move?.trim(), `${key}`).not.toBe('');
       }
-      for (const skill of ['skillUranus', 'skillApollo', 'skillSong', 'skillPlunge']) {
-        expect((dict.log.skills as Record<string, string>)[skill]?.trim()).not.toBe('');
+      for (const skill of skills) {
+        expect((dict.log.skills as Record<string, string>)[skill]?.trim(), `${skill}`).not.toBe('');
       }
     }
   });

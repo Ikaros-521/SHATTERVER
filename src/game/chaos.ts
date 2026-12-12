@@ -12,16 +12,20 @@ import type { CharacterDef, CharacterPart, DiscAt } from './character';
  *
  * Everything of hers is one system — the self-evolving program (Pandora): every break of her is a
  * change she comes back from other. Her phases are cut exactly on her pictures, so that each time
- * she wears through one she evolves on the spot — and each evolution opens with a pulse of wing
- * shards thrown all round her, once, as the new picture settles. What she is between the pulses:
- * the counter-perception system (Medusa) — a volley from every region of her at once, shots from
- * three places a figure apart, as if there were suddenly more of her than one; the
- * super-high-frequency vibration core (Chimera) — fire, thrown as a hanging ball that bursts into
- * burning embers over the open field; and the steel of her wings themselves, thrown as edges that
- * weave on their course. She mends as she goes — the deep water's pieces float back up into the
- * wall where it had come down (her reforge) — and her last stand is the one she grew into: three
- * pulses of the whole of her wings, one after another, and then a chain of edges, each aimed
- * anew as it leaves her.
+ * she wears through one she evolves on the spot, and what she kept for the phase she has come to
+ * is the first thing she throws in it. All through the fight, twice round and more once her third
+ * phase has come, are her wings themselves: a lane told of where the paddle stood and struck once,
+ * an edge out of each end of them running in to the point — the one attack she makes with her
+ * wings rather than throws from them (`lance`). What she is between those: the counter-perception
+ * system (Medusa) — a volley from every region of her at once, shots from three places a figure
+ * apart, as if there were suddenly more of her than one; the super-high-frequency vibration core
+ * (Chimera) — fire, thrown as a hanging ball that bursts into burning embers over the open field;
+ * the steel of her wings, thrown as edges that weave on their course; and from her third phase the
+ * great fireball — her wings folding in on one shot a little wider than a paddle across, let go to come
+ * down the field and go off where it lands, held or not (`inferno`). She mends as she goes — the
+ * deep water's pieces float back up into the wall where it had come down (her reforge) — and her
+ * last stand opens with the one she grew into: three pulses of the whole of her wings, one after
+ * another and never again, and then a chain of edges, each aimed anew as it leaves her.
  *
  * Her six pictures are her story in the order it was told: the nun adrift, the stance, the
  * over-fed shattering, the wings grown back cream, the kneel with her arms open. No wound is
@@ -56,6 +60,12 @@ const FIREBALL = {
 } as const;
 /** An ember of that burst: a small flame drifting on a weaving course as it falls. */
 const EMBER = { radius: 7, visual: 'flame', tint: 0xffa63c, sway: 7, swayRate: 5 } as const;
+/**
+ * The colour of her wings' own stroke (`lance`): the steel of the blades above, as the light of
+ * the lane told of and of the edges that run in to strike it. A thrust reads only this off its
+ * shot — nothing of it flies.
+ */
+const STEEL = { tint: 0xd8ccf2 } as const;
 
 /**
  * The regions of her a ball can strike, with how tough each is and how much of her it is.
@@ -138,16 +148,22 @@ export const CHAOS: CharacterDef = {
   bobY: 5,
   bobRate: 1.1,
   tilt: 0.01,
+  // Where her wings fold in on the great fireball: over her body, from the chin down. A ball
+  // wider than a paddle gathered any higher would be a ball with her face behind it.
+  heartDrop: 106,
   // The self-evolving cadence: her second phase is quicker than her first — the evolution works
   // — and her third falls back, the over-fed shattering of the picture it opens on — and her
   // last, the wings grown back, is the quickest of all.
   attackCd: [2.9, 2.4, 2.6, 2.0],
   attacks: [
     // ── The nun adrift: a child's probing. An aimed pair off her brow, dust shaken loose across
-    // her wings, and the fireball that hangs a beat before it drops and bursts into embers. ──
+    // her wings, and the fireball that hangs a beat before it drops and bursts into embers — and
+    // twice a round, the wings themselves: a lane told of where the paddle stood, and struck once. ──
     { kind: 'volley', from: ['head'], shots: 2, shot: MOTE },
+    { kind: 'lance', from: ['skirt', ANY_PART], shot: STEEL },
     { kind: 'rain', from: ['body'], shots: 6, shot: MOTE },
     { kind: 'orb', from: ['skirt', 'body'], scatter: 4, shot: FIREBALL },
+    { kind: 'lance', from: ['skirt', ANY_PART], shot: STEEL },
     // ── Her second picture is an evolution, and it opens with Medusa: the counter-perception
     // volley, a shot from every region of her at once in two waves — three muzzles a figure
     // apart, as if there were suddenly more of her than one. Then the steel of her wings as a
@@ -169,10 +185,20 @@ export const CHAOS: CharacterDef = {
     { kind: 'volley', from: ['head'], shots: 2, shot: MOTE },
     // ── Her third is the over-fed shattering: the widest of her. Her wing blades close back on
     // their course into a cross, the fire marks spots low over the paddle's ground and bursts
-    // where they stood, and her dust winds in three arms. ──
+    // where they stood, and her dust winds in three arms. Then what the over-feeding is for: her
+    // wings fold in on the great fireball and let it go — once a round from here, for the rest of
+    // the fight — and her thrust opens from one lane to a fan of three. ──
     { kind: 'arc', from: ['skirt', ANY_PART], phase: 3, shot: BLADE },
     { kind: 'bloom', from: ['body', ANY_PART], phase: 3, windup: 0.6, shot: EMBER },
     { kind: 'spiral', from: ['body', ANY_PART], phase: 3, windup: 0.45, shot: MOTE },
+    // The ball is on the wing for about two and a half seconds after its gathering, and the
+    // attack runs for exactly that long (`bossShots.ts`): her next is held until a breath after
+    // it has come down, whatever her pace — what follows is the stroke of three lanes, and told
+    // of while the ball was still on its way it would be laid about the paddle holding under it,
+    // which could then keep the ball or the lanes and never both. The ball is one question,
+    // asked on its own.
+    { kind: 'inferno', from: ['body', ANY_PART], phase: 3, cry: 'skillInferno' },
+    { kind: 'lance', from: ['skirt', ANY_PART], phase: 3, shots: 3, shot: STEEL },
     // ── Her last stand is the one she grew into: three pulses of the whole of her wings, one
     // after another — the self-evolving program's last word — and never again. Then the chain of
     // edges, each aimed anew as it leaves her. ──

@@ -56,6 +56,12 @@ export interface ShotSpec extends FlightSpec {
    * it is stopping it, and nothing more.
    */
   detonate?: number;
+  /**
+   * World units the burst reaches either side of where this shot comes down (`inferno`): a shot
+   * that goes off on the paddle's line, held or not. Left out: it only hurts past the floor, as
+   * any shot does, and only where the paddle is not.
+   */
+  burst?: number;
 }
 
 /**
@@ -160,6 +166,12 @@ export interface ShotContext {
    * the attacks that leave her by name (the song). Undefined for a lattice boss: nothing sung.
    */
   mouthY?: number;
+  /**
+   * The middle of her, this moment, in world units — the eye anchor's line, `heartDrop` under it
+   * — riding her sway: where a shot made of her whole self gathers, as the mouth is where a song
+   * leaves her. Undefined for a lattice boss, which has no middle of its own to gather at.
+   */
+  heart?: { x: number; y: number };
   /** The level's index, for the paces that grow with it. */
   level: number;
   /**
@@ -184,16 +196,14 @@ export interface ShotContext {
    * all. With `windup` it is telegraphed first: a light gathering at that spot for exactly as
    * long, which the world is told of so that it can sound it.
    */
-  later(
-    seconds: number,
-    fire: (ctx: ShotContext, parts: readonly BossDisc[]) => void,
-    windup?: { x: number; y: number },
-  ): void;
+  later(seconds: number, fire: (ctx: ShotContext, parts: readonly BossDisc[]) => void, windup?: ChargeTell): void;
   /**
    * Tells of a beam of light down this column, to strike `seconds` from now: the world lights the
-   * lane the whole while — the tell is the attack — and then strikes it, where standing in it
-   * costs `damage`. It is the one shot here that is met by leaving rather than by standing under
-   * something, so it is the world's to judge, not a projectile to spawn: nothing flies.
+   * lane the whole while — the tell is the attack — and then strikes it, where the paddle holding
+   * the lane blocks it and a strike landing where no paddle holds it costs `damage`. Nothing flies,
+   * so it is the world's to judge, not a projectile to spawn. The same telling and the same
+   * judging serve the wing thrust (`lance`), which names its form: only what is drawn coming down
+   * differs.
    */
   beam(spec: BeamSpec): void;
   /**
@@ -232,7 +242,7 @@ export interface ShotContext {
   plunge(spec: PlungeSpec): void;
 }
 
-/** A beam of light told of where it will fall: the column, its width, how long it hangs, and what standing in it costs. */
+/** A beam of light told of where it will fall: the column, its width, how long it hangs, and what standing clear of it costs. */
 export interface BeamSpec {
   /** The column's centre, in world units across the field. */
   x: number;
@@ -240,8 +250,28 @@ export interface BeamSpec {
   width: number;
   /** Seconds the lane is lit before it strikes. */
   seconds: number;
-  /** Shields lost by standing in it when it strikes. */
+  /** Shields lost by a strike that lands where no paddle holds the lane. */
   damage: number;
+  /**
+   * Left out, a beam: the column flashes its whole height as it strikes. A `lance` is the wing
+   * thrust — told of and judged exactly as a beam is, but what comes down is an edge out of each
+   * end of her wings, running in to the point the lane strikes. The feel and the scene read it
+   * by this; the world judges both alike.
+   */
+  form?: 'lance';
+  /** 0xRRGGBB: the lane's own colour, where the entry names one (`shot.tint`); whoever lit it otherwise. */
+  tint?: number;
+}
+
+/**
+ * How a wind-up is told: where the light gathers, and — for the one shot whose wings fold in to
+ * make it — that the light runs in from the ends of her wings to that place. The world only
+ * carries it; the scene draws it.
+ */
+export interface ChargeTell {
+  x: number;
+  y: number;
+  form?: 'converge';
 }
 
 /** A field of interference told of where it will stand: the dome, how long it lasts, and which way it spins what flies through. */
@@ -379,6 +409,7 @@ function projectile(
     damage: spec.damage,
     tint: spec.tint,
     detonate: spec.detonate,
+    burst: spec.burst,
   };
   if (hasFlight(spec)) startFlight(bullet, spec, pace);
   return bullet;
@@ -707,6 +738,19 @@ const BEAM_STEP = 0.22;
  * about the aim — the paddle's column, or hers straight down — a gap apart, so where they crowd
  * a wall they are one.
  */
+/**
+ * The columns a volley of lanes is laid on: `count` of them `spacing` apart about `about`, kept in
+ * from the walls — and where that crowds two of them against one wall, they are one lane.
+ */
+function lanesAbout(about: number, count: number, spacing: number): number[] {
+  const columns: number[] = [];
+  for (let at = 0; at < count; at++) {
+    const x = clamp(about + (at - (count - 1) / 2) * spacing, WALL + 30, ARENA_W - WALL - 30);
+    if (columns.every((laid) => Math.abs(laid - x) > 40)) columns.push(x);
+  }
+  return columns;
+}
+
 const laser: Pattern = (ctx, parts, attack) => {
   const part = parts[0];
   if (!part) return 0;
@@ -715,14 +759,51 @@ const laser: Pattern = (ctx, parts, attack) => {
   const windup = attack.windup ?? 0.6;
   const width = attack.beamWidth ?? BEAM_WIDTH;
   const about = attack.aim === 'down' ? part.x : ctx.paddle.x;
-  const columns: number[] = [];
-  for (let at = 0; at < count; at++) {
-    const x = clamp(about + (at - (count - 1) / 2) * BEAM_SPACING, WALL + 30, ARENA_W - WALL - 30);
-    if (columns.every((laid) => Math.abs(laid - x) > 40)) columns.push(x);
-  }
+  const columns = lanesAbout(about, count, BEAM_SPACING);
   for (const [at, x] of columns.entries())
     ctx.beam({ x, width, seconds: windup + at * BEAM_STEP, damage: spec.damage ?? 1 });
   return windup + (columns.length - 1) * BEAM_STEP;
+};
+
+/** Seconds a wing thrust's lane is told of before the edge comes down: a lane is fair by its telling, and this one is one stroke. */
+const LANCE_TELL = 0.8;
+/** How wide a wing thrust's lane is struck: a little wider than a beam's, for all that the edge is thinner. */
+const LANCE_WIDTH = 30;
+/** How far apart the lanes of one thrust stand, and how long one waits behind the one before it. */
+const LANCE_SPACING = 230;
+const LANCE_STEP = 0.18;
+
+/**
+ * The wing thrust: the one she makes with her wings rather than throws from them, and the one she
+ * makes all through the fight. The lane is told of where the paddle stood — lit for the whole of
+ * its telling, as a laser's is — and then struck once: an edge out of each end of her wings runs
+ * in to the point the lane strikes and is gone. It is judged exactly as a beam is: the paddle
+ * holding the lane blocks the stroke and pays nothing, and a stroke landing where no paddle holds
+ * the lane costs what anything past the paddle costs. Where the laser is a column of light
+ * flashing its whole height, this is a colder, narrower thing that closes on one point; and with
+ * `shots` it is a fan of them, a lane to an edge, laid about where the paddle stood. How many
+ * lanes a thrust strikes is her table's to say and never the rank's, as a laser's is: one stroke
+ * is one stroke on whatever level she stands.
+ */
+const lance: Pattern = (ctx, parts, attack) => {
+  const part = parts[0];
+  if (!part) return 0;
+  const spec = attack.shot ?? {};
+  const count = attack.shots ?? 1;
+  const windup = attack.windup ?? LANCE_TELL;
+  const width = attack.beamWidth ?? LANCE_WIDTH;
+  const about = attack.aim === 'down' ? part.x : ctx.paddle.x;
+  const columns = lanesAbout(about, count, LANCE_SPACING);
+  for (const [at, x] of columns.entries())
+    ctx.beam({
+      x,
+      width,
+      seconds: windup + at * LANCE_STEP,
+      damage: spec.damage ?? 1,
+      form: 'lance',
+      ...(spec.tint !== undefined ? { tint: spec.tint } : {}),
+    });
+  return windup + (columns.length - 1) * LANCE_STEP;
 };
 
 /**
@@ -1015,6 +1096,95 @@ const arrow: Pattern = (ctx, _parts, attack) => {
   return windup;
 };
 
+/** Seconds her wings take to fold in on the shot before it leaves her: the gathering is the warning, and it is the whole of it. */
+const INFERNO_TELL = 1.1;
+/**
+ * The great fireball: a little wider than a paddle across, and the largest thing anyone throws —
+ * so the eye reads it at once as the one shot on the field that is meant to be met, and the
+ * paddle that stands anywhere under it is holding it. It leaves her slow — a thing to watch
+ * coming, not to flee — hangs off her for a beat, and then gathers pace, so the end of its fall
+ * is a plunge.
+ */
+export const INFERNO_RADIUS = 72;
+const INFERNO_SPEED = 150;
+const INFERNO_HOLD = 0.6;
+const INFERNO_ACCEL = 160;
+const INFERNO_TOP = 290;
+/**
+ * How far its burst reaches either side of where it comes down: a paddle's stride clear of the
+ * ball is still inside it. That is the whole of the shot — meeting the ball is the only way to
+ * be done with it, and standing beside where it lands is not standing clear.
+ */
+const INFERNO_BURST = 180;
+
+/**
+ * How long the great fireball is on the wing, thrown from `y` to the paddle's line: its hang off
+ * her, its gathering pace, its plunge. The pattern's own account of it, from the shot's own
+ * numbers, so that the attack can be said to run exactly as long as its ball is coming.
+ */
+function infernoFall(y: number, spec: ShotSpec, pace: number): number {
+  const slow = (spec.speed ?? INFERNO_SPEED) * pace;
+  const top = (spec.top ?? INFERNO_TOP) * pace;
+  const gather = (spec.accel ?? INFERNO_ACCEL) * pace;
+  const hang = spec.hold ?? INFERNO_HOLD;
+  const left = PADDLE_Y - y - slow * hang;
+  const t = hang;
+  if (left <= 0 || gather <= 0 || top <= slow) return t + Math.max(0, left) / slow;
+  const gathering = (top - slow) / gather;
+  const whileGathering = ((slow + top) / 2) * gathering;
+  if (left <= whileGathering) return t + (2 * left) / (slow + Math.sqrt(slow * slow + 2 * gather * left));
+  return t + gathering + (left - whileGathering) / top;
+}
+
+/**
+ * The great fireball: her wings fold in on it, and she lets it go. Told of first, for over a
+ * second — the light of her wings running in from both their ends to the one place it gathers
+ * (`ChargeTell`) — and then thrown at where the paddle stands as it leaves her, to come down
+ * the field as one enormous ball. It is a shot like any other, and is met the way any shot is:
+ * the paddle it touches stops it. What it does beyond that is on the world (`World.burstBall`):
+ * stopped, it goes off on the paddle and costs nothing, taking her shots near it away; come down
+ * where no paddle holds it, it goes off over the paddle's line, and the paddle anywhere inside
+ * its reach pays — the burst is the attack, and holding under the ball is the answer to it.
+ *
+ * The attack runs for as long as its ball is coming, wind-up and fall together (`infernoFall`):
+ * the world holds her next until a breath after that, whatever her pace — so nothing else of
+ * hers is told of while the ball is on its way, and holding under it is one thing to do and not
+ * a choice between it and a lane.
+ */
+const inferno: Pattern = (ctx, parts, attack) => {
+  const part = parts[0];
+  if (!part) return 0;
+  const windup = attack.windup ?? INFERNO_TELL;
+  const spec: ShotSpec = {
+    radius: INFERNO_RADIUS,
+    visual: 'inferno',
+    speed: INFERNO_SPEED,
+    hold: INFERNO_HOLD,
+    accel: INFERNO_ACCEL,
+    top: INFERNO_TOP,
+    burst: INFERNO_BURST,
+    ...attack.shot,
+  };
+  // Gathered at the middle of her — where her wings fold in on it — and not off one part's edge:
+  // the gathering rides her sway, and the ball leaves from where it was seen to gather.
+  const heart = ctx.heart ?? lips(part);
+  ctx.later(
+    windup,
+    (later, standing) => {
+      const here = named(attack, standing)[0];
+      if (!here) return;
+      const from = later.heart ?? lips(here);
+      // At where the paddle stands as the ball leaves her, and never re-aimed: it answers a place
+      // and takes its time about it.
+      const angle = standardAngle(later, from.x, from.y, 0);
+      later.spawn({ ...projectile(from.x, from.y, angle, spec.speed ?? INFERNO_SPEED, spec, later.pace), big: true });
+      later.announce(from.x, from.y);
+    },
+    { x: heart.x, y: heart.y, form: 'converge' },
+  );
+  return windup + infernoFall(heart.y, spec, ctx.pace);
+};
+
 /**
  * The registry: every kind of barrage a boss can name. A new one is an entry here: it gets the
  * field, the parts standing and the table entry, and the world never hears of it.
@@ -1046,6 +1216,8 @@ export const PATTERNS: Record<string, Pattern> = {
   arrow,
   jam,
   steal,
+  lance,
+  inferno,
 };
 
 /**
@@ -1076,6 +1248,8 @@ export const PATTERN_LEVELS: Readonly<Record<string, number>> = {
   arrow: 35,
   jam: 30,
   steal: 35,
+  lance: 20,
+  inferno: 40,
 };
 
 /**

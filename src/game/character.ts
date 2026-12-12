@@ -85,6 +85,13 @@ export interface CharacterDef {
    * her (`bossShots.ts`). Optional: anything that sings without it falls back to a hand's width.
    */
   mouthDrop?: number;
+  /**
+   * How far below the eye anchor the middle of her sits, where a shot made of her whole self
+   * gathers (`bossShots.ts`'s great fireball). Optional: without it the gathering falls back to
+   * her mouth's own height, which is right for a mouth and too high for a ball wider than a
+   * paddle — hers hangs over her body, and leaves her face to be seen.
+   */
+  heartDrop?: number;
   /** Seconds between her attacks, by phase. */
   attackCd: readonly number[];
   /** Her attacks, in the order she makes them, round and round. */
@@ -251,6 +258,30 @@ export function discsOf(
     }
   }
   return out;
+}
+
+/** Where her wings end, this moment: their two outermost points, in world units. */
+export interface WingTips {
+  left: { x: number; y: number };
+  right: { x: number; y: number };
+}
+
+/**
+ * The ends of her wings, for the attacks her wings themselves make: the outermost of her discs
+ * standing and drawn, to either side. Read off the discs as they are this moment, so that what
+ * leaves her wings leaves them where the picture showing has them; null where she has nothing
+ * standing to both sides of her, and so for nobody drawn with anything spread wide.
+ */
+export function wingTipsOf(discs: readonly BossDisc[]): WingTips | null {
+  let left: BossDisc | null = null;
+  let right: BossDisc | null = null;
+  for (const disc of discs) {
+    if (!left || disc.x < left.x) left = disc;
+    if (!right || disc.x > right.x) right = disc;
+  }
+  return left && right && right.x - left.x > 1
+    ? { left: { x: left.x, y: left.y }, right: { x: right.x, y: right.y } }
+    : null;
 }
 
 /**

@@ -3,6 +3,7 @@ import { MAX_REBOUNDS, stepFlight, type FlightDrift } from '../src/game/bulletFl
 import { ARENA_W, WALL } from '../src/game/config';
 import {
   fireAttack,
+  INFERNO_RADIUS,
   PATTERNS,
   PATTERN_LEVELS,
   type BeamSpec,
@@ -38,11 +39,11 @@ import { coverable, lands, landsAt, REACH, type Landing } from './landings';
 const DT = 1 / 60;
 const PADDLE_Y = 890;
 
-/** One wave an attack has queued: when it is due, and what it was told of before it. */
+/** One wave an attack has queued: when it is due, what it was told of before it, and — where her wings fold in on it — that they do. */
 interface Due {
   in: number;
   fire: (ctx: ShotContext, parts: readonly BossDisc[]) => void;
-  windup?: { x: number; y: number };
+  windup?: { x: number; y: number; form?: 'converge' };
 }
 
 interface Record {
@@ -431,6 +432,32 @@ describe('what the ladder brings', () => {
     for (let i = 1; i < xs.length; i++) expect(xs[i]! - xs[i - 1]!).toBeGreaterThanOrEqual(200);
   });
 
+  it('a wing thrust: one lane told of where the paddle stood and struck once — a lane to every `shots`, and never one more for the rank', () => {
+    // On the deepest rank there is: one stroke is one stroke, where the laser's would be three.
+    const record = field(300, 9);
+    const span = fireAttack(record.ctx, parts(), { kind: 'lance', from: ['skirt', '*'], shot: { tint: 0xd8ccf2 } });
+    // Nothing of it flies: the lane lit is the whole of the attack, and a beam's to judge.
+    expect(record.spawned).toHaveLength(0);
+    expect(record.beams).toHaveLength(1);
+    expect(record.beams[0]!.form).toBe('lance');
+    expect(record.beams[0]!.x).toBe(300);
+    expect(record.beams[0]!.width).toBe(30);
+    expect(record.beams[0]!.damage).toBe(1);
+    expect(record.beams[0]!.tint).toBe(0xd8ccf2);
+    // Told of for most of a second, and running for exactly as long as it hangs.
+    expect(record.beams[0]!.seconds).toBeCloseTo(0.8, 6);
+    expect(span).toBeCloseTo(0.8, 6);
+    // With `shots`, a fan of them: laid about where the paddle stood, a lane's stride apart,
+    // struck one after another and told of together.
+    const fan = field(360, 1);
+    fireAttack(fan.ctx, parts(), { kind: 'lance', from: ['skirt', '*'], shots: 3 });
+    expect(fan.beams.map((beam) => beam.x)).toEqual([130, 360, 590]);
+    for (const [at, beam] of fan.beams.entries()) expect(beam.seconds).toBeCloseTo(0.8 + at * 0.18, 6);
+    expect(fan.beams.every((beam) => beam.form === 'lance')).toBe(true);
+    // Nothing is read off its shot but the colour: no shot of it is ever thrown.
+    expect(fan.spawned).toHaveLength(0);
+  });
+
   it('a bloom: spots told of low over the paddle’s ground, bursting one after another into showers that fall where they stood', () => {
     const record = field(360, 2);
     const span = fireAttack(record.ctx, parts(), {
@@ -592,6 +619,45 @@ describe('what the ladder brings', () => {
       seen.add(mark.x);
     }
     expect(seen.size).toBe(5);
+  });
+
+  it('a great fireball: her wings folding in on one shot for over a second — then one enormous ball, at where the paddle stands, with the attack running as long as it is coming', () => {
+    const record = field(300, 9);
+    const span = fireAttack(record.ctx, parts(), { kind: 'inferno', from: ['body', '*'] });
+    // Nothing leaves her while her wings gather it: one shot is told of first, for over a second.
+    expect(record.spawned).toHaveLength(0);
+    expect(record.queued).toHaveLength(1);
+    expect(record.queued[0]!.in).toBeCloseTo(1.1, 6);
+    // With no middle of her own handed down, the light gathers at the first part standing for
+    // the one she names — and the wings run in to it.
+    expect(record.queued[0]!.windup).toEqual({ x: 240, y: 250 + 30 * 0.4, form: 'converge' });
+    // Let go: one ball, a little wider than a paddle across, carrying its burst with it.
+    runQueue(record);
+    expect(record.spawned).toHaveLength(1);
+    const [ball] = record.spawned;
+    expect(ball!.visual).toBe('inferno');
+    expect(ball!.big).toBe(true);
+    expect(ball!.r).toBe(INFERNO_RADIUS);
+    expect(ball!.burst).toBe(180);
+    expect(ball!.detonate).toBeUndefined();
+    // It answers a place and never re-aims: where the paddle stood as it left her, to the unit.
+    expect(Math.abs(landsAt(ball!)! - 300)).toBeLessThan(2);
+    // And the attack is as long as its ball is coming — the wind-up and the fall both, the fall
+    // reckoned to the frame the world's own stepping brings it to the paddle's line — so that
+    // nothing else of hers is told of while it is on its way.
+    const fall = lands(ball!)!.t;
+    expect(fall).toBeGreaterThan(2.4);
+    expect(fall).toBeLessThan(3);
+    expect(span).toBeCloseTo(1.1 + fall, 1);
+    // Where the world hands down the middle of her, it is there — the gathering and the ball both.
+    const heart = field(500, 9);
+    heart.ctx.heart = { x: 420, y: 236 };
+    fireAttack(heart.ctx, parts(), { kind: 'inferno', from: ['body', '*'] });
+    expect(heart.queued[0]!.windup).toEqual({ x: 420, y: 236, form: 'converge' });
+    runQueue(heart);
+    expect(heart.spawned[0]!.x).toBe(420);
+    expect(heart.spawned[0]!.y).toBe(236);
+    expect(Math.abs(landsAt(heart.spawned[0]!)! - 500)).toBeLessThan(2);
   });
 
   it('a jam: a dome of interference told of over her own body, standing a while, throwing nothing', () => {

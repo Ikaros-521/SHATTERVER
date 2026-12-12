@@ -402,11 +402,28 @@ export interface Bullet extends FlightSpec {
    */
   detonate?: number;
   /**
+   * A shot that goes off where it comes down (`bossShots.ts`'s great fireball): reaching the line
+   * under the paddle unheld, it bursts there, and the burst reaches this many world units either
+   * side — the paddle anywhere inside that reach pays. Held by the paddle, it bursts there
+   * instead and costs nothing. Absent on an ordinary shot, which only hurts past the floor.
+   */
+  burst?: number;
+  /**
    * Who threw it and what it was (`damageLog.ts`): set where the shot leaves a named attack, so
    * a shot that slips past the paddle can be named in the hit log. Absent — the plain aimed
    * shot of a wall with gunners — and the log then says only "danmaku".
    */
   origin?: ShotOrigin;
+}
+
+/**
+ * A shot a cry has named — her arrow, the great fireball: told of before it leaves, and never
+ * taken on the way. Balls fly through it, a beam's sweep passes it by, the singularity leaves it
+ * whole and a full field makes room for it, for the paddle alone sets it off — and it is never
+ * silently deleted without its blast.
+ */
+export function paddleAlone(shot: Bullet): boolean {
+  return shot.detonate !== undefined || shot.burst !== undefined;
 }
 
 /** A temporary gravity well that chews bricks and bends ball trajectories. */

@@ -164,7 +164,19 @@ export class AudioDirector {
       }),
       on('kill', (e) => this.play(e.big ? 'bigBreak' : 'break', undefined, e.big ? 1 : 0.5)),
       on('explode', (e) =>
-        this.play('explode', undefined, e.kind === 'nova' ? 1.2 : e.kind === 'arrow' ? 1.0 : 0.8),
+        this.play(
+          'explode',
+          undefined,
+          e.kind === 'nova'
+            ? 1.2
+            : e.kind === 'arrow'
+              ? 1.0
+              : e.kind === 'inferno'
+                ? e.blocked
+                  ? 0.6
+                  : 1.2
+                : 0.8,
+        ),
       ),
       on('bounce', () => this.play('bounce', undefined, 0.25)),
       on('paddle', (e) => this.play(e.perfect ? 'perfect' : 'paddle', undefined, e.perfect ? 1 : 0.5)),
@@ -182,7 +194,13 @@ export class AudioDirector {
       }),
       on('bolt', () => this.play('bolt', undefined, 0.4)),
       on('laser', () => this.play('laser', undefined, 0.35)),
-      on('beam', (e) => this.play('tier', undefined, e.blocked ? 0.3 : 0.8)),
+      // A beam's strike is a tier's chime; a wing thrust's stroke is the laser's own hiss, softer
+      // for being an edge — and either reads quiet when the paddle held it.
+      on('beam', (e) =>
+        e.form === 'lance'
+          ? this.play('laser', undefined, e.blocked ? 0.3 : 0.7)
+          : this.play('tier', undefined, e.blocked ? 0.3 : 0.8),
+      ),
       on('hole', (e) => {
         if (e.phase === 'spawn') this.play('hole', undefined, 1);
       }),

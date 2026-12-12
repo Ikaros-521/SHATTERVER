@@ -8,8 +8,10 @@ import {
   PATTERNS,
   PATTERN_LEVELS,
   type BeamSpec,
+  type ChargeTell,
   type PlungeSpec,
   type FieldSpec,
+  type GaleSpec,
   type ShotContext,
   type StealSpec,
   type WaveSpec,
@@ -44,7 +46,7 @@ const PADDLE_Y = 890;
 interface Due {
   in: number;
   fire: (ctx: ShotContext, parts: readonly BossDisc[]) => void;
-  windup?: { x: number; y: number; form?: 'converge' };
+  windup?: ChargeTell;
 }
 
 interface Record {
@@ -57,6 +59,7 @@ interface Record {
   steals: StealSpec[];
   waves: WaveSpec[];
   cleaves: PlungeSpec[];
+  gales: GaleSpec[];
 }
 
 /** A field that records what is spawned, where the standard shots would go, what is thrown later, what beams, fields, waves and cleaves are told of, and what balls are asked for. */
@@ -69,6 +72,7 @@ function field(paddleX = 360, rank = 1, pace = 1): Record {
   const steals: StealSpec[] = [];
   const waves: WaveSpec[] = [];
   const cleaves: PlungeSpec[] = [];
+  const gales: GaleSpec[] = [];
   const ctx: ShotContext = {
     paddle: { x: paddleX, y: PADDLE_Y },
     // Her mouth, as the world hands it down: a fixed stand-in for the tests that sing.
@@ -91,8 +95,9 @@ function field(paddleX = 360, rank = 1, pace = 1): Record {
     steal: (spec) => steals.push(spec),
     wave: (spec) => waves.push(spec),
     plunge: (spec) => cleaves.push(spec),
+    gale: (spec) => gales.push(spec),
   };
-  return { ctx, spawned, standard, queued, beams, fields, steals, waves, cleaves };
+  return { ctx, spawned, standard, queued, beams, fields, steals, waves, cleaves, gales };
 }
 
 const part = (id: string, x: number, y: number, radius = 30): BossDisc => ({

@@ -196,7 +196,11 @@ export interface ShotContext {
    * all. With `windup` it is telegraphed first: a light gathering at that spot for exactly as
    * long, which the world is told of so that it can sound it.
    */
-  later(seconds: number, fire: (ctx: ShotContext, parts: readonly BossDisc[]) => void, windup?: ChargeTell): void;
+  later(
+    seconds: number,
+    fire: (ctx: ShotContext, parts: readonly BossDisc[]) => void,
+    windup?: ChargeTell,
+  ): void;
   /**
    * Tells of a beam of light down this column, to strike `seconds` from now: the world lights the
    * lane the whole while — the tell is the attack — and then strikes it, where the paddle holding
@@ -214,6 +218,15 @@ export interface ShotContext {
    * world's to strike: nothing flies out of it.
    */
   field(spec: FieldSpec): void;
+  /**
+   * Raises a wind across the whole field, blowing for `seconds`: while it blows, every ball of
+   * the player's in the air is turned steadily towards the wind's own course — a curve laid into
+   * its flight, the way weather bends anything thrown through it, and never a turn past the
+   * wind's own direction. It is the one thing here that is not an attack: nothing flies out of
+   * it, nothing blocks it and nothing is lost to it, so it is the world's to step, the way a
+   * field of interference is.
+   */
+  gale(spec: GaleSpec): void;
   /**
    * Marks the player's flying balls for her own: up to `count` of them, a beat apart, are
    * rewritten after `seconds` into shots of hers that fall where they flew. The world picks
@@ -258,7 +271,7 @@ export interface BeamSpec {
    * end of her wings, running in to the point the lane strikes. The feel and the scene read it
    * by this; the world judges both alike.
    */
-  form?: 'lance';
+  form?: 'lance' | 'bolt';
   /** 0xRRGGBB: the lane's own colour, where the entry names one (`shot.tint`); whoever lit it otherwise. */
   tint?: number;
 }
@@ -271,7 +284,9 @@ export interface BeamSpec {
 export interface ChargeTell {
   x: number;
   y: number;
-  form?: 'converge';
+  form?: 'converge' | 'gust';
+  /** Which way the wind told of runs (`gust`): 1 left to right across the field, −1 right to left. */
+  dir?: 1 | -1;
 }
 
 /** A field of interference told of where it will stand: the dome, how long it lasts, and which way it spins what flies through. */
@@ -285,6 +300,14 @@ export interface FieldSpec {
   seconds: number;
   /** −1 or 1: which way the zone spins what flies through it. */
   spin: number;
+}
+
+/** A wind told of, then blowing: which way it runs across the field, and for how long. */
+export interface GaleSpec {
+  /** 1: the wind runs left to right across the field; −1: right to left. */
+  dir: 1 | -1;
+  /** Seconds the wind keeps blowing once it has risen. */
+  seconds: number;
 }
 
 /** A cast of interference against the player's own shots: how many balls, and how long each is told of before it is rewritten. */
@@ -696,11 +719,7 @@ const bloom: Pattern = (ctx, parts, attack) => {
   for (let at = 0; at < count; at++) {
     // Laid about where the paddle stands — where it stands now, and no further: the marks are
     // where it *was*, not where it is going.
-    const x = clamp(
-      ctx.paddle.x + (at - (count - 1) / 2) * BLOOM_SPACING,
-      WALL + 40,
-      ARENA_W - WALL - 40,
-    );
+    const x = clamp(ctx.paddle.x + (at - (count - 1) / 2) * BLOOM_SPACING, WALL + 40, ARENA_W - WALL - 40);
     const y = BLOOM_Y + ctx.rng.range(-36, 36);
     ctx.later(
       windup + at * BLOOM_STEP,
@@ -996,9 +1015,7 @@ const jam: Pattern = (ctx, parts, attack) => {
   // Her head's disc is the one part of her that never wanders far from her middle; where the head
   // is gone, the middle of what still stands of her.
   const her = parts.find((disc) => disc.id === 'head');
-  const standX = her
-    ? her.x
-    : parts.reduce((sum, disc) => sum + disc.x, 0) / Math.max(1, parts.length);
+  const standX = her ? her.x : parts.reduce((sum, disc) => sum + disc.x, 0) / Math.max(1, parts.length);
   const x = clamp(standX, WALL + JAM_RADIUS, ARENA_W - WALL - JAM_RADIUS);
   ctx.later(
     windup,
@@ -1179,12 +1196,130 @@ const inferno: Pattern = (ctx, parts, attack) => {
       // At where the paddle stands as the ball leaves her, and never re-aimed: it answers a place
       // and takes its time about it.
       const angle = standardAngle(later, from.x, from.y, 0);
-      later.spawn({ ...projectile(from.x, from.y, angle, spec.speed ?? INFERNO_SPEED, spec, later.pace), big: true });
+      later.spawn({
+        ...projectile(from.x, from.y, angle, spec.speed ?? INFERNO_SPEED, spec, later.pace),
+        big: true,
+      });
       later.announce(from.x, from.y);
     },
     { x: heart.x, y: heart.y, form: 'converge' },
   );
   return windup + infernoFall(heart.y, spec, ctx.pace);
+};
+
+/** Seconds the wind takes to rise after her staff swings: the gathering at the staff is the warning. */
+const GALE_TELL = 0.7;
+/** Seconds the wind keeps blowing once it has risen. */
+const GALE_DUR = 2.4;
+
+/**
+ * Which way a wind of hers runs: towards the side of the field the paddle stands on, so that
+ * what it bends bends towards the paddle's own ground and not away across the field from under
+ * it. She is the gentle one of the cast; her weather is too.
+ */
+function galeDir(paddleX: number): 1 | -1 {
+  return paddleX < ARENA_W / 2 ? -1 : 1;
+}
+
+/**
+ * The gale: the weather one. Her staff swings, and a wind crosses the whole field for a few
+ * seconds, bending every ball in the air steadily towards its own course — a curve laid into the
+ * flight, and one the paddle can read coming: the light gathers at her staff the while before,
+ * with the streaks of the wind already running its way, and the streaks go on the whole while it
+ * blows. It is the one thing here that is not an attack — nothing flies out of it, nothing blocks
+ * it and nothing is lost to it — so the world steps it the way it stands a field of interference
+ * (`ShotContext.gale`).
+ */
+const gale: Pattern = (ctx, parts, attack) => {
+  const windup = attack.windup ?? GALE_TELL;
+  // Gathered at the middle of her, where the staff is held: the gathering rides her sway and is
+  // told of where it is seen.
+  const heart = ctx.heart ?? (parts[0] ? lips(parts[0]) : { x: ARENA_W / 2, y: 150 });
+  const dir = galeDir(ctx.paddle.x);
+  ctx.later(
+    windup,
+    (later) => {
+      later.gale({ dir, seconds: attack.dur ?? GALE_DUR });
+      later.announce(heart.x, heart.y);
+    },
+    { x: heart.x, y: heart.y, form: 'gust', dir },
+  );
+  return windup;
+};
+
+/** Seconds a clock-bolt's lane is told of before the bolt comes down; how wide it strikes; and how the lanes of one strike stand apart and wait behind one another. */
+const BOLT_TELL = 0.75;
+const BOLT_WIDTH = 30;
+const BOLT_SPACING = 230;
+const BOLT_STEP = 0.2;
+
+/**
+ * The clock's lightning: the wheel on her back lets a bolt down a lane told of where the paddle
+ * stood — judged exactly as a laser's lane is, the paddle holding it taking nothing and a bolt
+ * landing where no paddle holds the lane costing what anything past the paddle costs. Where a
+ * laser is a column of light, this is one stroke of weather: a thin gold lane with the wheel
+ * turning at the head of it, and then the bolt itself. With `shots` it is a volley of lanes laid
+ * about where the paddle stood, a gap apart — and one lane held meets the volley, as with any.
+ */
+const bolt: Pattern = (ctx, parts, attack) => {
+  const part = parts[0];
+  if (!part) return 0;
+  const spec = attack.shot ?? {};
+  const count = attack.shots ?? 1;
+  const windup = attack.windup ?? BOLT_TELL;
+  const width = attack.beamWidth ?? BOLT_WIDTH;
+  const about = attack.aim === 'down' ? part.x : ctx.paddle.x;
+  const columns = lanesAbout(about, count, BOLT_SPACING);
+  for (const [at, x] of columns.entries())
+    ctx.beam({
+      x,
+      width,
+      seconds: windup + at * BOLT_STEP,
+      damage: spec.damage ?? 1,
+      form: 'bolt',
+      ...(spec.tint !== undefined ? { tint: spec.tint } : {}),
+    });
+  return windup + (columns.length - 1) * BOLT_STEP;
+};
+
+/** The storm's telling before anything moves, and how long a lane of its lightning hangs once lit. */
+const TEMPEST_TELL = 1.1;
+const TEMPEST_HANG = 0.9;
+const TEMPEST_STEP = 0.28;
+
+/**
+ * The storm: her two devices at once. Told of first — the light gathering at her staff with the
+ * wind's streaks already running — and then the gale rises, and under it three lanes of lightning
+ * are lit about where the paddle stood when the storm was cast, a breath apart in their striking.
+ * The wind is not an attack and the lanes are: the whole of it is met by holding the middle lane,
+ * which takes the volley as any held lane does, while the wind bends the balls the while. The
+ * attack runs until the last lane has struck.
+ */
+const tempest: Pattern = (ctx, parts, attack) => {
+  const part = parts[0];
+  if (!part) return 0;
+  const spec = attack.shot ?? {};
+  const windup = attack.windup ?? TEMPEST_TELL;
+  const columns = lanesAbout(ctx.paddle.x, attack.shots ?? 3, BOLT_SPACING);
+  const heart = ctx.heart ?? lips(part);
+  const dir = galeDir(ctx.paddle.x);
+  ctx.later(
+    windup,
+    (later) => {
+      later.gale({ dir, seconds: attack.dur ?? GALE_DUR + 1 });
+      for (const [at, x] of columns.entries())
+        later.beam({
+          x,
+          width: BOLT_WIDTH,
+          seconds: TEMPEST_HANG + at * TEMPEST_STEP,
+          damage: spec.damage ?? 1,
+          form: 'bolt',
+          ...(spec.tint !== undefined ? { tint: spec.tint } : {}),
+        });
+    },
+    { x: heart.x, y: heart.y, form: 'gust', dir },
+  );
+  return windup + TEMPEST_HANG + (columns.length - 1) * TEMPEST_STEP;
 };
 
 /**
@@ -1220,6 +1355,9 @@ export const PATTERNS: Record<string, Pattern> = {
   steal,
   lance,
   inferno,
+  gale,
+  bolt,
+  tempest,
 };
 
 /**
@@ -1252,6 +1390,9 @@ export const PATTERN_LEVELS: Readonly<Record<string, number>> = {
   steal: 35,
   lance: 20,
   inferno: 40,
+  gale: 55,
+  bolt: 55,
+  tempest: 55,
 };
 
 /**

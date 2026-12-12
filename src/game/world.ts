@@ -82,7 +82,15 @@ import {
   GRID,
 } from './config';
 import { botTarget } from './bot';
-import { addTaken, emptyDealt, recordHit, sourceKey, type DealtBy, type HitKind, type ShotOrigin } from './damageLog';
+import {
+  addTaken,
+  emptyDealt,
+  recordHit,
+  sourceKey,
+  type DealtBy,
+  type HitKind,
+  type ShotOrigin,
+} from './damageLog';
 import { SECOND_WIND_HP } from './economy/catalog';
 import { difficultyOf, type Difficulty } from './difficulty';
 import { inField, isGuided, NO_AIMS, type BossAim } from './guidance';
@@ -129,6 +137,7 @@ import {
   homeLevelOf,
   startCharacterBoss,
   characterDiscsOf,
+  rewindCharacter,
   characterMuzzlesOf,
   characterPhase,
   hitCharacterPart,
@@ -145,6 +154,7 @@ import {
   type BeamSpec,
   type PlungeSpec,
   type FieldSpec,
+  type GaleSpec,
   type ShotContext,
   type StealSpec,
   type WaveSpec,
@@ -204,13 +214,15 @@ import {
   type Shard,
   type BossRole,
 } from './entities';
-import { CHAPTERS, COMBO_TIERS, BOSSES, type BossDef, type ReactionId, type SummonKind } from './levels/definitions';
 import {
-  type LevelPlan,
-  bossRank,
-  buildWaveCells,
-  BOSS_EVERY,
-} from './levels/generator';
+  CHAPTERS,
+  COMBO_TIERS,
+  BOSSES,
+  type BossDef,
+  type ReactionId,
+  type SummonKind,
+} from './levels/definitions';
+import { type LevelPlan, bossRank, buildWaveCells, BOSS_EVERY } from './levels/generator';
 import type { Run } from './run';
 import type { BuildStats } from './upgrades/stats';
 
@@ -266,7 +278,9 @@ export interface Charge {
   /** 0xRRGGBB: the colour of whoever is gathering it. */
   color: number;
   /** Set where her wings fold in on the shot: the light runs in from their ends to this place (`bossShots.ts`). */
-  form?: 'converge';
+  form?: 'converge' | 'gust';
+  /** Which way the wind told of runs, where it is a wind (`gust`). */
+  dir?: 1 | -1;
 }
 
 /**
@@ -284,8 +298,8 @@ export interface BeamTell {
   color: number;
   /** Who lit it (`damageLog.ts`), so a strike that lands names its attack. */
   origin?: ShotOrigin;
-  /** A wing thrust's lane (`lance`): judged as any beam's, drawn as an edge coming down. */
-  form?: 'lance';
+  /** A wing thrust's lane (`lance`) or a clock-bolt's (`bolt`): judged as any beam's, drawn as an edge coming down or as one stroke of lightning. */
+  form?: 'lance' | 'bolt';
 }
 
 /**
@@ -305,6 +319,20 @@ export interface JamZone {
   spin: number;
   /** 0xRRGGBB: the colour of whoever cast it. */
   color: number;
+}
+
+/**
+ * A wind raised, then blowing: while it stands, every ball of the player's in the air is turned
+ * steadily towards the wind's own course — a curve laid into the flight, and weather rather than
+ * an attack, for nothing flies out of it and nothing is lost to it. Plain state, for the renderer
+ * to draw the streaks of it; the balls it bends are the world's to step.
+ */
+export interface GaleZone {
+  /** 1: the wind runs left to right across the field; −1: right to left. */
+  dir: 1 | -1;
+  /** Seconds of wind left, and how long it was raised for. */
+  left: number;
+  whole: number;
 }
 
 /** The two that stand and strike: the song's pour, and the plunge's blade. */
@@ -401,6 +429,8 @@ const SHOT_TAIL = 0.5;
 const JAM_SPIN = 1.5;
 /** Radians a second the same field drags a heading towards straight down. */
 const JAM_PULL = 1.1;
+/** Radians a second a wind turns a ball's heading towards its own course: a curve, never a wall. */
+const GALE_TURN = 0.6;
 /** Balls an interference boss keeps out of her reach: what she rewrites, she never rewrites whole. */
 const STEAL_CORE = 2;
 /**
@@ -482,7 +512,14 @@ export interface WorldEvents {
    * wing thrust's strike says where its edges ran in from — the ends of her wings as they stood
    * (`wingTipsOf`) — for the feel to draw them by.
    */
-  beam: { x: number; color: number; width: number; blocked?: boolean; form?: 'lance'; tips?: WingTips };
+  beam: {
+    x: number;
+    color: number;
+    width: number;
+    blocked?: boolean;
+    form?: 'lance' | 'bolt';
+    tips?: WingTips;
+  };
   hole: { hole: Hole; phase: 'spawn' | 'end' };
   freeze: { x: number; y: number };
   echo: { x: number; y: number };
@@ -558,12 +595,24 @@ export interface WorldEvents {
   /** A shockwave of song struck its beat: where the band stood, and whether the paddle blocked it. */
   song: { x: number; y: number; width: number; depth: number; blocked: boolean };
   /** Her great sword came down, or struck its beat where it stands: the patch it fell on, in her light. `blocked` is whether the paddle held the blade, on beats. */
-  plunge: { x: number; y: number; width: number; depth: number; moment: 'fall' | 'beat'; color: number; blocked?: boolean };
+  plunge: {
+    x: number;
+    y: number;
+    width: number;
+    depth: number;
+    moment: 'fall' | 'beat';
+    color: number;
+    blocked?: boolean;
+  };
   /**
    * Her hexagon ward was raised, took a blow for her, or fell — `break` spent by blows, `fade`
    * by its own clock. `faces` is how many it has left as of the moment.
    */
   ward: { kind: 'raise' | 'absorb' | 'break' | 'fade'; x: number; y: number; faces: number };
+  /** A wind rose where it was told of: `dir` is which way it runs across the field. */
+  gale: { dir: number; seconds: number; x: number; y: number };
+  /** Her clock turned back: the picture she was showing, the one she went back to, and how much of her came back with it. */
+  rewind: { x: number; y: number; from: number | null; to: number | null; gained: number; color: number };
 }
 
 export function comboTierOf(combo: number): number {
@@ -651,6 +700,8 @@ export class World {
   private jamList: JamZone[] = [];
   /** The patches standing and striking — songs poured, cleaves fallen, or still on their way (`bossShots.ts`). */
   private strikeList: StrikeField[] = [];
+  /** The wind blowing over the field, where one is (`bossShots.ts`'s gale); null when the air is still. */
+  private galeZone: GaleZone | null = null;
   /** Scratch for the flight modules: how far a step moved a shot beyond its own velocity. */
   private readonly drift: FlightDrift = { dx: 0, dy: 0 };
   holes: Hole[] = [];
@@ -863,7 +914,9 @@ export class World {
     this.party.forEach((pick, at) => {
       if (!(pick.id in run.companionT))
         run.companionT[pick.id] =
-          COMPANION_COST * run.stats.companionCdMult * (START_CHARGE[Math.min(at, START_CHARGE.length - 1)] ?? 0.5);
+          COMPANION_COST *
+          run.stats.companionCdMult *
+          (START_CHARGE[Math.min(at, START_CHARGE.length - 1)] ?? 0.5);
     });
     this.stats = run.stats;
     this.liveStats = run.stats;
@@ -1410,6 +1463,7 @@ export class World {
     // The interference fields she has cast keep standing with the rest of her world too, and go
     // dark the same way — and her songs and her great sword strike on with it all.
     this.stepJam(dt);
+    this.stepGale(dt);
     this.stepStrikes(dt);
     // Last, so that a wave thrown this step is not also a step nearer: what comes due leaves now.
     this.fireQueued(dt);
@@ -1474,7 +1528,10 @@ export class World {
     this.damagePlayer(1, { kind: 'breach', x: brick.x });
   }
 
-  damagePlayer(amount: number, source: { kind: HitKind; origin?: ShotOrigin; x?: number } = { kind: 'debug' }): void {
+  damagePlayer(
+    amount: number,
+    source: { kind: HitKind; origin?: ShotOrigin; x?: number } = { kind: 'debug' },
+  ): void {
     if (this.invuln > 0 || this.state !== 'playing') return;
     // A dodge costs nothing — not the shield, not the combo, not the meter — but does claim the
     // grace window, so a row of bricks sinking together is one roll rather than one each.
@@ -1514,6 +1571,7 @@ export class World {
         this.strikeList.length = 0;
         this.jamList.length = 0;
         this.beamList.length = 0;
+        this.galeZone = null;
         this.shotQueue.length = 0;
         for (const ball of this.balls) ball.mark = 0;
       }
@@ -1873,7 +1931,11 @@ export class World {
         const attack = latticeAttack(boss, def.attacks, this.shotDepth());
         boss.attackAt++;
         const span = attack
-          ? fireAttack(this.shotContext({ boss: def.id, move: attack.kind }), this.turrets(boss.attackAt), attack)
+          ? fireAttack(
+              this.shotContext({ boss: def.id, move: attack.kind }),
+              this.turrets(boss.attackAt),
+              attack,
+            )
           : 0;
         // Its clock runs at its speed and its patterns run in world time, so how long a pattern
         // ran is reckoned in the clock's own seconds — the next turn never lands inside the sweep
@@ -1991,9 +2053,7 @@ export class World {
       const echoId = disc.id;
       const echoNx = nx;
       const echoNy = ny;
-      this.after(s.echoDelay, () =>
-        this.characterEcho(boss, echoId, power * s.echoDamage, echoNx, echoNy),
-      );
+      this.after(s.echoDelay, () => this.characterEcho(boss, echoId, power * s.echoDamage, echoNx, echoNy));
     }
 
     ball.dryT = 0;
@@ -2031,13 +2091,24 @@ export class World {
     fromExplosion = false,
     wearShare = 1,
   ): void {
-    this.characterBlow(disc, power, crit, 'secondary', nx, ny, cx, cy, {
+    this.characterBlow(
+      disc,
       power,
-      ball: null,
-      fromExplosion,
-      corroded: false,
-      burning: false,
-    }, wearShare);
+      crit,
+      'secondary',
+      nx,
+      ny,
+      cx,
+      cy,
+      {
+        power,
+        ball: null,
+        fromExplosion,
+        corroded: false,
+        burning: false,
+      },
+      wearShare,
+    );
   }
 
   /** One blow lands on a part of her: it scores, it flinches, and the fight knows. */
@@ -2336,6 +2407,7 @@ export class World {
       this.shotQueue.length = 0;
       this.beamList.length = 0;
       this.jamList.length = 0;
+      this.galeZone = null;
       this.strikeList.length = 0;
       for (const ball of this.balls) ball.mark = 0;
       // What she had poured and not yet settled goes with her: a fight already won never ends on
@@ -2419,13 +2491,7 @@ export class World {
       const dx = disc.x - cx;
       const dy = disc.y - cy;
       if (dx * dx + dy * dy <= r2) {
-        applyCharacterBurn(
-          this.character!,
-          disc.id,
-          s.burnRatio * s.fire * BOSS_DOT_SCALE,
-          power,
-          BURN_TIME,
-        );
+        applyCharacterBurn(this.character!, disc.id, s.burnRatio * s.fire * BOSS_DOT_SCALE, power, BURN_TIME);
       }
     }
   }
@@ -2488,10 +2554,53 @@ export class World {
           boss.state.ward = { t: ward.dur, dur: ward.dur, faces: ward.faces, max: ward.faces, gone: [] };
           if (ward.cry) {
             boss.state.line = ward.cry as LineMoment;
-            this.events.emit('character', { kind: 'line', phase: boss.state.phase, moment: boss.state.line, ...here });
+            this.events.emit('character', {
+              kind: 'line',
+              phase: boss.state.phase,
+              moment: boss.state.line,
+              ...here,
+            });
           }
           this.events.emit('ward', { kind: 'raise', x: boss.state.x, y: boss.state.y, faces: ward.faces });
         }
+      }
+    }
+    // Her clock (`CharacterDef.rewind`): kept for the picture she is least standing in. The
+    // first time that picture shows, the wheel hangs for its delay — told of, for a turn of the
+    // wheel is a thing to watch for — and then turns back: what was torn and worn a breath ago
+    // stands again, the picture that goes with it returning in its place (`rewindCharacter`).
+    // Once: a fight that has seen her clock turn has seen the last of it. She has to still be
+    // standing when the wheel comes round — finished inside the delay, nothing turns back.
+    const back = boss.def.rewind;
+    if (back) {
+      if (boss.rewindCd !== null) {
+        boss.rewindCd -= dt;
+        if (boss.rewindCd <= 0) {
+          boss.rewindCd = null;
+          const from = boss.state.stage;
+          const gained = rewindCharacter(boss, back.to);
+          this.events.emit('rewind', {
+            x: boss.state.x,
+            y: boss.state.y,
+            from,
+            to: boss.state.stage,
+            gained,
+            color: boss.def.color,
+          });
+          if (back.cry) {
+            boss.state.line = back.cry as LineMoment;
+            this.events.emit('character', {
+              kind: 'line',
+              phase: boss.state.phase,
+              moment: boss.state.line,
+              ...here,
+            });
+          }
+        }
+      } else if (!boss.rewound && boss.state.stage !== null && boss.state.stage >= back.stage) {
+        boss.rewound = true;
+        boss.rewindCd = back.delay;
+        this.events.emit('charge', { x: boss.state.x, y: boss.state.y + 70, seconds: back.delay });
       }
     }
     // Her attacks fire from where her parts actually are this frame — drawn in the picture
@@ -2518,7 +2627,12 @@ export class World {
       // and sounded like any line of hers.
       if (attack.cry) {
         boss.state.line = attack.cry as LineMoment;
-        this.events.emit('character', { kind: 'line', phase: boss.state.phase, moment: boss.state.line, ...here });
+        this.events.emit('character', {
+          kind: 'line',
+          phase: boss.state.phase,
+          moment: boss.state.line,
+          ...here,
+        });
       }
     }
   }
@@ -2531,7 +2645,9 @@ export class World {
    */
   private heart(): { x: number; y: number } | undefined {
     const her = this.character;
-    return her ? { x: her.state.x, y: her.state.y + (her.def.heartDrop ?? her.def.mouthDrop ?? 30) } : undefined;
+    return her
+      ? { x: her.state.x, y: her.state.y + (her.def.heartDrop ?? her.def.mouthDrop ?? 30) }
+      : undefined;
   }
 
   /**
@@ -2598,6 +2714,16 @@ export class World {
           color,
         });
         this.events.emit('jam', { x: spec.x, y: spec.y, r: spec.r, spin: spec.spin });
+      },
+      gale: (spec: GaleSpec) => {
+        // One wind at a time: a second raised over the first replaces it, whole.
+        this.galeZone = { dir: spec.dir, left: spec.seconds, whole: spec.seconds };
+        this.events.emit('gale', {
+          dir: spec.dir,
+          seconds: spec.seconds,
+          x: this.heart()?.x ?? ARENA_W / 2,
+          y: this.heart()?.y ?? 150,
+        });
       },
       steal: (spec: StealSpec) => {
         const flying = this.balls.filter(
@@ -2850,6 +2976,19 @@ export class World {
   /** The interference fields standing — where, how wide, how far into their span — for the renderer and the driver. */
   jamZones(): readonly JamZone[] {
     return this.jamList;
+  }
+
+  /** The wind over the field — which way it runs and how far into its span — for the renderer; null in still air. */
+  gale(): GaleZone | null {
+    return this.galeZone;
+  }
+
+  /** Counts the wind down; what expires drops. A wind the level outlived drops with the rest of her world. */
+  private stepGale(dt: number): void {
+    const gale = this.galeZone;
+    if (!gale) return;
+    gale.left -= dt;
+    if (gale.left <= 0 || this.state !== 'playing') this.galeZone = null;
   }
 
   /**
@@ -3106,7 +3245,11 @@ export class World {
         ],
         // The sprinkle is three stars; what closes and the curtain count from the depth as the
         // bosses' own do. Whatever it throws carries the turret's own colour.
-        { kind, shots: kind === 'rain' ? 3 : undefined, shot: { radius: 7, visual: 'mote', tint: brick.color } },
+        {
+          kind,
+          shots: kind === 'rain' ? 3 : undefined,
+          shot: { radius: 7, visual: 'mote', tint: brick.color },
+        },
       );
       brick.shootCd = Math.max(brick.shootCd, span + SHOT_TAIL);
       return;
@@ -3187,6 +3330,7 @@ export class World {
     this.shotQueue.length = 0;
     this.beamList.length = 0;
     this.jamList.length = 0;
+    this.galeZone = null;
     this.strikeList.length = 0;
     this.events.emit('boss', { phase: 'die' });
     // A swarm boss wave: with her gone the feed resumes, the wave the boss took counts done, and
@@ -3763,7 +3907,13 @@ export class World {
   // ───────────────────────────── balls ─────────────────────────────
 
   private liveBricks: Brick[] = [];
-  private brickBounds: BrickBounds = { live: [], minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+  private brickBounds: BrickBounds = {
+    live: [],
+    minX: Infinity,
+    maxX: -Infinity,
+    minY: Infinity,
+    maxY: -Infinity,
+  };
 
   private updateBalls(dt: number): void {
     const s = this.live;
@@ -3852,6 +4002,17 @@ export class World {
         while (off > Math.PI) off -= Math.PI * 2;
         while (off < -Math.PI) off += Math.PI * 2;
         veerBall(ball, Math.max(-JAM_PULL * dt, Math.min(JAM_PULL * dt, off)));
+      }
+
+      // A wind she has raised bends every ball in the air towards its own course — a curve laid
+      // into the flight, steadily and never a turn past the wind's own direction — for as long
+      // as it blows. Nothing stands in its way and nothing blocks it: it is weather.
+      const gale = this.galeZone;
+      if (gale) {
+        let off = (gale.dir > 0 ? 0 : Math.PI) - Math.atan2(ball.vy, ball.vx);
+        while (off > Math.PI) off -= Math.PI * 2;
+        while (off < -Math.PI) off += Math.PI * 2;
+        veerBall(ball, Math.max(-GALE_TURN * dt, Math.min(GALE_TURN * dt, off)));
       }
 
       const px = ball.x;
@@ -4010,9 +4171,7 @@ export class World {
 
   /** A stolen shot the paddle blocked: the ball it was made from is re-launched at once. */
   private reclaimStolen(bullet: Bullet): void {
-    const lost = this.balls.find(
-      (ball) => !ball.alive && !ball.voided && !ball.child && ball.respawnT > 0,
-    );
+    const lost = this.balls.find((ball) => !ball.alive && !ball.voided && !ball.child && ball.respawnT > 0);
     if (lost) lost.respawnT = 0;
     this.events.emit('reclaim', { x: bullet.x, y: bullet.y });
   }

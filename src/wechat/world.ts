@@ -29,6 +29,7 @@ import { IKAROS } from '../game/ikaros';
 import { NYMPH } from '../game/nymph';
 import { ASTRAEA } from '../game/astraea';
 import { CHAOS } from '../game/chaos';
+import { HIYORI } from '../game/hiyori';
 import type { Starter } from '../game/starters';
 import type { RunMode } from '../game/run';
 import type { World } from '../game/world';
@@ -60,6 +61,9 @@ import { astraeaMotion } from '../render/boss/astraea/motion';
 import { loadCHAOS } from '../render/boss/chaos/art';
 import { CHAOS_STAGES } from '../render/boss/chaos/layout';
 import { chaosMotion } from '../render/boss/chaos/motion';
+import { loadHIYORI } from '../render/boss/hiyori/art';
+import { HIYORI_STAGES } from '../render/boss/hiyori/layout';
+import { hiyoriMotion } from '../render/boss/hiyori/motion';
 import { Fx, particleCapacity } from '../render/fx';
 import { fxPrefs } from '../render/fxPrefs';
 import { computeLayout, type Layout, type QualityLevel } from '../render/layout';
@@ -190,8 +194,7 @@ export class WorldBinding {
           characterBoss: !options.demo,
           // The starter screen's clock toggle, read once here as the DOM `startRun` does; the
           // campaign and the title-screen demo always play at the standard pace.
-          speedScale:
-            !options.demo && mode !== 'campaign' && save.settings.speed === 'double' ? 2 : 1,
+          speedScale: !options.demo && mode !== 'campaign' && save.settings.speed === 'double' ? 2 : 1,
         });
     this.scoring = options.scoring ?? false;
     this.demo = options.demo ?? false;
@@ -243,6 +246,9 @@ export class WorldBinding {
     const chaos = stageSource(loadCHAOS, CHAOS_STAGES, chaosMotion, CHAOS.figure);
     this.boss.register(CHAOS.id, chaos);
     void chaos.preload();
+    const hiyori = stageSource(loadHIYORI, HIYORI_STAGES, hiyoriMotion, HIYORI.figure);
+    this.boss.register(HIYORI.id, hiyori);
+    void hiyori.preload();
     // The package runs at the high quality step throughout; the layer's own capacity follows it.
     this.theme = new ThemeLayer(this.tier.quality);
 

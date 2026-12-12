@@ -94,6 +94,14 @@ export const CHAPTERS: ChapterDef[] = [
     accent: 0x9f8cff,
     places: ['沉光海沟', '静水回廊', '渊底石阶', '深海泉眼', '暗流层带', '浮灯海台', '海心深处'],
   },
+  {
+    name: '发条钟塔',
+    en: 'CLOCKWORK TOWER',
+    bg: [0x11202e, 0x39566b, 0x05080d],
+    bricks: [0xa9e4ff, 0xffd97a, 0xeef8ff, 0x7fc9de],
+    accent: 0xffe36b,
+    places: ['钟塔外围', '齿轮回廊', '风廊站台', '钟摆天井', '避雷平台', '停摆机房', '钟心之室'],
+  },
 ];
 
 export type ModifierId = 'gravity' | 'rush' | 'regen' | 'stealth' | 'flak' | 'gold';
@@ -361,10 +369,14 @@ export const BOSSES: BossDef[] = [
     sway: 0.8,
     ampY: 28,
     bob: 2.4,
-    shootInterval: 1.6,
+    // The watch is the patient one under the tower: it stands on the campaign's fifty-fifth
+    // wherever the characters are off (the platform package), and at that rank its old patience
+    // ran out before a modest build could finish it — the crush that followed was a wall, not a
+    // boss. Deep in the endless mode the same patience only reads as a longer first minute.
+    shootInterval: 1.85,
     summonInterval: 7,
     summon: 'row',
-    enrage: 85,
+    enrage: 120,
     // The keep the campaign's last character stands in front of shows in the endless mode, from
     // the fiftieth level on. Its own: the curtain dropped a column at a time, and — from the
     // thirtieth level, one lap before that — the stream, the ladder's last rung.

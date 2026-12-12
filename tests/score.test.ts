@@ -109,7 +109,7 @@ describe('score: per-brick cap', () => {
     expect(overTheLine(34)).toBe(false);
     expect(overTheLine(39)).toBe(false);
     expect(overTheLine(44)).toBe(false);
-    expect(overTheLine(51)).toBe(true);
-    expect(overTheLine(51)).toBe(true);
+    expect(overTheLine(56)).toBe(true);
+    expect(overTheLine(56)).toBe(true);
   });
 });

@@ -294,23 +294,42 @@ export class Fx {
       // Pallas: pale-cyan hexagon panels assembling in, a face spent where the blow landed, and
       // the whole either shattering spent or loosening away on its own clock.
       on('ward', (e) => {
+        // The feel follows whoever owns the ward: the dome is cyan, the cube its own
+        // clockwork blue — the palette read off the fighter standing.
+        const cube = this.world?.character?.def.ward?.shape === 'cube';
+        const main = cube ? 0x384bdf : 0x4dd8ff;
+        const lite = cube ? 0x93a5ff : 0x9be8ff;
+        const hot = cube ? 0xdde4ff : 0xd6f4ff;
         if (e.kind === 'raise') {
           this.camera.shake(0.08);
-          this.ring(e.x, e.y, 60, 150, 0x4dd8ff, 0.7, 0.5);
-          this.ring(e.x, e.y, 20, 220, 0x9be8ff, 0.5, 0.65);
-          this.sparks(e.x, e.y, 10, 0x9be8ff, 140, 0.6);
+          this.ring(e.x, e.y, 60, 150, main, 0.7, 0.5);
+          this.ring(e.x, e.y, 20, 220, lite, 0.5, 0.65);
+          this.sparks(e.x, e.y, 10, lite, 140, 0.6);
         } else if (e.kind === 'absorb') {
-          this.sparks(e.x, e.y, 7, 0x9be8ff, 220, 0.35, 1.6);
-          this.ring(e.x, e.y, 4, 34, 0x9be8ff, 0.8, 0.28);
+          this.sparks(e.x, e.y, 7, lite, 220, 0.35, 1.6);
+          this.ring(e.x, e.y, 4, 34, lite, 0.8, 0.28);
         } else if (e.kind === 'break') {
-          this.ring(e.x, e.y, 16, 120, 0x4dd8ff, 1, 0.55);
-          this.ring(e.x, e.y, 8, 220, 0x9be8ff, 0.7, 0.7);
-          this.sparks(e.x, e.y, 16, 0x4dd8ff, 300, 0.6);
-          this.sparks(e.x, e.y, 8, 0xd6f4ff, 200, 0.85);
+          this.ring(e.x, e.y, 16, 120, main, 1, 0.55);
+          this.ring(e.x, e.y, 8, 220, lite, 0.7, 0.7);
+          this.sparks(e.x, e.y, 16, main, 300, 0.6);
+          this.sparks(e.x, e.y, 8, hot, 200, 0.85);
         } else {
-          this.ring(e.x, e.y, 40, 100, 0x4dd8ff, 0.45, 0.7);
-          this.sparks(e.x, e.y, 6, 0x4dd8ff, 90, 0.8);
+          this.ring(e.x, e.y, 40, 100, main, 0.45, 0.7);
+          this.sparks(e.x, e.y, 6, main, 90, 0.8);
         }
+      }),
+      // A wind rose where it was told of: a breath across the whole field, felt more than seen.
+      on('gale', () => this.camera.shake(0.05)),
+      // Her clock turned back: the picture she was showing undone, and some of her with it.
+      on('rewind', (e) => {
+        this.frameEvents += 2;
+        this.camera.slowmo(0.3, 1.1);
+        this.camera.shake(0.4);
+        this.flashScreen(0xdff4ff, 0.35);
+        this.ring(e.x, e.y, 40, 190, e.color, 0.9, 0.7);
+        this.ring(e.x, e.y, 22, 320, 0xeaffff, 0.7, 0.9);
+        this.sparks(e.x, e.y, 18, e.color, 260, 0.6);
+        this.shock(e.x, e.y, 420, 0.8);
       }),
       on('hole', (e) => this.onHole(e.hole.x, e.hole.y, e.hole.r, e.phase)),
       on('freeze', (e) => this.sparks(e.x, e.y, 5, 0x9be8ff, 180, 0.35)),

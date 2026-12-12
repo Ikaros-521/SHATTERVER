@@ -105,6 +105,13 @@ const CAMPAIGN: Record<number, Recipe> = {
   47: () => P.wave(4),
   48: () => P.pyramid(6),
   49: () => P.diamond(6),
+  // The clockwork tower's stair is the deep sea's own: five sectors deeper again, the bricks
+  // heavier again, and the drafts no richer — single, light walls the whole way, so that what
+  // reaches her is a build, not a survivor.
+  51: () => P.checker(3),
+  52: () => P.wave(3),
+  53: () => P.pyramid(4),
+  54: () => P.diamond(4),
 };
 
 /** Building blocks for the endless mode, where layouts are stacked at random. */
@@ -306,8 +313,7 @@ function decorate(
         const cell = out[j]!;
         if (cell.type !== 'normal') continue;
         const hasNeighbour = out.some(
-          (other) =>
-            other !== cell && Math.abs(other.col - cell.col) + Math.abs(other.row - cell.row) <= 1,
+          (other) => other !== cell && Math.abs(other.col - cell.col) + Math.abs(other.row - cell.row) <= 1,
         );
         if (hasNeighbour) {
           chosen = cell;

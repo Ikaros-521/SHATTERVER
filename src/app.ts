@@ -82,6 +82,9 @@ import { astraeaMotion } from './render/boss/astraea/motion';
 import { loadCHAOS } from './render/boss/chaos/art';
 import { CHAOS_STAGES } from './render/boss/chaos/layout';
 import { chaosMotion } from './render/boss/chaos/motion';
+import { loadHIYORI } from './render/boss/hiyori/art';
+import { HIYORI_STAGES } from './render/boss/hiyori/layout';
+import { hiyoriMotion } from './render/boss/hiyori/motion';
 import { stageSource } from './render/boss/stage/source';
 import { HIYOU } from './game/hiyou';
 import { VESPER } from './game/vesper';
@@ -92,6 +95,7 @@ import { IKAROS } from './game/ikaros';
 import { NYMPH } from './game/nymph';
 import { ASTRAEA } from './game/astraea';
 import { CHAOS } from './game/chaos';
+import { HIYORI } from './game/hiyori';
 import { THEMES } from './render/themes';
 import {
   canBuyTheme,
@@ -565,6 +569,9 @@ export class App implements UiActions {
     const chaos = stageSource(loadCHAOS, CHAOS_STAGES, chaosMotion, CHAOS.figure);
     this.boss.register(CHAOS.id, chaos);
     void chaos.preload();
+    const hiyori = stageSource(loadHIYORI, HIYORI_STAGES, hiyoriMotion, HIYORI.figure);
+    this.boss.register(HIYORI.id, hiyori);
+    void hiyori.preload();
     this.fx = new Fx(particleCapacity(this.governor.current.quality), this.fxSettings());
     this.theme = new ThemeLayer(this.governor.current.quality);
     this.audio.setVolumes(this.save.settings.music, this.save.settings.sfx);
@@ -1675,31 +1682,34 @@ export class App implements UiActions {
   private presentNextReveal(delayMs = 0): void {
     if (this.revealActive || this.revealQueue.length === 0) return;
     const item = this.revealQueue[0]!;
-    this.revealTimer = setTimeout(() => {
-      this.revealTimer = null;
-      if (this.revealActive || this.revealQueue[0] !== item) return;
-      const shown = this.revealQueue.shift()!;
-      this.revealActive = true;
-      let dirty = false;
-      if (shown.kind === 'boss' && !this.save.records.bossDefeated.includes(shown.id)) {
-        this.save.records.bossDefeated.push(shown.id);
-        dirty = true;
-      }
-      // The first ceremony this save ever watches is the milestone the marker records — live
-      // earn or menu catch-up alike — so neither flow ever plays twice.
-      if (!this.save.records.revealIntroduced) {
-        this.save.records.revealIntroduced = true;
-        dirty = true;
-      }
-      if (dirty) storeSave(this.save);
-      const live = this.inRun && (this.session.phase === 'playing' || this.session.phase === 'draft');
-      if (live) {
-        this.revealHold = true;
-        this.session.world.input.x = null;
-        this.audio.setMusicDuck(0.4, 0.35);
-      }
-      this.revealCloser = this.ui.showCardReveal(shown, () => this.afterReveal());
-    }, Math.max(0, delayMs));
+    this.revealTimer = setTimeout(
+      () => {
+        this.revealTimer = null;
+        if (this.revealActive || this.revealQueue[0] !== item) return;
+        const shown = this.revealQueue.shift()!;
+        this.revealActive = true;
+        let dirty = false;
+        if (shown.kind === 'boss' && !this.save.records.bossDefeated.includes(shown.id)) {
+          this.save.records.bossDefeated.push(shown.id);
+          dirty = true;
+        }
+        // The first ceremony this save ever watches is the milestone the marker records — live
+        // earn or menu catch-up alike — so neither flow ever plays twice.
+        if (!this.save.records.revealIntroduced) {
+          this.save.records.revealIntroduced = true;
+          dirty = true;
+        }
+        if (dirty) storeSave(this.save);
+        const live = this.inRun && (this.session.phase === 'playing' || this.session.phase === 'draft');
+        if (live) {
+          this.revealHold = true;
+          this.session.world.input.x = null;
+          this.audio.setMusicDuck(0.4, 0.35);
+        }
+        this.revealCloser = this.ui.showCardReveal(shown, () => this.afterReveal());
+      },
+      Math.max(0, delayMs),
+    );
   }
 
   /**
@@ -2443,9 +2453,7 @@ export class App implements UiActions {
           strike.form !== 'plunge' || strike.landed,
         ]),
       /** The lanes told of and not yet struck, as [x, seconds left]: the beams' place in the barrage readout. */
-      beams: world
-        .beams()
-        .map((beam) => [Math.round(beam.x), +beam.left.toFixed(2)]),
+      beams: world.beams().map((beam) => [Math.round(beam.x), +beam.left.toFixed(2)]),
       /** The line she is saying this step, if any: a phase's words, or a skill's cry. */
       line: world.character?.state.line ?? null,
       energy: +world.energy.toFixed(1),

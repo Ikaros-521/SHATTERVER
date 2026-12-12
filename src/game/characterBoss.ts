@@ -25,7 +25,8 @@ import { IKAROS } from './ikaros';
 import { NYMPH } from './nymph';
 import { ASTRAEA } from './astraea';
 import { CHAOS } from './chaos';
-import type { BossPartId } from '../render/boss/types';
+import { HIYORI } from './hiyori';
+import type { BossPartId, PartState } from '../render/boss/types';
 
 /**
  * A character boss as a fight: her state machine, all of it plain data + logic.
@@ -54,7 +55,11 @@ export type LineMoment =
   | 'skillChimera'
   | 'skillPandora'
   | 'skillInferno'
-
+  | 'skillGale'
+  | 'skillBolt'
+  | 'skillTempest'
+  | 'skillCube'
+  | 'skillRewind';
 
 /**
  * The campaign's boss loop, in the order a run meets them: one entry per character boss and the
@@ -84,6 +89,7 @@ export const BOSS_LOOP: readonly BossLoopEntry[] = [
   { level: 40, def: NYMPH },
   { level: 45, def: ASTRAEA },
   { level: 50, def: CHAOS },
+  { level: 55, def: HIYORI },
 ];
 
 /**
@@ -190,11 +196,17 @@ export interface CharacterBoss {
   stageFade: number;
   /** 0..1, how far the change to the picture showing has come; 1 when it is settled. */
   stageMix: number;
+  /**
+   * Seconds until her clock turns back, where it is about to (`CharacterDef.rewind`); null when
+   * it is not. Set the moment her last picture first shows, and spent once.
+   */
+  rewindCd: number | null;
+  /** Her clock has turned back once — the one time a fight it ever does. */
+  rewound: boolean;
 }
 
 /** The campaign level a character stands on, by the loop: her entry's, or nowhere for one it does not know. */
-const levelOf = (def: CharacterDef): number =>
-  BOSS_LOOP.find((one) => one.def === def)?.level ?? Infinity;
+const levelOf = (def: CharacterDef): number => BOSS_LOOP.find((one) => one.def === def)?.level ?? Infinity;
 
 /**
  * The level a character's attacks are read at when she fights away from the loop's say — the
@@ -218,8 +230,7 @@ export function startCharacterBoss(def: CharacterDef = HIYOU, level = levelOf(de
   // Whoever the endless mode metes her out to stands taller by the same step the lattice does:
   // her tuned blows stretched by the curve, never her shares redrawn.
   const home = levelOf(def);
-  const stretch =
-    Number.isFinite(home) && home > 0 ? bossDurabilityAt(level) / bossDurabilityAt(home) : 1;
+  const stretch = Number.isFinite(home) && home > 0 ? bossDurabilityAt(level) / bossDurabilityAt(home) : 1;
   return {
     def,
     level,
@@ -254,6 +265,8 @@ export function startCharacterBoss(def: CharacterDef = HIYOU, level = levelOf(de
     rate,
     stageFade: 0.45,
     stageMix: 1,
+    rewindCd: null,
+    rewound: false,
   };
 }
 
@@ -306,12 +319,7 @@ function settle(boss: CharacterBoss): void {
   }
 }
 
-function advancePartWear(
-  boss: CharacterBoss,
-  part: CharacterPart,
-  look: PartLookState,
-  blows: number,
-): void {
+function advancePartWear(boss: CharacterBoss, part: CharacterPart, look: PartLookState, blows: number): void {
   boss.wear[part.id]! += blows;
   const step = stretchedHits(part, boss.stretch);
   while (boss.wear[part.id]! >= step && look.state !== 'destroyed') {
@@ -441,12 +449,7 @@ export function blowsLeft(boss: CharacterBoss, id: BossPartId): number {
  * blow walks through `hitCharacterPart`. Returns the damage equivalent the world scores: `power`
  * per blow of wear, the same rate a blow of that power is scored at.
  */
-export function wearCharacterPart(
-  boss: CharacterBoss,
-  id: BossPartId,
-  blows: number,
-  power: number,
-): number {
+export function wearCharacterPart(boss: CharacterBoss, id: BossPartId, blows: number, power: number): number {
   if (boss.state.defeated || !(blows > 0)) return 0;
   const part = boss.def.parts.find((each) => each.id === id);
   const look = boss.state.look[id];
@@ -501,10 +504,8 @@ export function characterAttack(boss: CharacterBoss): CharacterAttack {
   // She gets quicker as she loses parts — and waits longer only where the attack itself asks it.
   // The tier's fire rate shares it out the way it does the lattice's turret clock.
   boss.attackCd =
-    Math.max(
-      boss.def.attackCd[boss.state.phase - 1] ?? boss.def.attackCd[0] ?? 2.5,
-      next.cd ?? 0,
-    ) / boss.rate;
+    Math.max(boss.def.attackCd[boss.state.phase - 1] ?? boss.def.attackCd[0] ?? 2.5, next.cd ?? 0) /
+    boss.rate;
   // Nothing of hers is due — every one held back, not yet hers or spent: she throws nothing, at no cost.
   if ((next.phase ?? 1) > boss.state.phase || boss.spent[at] || !hasAtLevel(next, boss.level))
     return { ...next, kind: '' };
@@ -580,6 +581,54 @@ export function characterPhase(boss: CharacterBoss): {
     }
   }
   return { phase, changed, fell };
+}
+
+/** How worn a part's state is: nought whole, a step a state, and past the last for one torn off. */
+const wornOf = (state: PartState): number => (state === 'destroyed' ? WEAR.length : WEAR.indexOf(state));
+
+/**
+ * Turns her clock back (`CharacterDef.rewind`): what was worn comes back, the least standing
+ * first, half a state of it at a time — a part's blows inside its state heal before the state
+ * itself steps back, so the picture eases back with the gauge — until `to` of her stands again
+ * or nothing is left to give. A part that was torn off comes back worn, never whole: what the
+ * clock brings back is what was, a breath ago. Returns how much of her came back. Her phase is
+ * not touched — what the fight taught her stays learned — and her pictures follow the gauge.
+ */
+export function rewindCharacter(boss: CharacterBoss, to: number): number {
+  const before = boss.state.integrity;
+  for (let guard = 0; guard < 60; guard++) {
+    if (integrityOf(boss.def, boss.state.look, boss.wear, boss.stretch) >= to - 1e-9) break;
+    let pick: CharacterPart | null = null;
+    let picked = -1;
+    let bulk = 0;
+    for (const part of boss.def.parts) {
+      const look = boss.state.look[part.id];
+      if (!look || look.state === 'intact') continue;
+      const worn = wornOf(look.state);
+      // The least standing first — gone before worn, worn before whole — and of two as worn as
+      // each other, the one that is more of her.
+      if (!pick || worn > picked || (worn === picked && part.weight > bulk)) {
+        pick = part;
+        picked = worn;
+        bulk = part.weight;
+      }
+    }
+    if (!pick) break;
+    const look = boss.state.look[pick.id]!;
+    const step = stretchedHits(pick, boss.stretch);
+    // Half a state of healing: the blows inside the state first, and a state given back only
+    // where the healing spills past the blows she had taken inside it.
+    let wear = (boss.wear[pick.id] ?? 0) - step * 0.5;
+    while (wear < 0 && look.state !== 'intact') {
+      look.state = WEAR[wornOf(look.state) - 1]!;
+      wear += step;
+    }
+    boss.wear[pick.id] = look.state === 'intact' ? Math.max(0, Math.min(wear, step)) : wear;
+    look.dx = 0;
+    look.dy = 0;
+  }
+  settle(boss);
+  return boss.state.integrity - before;
 }
 
 /** True once every part of her is gone. */

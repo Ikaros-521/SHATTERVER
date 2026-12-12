@@ -13,7 +13,8 @@ import {
 } from '../game/config';
 import { chargeOf, flightLanding, isLive } from '../game/bulletFlight';
 import { INFERNO_RADIUS } from '../game/bossShots';
-import { wingTipsOf } from '../game/character';
+import { wingTipsOf, type WardState } from '../game/character';
+import type { CharacterBoss } from '../game/characterBoss';
 import { BEAM_TICK, BEAM_WIDTH } from '../game/companionSkills';
 import type { Brick, Bullet } from '../game/entities';
 import { BUFF_MAP, type BuffId } from '../game/buffs/defs';
@@ -553,6 +554,28 @@ function drawHazards(pen: Pen, world: World, time: number): void {
     // Her wings folding in on a shot (`ChargeTell`): the light of them runs in from both their ends
     // to the place it gathers, and what it gathers into is drawn growing there — the ball itself,
     // assembling a size at a time, so that what leaves her is something the eye watched being made.
+    // A wind told of at her staff (`ChargeTell`): the light gathers there with the streaks of
+    // what is coming already running off it, the whole field told which way the weather is about
+    // to bend everything that flies through it.
+    if (charge.form === 'gust') {
+      const dir = charge.dir ?? 1;
+      pen.light(charge.x, charge.y, 26 + 26 * far, 26 + 26 * far, color, 0.2 + 0.5 * far, 0.5);
+      pen.ring(charge.x, charge.y, 12 + 44 * (1 - easeOutCubic(far)), 2, color, 0.25 + 0.7 * far);
+      for (let streak = 0; streak < 3; streak++) {
+        const y = charge.y + (streak - 1) * 16;
+        const run = easeInCubic(far) * (50 + streak * 26);
+        pen.beam(
+          charge.x + dir * 8,
+          y,
+          charge.x + dir * (26 + run),
+          y + 4,
+          1.6,
+          color,
+          0.12 + 0.5 * far,
+          0.7,
+        );
+      }
+    }
     const ends = charge.form === 'converge' && world.character ? wingTipsOf(world.characterDiscs()) : null;
     if (ends) {
       const run = easeInCubic(far);
@@ -590,6 +613,48 @@ function drawHazards(pen: Pen, world: World, time: number): void {
   // lane it will strike down.
   for (const beam of world.beams()) {
     const far = clamp(1 - beam.left / beam.whole, 0, 1);
+    if (beam.form === 'bolt') {
+      // The clock's lightning (`bolt`): a thin gold lane with the wheel turning at the head of
+      // it — told the way a laser's lane is, haze gathering toward a lit thread — and the red
+      // bracket any lane's, for the hold that meets it is the same hold.
+      const ground = world.paddle.y;
+      const top = WALL + 26;
+      const middle = (top + ground) / 2;
+      const half = (ground - top) / 2;
+      pen.light(beam.x, middle, beam.width * (0.9 + 0.4 * far), half, beam.color, 0.06 + 0.15 * far, 0.2);
+      pen.beam(beam.x, top, beam.x, ground, 1.4 + 1.1 * far, beam.color, 0.22 + 0.5 * far, 0.9);
+      // The wheel at the head of the lane: a ring turning, spokes within it.
+      const wheelY = top + 34;
+      pen.light(beam.x, wheelY, 26 + 12 * far, 26 + 12 * far, beam.color, 0.18 + 0.4 * far, 0.4);
+      pen.ring(beam.x, wheelY, 16, 1.6, beam.color, (0.35 + 0.55 * far) * (0.7 + 0.3 * pulse));
+      pen.ring(beam.x, wheelY, 10.5, 1.1, 0xfff6d8, 0.22 + 0.4 * far);
+      const spin = time * 2.6;
+      for (let spoke = 0; spoke < 4; spoke++) {
+        const at = spin + (spoke / 4) * TAU;
+        pen.beam(
+          beam.x + Math.cos(at) * 5,
+          wheelY + Math.sin(at) * 5,
+          beam.x + Math.cos(at) * 15,
+          wheelY + Math.sin(at) * 15,
+          1.2,
+          beam.color,
+          0.28 + 0.5 * far,
+          0.8,
+        );
+      }
+      pen.light(beam.x, ground, beam.width * (0.55 + 0.45 * far), 3.5, beam.color, 0.3 + 0.55 * far, 0.6);
+      pen.stroke(
+        beam.x,
+        ground,
+        beam.width * 0.62 + 6,
+        3.2,
+        0xff3d5a,
+        1.6,
+        0.12 + 0.62 * far * (0.6 + 0.4 * pulse),
+        3,
+      );
+      continue;
+    }
     if (beam.form === 'lance') {
       // A wing thrust's telling (`lance`): a cold column of steel the width of the stroke, told
       // the way a laser's lane is — haze gathering toward a lit edge the longer it hangs — with a
@@ -1721,6 +1786,85 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
     const chasing = bullet.seek !== undefined && (bullet.age ?? 0) < bullet.seek;
     if (chasing) pen.ring(bullet.x, bullet.y, bullet.r + 6, 1.4, 0xffffff, 0.5 + 0.4 * Math.sin(time * 18));
   },
+  // A plume: a white feather off her wings, the weather cast's softest shot. The garden's petal
+  // is round and rose; this is long and white, with a grey quill down its middle, rocking a
+  // little as it drifts — the eye sorts her weather from anyone's garden at a glance.
+  plume(pen, bullet, time) {
+    const color = bullet.tint ?? 0xfff2f6;
+    const angle = Math.atan2(bullet.vy, bullet.vx);
+    const rock = 0.14 * Math.sin(time * 6 + bullet.id * 1.2);
+    pen.light(bullet.x, bullet.y, 15, 8, color, 0.3, 0.5, angle);
+    rimmed(pen, bullet.x, bullet.y, 8.5, 3.2, angle + rock, 3.2);
+    pen.surface(bullet.x, bullet.y, 8.5, 3.2, color, { rot: angle + rock, radius: 3.2, halo: 0.3 });
+    pen.surface(bullet.x, bullet.y, 7, 0.9, 0xcdd6e2, { rot: angle, radius: 0.9 });
+  },
+  // A gust: a crescent of wind off her staff — the air itself, thrown. A curved wedge that reads
+  // as a breath rather than a thing: a pale band bent along its run, a brighter edge inside it,
+  // and nothing at all at its heart. Cool daylight-blue where every warm cast throws gold.
+  gust(pen, bullet, time) {
+    const color = bullet.tint ?? 0xbfefff;
+    const angle = Math.atan2(bullet.vy, bullet.vx);
+    const rock = 0.2 * Math.sin(time * 8 + bullet.id * 0.9);
+    const a = angle + rock;
+    pen.light(bullet.x, bullet.y, 16, 9, color, 0.3, 0.45, a);
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    const at = (along: number, across: number): [number, number] => [
+      bullet.x + (cos * along - sin * across),
+      bullet.y + (sin * along + cos * across),
+    ];
+    // The crescent: a band arced by three stations, thin at its points and full at its belly.
+    for (const [b0, w0, b1, w1] of [
+      [-9, 0.5, -1, 2.6],
+      [-1, 2.6, 6, 3.4],
+      [6, 3.4, 13, 0.5],
+    ] as const) {
+      const [x0, y0] = at(b0, -4);
+      const [x1, y1] = at(b1, 4);
+      pen.cone(x0, y0, w0, x1, y1, w1, color, 0.8);
+    }
+    const [ex, ey] = at(2, -0.5);
+    pen.light(ex, ey, 5, 2, 0xeaf9ff, 0.7, 0.7, a);
+  },
+  // A bell: one of the bells off her hair, thrown to hang a beat and drop. A small gold dome
+  // with a lip, a dark mouth under it and a clapper of light inside, swaying as it hangs and
+  // stretching as it drops — and ringing, once it breaks, into chimes of the same drawing.
+  bell(pen, bullet, time) {
+    const color = bullet.tint ?? 0xffd76a;
+    const speed = Math.hypot(bullet.vx, bullet.vy);
+    const dash = clamp((speed / (bullet.top ?? 420) - 0.2) / 0.8, 0, 1);
+    const sway = Math.sin(time * 5 + bullet.id * 1.4) * 0.16 * (1 - dash);
+    const angle = Math.atan2(bullet.vy, bullet.vx) - Math.PI / 2;
+    const rot = angle * dash + sway;
+    const r = bullet.r * 1.05;
+    const ring = 1 + 0.1 * Math.sin(time * 22 + bullet.id);
+    pen.light(bullet.x, bullet.y, 20 + 12 * dash, 20 + 12 * dash, color, 0.32 + 0.2 * dash, 0.45);
+    // The dome: a band arced from shoulder to shoulder, thin at its top and full at its lip.
+    for (const [a0, w0, a1, w1] of [
+      [-1.5, 0.6, -0.55, r * 0.62],
+      [-0.55, r * 0.62, 0.55, r * 0.62],
+      [0.55, r * 0.62, 1.5, 0.6],
+    ] as const) {
+      const cos0 = Math.cos(rot + a0);
+      const sin0 = Math.sin(rot + a0);
+      const cos1 = Math.cos(rot + a1);
+      const sin1 = Math.sin(rot + a1);
+      pen.cone(
+        bullet.x + cos0 * r * 1.35 * ring,
+        bullet.y + sin0 * r * 1.35 * ring,
+        w0,
+        bullet.x + cos1 * r * 1.35 * ring,
+        bullet.y + sin1 * r * 1.35 * ring,
+        w1,
+        color,
+        0.95,
+      );
+    }
+    rimmed(pen, bullet.x, bullet.y, r * 0.9, r * 0.82, rot, r * 0.4);
+    pen.surface(bullet.x, bullet.y, r * 0.66, r * 0.5, 0x4c3a12, { rot, radius: r * 0.32, alpha: 0.85 });
+    pen.surface(bullet.x, bullet.y + r * 0.12, r * 0.2, r * 0.22, 0xffe9b0, { rot, radius: r * 0.2 });
+    if (dash < 0.3) pen.ring(bullet.x, bullet.y, r + 7, 1.2, 0xffe9b0, 0.5 - 0.3 * dash);
+  },
 };
 
 /** The Aegis: a live wire under the paddle that bullets die on, for as long as the buff stands. */
@@ -1758,10 +1902,139 @@ const WARD_DEEP = 0x1b6a8f;
  * out of seconds loosens the dome away rather than cutting it dead; running out of faces is the
  * FX layer's shatter.
  */
+/** The cube ward's colours: the clock's own blue, the deep of it under the pale edges. */
+const CUBE_BLUE = 0x384bdf;
+const CUBE_EDGE = 0x93a5ff;
+const CUBE_DEEP = 0x141b52;
+
+/** The two axes that span each of the six faces, in the order the faces are named below. */
+const CUBE_SPANS: readonly (readonly [
+  readonly [number, number, number],
+  readonly [number, number, number],
+])[] = [
+  [
+    [0, 1, 0],
+    [0, 0, 1],
+  ],
+  [
+    [0, 1, 0],
+    [0, 0, 1],
+  ],
+  [
+    [1, 0, 0],
+    [0, 0, 1],
+  ],
+  [
+    [1, 0, 0],
+    [0, 0, 1],
+  ],
+  [
+    [1, 0, 0],
+    [0, 1, 0],
+  ],
+  [
+    [1, 0, 0],
+    [0, 1, 0],
+  ],
+];
+
+/**
+ * Her ward where hers is a solid of six square faces (`ward.shape`): the clock's own defence, a
+ * turning box of gold about her — the same ward by every rule the fight knows, drawn as what it
+ * is. Eight corners carried through one turn and one tilt and a breath of perspective, the edges
+ * of each face drawn between its corners exactly as the dome's cells are drawn between their
+ * shared vertices; a face the fight has spent is a side not drawn, the box opening where the blow
+ * went in. The box turns slowly and steadily — a clock's hand, not a thing alive.
+ */
+function drawWardCube(pen: Pen, boss: CharacterBoss, ward: WardState, time: number): void {
+  const cx = boss.state.x;
+  const cy = boss.state.y + 92;
+  const S = 116;
+  const age = ward.dur - ward.t;
+  const fade = ward.t < 0.5 ? Math.max(0, ward.t / 0.5) : 1;
+  const yaw = time * 0.5;
+  const pitch = 0.42;
+  const cosY = Math.cos(yaw);
+  const sinY = Math.sin(yaw);
+  const cosP = Math.cos(pitch);
+  const sinP = Math.sin(pitch);
+  const project = (x: number, y: number, z: number): [number, number] => {
+    const rx = x * cosY - z * sinY;
+    const rz = x * sinY + z * cosY;
+    const ry = y * cosP - rz * sinP;
+    const rz2 = y * sinP + rz * cosP;
+    const persp = 1 / (1 + Math.max(-0.9, Math.min(0.9, rz2 / 860)));
+    return [cx + rx * persp, cy + ry * persp];
+  };
+  // Her six faces, by the axis each one faces.
+  const normals: readonly (readonly [number, number, number])[] = [
+    [1, 0, 0],
+    [-1, 0, 0],
+    [0, 1, 0],
+    [0, -1, 0],
+    [0, 0, 1],
+    [0, 0, -1],
+  ];
+  // A face the fight has spent: the blow that broke it landed nearest that face's centre.
+  const spent = new Set<number>();
+  for (const spot of ward.gone) {
+    let best = 0;
+    let bestD = Infinity;
+    for (const [at, n] of normals.entries()) {
+      const [px, py] = project(n[0] * S, n[1] * S, n[2] * S);
+      const d = Math.hypot(spot.x - px, spot.y - py);
+      if (d < bestD) {
+        bestD = d;
+        best = at;
+      }
+    }
+    spent.add(best);
+  }
+  pen.haze(cx, cy, S * 1.95, S * 1.95, CUBE_DEEP, 0.24 * fade);
+  for (const [at, n] of normals.entries()) {
+    if (spent.has(at)) continue;
+    const [u, v] = CUBE_SPANS[at]!;
+    const corner = (su: number, sv: number): [number, number] =>
+      project(
+        n[0] * S + u[0] * S * su + v[0] * S * sv,
+        n[1] * S + u[1] * S * su + v[1] * S * sv,
+        n[2] * S + u[2] * S * su + v[2] * S * sv,
+      );
+    const c0 = corner(-1, -1);
+    const c1 = corner(1, -1);
+    const c2 = corner(1, 1);
+    const c3 = corner(-1, 1);
+    // The box assembles face by face, the top first.
+    const born = clamp((age * 2.4 - at * 0.18) / 0.5, 0, 1);
+    if (born <= 0) continue;
+    const ease = 1 - (1 - born) * (1 - born);
+    // The panel: two triangles of the faintest blue, so it reads a face and not a wire only.
+    const m01: [number, number] = [(c0[0] + c1[0]) / 2, (c0[1] + c1[1]) / 2];
+    const m23: [number, number] = [(c2[0] + c3[0]) / 2, (c2[1] + c3[1]) / 2];
+    const diag = Math.hypot(c2[0] - c0[0], c2[1] - c0[1]);
+    pen.cone(c0[0], c0[1], 0, m23[0], m23[1], diag, CUBE_BLUE, 0.085 * ease * fade);
+    pen.cone(c2[0], c2[1], 0, m01[0], m01[1], diag, CUBE_BLUE, 0.085 * ease * fade);
+    // The edges: each face draws its own four, shared corners projected alike for both.
+    const edge = (a: [number, number], b: [number, number]): void => {
+      pen.beam(a[0], a[1], b[0], b[1], 2.2, CUBE_EDGE, (0.4 + 0.1 * Math.sin(time * 2 + at)) * ease * fade);
+    };
+    edge(c0, c1);
+    edge(c1, c2);
+    edge(c2, c3);
+    edge(c3, c0);
+  }
+}
+
 function drawBossWard(pen: Pen, world: World, time: number): void {
   const boss = world.character;
   const ward = boss?.state.ward;
   if (!boss || !ward || boss.state.defeated) return;
+  // Hers may be the dome of hexagons or the solid of six square faces: the same ward by every
+  // rule, and two drawings.
+  if (boss.def.ward?.shape === 'cube') {
+    drawWardCube(pen, boss, ward, time);
+    return;
+  }
   const cx = boss.state.x;
   const cy = boss.state.y + 120;
   const R = 260;
@@ -1868,6 +2141,38 @@ function drawZones(pen: Pen, world: World, time: number): void {
     pen.ring(pos.x, pos.y, SINGULARITY_CLEAR_RADIUS + 2 * Math.sin(time * 7 + 2.5), 2, 0xe6d0ff, 0.6);
     pen.ring(pos.x, pos.y, 62 + 8 * Math.sin(time * 7 + 1.5), 2.5, 0xb06bff, 0.7);
     pen.light(pos.x, pos.y, 9, 9, [3.4, 2.6, 3.6], 1, 0.9);
+  }
+}
+
+/**
+ * The wind she raised (`gale`): streaks running across the field the whole while it blows,
+ * quick and pale and reading as weather rather than attack — nothing to hold, nothing to fear,
+ * only the knowledge that every ball in the air is being bent the way the streaks run.
+ */
+function drawGale(pen: Pen, world: World, time: number): void {
+  const gale = world.gale();
+  if (!gale) return;
+  const age = gale.whole - gale.left;
+  const alpha = clamp(Math.min(age, gale.left) / 0.3, 0, 1);
+  const span = ARENA_W + 260;
+  for (let i = 0; i < 12; i++) {
+    const y = 84 + i * 68 + Math.sin(time * 0.8 + i * 1.7) * 16;
+    const speed = 300 + (i % 4) * 60;
+    const at = (((time * speed + i * 211) % span) + span) % span;
+    const x = gale.dir > 0 ? at - 130 : ARENA_W + 130 - at;
+    const len = 80 + (i % 3) * 38;
+    const lean = Math.sin(time * 1.3 + i * 2.1) * 10;
+    pen.beam(
+      x,
+      y,
+      x + gale.dir * len,
+      y + lean,
+      2.4,
+      0xd8f4ff,
+      (0.18 + (0.2 * ((i * 37) % 10)) / 10) * alpha,
+      0.7,
+    );
+    pen.light(x + (gale.dir * len) / 2, y + lean / 2, 34, 9, 0xbfefff, 0.11 * alpha, 0.3);
   }
 }
 
@@ -2245,6 +2550,7 @@ export function drawScene(
   drawTransients(pen, fx, time);
   if (world.live.aegis && world.state !== 'dead') drawAegis(pen, time);
   drawBossWard(pen, world, time);
+  drawGale(pen, world, time);
   drawBalls(pen, world, fx, tint, time, ballSkin, theme);
   drawHazards(pen, world, time);
   drawParticles(pen, fx, time);

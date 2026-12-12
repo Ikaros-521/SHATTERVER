@@ -73,7 +73,7 @@ describe('menuTree', () => {
   const footOf = (root: Widget): { children: Widget[] } =>
     blockOf(root).children[4] as { children: Widget[] };
 
-  it('builds the ten entries inside one block that scrolls with its footer, the DOM way', () => {
+  it('builds the eleven entries inside one block that scrolls with its footer, the DOM way', () => {
     const root = menu();
     expect(root.kind).toBe('panel');
     const [top, scroller] = (root as { children: Widget[] }).children;
@@ -93,7 +93,7 @@ describe('menuTree', () => {
     expect(all[3]?.index).toBe('04');
     expect(all[3]?.text).toBe('每日挑战');
     expect(all[8]?.index).toBe('09');
-    expect(all[0]?.sub).toBe('CAMPAIGN · 50 SECTORS');
+    expect(all[0]?.sub).toBe('CAMPAIGN · 55 SECTORS');
   });
 
   it("draws the entries to the DOM's `.menu-item`: white hairline, navy fill, full-ink label", () => {

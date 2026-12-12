@@ -39,7 +39,7 @@ describe('level generation', () => {
     expect(build(10)).not.toEqual(build(11));
   });
 
-  it('lays out all 45 campaign levels inside the lattice', () => {
+  it('lays out all 55 campaign levels inside the lattice', () => {
     for (let level = 1; level <= CAMPAIGN_LENGTH; level++) {
       assertWellFormed(buildLevel(level, new RNG(1000 + level)));
     }
@@ -62,7 +62,7 @@ describe('level generation', () => {
   });
 
   it('schedules a boss every fifth level and nothing else', () => {
-    for (let level = 1; level <= 45; level++) {
+    for (let level = 1; level <= 50; level++) {
       const plan = buildLevel(level, new RNG(level));
       expect(plan.boss !== null, `level ${level}`).toBe(isBossLevel(level));
       if (plan.boss) {
@@ -70,14 +70,16 @@ describe('level generation', () => {
         expect(plan.descent).toBe(0);
       }
     }
-    expect(CAMPAIGN_LENGTH).toBe(50);
+    expect(CAMPAIGN_LENGTH).toBe(55);
   });
 
-  it('walks through the ten chapters in order and wraps in endless', () => {
-    expect([1, 5, 6, 10, 11, 15, 16, 20, 21, 25, 26, 30, 31, 35, 36, 40, 41, 45, 46, 50, 51].map(chapterOf)).toEqual([
-      0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 0,
-    ]);
-    expect([1, 15, 45, 50, 51].map(cycleOf)).toEqual([0, 0, 0, 0, 1]);
+  it('walks through the eleven chapters in order and wraps in endless', () => {
+    expect(
+      [1, 5, 6, 10, 11, 15, 16, 20, 21, 25, 26, 30, 31, 35, 36, 40, 41, 45, 46, 50, 51, 55, 56].map(
+        chapterOf,
+      ),
+    ).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 0]);
+    expect([1, 15, 45, 50, 55, 56].map(cycleOf)).toEqual([0, 0, 0, 0, 0, 1]);
     expect(buildLevel(16, new RNG(1)).code).toBe('4-1');
     expect(buildLevel(20, new RNG(1)).code).toBe('4-5');
     expect(buildLevel(21, new RNG(1)).code).toBe('5-1');
@@ -90,6 +92,9 @@ describe('level generation', () => {
     expect(buildLevel(40, new RNG(1)).code).toBe('8-5');
     expect(buildLevel(41, new RNG(1)).code).toBe('9-1');
     expect(buildLevel(45, new RNG(1)).code).toBe('9-5');
+    expect(buildLevel(50, new RNG(1)).code).toBe('10-5');
+    expect(buildLevel(51, new RNG(1)).code).toBe('11-1');
+    expect(buildLevel(55, new RNG(1)).code).toBe('11-5');
     expect(buildLevel(15, new RNG(1)).code).toBe('3-5');
   });
 
@@ -120,7 +125,7 @@ describe('level generation', () => {
   });
 
   it('never mutates boss levels and only mutates from level 3', () => {
-    for (let level = 1; level <= 40; level++) {
+    for (let level = 1; level <= 50; level++) {
       const plan = buildLevel(level, new RNG(level * 31));
       if (plan.boss || level < 3) expect(plan.modifier).toBeNull();
       else if (plan.modifier) expect(MODIFIERS.map((m) => m.id)).toContain(plan.modifier.id);
@@ -145,7 +150,7 @@ describe('level generation', () => {
   });
 
   it('uses every chapter and place name', () => {
-    expect(CHAPTERS).toHaveLength(10);
+    expect(CHAPTERS).toHaveLength(11);
     for (const chapter of CHAPTERS) expect(chapter.places.length).toBeGreaterThanOrEqual(5);
   });
 });

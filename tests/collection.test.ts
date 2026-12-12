@@ -29,7 +29,8 @@ vi.stubGlobal('localStorage', {
   removeItem: (key: string) => void bucket.delete(key),
 });
 
-const BANNED = /死|杀|血|毒|疫|瘟|处决|邪魔|0MB|极致|最强|顶级|唯一|绝对|免安装|充值|付费|内购|购买|礼包|抽奖|开箱|转盘|钻石|赌博|色情|约炮/;
+const BANNED =
+  /死|杀|血|毒|疫|瘟|处决|邪魔|0MB|极致|最强|顶级|唯一|绝对|免安装|充值|付费|内购|购买|礼包|抽奖|开箱|转盘|钻石|赌博|色情|约炮/;
 const BANNED_LATIN =
   /\b(KILLER|WEAPON|DEATH|BOMB|GAMBLE|GAMBLING|CASINO|PORN|LOOT|GACHA|REVIVE|LETHAL|PURCHASE|PAID)\b/i;
 
@@ -47,7 +48,7 @@ describe('the card gallery walks with the cast', () => {
   it('is one card per character boss, derived from the roster itself', () => {
     const cards = bossCodexEntries().filter((entry) => entry.kind === 'character');
     expect(cards.map((entry) => entry.id)).toEqual(BOSS_LOOP.map((one) => one.def.id));
-    expect(cards.length).toBe(9);
+    expect(cards.length).toBe(10);
   });
 
   it('carries a skill name for every card, in every language', () => {
@@ -55,7 +56,9 @@ describe('the card gallery walks with the cast', () => {
     for (const table of [dict(), en, ja, ko]) {
       const skills = table.collection.cardSkill as Partial<Record<string, string>> | undefined;
       for (const id of ids) {
-        expect(skills?.[id]?.trim().length, `${id} in ${table === dict() ? 'zh' : 'locale'}`).toBeGreaterThan(0);
+        expect(skills?.[id]?.trim().length, `${id} in ${table === dict() ? 'zh' : 'locale'}`).toBeGreaterThan(
+          0,
+        );
       }
       expect(table.collection.title.trim().length).toBeGreaterThan(0);
       expect(table.collection.tabCards.trim().length).toBeGreaterThan(0);
@@ -135,8 +138,19 @@ describe('the defeat record lights the cards', () => {
     // Reached 11 means the fox at 10 fell on the way; a loss ON 10 would read 10.
     expect(bossesDownedThrough(11)).toEqual(['fox']);
     expect(bossesDownedThrough(25)).toEqual(['fox', 'vesper', 'hiyou']);
-    expect(bossesDownedThrough(46)).toEqual(["fox", "vesper", "hiyou", "knight", "flore", "ikaros", "nymph", "astraea"]);
-    expect(bossesDownedThrough(51)).toEqual(BOSS_LOOP.map((one) => one.def.id));
+
+    expect(bossesDownedThrough(51)).toEqual([
+      'fox',
+      'vesper',
+      'hiyou',
+      'knight',
+      'flore',
+      'ikaros',
+      'nymph',
+      'astraea',
+      'chaos',
+    ]);
+    expect(bossesDownedThrough(56)).toEqual(BOSS_LOOP.map((one) => one.def.id));
   });
 
   it('keeps the record through a save round-trip', () => {

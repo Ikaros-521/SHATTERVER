@@ -24,6 +24,7 @@ import ikarosStage0 from '../render/boss/ikaros/art/stage-0.webp';
 import nymphStage0 from '../render/boss/nymph/art/stage-0.webp';
 import astraeaStage0 from '../render/boss/astraea/art/stage-0.webp';
 import chaosStage0 from '../render/boss/chaos/art/stage-0.webp';
+import hiyoriStage0 from '../render/boss/hiyori/art/stage-0.webp';
 
 /** A drawn portrait: what a 2D context can `drawImage`, and how big it natively is. */
 export interface Portrait {
@@ -41,6 +42,7 @@ const STAGE0: Record<string, string> = {
   nymph: nymphStage0,
   astraea: astraeaStage0,
   chaos: chaosStage0,
+  hiyori: hiyoriStage0,
 };
 
 const cache = new Map<string, Promise<Portrait | null>>();
@@ -134,7 +136,14 @@ function renderLattice(rows: readonly string[], color: number, coreColor: number
     [...line].forEach((cell, col) => {
       if (cell === '.') return;
       // The turret wears its service green; a core its own hot colour; armour the boss's own.
-      round(gap + col * (cellW + gap), gap + row * (cellH + gap), cellW, cellH, 3, cell === 't' ? '#c8ff3d' : cell === '@' ? core : css);
+      round(
+        gap + col * (cellW + gap),
+        gap + row * (cellH + gap),
+        cellW,
+        cellH,
+        3,
+        cell === 't' ? '#c8ff3d' : cell === '@' ? core : css,
+      );
     });
   });
   return { source: canvas, width: canvas.width, height: canvas.height };

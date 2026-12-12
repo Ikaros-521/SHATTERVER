@@ -199,7 +199,9 @@ export class AudioDirector {
       on('beam', (e) =>
         e.form === 'lance'
           ? this.play('laser', undefined, e.blocked ? 0.3 : 0.7)
-          : this.play('tier', undefined, e.blocked ? 0.3 : 0.8),
+          : e.form === 'bolt'
+            ? this.play('bolt', undefined, e.blocked ? 0.4 : 0.9)
+            : this.play('tier', undefined, e.blocked ? 0.3 : 0.8),
       ),
       on('hole', (e) => {
         if (e.phase === 'spawn') this.play('hole', undefined, 1);
@@ -256,6 +258,13 @@ export class AudioDirector {
       // and the song's beat — held soft and high when the paddle blocks it, landing where the
       // paddle stands when it does not.
       on('jam', () => this.play('hole', undefined, 0.9)),
+      // A wind rises: a low rush — the weather itself, and no attack. And her clock turns back:
+      // the same held breath a time stop has, for time is the thing she touched.
+      on('gale', () => this.play('dodge', undefined, 0.5)),
+      on('rewind', () => {
+        this.play('timeStop', undefined, 1.1);
+        this.play('reveal', undefined, 0.5);
+      }),
       on('steal', () => this.play('void', undefined, 0.9)),
       on('reclaim', () => this.play('perfect', undefined, 0.7)),
       on('song', (e) => this.play('bounce', e.blocked ? 320 : 240, e.blocked ? 0.2 : 0.35)),

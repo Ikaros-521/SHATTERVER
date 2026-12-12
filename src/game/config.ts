@@ -188,7 +188,6 @@ export const LAST_STAND_CAP = 3;
 export const BREAKPOINT_MULT = 1.25;
 export const BREAKPOINT_OD_GAIN = 2;
 
-
 /**
  * Capsules read the field. The wall's pressure is 0 until its lowest brick enters this band above
  * the danger line, and 1 at the line — the same reading the line's glow uses.
@@ -214,12 +213,12 @@ export const MAX_HP_BASE = 4;
  * one is scaled down so the whole brick is worth what a brick at the line is. Score then grows
  * about linearly with the level and stays near 1e10 at level 400.
  *
- * Every campaign brick on every difficulty sits under the line — the toughest, a deep-black-sea
- * level-49 wall on the abyss tier, reads 19865 against the line — and the endless mode only
- * crosses it at its first ordinary level, the fifty-first (whose second-lap multiplier doubles
+ * Every campaign brick on every difficulty sits under the line — the toughest, a clockwork-tower
+ * level-54 wall on the abyss tier, reads 39117 against the line — and the endless mode only
+ * crosses it at its first ordinary level, the fifty-sixth (whose second-lap multiplier doubles
  * the walls), so every campaign score is exactly the damage dealt.
  */
-export const SCORE_BRICK_CAP = 20000;
+export const SCORE_BRICK_CAP = 40000;
 
 export const OVERDRIVE_DURATION = 6;
 /** Seconds of typical play needed to fill the overdrive meter, whatever the hit rate is. */

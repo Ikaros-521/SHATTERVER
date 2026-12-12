@@ -61,6 +61,9 @@ ap.add_argument('--max-discs', type=int, default=80, help='the most hitboxes to 
 ap.add_argument('--radius', type=float, default=0.0,
                 help='hitbox radius in figure units. Left out: 7.5%% of her height, 12 to 24 — sized for a gown. '
                      'A slim cast (thin legs, a narrow dress) wants 13 or so, or no disc fits a limb')
+ap.add_argument('--one-region', action='store_true',
+                help="lay every hitbox as one region over the whole frame, named 'body': for a cast whose wings "
+                     "spread past every band of her own. Her fight's file sorts the discs into her parts itself")
 ap.add_argument('--head', type=float, default=0.27,
                 help='where her head region ends, as a share of her height from her crown. Left out: 0.27 — a hat '
                      'and all. A small head over a tall frame of wings wants it at the chin, 0.2 or so')
@@ -307,6 +310,12 @@ REGIONS = [
     ('side.L', args.head - 0.07, 0.95, -1.0, 1.0),
     ('side.R', args.head - 0.07, 0.95, 1.0, 1.0),
 ]
+# A cast drawn with her wings spread the width of the frame has no band of her own that is not
+# wing: the middle of her is off to one side picture by picture, and the bands would cover one
+# wing and leave the other thin. One region over the whole frame lays a disc wherever the
+# drawings are solid, both wings alike; which part of her each one is, her fight's file says.
+if args.one_region:
+    REGIONS = [('body', 0.0, 1.0, 0.0, 4.0)]
 
 
 def in_region(x, y, top, bottom, side, reach):

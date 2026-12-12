@@ -170,6 +170,28 @@ const characterBossCopy: CharacterBossCopy = {
       skillInferno: 'Gather — and fall.',
     },
   },
+  hiyori: {
+    name: 'Hiyori of the Clock Winds',
+    title: 'The dreamer come awake in the Clockwork Tower',
+    code: 'ZETA',
+    armor: 'Plume integrity',
+    shieldUp: 'The pendulum holds',
+    lines: {
+      intro:
+        '“The wind is up… and here you are. I am Hiyori. I will play this one with you, all the way — please, have a good match.”',
+      phase2: 'The tower has counted one bell. …The wind is picking up.',
+      phase3: 'Both devices are open now. …Please, do not hold back.',
+      phase4: 'A little further — this time, I want to stand to the end.',
+      partDown: 'A plume has slipped a little… it is all right. The wind is still here.',
+      defeated:
+        'The clock has stopped… so losing can feel this easy to sit with. Um… please play with me again next time.',
+      skillGale: 'Rise — Demeter!',
+      skillBolt: 'Ring the hour — Clockbolt!',
+      skillTempest: 'Wind and bolt together — Tempest!',
+      skillCube: 'This space stays closed.',
+      skillRewind: 'Let me… dream the same dream, one more time.',
+    },
+  },
 };
 
 export const en: UiDict & { content: ContentOverrides } = {
@@ -278,8 +300,11 @@ export const en: UiDict & { content: ContentOverrides } = {
       arrow: 'Light arrow',
       jam: 'Jamming',
       steal: 'Theft',
-      lance: 'Wing lane',
+      lance: 'Wing-thrust lane',
       inferno: 'Gathered fireball',
+      gale: 'Gale',
+      bolt: 'Clockbolt',
+      tempest: 'Tempest',
     },
     // A cried skill shows its own name, as the codex spells it.
     skills: {
@@ -291,6 +316,11 @@ export const en: UiDict & { content: ContentOverrides } = {
       skillChimera: 'Chimera',
       skillPandora: 'Pandora System',
       skillInferno: 'Gathered fireball',
+      skillGale: 'Gale',
+      skillBolt: 'Clockbolt',
+      skillTempest: 'Tempest',
+      skillCube: 'Clockwork cube',
+      skillRewind: 'Rewind',
     },
     dealt: { ball: 'Ball hits', trigger: 'Procs', dot: 'Damage over time', area: 'Zones' },
     // Each channel's first coping tip, shown once per run.
@@ -360,14 +390,14 @@ export const en: UiDict & { content: ContentOverrides } = {
       'By hand: +50% within 2 seconds of a perfect catch, block or parry. On auto: +25% after a perfect catch or parry only.',
   },
   starter: {
-        modeCampaign: 'Campaign',
+    modeCampaign: 'Campaign',
     modeEndless: 'Endless',
     modeSwarm: 'Swarm',
     title: 'Pick a starting protocol',
 
     partyTitle: 'Companions',
     sub: 'The protocol is where your build begins. Every three-way draft after that is yours to call.',
-    campaignEyebrow: 'CAMPAIGN · 50 SECTORS · 10 BOSSES',
+    campaignEyebrow: 'CAMPAIGN · 55 SECTORS · 11 BOSSES',
     endlessEyebrow: 'ENDLESS · NO FINAL SECTOR',
     swarmEyebrow: 'SWARM · WAVES NEVER STOP · DAMAGE TRADES FOR PROTOCOLS',
     crystals: '+{n} crystals',
@@ -375,7 +405,8 @@ export const en: UiDict & { content: ContentOverrides } = {
     speedRowLabel: 'Speed',
     speedNormal: 'Standard',
     speedDouble: 'Double Speed',
-    speedHint: 'Endless and swarm runs open at double speed: everything on the field moves twice as fast; score and rewards unchanged',
+    speedHint:
+      'Endless and swarm runs open at double speed: everything on the field moves twice as fast; score and rewards unchanged',
     sort: {
       label: 'SORT',
       default: 'Default',
@@ -642,8 +673,9 @@ export const en: UiDict & { content: ContentOverrides } = {
         'The Silver Knight behind her lowered visor: nine pictures worn through in order — the weaker she stands, the deeper the tone. Her signature is the light stream, a chain that re-aims with every wave: standing still is how you catch it. The weight hangs, then drops; a cross of beams curls back in; her last stand is nine aimed beams, one chasing chain. Her skirt takes the most blows and her visor the fewest — aiming pays.',
       bastion:
         'The watcher of the grey ridge: curtains drop a column at a time with gaps to stand in, the turrets keep up their plinking, and deeper in a stream that re-aims with every shot. Follow the landing marks and stand under a gap; the walls are layered — grind it down.',
-      isles:
-        __TOY__ ? '' : 'The three pillars of the Stardust Isles: open gaps run between them, and splash reach cannot cross a gap — take them one pillar at a time. The chain still crosses, at one extra jump a crossing. A gap stops a ball flying straight, so follow the landing marks; now and then stardust fills the gaps and the pillars stand joined for a moment, and that is when the splash builds work best.',
+      isles: __TOY__
+        ? ''
+        : 'The three pillars of the Stardust Isles: open gaps run between them, and splash reach cannot cross a gap — take them one pillar at a time. The chain still crosses, at one extra jump a crossing. A gap stops a ball flying straight, so follow the landing marks; now and then stardust fills the gaps and the pillars stand joined for a moment, and that is when the splash builds work best.',
       flore:
         'One whole drawing that steps through five expressions — awake, serene, crying out, wincing, dizzy. Her signature is the bloom: marks of light low over the field, each bursting into a small shower of petals — step off a mark and it cannot touch you. The hung bud bursts into its scatter mid-air, and her petal fans sway home as they close; from her third phase a three-armed spiral and the foretold lanes of light, and her last stand re-aims a chain of nine. Her skirt takes the most blows and her head the fewest — aiming pays.',
       ikaros:
@@ -654,22 +686,29 @@ export const en: UiDict & { content: ContentOverrides } = {
         'One whole drawing that steps through six states — arrival, stance, the shield cracking, the shield gone, the kneel, the rice ball. Hers is the quickest hand and the wildest aim: the Chrysaor light weaves as it falls, and her lunges hang a breath before they dart. Her signature is the leap: marks of light where the paddle stood, each falling there a beat later — step off a mark and it cannot touch you. From her third phase comes her great move: the ground where the paddle stands is lit first, blue-white, and hangs a breath; then a broad blue-white edge of light falls the whole lane and stands there, striking on the beat. It is no shot — nothing shreds or bats it back — and it is met like any attack: a paddle holding the light catches every beat and loses nothing, while a beat that lands where no paddle stands costs a shield. A ball that touches it is swallowed too, and is back from the paddle a beat later. Her light shield is a breakable part, a hard one, and it breaks for sure as her third phase opens, into one ring of shards; from then her cleave and her shield throw are gone from her rounds. Her skirt takes the most blows and her head the fewest — aiming pays.',
       chaos:
         'One whole drawing that steps through six states — adrift, planted, shattered, reborn, kneeling with her arms open. Her phases land on her picture changes: each of the first three changes opens a new phase, and what she kept for it is the first thing she throws in it. Her steady attack is the wing lane: a lane lit where the paddle stood, then her steel wings coming down it in one stroke — hold the lane and the stroke is blocked. Her signature is Medusa — a volley fired from her head, her body and her dress at once, two waves running, as if there were suddenly more of her than one; Chimera is a fireball that hangs a beat and bursts into burning embers over the open field; her steel wing-edges weave on their course and curl back into a cross. From her third phase her wings fold together into the gathered fireball: a black-violet ball nearly a paddle’s width across, rolling down to where the paddle stood and going off across the whole of the field when it reaches the shield line, the blast sending the balls it touches back to the paddle — two always left in the air. Meet it with the paddle and it breaks on the paddle for nothing; standing beside where it lands is not standing clear. Her last stand is the Pandora System: three rings thrown one after another, then a chain of edges, each aimed anew as it leaves her. She also floats the deep sea’s pieces back into the wall where it had come down. All of her motes snake as they fall — the landing markers have the curve figured in. The dress takes the most breaking, the head the least — aim pays.',
+      hiyori:
+        'One whole drawing that steps through six states — calm, braced, leaning in, thrown back, on her staff, eyes closed. She swings her staff and a gale crosses the whole field: every ball in the air bends slowly with the wind — not an attack, nothing to block and nothing it costs, only a wind to read. The clock on her back throws lightning: a lane told of, then one bolt down it, blocked by holding the lane. The clock also raises a blue cube about her — six faces, one blow each, the sixth breaking it, raised again after a while. Her bells hang a beat, then drop and break into chimes. From her third phase comes the tempest — a gale under three lanes of lightning, and holding the middle lane meets the whole volley. The first time her last picture shows, the clock turns back once: what was worn grows back by degrees and the pictures go back with it, once a run. Her plumes and wind crescents weave on their course; the landing marks have the arc counted in. The skirt is the toughest and the head the frailest — aim pays.',
     },
     ruleRiposte: __TOY__ ? '' : 'Riposte and perfect blocks',
-    ruleRiposteBody:
-      __TOY__ ? '' : 'With the <b>Riposte protocol</b> owned, a shot stopped square by the paddle flies back on its own. Stopping one dead centre is a <b>perfect block</b> — the same window as the perfect catch, and the fullest charge. The pills above the paddle are the riposte charges left; they refill over time.',
+    ruleRiposteBody: __TOY__
+      ? ''
+      : 'With the <b>Riposte protocol</b> owned, a shot stopped square by the paddle flies back on its own. Stopping one dead centre is a <b>perfect block</b> — the same window as the perfect catch, and the fullest charge. The pills above the paddle are the riposte charges left; they refill over time.',
     rulePins: __TOY__ ? '' : 'Pins and bans',
-    rulePinsBody:
-      __TOY__ ? '' : 'In a draft you may spend crystals to <b>pin</b> a card you want: a pinned card is kept when you reroll, at most two at a time, and every pin is released when the draft ends. A pin that kept nothing is refunded. You may also spend crystals to <b>ban</b> a card you do not want — gone for the rest of the run.',
+    rulePinsBody: __TOY__
+      ? ''
+      : 'In a draft you may spend crystals to <b>pin</b> a card you want: a pinned card is kept when you reroll, at most two at a time, and every pin is released when the draft ends. A pin that kept nothing is refunded. You may also spend crystals to <b>ban</b> a card you do not want — gone for the rest of the run.',
     ruleMechanisms: __TOY__ ? '' : 'Mechanism bricks',
-    ruleMechanismsBody:
-      __TOY__ ? '' : 'The deeper walls hold more of them: <b>clockwork bricks</b> sway aside; <b>portal bricks</b> come in pairs and pass the ball to their twin; <b>generator bricks</b> take the blows for their neighbours and lose the shields when they break; <b>splitter bricks</b> come apart in halves.',
+    ruleMechanismsBody: __TOY__
+      ? ''
+      : 'The deeper walls hold more of them: <b>clockwork bricks</b> sway aside; <b>portal bricks</b> come in pairs and pass the ball to their twin; <b>generator bricks</b> take the blows for their neighbours and lose the shields when they break; <b>splitter bricks</b> come apart in halves.',
     ruleCompanions: __TOY__ ? '' : 'Companions',
-    ruleCompanionsBody:
-      __TOY__ ? '' : 'The shop unlocks companions; up to three travel with you, each charging on her own clock of about 90 seconds. Tap her badge to cast by hand — casting right after a perfect catch or a parry pays the bigger share.',
+    ruleCompanionsBody: __TOY__
+      ? ''
+      : 'The shop unlocks companions; up to three travel with you, each charging on her own clock of about 90 seconds. Tap her badge to cast by hand — casting right after a perfect catch or a parry pays the bigger share.',
     ruleSwarm: __TOY__ ? '' : 'Swarm',
-    ruleSwarmBody:
-      __TOY__ ? '' : 'The fourth mode on the menu: walls pour in wave after wave, the damage you deal drafts your cards, and the deeper you stand the higher the rank.',
+    ruleSwarmBody: __TOY__
+      ? ''
+      : 'The fourth mode on the menu: walls pour in wave after wave, the damage you deal drafts your cards, and the deeper you stand the higher the rank.',
     ruleCrystals: 'Crystals',
     ruleCrystalsBody:
       'Shattered bricks drop crystals ◆ — spend them to <b>reroll</b> a draft, or <b>skip</b> the draft to bank more.',
@@ -698,7 +737,9 @@ export const en: UiDict & { content: ContentOverrides } = {
       nymph: 'Paradise Song',
       astraea: 'Photon Sword',
       chaos: 'Pandora System',
-    },  },
+      hiyori: 'Clockwork Storm',
+    },
+  },
   settings: {
     title: 'Settings',
     language: 'Language',
@@ -785,7 +826,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         title: 'Welcome to the rift',
         html: `
       <p>SHATTERVERSE is a <b>roguelite brick-breaker that gets more absurd the longer you play</b>: shatter every level's bricks and grow the paddle and the balls into your own ridiculous school of thought.</p>
-      <p>The campaign runs 50 sectors and 10 bosses; Endless has no final sector — the deeper you go, the harder it gets.</p>
+      <p>The campaign runs 55 sectors and 11 bosses; Endless has no final sector — the deeper you go, the harder it gets.</p>
       <p>The next few pages take a minute. In a hurry? <b>Skip</b> at any time — you can always come back via "How to play" in the main menu.</p>`,
       },
       {
@@ -802,7 +843,8 @@ export const en: UiDict & { content: ContentOverrides } = {
         eyebrow: 'TUTORIAL · 03',
         title: 'The shield and taking hits',
         art: 'danger',
-        html: __TOY__ ? `
+        html: __TOY__
+          ? `
       <p>The row of glowing cells in the top-left corner is your <b>shield</b> (your life): it starts at {maxHp}, and some upgrades raise the cap.</p>
       <p>The shield only drops in two ways:</p>
       <ul>
@@ -810,7 +852,8 @@ export const en: UiDict & { content: ContentOverrides } = {
         <li><b>Barrages</b> — turrets and bosses fire at the paddle. Intercept them with the paddle; one that slips past the bottom costs −1 shield.</li>
       </ul>
       <p>After each hit you get about a second of grace before the next one can land, but your combo resets and some Overdrive charge drains away.</p>
-      <p>Recovery: clearing a boss restores +1; hearts occasionally drop in a level — catch one for +1. <b>At zero shields, the run ends.</b></p>` : `
+      <p>Recovery: clearing a boss restores +1; hearts occasionally drop in a level — catch one for +1. <b>At zero shields, the run ends.</b></p>`
+          : `
       <p>The row of glowing cells in the top-left corner is your <b>shield</b> (your life): it starts at {maxHp}, and some upgrades raise the cap.</p>
       <p>The shield only drops in three ways:</p>
       <ul>
@@ -840,17 +883,21 @@ export const en: UiDict & { content: ContentOverrides } = {
       <p>Some levels open with a <b>mutator</b> announcement: the whole level plays by altered rules — some make trouble, some pay out.</p>
       <p>Higher difficulties also field <b>ball-swallowing eraser bricks</b>; on Abyss a surplus ball is erased every 16 seconds. The longer a boss fight drags, the more dangerous it gets — past its timer the boss goes <b>enraged</b> and its wall starts pressing down faster.</p>`,
       },
-        ...(__TOY__ ? [] : [{
-          eyebrow: 'TUTORIAL · 06',
-          title: 'The deeper layers',
-          html: `
+      ...(__TOY__
+        ? []
+        : [
+            {
+              eyebrow: 'TUTORIAL · 06',
+              title: 'The deeper layers',
+              html: `
       <p><b>Riposte</b>: with the Riposte protocol owned, a shot stopped square by the paddle flies back on its own. Stopping one <b>dead centre</b> is a perfect block — the same window as the perfect catch, and the fullest charge. The pills above the paddle are the riposte charges left; they refill over time.</p>
       <p><b>Pins and bans</b>: in a draft you may spend crystals to <b>pin</b> a card you want (it is kept when you reroll), or spend crystals to <b>ban</b> one you do not — gone for the rest of the run.</p>
       <p><b>Companions</b>: the shop unlocks companions; up to three travel with you, each on her own clock. Tap her badge to cast by hand — casting right after a perfect catch or a parry pays the bigger share.</p>
       <p><b>Mechanism bricks</b>: the deeper walls hold more of them — clockwork bricks sway aside, portal bricks pass the ball to their twin, generator bricks shield their neighbours, splitter bricks come apart in halves.</p>
       <p><b>Swarm</b>: the fourth mode on the menu — walls pour in wave after wave, your damage drafts the cards, and the deeper you stand the higher the rank.</p>`,
-        },]),
-        {
+            },
+          ]),
+      {
         eyebrow: __TOY__ ? 'TUTORIAL · 06' : 'TUTORIAL · 07',
         title: 'Ready',
         html: `
@@ -870,6 +917,18 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuLabel: 'Release notes',
     menuAria: 'Release notes',
     versions: [
+      {
+        version: '0.18.0',
+        date: '2026-12-12',
+        title: 'Chapter Eleven, the Clockwork Tower, and a new opponent',
+        notes: [
+          '<b>New chapter</b>: the campaign grows to 55 sectors, with Chapter Eleven, the Clockwork Tower.',
+          '<b>New opponent</b>: a new opponent stands on the fifty-fifth level, her whole portrait changing with the fight.',
+          '<b>New mechanics</b>: she raises winds that bend every ball in the air; her clock throws lightning down a told-of lane the paddle can block; a blue cube takes six blows for her; and once a run, when her last picture first shows, the clock turns back and what was worn grows back by degrees.',
+          '<b>Endless</b>: the endless opponent rotation gains a new member, one every five levels.',
+          '<b>Codex</b>: the codex gains her barrage notes.',
+        ],
+      },
       {
         version: '0.17.0',
         date: '2026-12-12',
@@ -1095,7 +1154,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         date: '2026-11-25',
         title: 'Launch',
         notes: [
-          'The roguelite breakout that gets more absurd the longer you play: a 50-sector campaign and an endless mode, 62 upgrades, elemental reactions, 10 multi-part bosses and a local leaderboard.',
+          'The roguelite breakout that gets more absurd the longer you play: a 55-sector campaign and an endless mode, 62 upgrades, elemental reactions, 11 multi-part bosses and a local leaderboard.',
         ],
       },
     ],
@@ -1292,9 +1351,11 @@ export const en: UiDict & { content: ContentOverrides } = {
       chainreaction: {
         name: 'Chain Reaction',
         flavor: 'One brick falls, a whole wall goes with it.',
-        describe: __TOY__ ? () =>
-          `Bricks shattered by an explosion ${b('explode again')} at full damage. One chain is all it takes.` : () =>
-          `Bricks shattered by an explosion ${b('explode again')}, each hop landing ${b('60%')} of the one before. One chain is all it takes.`,
+        describe: __TOY__
+          ? () =>
+              `Bricks shattered by an explosion ${b('explode again')} at full damage. One chain is all it takes.`
+          : () =>
+              `Bricks shattered by an explosion ${b('explode again')}, each hop landing ${b('60%')} of the one before. One chain is all it takes.`,
       },
       meltdown: {
         name: 'Meltdown',
@@ -1697,7 +1758,9 @@ export const en: UiDict & { content: ContentOverrides } = {
       },
       stasis: {
         name: 'Stasis',
-        desc: __TOY__ ? 'Temporal Stasis Lv1. The instant you press Space, the world holds still.' : 'Temporal Stasis Lv1. Every so often the world holds still on its own — and everything dealt while it does is doubled.',
+        desc: __TOY__
+          ? 'Temporal Stasis Lv1. The instant you press Space, the world holds still.'
+          : 'Temporal Stasis Lv1. Every so often the world holds still on its own — and everything dealt while it does is doubled.',
       },
       melt: {
         name: 'Melt',
@@ -1846,6 +1909,17 @@ export const en: UiDict & { content: ContentOverrides } = {
           'Current Belt',
           'Lantern Shoal',
           'Heart of the Sea',
+        ],
+      },
+      {
+        places: [
+          'Tower Grounds',
+          'Gear Gallery',
+          'Windy Platform',
+          'Pendulum Shaft',
+          'Lightning-rod Deck',
+          'Stilled Works',
+          'Heart of the Clock',
         ],
       },
     ],

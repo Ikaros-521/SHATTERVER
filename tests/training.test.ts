@@ -33,7 +33,7 @@ const DT = 1 / 60;
 
 describe('training roster', () => {
   it('offers every campaign boss level, fifth sectors through the end', () => {
-    expect(TRAINING_LEVELS).toEqual([5, 10, 15, 20, 25, 30, 35, 40, 45, 50]);
+    expect(TRAINING_LEVELS).toEqual([5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]);
   });
 
   it('derives one option per boss, straight from the codex roster', () => {
@@ -95,13 +95,14 @@ describe('the one-press deal', () => {
   const picksOf = (build: Record<string, number>): number =>
     Object.values(build).reduce((sum, level) => sum + level, 0);
   /** A tiny deterministic generator, so a test never leans on Math.random. */
-  const lcg = (seed: number) => (): number => ((seed = (seed * 48271) % 2147483647) / 2147483647);
+  const lcg = (seed: number) => (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
 
   it('owes a sector one pick per cleared sector', () => {
     expect(campaignPicksAt(5)).toBe(4);
     expect(campaignPicksAt(35)).toBe(34);
     expect(campaignPicksAt(45)).toBe(44);
     expect(campaignPicksAt(50)).toBe(49);
+    expect(campaignPicksAt(55)).toBe(54);
   });
 
   it('deals exactly the sector count, never past a card cap', () => {
@@ -307,10 +308,7 @@ describe('training copy red lines', () => {
     for (const [lang, table] of Object.entries(dicts)) {
       for (const [key, text] of Object.entries(table)) {
         for (const pattern of BANNED) {
-          expect(
-            pattern.test(text),
-            `${lang}.${key} trips ${pattern}: ${text}`,
-          ).toBe(false);
+          expect(pattern.test(text), `${lang}.${key} trips ${pattern}: ${text}`).toBe(false);
         }
       }
     }

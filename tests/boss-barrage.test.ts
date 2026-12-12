@@ -392,9 +392,9 @@ describe('the told-of and the beams, through the world', () => {
   });
 
   it('the marks hang low over the paddle’s ground and burst into showers, five petals to a mark', () => {
-    // The furnace's own endless lap: the first lattice rung past the campaign is its, deep
+    // The furnace's own endless lap: the second lattice rung past the campaign is its, deep
     // enough that its marks have long come to it.
-    const world = stand(65, false);
+    const world = stand(70, false);
     play(world);
     enduring(world);
     expect(world.boss!.def.id).toBe('solar');

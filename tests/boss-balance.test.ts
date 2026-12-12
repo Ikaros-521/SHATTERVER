@@ -135,8 +135,7 @@ describe("the fifteenth level's boss, through campaigns", () => {
     // nothing left to empty. What must hold is the once: never twice — and that most fights,
     // living long enough, see the one.
     const rows = await hers();
-    for (const [seed, fight] of rows)
-      expect(fight.plainRush, `seed ${seed}: bursts`).toBeLessThanOrEqual(1);
+    for (const [seed, fight] of rows) expect(fight.plainRush, `seed ${seed}: bursts`).toBeLessThanOrEqual(1);
     const seen = rows.filter(([, fight]) => fight.plainRush === 1);
     expect(seen.length, 'fights that saw her last stand').toBeGreaterThanOrEqual(6);
   }, 60_000);
@@ -249,7 +248,7 @@ const KNIGHT_FLOOR = 44;
  */
 const FLORE_FLOOR = 52;
 const FLORE_SEEDS = Array.from({ length: 36 }, (_, at) => at + 13);
-const DEEP_LEVELS = [30, 35, 40, 45, 50] as const;
+const DEEP_LEVELS = [30, 35, 40, 45, 50, 55] as const;
 let deepRuns: Promise<Map<number, Fight>[]> | null = null;
 const deepFights = async (level: number): Promise<Fight[]> => {
   deepRuns ??= runBossBatch(FLORE_SEEDS, DEEP_LEVELS);
@@ -460,6 +459,16 @@ describe("the forty-fifth level's boss, through campaigns", () => {
 });
 
 /**
+ * 日和, the dreamer the clock brought back, on the fifty-fifth level — the campaign's new end.
+ * Same sample as her sisters', and the thinnest funnel of them: five more walls of attrition
+ * before her. Her clock gives a quarter of her back once a fight, and her cube takes six blows
+ * for her each time it stands: what must hold is the same as her sisters' — the hardiest reach
+ * her, most of those beat her, no win is a walk-over, she is no war of attrition — over a fight
+ * that runs longer than the gauge alone says it does.
+ */
+const HIYORI_FLOOR = 45;
+
+/**
  * 卡奥斯, the one who floated up from under the crack, on the fiftieth level — the campaign's
  * new end. Same sample as her sisters', and the thinnest funnel of them: five more walls of
  * attrition before her. Her phases are her pictures, so every fight that reaches her sees her
@@ -469,6 +478,7 @@ describe("the forty-fifth level's boss, through campaigns", () => {
  */
 const CHAOS_FLOOR = 45;
 const CHAOS_SEEDS = FLORE_SEEDS;
+const HIYORI_SEEDS = FLORE_SEEDS;
 
 describe("the fiftieth level's boss, through campaigns", () => {
   const fights = (): Promise<Fight[]> => deepFights(50);
@@ -570,9 +580,7 @@ describe("the twenty-fifth level's boss, through campaigns", () => {
   }, 300_000);
 
   it('is beaten by the sturdiest of the drafts, and no win is a walk-over', async () => {
-    const won = (await hers())
-      .filter(([, fight]) => fight.cleared)
-      .map(([, fight]) => fight);
+    const won = (await hers()).filter(([, fight]) => fight.cleared).map(([, fight]) => fight);
     // 2026-11-30, the barrage's completion (the wall's guns sprinkle from the twentieth, her own
     // judgment beam from her third): the draws reshuffled and these twelve settle at four. The
     // large sample stands at par — seeds 13..48: fifteen of thirty-six before, fifteen after,
@@ -640,4 +648,46 @@ describe('the sparse isles, through lattice-only campaigns', () => {
       expect(fight.time, `seed ${seed}: seconds`).toBeLessThan(240);
     }
   }, 300_000);
+});
+
+describe("the fifty-fifth level's boss, through campaigns", () => {
+  const fights = (): Promise<Fight[]> => deepFights(55);
+  const hers = async (): Promise<[number, Fight][]> => {
+    const rows = await fights();
+    return HIYORI_SEEDS.map((seed, at) => [seed, rows[at]!]);
+  };
+
+  it('is reached by the hardiest of the drafts, and beaten by most of those', async () => {
+    const reached = (await hers()).filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+    const won = reached.filter(([, fight]) => fight.cleared);
+    expect(reached.length, 'fights that reached her').toBeGreaterThanOrEqual(5);
+    expect(won.length, 'fights that beat her').toBeGreaterThanOrEqual(3);
+    for (const [, fight] of won) {
+      expect(fight.time, 'seconds').toBeGreaterThan(HIYORI_FLOOR);
+    }
+  }, 420_000);
+
+  it('is no war of attrition: the median win sits under four minutes', async () => {
+    const won = (await hers())
+      .filter(([, fight]) => fight.cleared)
+      .map(([, fight]) => fight.time)
+      .sort((a, b) => a - b);
+    expect(won.length).toBeGreaterThan(0);
+    expect(won[Math.floor(won.length / 2)], 'median seconds').toBeLessThan(240);
+  }, 420_000);
+
+  it('throws nothing but her lights — the plume, the crescent, the bell — and nothing is plain', async () => {
+    // The bell is drawn as the orb's kind: the tally reads a big shot as `orb`, whatever its
+    // painter (`sim-worker.ts`). Her wind and her lightning throw no shot at all, and are not
+    // here: the wind is weather and the bolt is judged like a beam, and held like one
+    // (`hiyori.test.ts`).
+    const hers_looks = new Set(['plume', 'gust', 'bell', 'orb']);
+    const rows = await hers();
+    const reached = rows.filter(([, fight]) => fight.phases.some((seconds) => seconds > 0));
+    for (const [seed, fight] of reached) {
+      expect(fight.visuals.has('plume'), `seed ${seed}: her plumes`).toBe(true);
+      for (const look of fight.visuals)
+        expect(hers_looks.has(look!), `seed ${seed}: ${look} is hers`).toBe(true);
+    }
+  }, 420_000);
 });

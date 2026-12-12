@@ -117,7 +117,22 @@ export interface CharacterDef {
     faces: number;
     /** The line said as it goes up (`characterBoss.<id>.lines.<cry>`). */
     cry?: string;
+    /**
+     * Hers is a solid of six square faces, not the dome of hexagons — the same ward by every
+     * rule, drawn as a turning box. Left out: the dome.
+     */
+    shape?: 'cube';
   } | null;
+  /**
+   * Her turning back of the clock, if she has it: the one thing she keeps for the picture she is
+   * least standing in. The first time that picture (`stage`, of her `stages`) shows, the clock
+   * hangs for `delay` seconds — told of, for a turn of the wheel is a thing to watch for — and
+   * then turns back: every part of her steps back towards whole, the least standing first, until
+   * `to` of her stands again, and the picture that goes with that much of her returns in its
+   * place (`rewindCharacter`). Once a fight, and never her phase: what a fight taught her stays
+   * learned.
+   */
+  rewind?: { stage: number; to: number; delay: number; cry?: string } | null;
 }
 
 /**

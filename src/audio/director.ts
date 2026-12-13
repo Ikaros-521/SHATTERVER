@@ -277,6 +277,12 @@ export class AudioDirector {
       }),
       on('steal', () => this.play('void', undefined, 0.9)),
       on('reclaim', () => this.play('perfect', undefined, 0.7)),
+      // 卡奥斯's chimera for the player (`companionSkills.ts`'s `chimera`): the bloom is her
+      // fireball going off where it hung, and going out is the same breath let down soft.
+      on('chimera', (e) => {
+        if (e.kind === 'bloom') this.play('explode', undefined, 0.7);
+        else this.play('void', undefined, 0.3);
+      }),
       // 妮姆芙's domain for the player (`companionSkills.ts`'s `hack`): the same soft void her
       // interference makes as it opens, a light tick for every shot it turns, and a short inhale
       // again as it folds.

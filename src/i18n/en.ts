@@ -399,6 +399,10 @@ export const en: UiDict & { content: ContentOverrides } = {
           name: 'Apollon',
           desc: 'One giant violet arrow from over the paddle, bursting where enemy shots crowd: every shot in reach is swept away, the mark and its neighbour are struck for 350% attack power each, and the rest of the burst wears 175% splash.',
         },
+        aegis: {
+          name: 'Aegis',
+          desc: 'Unfolds the Aegis, a strip of joined panels, across the whole line at the paddle for 8 seconds: enemy shots falling on it are cleared on the spot, and every other blow is taken by a panel instead of the shield. Each block spends one panel, up to six. 8 with Momentum, 9 when thrown by hand with it. By hand it may be unfolded at any time; on auto she unfolds it at once when a shot is on its way down.',
+        },
       },
     },
     nymph: {
@@ -427,6 +431,10 @@ export const en: UiDict & { content: ContentOverrides } = {
           name: 'Gathered Fireball',
           desc: 'A black-violet fireball gathers over the paddle, hangs for a beat, then races to the densest part of the field and bursts: every enemy shot in reach is swept away, the mark and its neighbour are struck for 300% attack power each, and the rest of the burst wears 120% splash.',
         },
+        chimera: {
+          name: 'Chimera',
+          desc: 'Throws a chimera fireball to where the falling shots crowd thickest; it hangs for a beat, then blooms into burning embers: for 2.6 seconds the embers keep sweeping the enemy shots about them, and the lowest target in reach takes a strike every beat, 120% attack power each, up to 4 times. 5 times with Momentum, 6 when thrown by hand with it.',
+        },
       },
     },
     hiyori: {
@@ -437,7 +445,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         },
         ward: {
           name: 'Clockwork Cube',
-          desc: 'Raises a box of six faces about the paddle for 8 seconds: each face takes one hit for the shield, which loses nothing. 8 faces with Momentum, 9 when thrown by hand with it. By hand it may be thrown at any time; on auto she raises it at once when a shot is on its way down.',
+          desc: 'Raises a wall of six faces across the whole line at the paddle for 8 seconds: enemy shots falling on it are cleared on the spot, and every other blow is taken by a face instead of the shield. Each block spends one face, and the wall folds when the faces are spent or its time is up. 8 faces with Momentum, 9 when thrown by hand with it. By hand it may be thrown at any time; on auto she raises it at once when a shot is on its way down.',
         },
         bolt: {
           name: 'Clockbolt',

@@ -2452,9 +2452,9 @@ export class App implements UiActions {
         lights: world.companionShots.length,
         beam: world.companionBeam ? +world.companionBeam.left.toFixed(2) : null,
         /**
-         * Lanes of lightning still to strike, the faces left on the ward about the paddle, and
-         * the hacking domain: seconds left and shots taken, of the most it may take — null where
-         * none stands.
+         * Lanes of lightning still to strike, the faces left on the wall about the paddle's
+         * line, the hacking domain: seconds left and shots taken, of the most it may take, and
+         * the chimera's embers: patches burning and strikes spent — null where none stands.
          */
         bolts: world.companionBolts.reduce((sum, bolt) => sum + bolt.count, 0),
         ward: world.playerWard?.faces ?? 0,
@@ -2464,6 +2464,13 @@ export class App implements UiActions {
               taken: world.companionHack.taken,
               max: world.companionHack.max,
             }
+          : null,
+        chimera: world.companionChimeras.length
+          ? world.companionChimeras.map((patch) => ({
+              left: +patch.t.toFixed(2),
+              struck: patch.struck,
+              max: patch.cast.cap,
+            }))
           : null,
       },
       /** Every ball in flight, as [x, y, ordinary] in world units, for pointing a camera at one. */

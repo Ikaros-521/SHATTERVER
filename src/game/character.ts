@@ -178,6 +178,11 @@ export interface WardState {
   max: number;
   /** Where the blows that broke faces landed, in world units, one a broken face. */
   gone: { x: number; y: number }[];
+  /**
+   * Who the ward belongs to, where the renderer cares: the player's walls read differently —
+   * 日和's clockwork blue, 伊卡洛斯's pale-cyan panels. Absent: the boss's own, drawn as hers.
+   */
+  look?: 'clock' | 'hexa';
 }
 
 /** What the fight says about her at one moment — the whole contract with the renderer. */

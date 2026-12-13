@@ -170,8 +170,10 @@ import {
   stepCompanionShots,
   stepCompanionSongs,
   stepCompanionWard,
+  stepCompanionChimera,
   type CompanionBeam,
   type CompanionBolt,
+  type CompanionChimera,
   type CompanionPlunge,
   type CompanionShot,
   type CompanionSong,
@@ -643,7 +645,11 @@ export interface WorldEvents {
     y: number;
     faces: number;
     side?: 'player';
+    /** Who the player's wall belongs to, where the renderer reads it (`companionSkills.ts`). */
+    look?: 'clock' | 'hexa';
   };
+  /** 卡奥斯's chimera for the player (`companionSkills.ts`): hung, bloomed, and gone out. */
+  chimera: { kind: 'bloom' | 'fade'; x: number; y: number; r: number; color: number };
   /**
    * 妮姆芙's domain for the player (`companionSkills.ts`'s `hack`): opened across the field at
    * `y`, a shot taken where it flew, and closed — spent by what it took, or out with its time.
@@ -898,11 +904,14 @@ export class World {
   /** 日和's lanes of lightning for the player, from the telling to the last bolt (`companionSkills.ts`). */
   companionBolts: CompanionBolt[] = [];
   /**
-   * 日和's ward thrown for the player: her box of six faces about the paddle, taking a blow for
-   * the player with every face (`damagePlayer`). `gone` keeps where each blow fell along the
-   * paddle — off its middle, not off the field, since the box follows it. Null where none stands.
+   * The wall thrown for the player — 日和's cube laid flat across the line, or 伊卡洛斯's Aegis —
+   * taking a blow for the player with every face (`damagePlayer`), and taking the enemy's shots
+   * at the paddle's line outright (`updateBullets`). `gone` keeps where on the field each blow
+   * fell — the wall does not follow the paddle, so the spots stay put. Null where none stands.
    */
   playerWard: WardState | null = null;
+  /** 卡奥斯's burning embers for the player, from the bloom to the last beat (`companionSkills.ts`). */
+  companionChimeras: CompanionChimera[] = [];
   /**
    * 妮姆芙's hacking domain thrown for the player (`companionSkills.ts`): a band across the lower
    * field taking the enemy's shots under it, each rewritten into a light sent back up the field.
@@ -1614,22 +1623,21 @@ export class World {
       this.events.emit('dodge', { x: this.paddle.x });
       return;
     }
-    // 日和's ward about the paddle takes the blow where a face is left to take it: the face is
-    // spent where the blow landed, and the grace window is claimed the way a dodge claims it —
-    // one row of shots landing together is one face, not three. Nothing else of a hit is paid.
+    // The wall takes the blow where a face is left to take it: the face is spent where the blow
+    // landed, and the grace window is claimed the way a dodge claims it — one row of shots
+    // landing together is one face, not three. Nothing else of a hit is paid.
     const ward = this.playerWard;
     if (ward && ward.faces > 0) {
       ward.faces -= 1;
       const x = source.x ?? this.paddle.x;
       const y = this.paddle.y - PADDLE_H / 2;
-      // Where along the paddle the blow fell, kept off its middle: the box follows the paddle,
-      // and the face it opens does too.
-      ward.gone.push({ x: x - this.paddle.x, y: 0 });
+      // Where on the field the blow fell: the wall does not follow the paddle, so its spots stay.
+      ward.gone.push({ x, y: 0 });
       this.invuln = 0.9;
-      this.events.emit('ward', { kind: 'absorb', x, y, faces: ward.faces, side: 'player' });
+      this.events.emit('ward', { kind: 'absorb', x, y, faces: ward.faces, side: 'player', look: ward.look });
       if (ward.faces === 0) {
         this.playerWard = null;
-        this.events.emit('ward', { kind: 'break', x, y, faces: 0, side: 'player' });
+        this.events.emit('ward', { kind: 'break', x, y, faces: 0, side: 'player', look: ward.look });
       }
       return;
     }
@@ -1845,6 +1853,39 @@ export class World {
         this.events.emit('aegis', { x: bullet.x });
         if (bullet.detonate) this.arrowBlast(bullet);
         if (bullet.burst !== undefined) this.burstBall(bullet, true);
+      }
+      // The player's wall — 日和's cube laid flat, or 伊卡洛斯's Aegis — takes at the same line
+      // what the Aegis above has not: a shot of hers that slips the paddle dies on the wall for
+      // a face, a ball she made of one of ours comes back the way a block gives it back, and
+      // her arrow and great fireball go off where they were taken, the line still being one.
+      if (!bullet.dead && underPaddle && this.playerWard?.faces) {
+        const ward = this.playerWard;
+        bullet.dead = true;
+        ward.faces -= 1;
+        ward.gone.push({ x: bullet.x, y: 0 });
+        this.events.emit('bulletPop', { x: bullet.x, y: AEGIS_Y, blocked: true });
+        this.events.emit('ward', {
+          kind: 'absorb',
+          x: bullet.x,
+          y: AEGIS_Y,
+          faces: ward.faces,
+          side: 'player',
+          look: ward.look,
+        });
+        if (bullet.stolen) this.reclaimStolen(bullet);
+        if (bullet.detonate) this.arrowBlast(bullet);
+        if (bullet.burst !== undefined) this.burstBall(bullet, true);
+        if (ward.faces === 0) {
+          this.playerWard = null;
+          this.events.emit('ward', {
+            kind: 'break',
+            x: bullet.x,
+            y: AEGIS_Y,
+            faces: 0,
+            side: 'player',
+            look: ward.look,
+          });
+        }
       }
       if (!bullet.dead && bullet.burst !== undefined && underPaddle) {
         bullet.dead = true;
@@ -3756,12 +3797,13 @@ export class World {
 
   /** What a cast of hers is worth right now: half, when it is herself she would be landing on. */
   companionFactor(id: string): number {
-    // A clock that strikes nothing has nothing to be turned away on herself — and nor has a ward.
+    // A clock that strikes nothing has nothing to be turned away on herself — and neither has a
+    // wall.
     const kind = skillOf(
       id,
       this.party.find((pick) => pick.id === id),
     ).kind;
-    if (kind === 'rewind' || kind === 'ward') return 1;
+    if (kind === 'rewind' || kind === 'ward' || kind === 'aegis') return 1;
     return this.character?.def.id === id ? 0.5 : 1;
   }
 
@@ -3841,6 +3883,7 @@ export class World {
       this.companionSongs.length = 0;
       this.companionPlunges.length = 0;
       this.companionBolts.length = 0;
+      this.companionChimeras.length = 0;
       this.playerWard = null;
       this.companionHack = null;
       return;
@@ -3861,17 +3904,19 @@ export class World {
     stepCompanionBolts(this, dt);
     stepCompanionWard(this, dt);
     stepCompanionHack(this, dt);
+    stepCompanionChimera(this, dt);
     this.party.forEach((pick, at) => {
       if (!pick.auto || !this.companionReadyAt(at)) return;
       // A clock that would give nothing back holds her cast until the shield has lost something
       // her turn can still reach: the wait is not spent, and the hold below begins with the hit.
       if (!companionWorth(this, pick.id, this.momentumT > 0 ? MOMENTUM_BONUS : 0)) return;
-      // A ward is worth raising only while shots are on their way down: held for a window as the
+      // A wall is worth raising only while shots are on their way down: held for a window as the
       // strikers are, it would stand after the blow it was raised for. It goes at once — and so
       // does a domain, which is fed by the same sky.
       const atOnce = this.companionSkillAt(at)?.kind;
       if (
         atOnce === 'ward' ||
+        atOnce === 'aegis' ||
         atOnce === 'hack' ||
         this.momentumT > 0 ||
         (this.autoHold[at] ?? 0) >= AUTO_HOLD

@@ -29,6 +29,8 @@ import { parseEconomyState } from '../src/core/storage';
 import {
   BEAM_TICK,
   BOLT_TELL,
+  CHIMERA_HOLD,
+  CHIMERA_TICK,
   HACK_COLOR,
   HACK_HOLD,
   HACK_Y,
@@ -150,14 +152,19 @@ describe('companions: the roster', () => {
         expect(skill.power, `${companion.id}.${skill.kind}`).toBeGreaterThan(0);
       }
     }
-    // 日和 keeps more than the one: her clock's defence and its lightning, past its turning back —
-    // and 妮姆芙 her domain, past her song.
+    // Four of them keep more than the one: 伊卡洛斯 her Aegis past the arrow, 妮姆芙 her domain
+    // past her song, 卡奥斯 her chimera past the fireball, and 日和 her clock's defence and its
+    // lightning, past its turning back.
     expect(COMPANIONS.filter((one) => one.skills.length > 1).map((one) => one.id)).toEqual([
+      'ikaros',
       'nymph',
+      'chaos',
       'hiyori',
     ]);
-    expect(COMPANION_MAP.hiyori!.skills.map((skill) => skill.kind)).toEqual(['rewind', 'ward', 'bolt']);
+    expect(COMPANION_MAP.ikaros!.skills.map((skill) => skill.kind)).toEqual(['arrow', 'aegis']);
     expect(COMPANION_MAP.nymph!.skills.map((skill) => skill.kind)).toEqual(['song', 'hack']);
+    expect(COMPANION_MAP.chaos!.skills.map((skill) => skill.kind)).toEqual(['inferno', 'chimera']);
+    expect(COMPANION_MAP.hiyori!.skills.map((skill) => skill.kind)).toEqual(['rewind', 'ward', 'bolt']);
   });
 
   it('prices them up the loop, so the deepest is the dearest', () => {
@@ -1463,8 +1470,9 @@ describe("日和's ward about the paddle", () => {
     blow(world, 20);
     expect(world.hp).toBe(full);
     expect(world.playerWard?.faces).toBe(FACES - 1);
-    // The face is spent where the blow fell along the paddle, kept off its middle.
-    expect(world.playerWard!.gone).toEqual([{ x: 20, y: 0 }]);
+    // The face is spent where the blow fell on the wall's line — the wall does not follow the
+    // paddle, so the spot stays put.
+    expect(world.playerWard!.gone).toEqual([{ x: world.paddle.x + 20, y: 0 }]);
     expect(told.at(-1)).toMatchObject({ kind: 'absorb', faces: FACES - 1, side: 'player' });
     // The grace window a dodge claims is claimed here too: a second blow inside it costs no face.
     world.damagePlayer(1, { kind: 'bullet', x: world.paddle.x });
@@ -1526,7 +1534,28 @@ describe("日和's ward about the paddle", () => {
     expect(world.bullets.filter((shot) => !shot.dead)).toHaveLength(0);
     expect(world.hp).toBe(full);
     expect(world.playerWard?.faces).toBe(FACES - 1);
-    expect(world.playerWard!.gone[0]!.x).toBeCloseTo(ARENA_W - 30 - world.paddle.x, 6);
+    expect(world.playerWard!.gone[0]!.x).toBeCloseTo(ARENA_W - 30, 6);
+  });
+
+  it('takes a shot that slips the paddle outright — it dies on the wall for a face', () => {
+    const { world, told } = armed();
+    world.castCompanion(0, true);
+    const full = world.hp;
+    const hits = world.companionHits;
+    // One of hers on its way down where the paddle is not, and a ball she made of one of ours.
+    world.bullets.push({ id: allocId(), x: ARENA_W - 30, y: 300, vx: 0, vy: 300, r: 7, dead: false });
+    world.bullets.push({ id: allocId(), x: 200, y: 260, vx: 0, vy: 300, r: 7, dead: false, stolen: true });
+    const reclaimed: unknown[] = [];
+    world.events.on('reclaim', (event) => reclaimed.push(event));
+    step(world, 2.5);
+    // Both die on the wall, a face a shot; a stolen ball comes back the way a block gives it
+    // back, and the shield itself is never touched.
+    expect(world.bullets.filter((shot) => !shot.dead)).toHaveLength(0);
+    expect(world.hp).toBe(full);
+    expect(world.playerWard?.faces).toBe(FACES - 2);
+    expect(world.companionHits).toBe(hits);
+    expect(reclaimed).toHaveLength(1);
+    expect(told.filter((one) => one.kind === 'absorb')).toHaveLength(2);
   });
 
   it('is no striker on herself either: nothing is halved, and her badge does not say so', () => {
@@ -1863,5 +1892,111 @@ describe("妮姆芙's hack field across the field", () => {
     startPlaying(hers);
     expect(hers.character?.def.id).toBe('nymph');
     expect(hers.companionFactor('nymph')).toBe(0.5);
+  });
+});
+
+describe("伊卡洛斯's Aegis across the line", () => {
+  const AEGIS = { id: 'ikaros', auto: false, skill: 'aegis' } as CompanionPick;
+  const SKILL = COMPANION_MAP.ikaros!.skills.find((skill) => skill.kind === 'aegis')!;
+
+  it('is the same wall in her own panels: raised by the hand, it takes shots at the line', () => {
+    const world = makeWorld([AEGIS]);
+    startPlaying(world);
+    for (const ball of world.balls) world.voidBall(ball);
+    wind(world);
+    const told: { kind: string; look?: string }[] = [];
+    world.events.on('ward', (event) => told.push(event));
+    expect(world.companionSkillAt(0)).toBe(SKILL);
+    expect(world.castCompanion(0, true)).toBe(true);
+    expect(world.playerWard).toMatchObject({ faces: SKILL.hits, max: SKILL.hits, look: 'hexa' });
+    expect(told[0]).toMatchObject({ kind: 'raise', side: 'player', look: 'hexa' });
+    const full = world.hp;
+    world.bullets.push({ id: allocId(), x: 120, y: 300, vx: 0, vy: 300, r: 7, dead: false });
+    step(world, 2.5);
+    expect(world.bullets.filter((shot) => !shot.dead)).toHaveLength(0);
+    expect(world.hp).toBe(full);
+    expect(world.playerWard?.faces).toBe(SKILL.hits - 1);
+    expect(world.companionHits).toBe(0);
+    // Gone with its time where nothing spends the rest of it.
+    step(world, WARD_HOLD);
+    expect(world.playerWard).toBeNull();
+    expect(told.at(-1)).toMatchObject({ kind: 'fade', side: 'player', look: 'hexa' });
+  });
+
+  it('is no striker on herself: nothing is halved', () => {
+    const hers = makeWorld([AEGIS], {
+      level: COMPANION_MAP.ikaros!.home,
+      character: true,
+      durable: false,
+    });
+    startPlaying(hers);
+    expect(hers.character?.def.id).toBe('ikaros');
+    expect(hers.companionFactor('ikaros')).toBe(1);
+  });
+});
+
+describe("卡奥斯's chimera for the player", () => {
+  const CHIMERA = { id: 'chaos', auto: false, skill: 'chimera' } as CompanionPick;
+  const SKILL = COMPANION_MAP.chaos!.skills.find((skill) => skill.kind === 'chimera')!;
+
+  function armed(): { world: World; told: { kind: string }[] } {
+    const world = makeWorld([CHIMERA]);
+    startPlaying(world);
+    for (const ball of world.balls) world.voidBall(ball);
+    wind(world);
+    const told: { kind: string }[] = [];
+    world.events.on('chimera', (event) => told.push(event));
+    return { world, told };
+  }
+
+  it('blooms where her falling shots crowd, after a beat in the air', () => {
+    const { world, told } = armed();
+    // A pair of hers falls together, and a loner elsewhere: the pair is where the embers go.
+    world.bullets.push(
+      { id: allocId(), x: 200, y: 500, vx: 0, vy: 60, r: 7, dead: false },
+      { id: allocId(), x: 220, y: 560, vx: 0, vy: 60, r: 7, dead: false },
+      { id: allocId(), x: 560, y: 380, vx: 0, vy: 60, r: 7, dead: false },
+    );
+    expect(world.companionSkillAt(0)).toBe(SKILL);
+    expect(world.castCompanion(0, true)).toBe(true);
+    step(world, DT);
+    // Not yet: the fireball itself is in the air, no patch burning.
+    expect(world.companionChimeras).toHaveLength(0);
+    expect(world.companionShots.length).toBe(1);
+    step(world, 2.5);
+    expect(world.companionChimeras).toHaveLength(1);
+    const patch = world.companionChimeras[0]!;
+    expect(patch.x).toBeLessThan(400);
+    expect(told).toMatchObject([{ kind: 'bloom' }]);
+    // The embers hold the reach: the pair that chose the place is swept out of the sky.
+    step(world, CHIMERA_TICK + DT);
+    expect(world.bullets.filter((shot) => shot.x < 400 && !shot.dead)).toHaveLength(0);
+  });
+
+  it('sweeps the sky about it and strikes the lowest in reach, no more than her cap', () => {
+    const { world, told } = armed();
+    // The field's very bottom brick is what every beat's strike takes first — the strikes go to
+    // the lowest thing in the embers' reach — so the column under it is where the bloom is thrown.
+    const bottom = world.bricks
+      .filter((brick) => !brick.dead)
+      .reduce((low, brick) => (brick.y > low.y ? brick : low));
+    const columnX = bottom.x;
+    const before = bottom.hp;
+    const hits = world.companionHits;
+    world.bullets.push(
+      { id: allocId(), x: columnX - 20, y: bottom.y + 60, vx: 0, vy: 200, r: 7, dead: false },
+      { id: allocId(), x: columnX + 20, y: bottom.y + 120, vx: 0, vy: 200, r: 7, dead: false },
+    );
+    expect(world.castCompanion(0, true)).toBe(true);
+    step(world, 2.5);
+    expect(world.companionChimeras).toHaveLength(1);
+    const patch = world.companionChimeras[0]!;
+    expect(Math.abs(patch.x - columnX)).toBeLessThan(140);
+    // Over the burn the bottom brick is struck up to the cap, then the patch goes out.
+    step(world, CHIMERA_HOLD + 0.4);
+    expect(bottom.hp).toBeLessThan(before);
+    expect(world.companionHits - hits).toBe(SKILL.hits);
+    expect(told.filter((one) => one.kind === 'fade')).toHaveLength(1);
+    expect(world.companionChimeras).toHaveLength(0);
   });
 });

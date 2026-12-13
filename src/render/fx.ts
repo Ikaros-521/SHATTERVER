@@ -1,5 +1,6 @@
 import { formatNumber, TAU, clamp, hexToRgb, lerp, mixHex } from '../core/math';
 import { AEGIS_Y, ARENA_H, ARENA_W, DANGER_Y, PADDLE_H, PADDLE_Y, WALL } from '../game/config';
+import { CHIMERA_COLOR } from '../game/companionSkills';
 import type { WingTips } from '../game/character';
 import { DEALT_COLORS, hitColor } from '../game/damageColors';
 import type { Brick, PickupKind } from '../game/entities';
@@ -295,10 +296,11 @@ export class Fx {
       // the whole either shattering spent or loosening away on its own clock.
       on('ward', (e) => {
         // The feel follows whoever owns the ward: the dome is cyan, the cube its own
-        // clockwork blue — the palette read off the fighter standing. 日和's box thrown round
-        // the player's paddle (`companionSkills.ts`) is the cube's, at a box's smaller scale.
+        // clockwork blue — the palette read off the fighter standing. The player's wall is
+        // whichever of the two was thrown for him (`companionSkills.ts`): 日和's clockwork
+        // blue, or 伊卡洛斯's pale-cyan panels.
         const player = e.side === 'player';
-        const cube = player || this.world?.character?.def.ward?.shape === 'cube';
+        const cube = player ? e.look !== 'hexa' : this.world?.character?.def.ward?.shape === 'cube';
         const main = cube ? 0x384bdf : 0x4dd8ff;
         const lite = cube ? 0x93a5ff : 0x9be8ff;
         const hot = cube ? 0xdde4ff : 0xd6f4ff;
@@ -320,6 +322,22 @@ export class Fx {
           this.ring(e.x, e.y, 40 * k, 100 * k, main, 0.45, 0.7);
           this.sparks(e.x, e.y, 6, main, 90, 0.8);
         }
+      }),
+      // 卡奥斯's chimera for the player (`companionSkills.ts`): the bloom is a ring of embers
+      // breaking over where the fireball hung, and while it burns every beat's strike is a small
+      // ring where the blow landed. Going out, it sinks back into the ground it found.
+      on('chimera', (e) => {
+        if (e.kind === 'bloom') {
+          this.frameEvents += 2;
+          this.camera.shake(0.12);
+          this.ring(e.x, e.y, 10, e.r, e.color, 0.8, 0.5);
+          this.ring(e.x, e.y, 6, e.r * 0.6, CHIMERA_COLOR, 0.9, 0.4);
+          this.sparks(e.x, e.y, 14, CHIMERA_COLOR, 260, 0.5);
+          this.sparks(e.x, e.y, 8, 0xffd9a8, 180, 0.7);
+          return;
+        }
+        this.ring(e.x, e.y, e.r * 0.5, e.r * 0.7, e.color, 0.4, 0.6);
+        this.sparks(e.x, e.y, 6, CHIMERA_COLOR, 90, 0.6);
       }),
       // 妮姆芙's domain for the player (`companionSkills.ts`): a row of beads coming up along the
       // line as it opens and sinking back into it as it closes, and — the thing to watch — a shot

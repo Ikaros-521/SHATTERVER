@@ -155,6 +155,35 @@ const HACK_GLITCH = 0.14;
 export const HACK_COLOR = 0x4df07a;
 
 /**
+ * 卡奥斯's chimera for the player: a patch of burning embers where her fireball bloomed — a sky
+ * swept about it and a strike on the beat while it burns. It hangs a beat where it was thrown
+ * (`fuse`), burns for `t` of `dur`, and takes the lowest thing standing in it every `tick`.
+ */
+export interface CompanionChimera {
+  x: number;
+  y: number;
+  r: number;
+  /** Seconds left of the burning. */
+  t: number;
+  dur: number;
+  /** Seconds left of the hang before it blooms, and of the beat to the next strike. */
+  fuse: number;
+  tick: number;
+  /** Strikes landed so far, of the cast's cap. */
+  struck: number;
+  cast: CompanionCast;
+}
+
+/** Her chimera for the player: how long it burns, its beat, and the hang before the bloom. */
+export const CHIMERA_HOLD = 2.6;
+export const CHIMERA_TICK = 0.45;
+const CHIMERA_FUSE = 0.45;
+/** How far about its landing the embers reach, before the companion school's reach. */
+const CHIMERA_RADIUS = 170;
+/** The colour of the embers: her fireball's own, gone to burning. */
+export const CHIMERA_COLOR = 0xff8a4d;
+
+/**
  * 日和's ward for the player: how long the box holds about the paddle where no blow spends its
  * faces faster. A face goes for every blow it takes for the player.
  */
@@ -250,7 +279,7 @@ export function companionWorth(world: World, id: string, bonus = 0, byHand = fal
   if (skill.kind === 'rewind') {
     return rewindGain(world, castHits(skill, bonus), REWIND_SPAN * (1 + bonus)) > 0;
   }
-  if (skill.kind === 'ward' || skill.kind === 'hack') {
+  if (skill.kind === 'ward' || skill.kind === 'aegis' || skill.kind === 'hack') {
     return byHand || world.bullets.some((shot) => !shot.dead && shot.vy > 0 && !shot.stolen);
   }
   return companionMayCast(world);
@@ -786,6 +815,69 @@ function castLanding(world: World, cast: CompanionCast, profile: Landing): void 
   };
 }
 
+/**
+ * 卡奥斯's chimera for the player's side: her hovering fireball, thrown up to where the sky is
+ * thickest — the crowd of her falling shots first, for the embers are the point of the thing,
+ * and where none gathers, the densest of what stands. It flies, hangs a beat, and blooms into a
+ * patch of burning embers that sweeps the sky about it the whole time it burns and takes the
+ * lowest thing standing in it every beat, up to the cast's cap.
+ */
+function castChimera(world: World, cast: CompanionCast): void {
+  const radius = CHIMERA_RADIUS * world.live.companionRangeMult;
+  const falling = world.bullets.filter((shot) => !shot.dead && shot.vy > 0 && !shot.stolen);
+  const pool = falling.length > 0 ? null : marks(world);
+  const spots: { x: number; y: number }[] = [];
+  for (const shot of falling) spots.push({ x: shot.x, y: shot.y });
+  if (pool) for (const mark of pool) spots.push({ x: mark.x, y: mark.y });
+  const worth = (x: number, y: number): number => {
+    let value = 0;
+    if (falling.length > 0) {
+      for (const shot of falling) {
+        if (Math.hypot(shot.x - x, shot.y - y) <= radius) value++;
+      }
+    } else if (pool) {
+      for (const mark of pool) {
+        if (Math.hypot(mark.x - x, mark.y - y) <= radius) value++;
+      }
+    }
+    return value * 10_000 - y;
+  };
+  const ceiling = PADDLE_Y - LANDING_MARGIN;
+  let landing = { x: ARENA_W / 2, y: ceiling };
+  let best = -1;
+  for (const spot of spots) {
+    const x = clamp(spot.x, WALL + 70, ARENA_W - WALL - 70);
+    const y = clamp(spot.y, WALL + 60, ceiling);
+    const value = worth(x, y);
+    if (value > best) {
+      best = value;
+      landing = { x, y };
+    }
+  }
+  const shot = launch(
+    world,
+    cast,
+    muzzle(world),
+    { brick: null, disc: null, place: landing },
+    { visual: 'inferno', tint: cast.color, r: INFERNO_RADIUS / 3 },
+    false,
+  );
+  shot.onArrive = () => {
+    world.companionChimeras.push({
+      x: landing.x,
+      y: landing.y,
+      r: radius,
+      t: CHIMERA_HOLD,
+      dur: CHIMERA_HOLD,
+      fuse: CHIMERA_FUSE,
+      tick: CHIMERA_TICK,
+      struck: 0,
+      cast,
+    });
+    world.events.emit('chimera', { kind: 'bloom', x: landing.x, y: landing.y, r: radius, color: cast.color });
+  };
+}
+
 /** 苏棠's garden: marks told of across the field where it is densest, each opening a beat after the one before. */
 function castBloom(world: World, cast: CompanionCast): void {
   const s = world.live;
@@ -984,18 +1076,22 @@ function castRewind(world: World, cast: CompanionCast, bonus: number): void {
 }
 
 /**
- * 日和's ward for the player's side: her clock's defence, the box of six faces, standing about
- * the paddle instead of about her. Every blow the player would take while it holds is taken by a
- * face instead (`World.damagePlayer`), and the box is gone with its last face or its time.
+ * 日和's ward for the player's side — and, laid the same way, 伊卡洛斯's Aegis: the defence of
+ * her own fight turned for the player. No longer a box about the paddle — the paddle blocks what
+ * meets it already — the wall stands across the paddle's whole line (`World` takes shots at it),
+ * and every blow the player would take while it holds is taken by a face instead
+ * (`World.damagePlayer`). Gone with its last face or its time.
  */
 function castWard(world: World, cast: CompanionCast): void {
-  world.playerWard = { t: WARD_HOLD, dur: WARD_HOLD, faces: cast.cap, max: cast.cap, gone: [] };
+  const look = cast.kind === 'aegis' ? 'hexa' : 'clock';
+  world.playerWard = { t: WARD_HOLD, dur: WARD_HOLD, faces: cast.cap, max: cast.cap, gone: [], look };
   world.events.emit('ward', {
     kind: 'raise',
     x: world.paddle.x,
     y: world.paddle.y - PADDLE_H / 2,
     faces: cast.cap,
     side: 'player',
+    look,
   });
 }
 
@@ -1160,9 +1256,10 @@ export function castCompanionSkill(world: World, id: string, bonus: number): Com
   else if (kind === 'arrow') castLanding(world, cast, APOLLO);
   else if (kind === 'inferno') castLanding(world, cast, FIREBALL);
   else if (kind === 'rewind') castRewind(world, cast, bonus);
-  else if (kind === 'ward') castWard(world, cast);
+  else if (kind === 'ward' || kind === 'aegis') castWard(world, cast);
   else if (kind === 'bolt') castBolt(world, cast);
   else if (kind === 'hack') castHack(world, cast);
+  else if (kind === 'chimera') castChimera(world, cast);
   else if (kind === 'song') castSong(world, cast);
   else if (kind === 'plunge') castPlunge(world, cast);
   else castSeek(world, cast);
@@ -1414,6 +1511,7 @@ export function stepCompanionWard(world: World, dt: number): void {
     y: world.paddle.y - PADDLE_H / 2,
     faces: ward.faces,
     side: 'player',
+    look: ward.look,
   });
 }
 
@@ -1428,4 +1526,50 @@ export function stepCompanionHack(world: World, dt: number): void {
   hack.t -= dt;
   takeUnder(world);
   if (world.companionHack === hack && hack.t <= 0) closeHack(world);
+}
+
+/**
+ * Her chimera's step: the hang, then the burn — the sky about it swept every beat, and what
+ * stands in the embers takes the beat's strike, the lowest first, until the cast has none left
+ * to give or the embers go out.
+ */
+export function stepCompanionChimera(world: World, dt: number): void {
+  const patches = world.companionChimeras;
+  if (patches.length === 0) return;
+  let keep = 0;
+  for (const patch of patches) {
+    if (patch.fuse > 0) {
+      patch.fuse -= dt;
+      patches[keep++] = patch;
+      continue;
+    }
+    patch.t -= dt;
+    patch.tick -= dt;
+    if (patch.tick <= 0) {
+      patch.tick = CHIMERA_TICK;
+      // The sky about it is swept — the point of the thing, not counted among its hits.
+      clearBulletsInCircle(world, patch.x, patch.y, patch.r);
+      if (patch.struck < patch.cast.cap) {
+        const mark = marks(world)
+          .filter((one) => Math.hypot(one.x - patch.x, one.y - patch.y) <= patch.r)
+          .sort((a, b) => b.y - a.y || Math.abs(a.x - patch.x) - Math.abs(b.x - patch.x))[0];
+        if (mark) {
+          patch.struck++;
+          landCompanionHit(world, patch.cast, mark, mark.x, mark.y);
+        }
+      }
+    }
+    if (patch.t > 0) {
+      patches[keep++] = patch;
+    } else {
+      world.events.emit('chimera', {
+        kind: 'fade',
+        x: patch.x,
+        y: patch.y,
+        r: patch.r,
+        color: patch.cast.color,
+      });
+    }
+  }
+  patches.length = keep;
 }

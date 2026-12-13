@@ -15,7 +15,15 @@ import { chargeOf, flightLanding, isLive } from '../game/bulletFlight';
 import { INFERNO_RADIUS } from '../game/bossShots';
 import { wingTipsOf, type WardState } from '../game/character';
 import type { CharacterBoss } from '../game/characterBoss';
-import { BEAM_TICK, BEAM_WIDTH, BOLT_SKY, HACK_COLOR, HACK_HALF, HACK_Y } from '../game/companionSkills';
+import {
+  BEAM_TICK,
+  BEAM_WIDTH,
+  BOLT_SKY,
+  CHIMERA_COLOR,
+  HACK_COLOR,
+  HACK_HALF,
+  HACK_Y,
+} from '../game/companionSkills';
 import type { Brick, Bullet } from '../game/entities';
 import { BUFF_MAP, type BuffId } from '../game/buffs/defs';
 import type { ChapterDef } from '../game/levels/definitions';
@@ -1169,6 +1177,30 @@ function drawHazards(pen: Pen, world: World, time: number): void {
       pen.beam(at - 20, y, at + 20, y, 1.2, 0xd6ffe2, 0.3 * strength, 0.9);
     }
   }
+
+  // 卡奥斯's chimera for the player (`companionSkills.ts`): the fireball hangs drawn by its own
+  // painter among the shots; where it bloomed, a patch of burning embers — a breathing wash of
+  // burning about its reach, sparks drifting up through it, and the rim a ring that holds it.
+  for (const patch of world.companionChimeras) {
+    const born = clamp((patch.dur - patch.t) / 0.3, 0, 1);
+    const fade = patch.t < 0.4 ? Math.max(0, patch.t / 0.4) : 1;
+    const flicker = 0.85 + 0.15 * Math.sin(time * 11 + patch.x);
+    pen.haze(patch.x, patch.y, patch.r, patch.r * 0.8, CHIMERA_COLOR, 0.17 * born * fade * flicker, 0.4);
+    pen.ring(
+      patch.x,
+      patch.y,
+      patch.r,
+      1.6,
+      CHIMERA_COLOR,
+      (0.3 + 0.12 * Math.sin(time * 5 + patch.y)) * born * fade,
+    );
+    for (let ember = 0; ember < 7; ember++) {
+      const drift = (time * (46 + (ember % 3) * 24) + ember * 89) % (patch.r * 1.3);
+      const x = patch.x + Math.sin(drift * 0.05 + ember * 2.1) * patch.r * 0.55;
+      const y = patch.y + patch.r * 0.55 - drift;
+      pen.light(x, y, 5, 9, 0xffd9a8, 0.65 * born * fade, 0.5);
+    }
+  }
 }
 
 /** How far a shot's dark rim stands out from it, in world units. */
@@ -2183,37 +2215,68 @@ function drawWardCube(pen: Pen, boss: CharacterBoss, ward: WardState, time: numb
   );
 }
 
-/** The player's ward: how far the box's half-depth and half-height stand, and how far it is lifted off the paddle's middle — enough that its lowest corner stays clear of the floor while it turns. */
-const PLAYER_WARD_HY = 30;
-const PLAYER_WARD_HZ = 34;
-const PLAYER_WARD_LIFT = 12;
+/** The player's wall, laid across the paddle's whole line: its half-height about the line. */
+const PLAYER_WALL_HY = 24;
 
 /**
- * 日和's ward thrown for the player (`companionSkills.ts`'s `ward`): her clock's box standing
- * about the paddle and following it — a box as long as the paddle and a little past either end
- * of it, so it reads as wrapped round the thing it guards. A face the fight has spent is a side
- * not drawn: the fight keeps where along the paddle each blow landed (`World.playerWard`), and
- * the face that takes it is the one that stood nearest.
+ * The wall thrown for the player (`companionSkills.ts`'s `ward`/`aegis`): no box about the
+ * paddle — the paddle blocks what meets it already — a barrier across the paddle's whole line,
+ * taking whatever of hers comes down. 日和's is her clockwork cube laid flat into one long face,
+ * its seams still running its length; 伊卡洛斯's is her Aegis, a strip of pale-cyan panels.
+ * A face the fight has spent is a break in the wall where the blow landed.
  */
 function drawPlayerWard(pen: Pen, world: World, time: number): void {
   const ward = world.playerWard;
   if (!ward || world.state === 'dead') return;
-  const paddle = world.paddle;
-  const cx = paddle.x;
-  const cy = paddle.y + PADDLE_H / 2 - PLAYER_WARD_LIFT;
-  const hx = paddle.halfW + 16;
-  // Each blow's landing, put back on the box's top rim at the place along the paddle it fell.
-  const lands = ward.gone.map((spot) => [cx + clamp(spot.x, -hx, hx), cy - PLAYER_WARD_HY] as const);
-  drawWardBox(
-    pen,
-    cx,
-    cy,
-    [hx, PLAYER_WARD_HY, PLAYER_WARD_HZ],
-    [hx * 1.7, (PLAYER_WARD_HY + PLAYER_WARD_HZ) * 1.4],
-    ward,
-    time,
-    lands,
-  );
+  const hexa = ward.look === 'hexa';
+  const deep = hexa ? WARD_DEEP : CUBE_DEEP;
+  const main = hexa ? WARD_HEX : CUBE_BLUE;
+  const edge = hexa ? WARD_EDGE : CUBE_EDGE;
+  const left = WALL + 4;
+  const right = ARENA_W - WALL - 4;
+  const span = right - left;
+  const cx = ARENA_W / 2;
+  const cy = AEGIS_Y;
+  const fade = ward.t < 0.5 ? Math.max(0, ward.t / 0.5) : 1;
+  const rise = easeOutCubic(clamp((ward.dur - ward.t) / 0.3, 0, 1));
+  const h = PLAYER_WALL_HY * rise;
+  // The wall's own breath: a deep wash about it, the lit band of the barrier, and the line
+  // itself — the same line the fight's own aegis takes its shots on.
+  pen.haze(cx, cy, span / 2, h * 2.4, deep, 0.22 * fade);
+  pen.surface(cx, cy, span / 2, h, main, { alpha: 0.13 * fade, radius: 4 });
+  pen.stroke(cx, cy, span / 2, h, edge, 2, (0.42 + 0.1 * Math.sin(time * 2.4)) * fade, 4);
+  pen.beam(left, cy, right, cy, 2.4, hexa ? 0xd6f4ff : 0xdde4ff, 0.5 * fade, 0.8);
+  if (hexa) {
+    // The Aegis's panels: a weave of angled pairs of beams along the wall, so the hexagon
+    // lattice reads without a mesh drawn.
+    const cell = span / 14;
+    for (let i = 0; i <= 14; i++) {
+      const x = left + cell * i;
+      const lean = i % 2 ? 1 : -1;
+      pen.beam(
+        x - cell * 0.5,
+        cy + lean * h * 0.55,
+        x + cell * 0.5,
+        cy - lean * h * 0.55,
+        1.4,
+        main,
+        0.32 * fade,
+      );
+    }
+  } else {
+    // The cube laid flat: its faces' edges keep running the wall's length, a seam every so often.
+    for (let i = 1; i < 8; i++) {
+      const x = left + (span / 8) * i;
+      pen.beam(x, cy - h, x, cy + h, 1.2, edge, 0.2 * fade);
+    }
+  }
+  // A face the fight has spent: a break in the wall where the blow landed, the deep of it
+  // showing through and the face's own rim about the gap.
+  for (const spot of ward.gone) {
+    const x = clamp(spot.x, left + 12, right - 12);
+    pen.haze(x, cy, 13, h * 1.3, deep, 0.9 * fade, 0.3);
+    pen.ring(x, cy, 10, 1.4, edge, 0.4 * fade);
+  }
 }
 
 function drawBossWard(pen: Pen, world: World, time: number): void {

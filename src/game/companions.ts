@@ -46,6 +46,8 @@ export type CompanionSkillKind =
   | 'inferno'
   | 'rewind'
   | 'ward'
+  | 'aegis'
+  | 'chimera'
   | 'bolt'
   | 'hack';
 
@@ -110,16 +112,22 @@ const SKILLS: Readonly<Record<string, CompanionSkill>> = {
  * fight, turned round for the player's side the same way. The order is the order her pill cycles.
  */
 const FURTHER_SKILLS: Readonly<Record<string, readonly CompanionSkill[]>> = {
+  // 空之女王·伊卡洛斯: her Aegis — the joined hexagon panels of her own fight, laid across the
+  // paddle's whole line for the player: whatever comes down is taken at the wall, a face a blow.
+  ikaros: [{ kind: 'aegis', hits: 6, power: 1 }],
+  // 电子之翼·妮姆芙: her interference turned on the enemy — a domain across the lower field that
+  // rewrites six of their shots into lights of the player's own, each sent back up at what stands.
+  // Lighter a strike than her song's beat: what it turns away was coming for the shield besides.
+  nymph: [{ kind: 'hack', hits: 6, power: 1.2 }],
+  // 漆黑之翼·卡奥斯: her chimera — a fireball hung over the crowd, blooming into a patch of
+  // burning embers that sweeps the sky about it and strikes on the beat while it burns.
+  chaos: [{ kind: 'chimera', hits: 4, power: 1.2 }],
   // 古钟之风·日和: her clock's defence about the paddle — six faces, a blow taken for the player
   // each — and its lightning: lanes told of where the most of the field stands, and struck.
   hiyori: [
     { kind: 'ward', hits: 6, power: 1 },
     { kind: 'bolt', hits: 6, power: 1.6 },
   ],
-  // 电子之翼·妮姆芙: her interference turned on the enemy — a domain across the lower field that
-  // rewrites six of their shots into lights of the player's own, each sent back up at what stands.
-  // Lighter a strike than her song's beat: what it turns away was coming for the shield besides.
-  nymph: [{ kind: 'hack', hits: 6, power: 1.2 }],
 };
 
 /** What a boss throws for the player who has not been given a line of her own above. */

@@ -25,17 +25,31 @@ import {
   type TrainingSummary,
 } from '../game/training';
 import { DIFFICULTIES } from '../game/difficulty';
-import { COMPANIONS } from '../game/companions';
+import { COMPANIONS, nextSkill, skillOf, type CompanionSkillKind } from '../game/companions';
 import { UPGRADES } from '../game/upgrades/defs';
 import { RARITY_ORDER, RARITY_INFO } from '../game/upgrades/present';
 import type { UpgradeDef } from '../game/upgrades/types';
 import { bossCodexName } from '../game/bossCodex';
-import { difficultyDetail, difficultyName, rarityName, starterDesc, starterName, upgradeName } from '../i18n/content';
+import {
+  companionSkillDesc,
+  companionSkillName,
+  difficultyDetail,
+  difficultyName,
+  rarityName,
+  starterDesc,
+  starterName,
+  upgradeName,
+} from '../i18n/content';
 
 /** What the panel needs from the App: the one door out of this screen. */
 export interface TrainingHost {
   /** Opens the training run a config describes. The App keeps it unrecorded. */
   startTraining(config: TrainingConfig): void;
+  /**
+   * The skill the save chose for a companion, where it chose one: what she is carried with here
+   * from her first press, before the panel's own pill says otherwise.
+   */
+  companionSkill?(id: string): CompanionSkillKind | undefined;
 }
 
 /** Clicking an already-picked upgrade raises it; at max one more click drops it. */
@@ -289,7 +303,8 @@ export class TrainingPanel {
   /**
    * The companions' chips: click one to carry her — in click order, three at the most — and
    * again to take her out. A carried one is followed by the pill saying whether she throws on
-   * her own or waits for the player, which flips it.
+   * her own or waits for the player, which flips it, and — where she has more than the one
+   * skill — by a second pill naming the one she is carried with, which takes the next of hers.
    */
   private renderParty(): void {
     const chips: HTMLElement[] = [];
@@ -297,13 +312,16 @@ export class TrainingPanel {
       const at = this.config.companions.findIndex((pick) => pick.id === companion.id);
       const carried = at >= 0;
       const name = bossLabel(companion.id);
+      // Carried, with the skill the panel chose for her; not yet, with the one the save did.
+      const kept = this.host.companionSkill?.(companion.id);
+      const chosen = skillOf(companion.id, this.config.companions[at] ?? { skill: kept });
       const chip = el(
         'button',
         {
           class: `sort-chip${carried ? ' on' : ''}`,
           type: 'button',
           style: `--c:${hexCss(companion.def.color)}`,
-          title: `${name} · ${t(`companion.${companion.id}.desc`)}`,
+          title: `${name} · ${companionSkillDesc(companion.id, chosen.kind)}`,
           'aria-pressed': String(carried),
         },
         el('span', { text: carried ? `${at + 1} ${name}` : name }),
@@ -313,7 +331,7 @@ export class TrainingPanel {
         if (carried) picks.splice(at, 1);
         else {
           if (picks.length >= 3) return;
-          picks.push({ id: companion.id, auto: true });
+          picks.push({ id: companion.id, auto: true, ...(kept ? { skill: kept } : {}) });
         }
         this.config = { ...this.config, companions: picks };
         this.render();
@@ -337,6 +355,23 @@ export class TrainingPanel {
         this.render();
       });
       chips.push(mode);
+      const next = nextSkill(companion.id, chosen.kind);
+      if (!next) continue;
+      const skill = el('button', {
+        class: 'sort-chip training-party-skill',
+        type: 'button',
+        style: `--c:${hexCss(companion.def.color)}`,
+        title: t('companion.skillTip'),
+        text: companionSkillName(companion.id, chosen.kind),
+      });
+      skill.addEventListener('click', () => {
+        const picks = this.config.companions.map((pick, i) =>
+          i === at ? { ...pick, skill: next.kind } : pick,
+        );
+        this.config = { ...this.config, companions: picks };
+        this.render();
+      });
+      chips.push(skill);
     }
     this.partyRow.replaceChildren(...chips);
   }

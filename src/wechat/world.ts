@@ -74,7 +74,7 @@ import { THEMES } from '../render/themes';
 import { themePart } from '../render/themes/catalog';
 import { ThemeLayer, themeDt } from '../render/themes/layer';
 import type { ThemeConfig, ThemeSlots } from '../render/themes/types';
-import { partyPicks } from '../game/companions';
+import { partyPicks, type CompanionSkillKind } from '../game/companions';
 import { saveCheckpoint, type CheckpointData } from '../game/checkpoint';
 
 export interface WorldCallbacks {
@@ -86,10 +86,17 @@ export interface WorldCallbacks {
   /** A draft came up; the shell shows its draft screen and drives `pick`/`reroll`/`skip`. */
   onDraft(): void;
   /**
-   * A carried companion threw her cast while playing (`boosted` rode a momentum window). The
-   * shell banners it; skipped otherwise so a cast landing on a dying world stays quiet.
+   * A carried companion threw her cast while playing (`boosted` rode a momentum window, by the
+   * share `bonus`). The shell banners it — naming `skill`, whichever of hers she threw; skipped
+   * otherwise so a cast landing on a dying world stays quiet.
    */
-  onCompanionCast?(event: { id: string; color: number; boosted: boolean }): void;
+  onCompanionCast?(event: {
+    id: string;
+    skill: CompanionSkillKind;
+    color: number;
+    boosted: boolean;
+    bonus: number;
+  }): void;
   /**
    * A lattice boss turned a page ('die' is her fall). The shell banners the marquee moments —
    * the DOM app's own banner set, minus the per-phase chatter.
@@ -185,8 +192,10 @@ export class WorldBinding {
           starter,
           difficulty: options.demo ? undefined : difficultyOf(difficultyId),
           supplies: options.supplies ?? (options.demo ? [] : save.economy.loadout),
-          // The party rides along as the DOM app carries it.
-          companions: options.demo ? [] : partyPicks(save.economy.party, save.economy.partyManual),
+          // The party rides along as the DOM app carries it, each with the skill chosen for her.
+          companions: options.demo
+            ? []
+            : partyPicks(save.economy.party, save.economy.partyManual, save.economy.partySkills),
           bot: options.bot ?? false,
           level: options.level,
           // The character bosses are part of the game now: their art rides in this package and

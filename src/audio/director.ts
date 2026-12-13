@@ -266,8 +266,25 @@ export class AudioDirector {
         this.play('timeStop', undefined, e.soft ? 0.5 : 1.1);
         this.play('reveal', undefined, e.soft ? 0.3 : 0.5);
       }),
+      // Her box thrown round the player's paddle (`companionSkills.ts`'s `ward`): a breath of the
+      // reveal as it assembles, the shield's own clang each time a face takes a blow for it, and
+      // a heavier one as the last face goes. The enemy's ward is the fight's own silence to break.
+      on('ward', (e) => {
+        if (e.side !== 'player') return;
+        if (e.kind === 'raise') this.play('reveal', undefined, 0.45);
+        else if (e.kind === 'absorb') this.play('clang', undefined, 0.6);
+        else if (e.kind === 'break') this.play('clang', undefined, 0.9);
+      }),
       on('steal', () => this.play('void', undefined, 0.9)),
       on('reclaim', () => this.play('perfect', undefined, 0.7)),
+      // 妮姆芙's domain for the player (`companionSkills.ts`'s `hack`): the same soft void her
+      // interference makes as it opens, a light tick for every shot it turns, and a short inhale
+      // again as it folds.
+      on('hack', (e) => {
+        if (e.kind === 'open') this.play('hole', undefined, 0.8);
+        else if (e.kind === 'close') this.play('void', undefined, 0.35);
+        else this.play('pop', undefined, 0.6);
+      }),
       on('song', (e) => this.play('bounce', e.blocked ? 320 : 240, e.blocked ? 0.2 : 0.35)),
       // Her great sword: the fall is a weight coming down, and the blade's beat a lower note
       // than the song's — struck on the same ground, by something heavier. A beat the paddle

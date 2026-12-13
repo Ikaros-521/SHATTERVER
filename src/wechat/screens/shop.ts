@@ -14,7 +14,7 @@
 
 import { t } from '../../core/i18n';
 import { ACHIEVEMENTS } from '../../game/economy/achievements';
-import { COMPANIONS, companionsAvailable, partySeats } from '../../game/companions';
+import { chosenSkill, COMPANIONS, companionsAvailable, partySeats } from '../../game/companions';
 import { dayKey } from '../../game/economy/coins';
 import { DAILY_MISSION_REWARD, dailyMissionsFor } from '../../game/economy/dailies';
 import { MILESTONES } from '../../game/economy/milestones';
@@ -23,7 +23,7 @@ import { CHAPTERS } from '../../game/levels/definitions';
 import { SKINS, THEME_PARTS, applyBgSkin } from '../../render/skins';
 import { THEME_FACTS, themePartId, themeRemainder, type ThemeId } from '../../render/themes/catalog';
 import { THEME_PART_KINDS, type ThemePartKind } from '../../render/themes/ids';
-import { starterDesc, starterName } from '../../i18n/content';
+import { companionSkillDesc, companionSkillName, starterDesc, starterName } from '../../i18n/content';
 import { formatNumber } from '../../core/math';
 import type { SaveData } from '../../core/storage';
 import { mix, rgba } from '../../ui/canvas/theme';
@@ -69,6 +69,8 @@ export interface ShopCallbacks {
   buyCompanion(id: string): void;
   /** Carries a companion into the party, or takes her out (the DOM's `toggleParty`). */
   toggleParty(id: string): void;
+  /** Carries a companion with one of her skills (the DOM's `setCompanionSkill`). */
+  setCompanionSkill?(id: string, kind?: string): void;
   buySkin(id: string): void;
   /** Spends 星尘 on every part of a theme the wallet lacks (the DOM's `buyTheme`). */
   buyTheme(id: string): void;
@@ -355,7 +357,13 @@ interface CardSpec {
   glyph: string;
   name: string;
   en: string;
-  desc: string;
+  /** What the item does. Left out where `skills` says it line by line. */
+  desc?: string;
+  /**
+   * A companion's skills, each its own block — the name over what it does. The chosen one is
+   * outlined in her colour; an owned other one is chosen by a tap on its block.
+   */
+  skills?: { name: string; desc: string; chosen: boolean; pick?(): void }[];
   price: number;
   owned: boolean;
   ownedLabel?: string;
@@ -400,7 +408,52 @@ function copyWidth(spec: CardSpec, m: TextMeasurer): number {
     m.measure(spec.name, 16, '700'),
     m.measure(spec.en, 11) + Math.max(0, [...spec.en].length) * 11 * 0.14,
     spec.slotNote ? m.measure(spec.slotNote, 11.5) + 18 : 0,
-    m.measure(spec.desc, 13),
+    spec.desc ? m.measure(spec.desc, 13) : 0,
+    ...(spec.skills ?? []).flatMap((skill) => [m.measure(skill.name, 13), m.measure(skill.desc, 12.5)]),
+  );
+}
+
+/**
+ * The `.shop-skills`: one block a skill. The chosen one is marked by a lit dot in her colour and
+ * outlined; the rest carry a hollow dot, and a tappable one is a choice.
+ */
+function skillList(
+  skills: NonNullable<CardSpec['skills']>,
+  tint: number,
+  fit: boolean,
+  maxWidth?: number,
+): Widget {
+  return panel(
+    skills.map((skill) =>
+      panel(
+        [
+          row([dot(tint, skill.chosen), label(skill.name, { size: 13, weight: '700', lineHeight: 1.5 })], {
+            gap: 7,
+            align: 'center',
+            justify: 'start',
+          }),
+          // Beside the glyph the copy is one line by construction; a label there keeps its own width.
+          fit
+            ? label(skill.desc, { size: 12.5, color: 'inkDim', lineHeight: 1.5 })
+            : paragraph(skill.desc, { size: 12.5, color: 'inkDim', lineHeight: 1.5 }),
+        ],
+        {
+          paddingX: 8,
+          paddingTop: 5,
+          paddingBottom: 6,
+          bg: false,
+          stroke: false,
+          // The chosen one is outlined in her colour, a tappable one faintly: it reads as a choice.
+          box: skill.chosen
+            ? { stroke: rgba(tint, 1), strokeW: 1, radius: 8 }
+            : skill.pick
+              ? { stroke: 'rgba(255, 255, 255, 0.16)', strokeW: 1, radius: 8 }
+              : undefined,
+          ...(skill.pick ? { onTap: skill.pick } : {}),
+        },
+      ),
+    ),
+    { padding: 0, gap: 6, bg: false, stroke: false, ...(fit ? { fit: true, maxWidth } : {}) },
   );
 }
 
@@ -415,9 +468,11 @@ function copyBlock(spec: CardSpec, fit: boolean, maxWidth?: number): Widget {
   body.push(
     spacer(14),
     // Beside the glyph the copy is one line by construction; a label there keeps its own width.
-    fit
-      ? label(spec.desc, { size: 13, color: 'inkDim', lineHeight: 1.5 })
-      : paragraph(spec.desc, { size: 13, color: 'inkDim', lineHeight: 1.5 }),
+    spec.skills
+      ? skillList(spec.skills, spec.tint, fit, maxWidth)
+      : fit
+        ? label(spec.desc ?? '', { size: 13, color: 'inkDim', lineHeight: 1.5 })
+        : paragraph(spec.desc ?? '', { size: 13, color: 'inkDim', lineHeight: 1.5 }),
   );
   return panel(body, {
     padding: 0,
@@ -565,7 +620,7 @@ function companionsBody(save: SaveData, cb: ShopCallbacks, env: Env): Widget[] {
   const list = COMPANIONS.map((companion) => {
     const has = owned.has(companion.id);
     const carried = econ.party.includes(companion.id);
-    const skill = t(`companion.${companion.id}.name`);
+    const chosen = chosenSkill(companion.id, econ.partySkills);
     return shopCard(
       save,
       {
@@ -574,7 +629,24 @@ function companionsBody(save: SaveData, cb: ShopCallbacks, env: Env): Widget[] {
         glyph: `companion:${companion.id}`,
         name: t(`characterBoss.${companion.id}.name`),
         en: t(`characterBoss.${companion.id}.code`),
-        desc: `${skill} · ${t(`companion.${companion.id}.desc`)}`,
+        // The one skill reads as every card always did. Where she has several they are listed
+        // block by block, the one she is carried with marked, and an owned one is chosen by a
+        // tap on its block.
+        ...(companion.skills.length > 1
+          ? {
+              skills: companion.skills.map((skill) => ({
+                name: companionSkillName(companion.id, skill.kind),
+                desc: companionSkillDesc(companion.id, skill.kind),
+                chosen: skill.kind === chosen.kind,
+                pick:
+                  has && skill.kind !== chosen.kind && cb.setCompanionSkill
+                    ? () => cb.setCompanionSkill?.(companion.id, skill.kind)
+                    : undefined,
+              })),
+            }
+          : {
+              desc: `${companionSkillName(companion.id, chosen.kind)} · ${companionSkillDesc(companion.id, chosen.kind)}`,
+            }),
         slotNote: has ? undefined : t('shop.companion.unlockNote', { n: companion.home }),
         price: companion.price,
         owned: has,

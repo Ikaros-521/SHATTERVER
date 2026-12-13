@@ -1,10 +1,18 @@
 import { t } from '../core/i18n';
-import { bossName, comboTierLabel, levelName, reactionName, tagName, upgradeName } from '../i18n/content';
+import {
+  bossName,
+  comboTierLabel,
+  companionSkillName,
+  levelName,
+  reactionName,
+  tagName,
+  upgradeName,
+} from '../i18n/content';
 import { formatNumber, formatScore } from '../core/math';
 import { COMBO_TIME } from '../game/config';
 import { hitColor } from '../game/damageColors';
 import { groupHits, PLAYER_HIT_KINDS } from '../game/damageLog';
-import { COMPANION_MAP } from '../game/companions';
+import { COMPANION_MAP, skillOf } from '../game/companions';
 import { COMBO_TIERS, REACTIONS } from '../game/levels/definitions';
 import type { Session } from '../game/session';
 import { hitLabel } from './causeText';
@@ -436,7 +444,8 @@ export class HUD {
       document.body.classList.remove('has-party');
       return;
     }
-    const signature = party.map((pick) => `${pick.id}:${pick.auto}`).join('|');
+    // Her skill is part of it: a badge names the skill she is carried with, in words.
+    const signature = party.map((pick) => `${pick.id}:${pick.auto}:${pick.skill ?? ''}`).join('|');
     if (signature !== this.partySignature) {
       this.partySignature = signature;
       this.buildCompanionDock(party);
@@ -472,7 +481,7 @@ export class HUD {
           class: `companion-chip${pick.auto ? '' : ' manual'}`,
           type: 'button',
           style: `--c:${hexCss(color)}`,
-          'aria-label': `${t(`characterBoss.${pick.id}.name`)} · ${t(`companion.${pick.id}.name`)}`,
+          'aria-label': `${t(`characterBoss.${pick.id}.name`)} · ${companionSkillName(pick.id, skillOf(pick.id, pick).kind)}`,
         },
         el('span', { class: 'chip-ring' }),
         el('img', { src: sigil(`companion:${pick.id}`, color), alt: '', draggable: 'false' }),

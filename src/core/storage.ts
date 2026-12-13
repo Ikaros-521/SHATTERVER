@@ -231,6 +231,12 @@ export interface EconomyState {
   party: string[];
   /** Carried companions set to wait for the player's word rather than throwing on their own. */
   partyManual: string[];
+  /**
+   * The skill each companion is carried with, by her id and the skill's kind (`CompanionPick.skill`).
+   * Left out, the one she comes with. Kept past her leaving the party, so that taking her back
+   * brings her back as she was left.
+   */
+  partySkills: Record<string, string>;
   /** The one catalog item the menu and results screens nudge towards; null clears it. */
   wishlist: string | null;
   /** The unowned supply riding along free for the next run; spent the moment that run opens. */
@@ -334,6 +340,7 @@ export const DEFAULT_ECONOMY: EconomyState = {
   companions: [],
   party: [],
   partyManual: [],
+  partySkills: {},
   wishlist: null,
   trialSupply: null,
   milestones: [],
@@ -385,6 +392,7 @@ export function defaultEconomy(): EconomyState {
     companions: [],
     party: [],
     partyManual: [],
+    partySkills: {},
     milestones: [],
     firstUsed: {},
     winsByDifficulty: {},
@@ -474,6 +482,14 @@ export function parseEconomyState(raw: unknown): EconomyState | null {
   economy.companions = ids(e.companions, 64);
   economy.party = ids(e.party, 16);
   economy.partyManual = ids(e.partyManual, 16).filter((id) => economy.party.includes(id));
+  // Chosen skills are kept the same way — companion id → skill kind, strings both — and checked
+  // against the roster where they are used. A companion taken out of the party keeps her choice.
+  economy.partySkills = {};
+  if (e.partySkills && typeof e.partySkills === 'object' && !Array.isArray(e.partySkills)) {
+    for (const [id, kind] of Object.entries(e.partySkills as Record<string, unknown>).slice(0, 64)) {
+      if (id.length <= 32 && typeof kind === 'string' && kind.length <= 32) economy.partySkills[id] = kind;
+    }
+  }
   economy.wishlist = typeof e.wishlist === 'string' ? e.wishlist : null;
   // A trial only ever names a real supply; anything else reads as no trial at all.
   economy.trialSupply = typeof e.trialSupply === 'string' && isSupplyId(e.trialSupply) ? e.trialSupply : null;

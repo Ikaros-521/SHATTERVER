@@ -21,6 +21,8 @@ import { DEFAULT_THEME } from '../ui/canvas/theme';
 import { GL } from '../render/gl';
 import { loadSave, storeSave, type SaveData, type Settings } from '../core/storage';
 import { setLang, t, type Lang } from '../core/i18n';
+import { companionSkillName } from '../i18n/content';
+import type { CompanionSkillKind } from '../game/companions';
 import { AudioDirector } from '../audio/director';
 import { isLighter, QualityGovernor, tierOf, type Tier } from '../render/governor';
 import { challengeDue, dailySeed } from '../game/daily';
@@ -57,6 +59,7 @@ import {
   equipTheme,
   moveParty,
   setCompanionAuto,
+  setCompanionSkill,
   setTrialSupply,
   toggleLoadout,
   toggleParty,
@@ -389,6 +392,9 @@ function boot(): void {
             toggleParty: (id: string): void => {
               if (toggleParty(save, id)) rebuild();
             },
+            setCompanionSkill: (id: string, kind?: string): void => {
+              if (setCompanionSkill(save, id, kind as CompanionSkillKind)) rebuild();
+            },
             buySkin: (id: string): void => {
               buySkin(save, id);
               rebuild();
@@ -654,6 +660,10 @@ function boot(): void {
     setCompanionAuto: (id: string, auto: boolean): void => {
       setCompanionAuto(save, id, auto);
       rebuild();
+    },
+    // The skill pill: one press takes the next of hers round.
+    setCompanionSkill: (id: string): void => {
+      if (setCompanionSkill(save, id)) rebuild();
     },
     moveParty: (id: string, to: number): void => {
       moveParty(save, id, to);
@@ -942,13 +952,20 @@ function boot(): void {
       draftBuildOpen = false; // the new table refolds the strip, like the DOM's fresh draft
       rebuild();
     },
-    onCompanionCast: (event: { id: string; color: number; boosted: boolean }): void => {
+    onCompanionCast: (event: {
+      id: string;
+      skill: CompanionSkillKind;
+      color: number;
+      boosted: boolean;
+      bonus: number;
+    }): void => {
       // The canvas answer to the DOM's cast ceremony: her portrait cut-in at the arena's right
       // edge, plus one tinted banner line — both timed on real time, which the frame loop only
       // reads, so a draft screen up at that moment loses nothing.
       banner = {
-        title: t(`companion.${event.id}.name`),
-        sub: `${t(`characterBoss.${event.id}.name`)}${event.boosted ? ` · ${t('companion.boost')} +25%` : ''}`,
+        // The skill she threw, whichever of hers she is carried with.
+        title: companionSkillName(event.id, event.skill),
+        sub: `${t(`characterBoss.${event.id}.name`)}${event.boosted ? ` · ${t('companion.boost')} +${Math.round(event.bonus * 100)}%` : ''}`,
         color: event.color,
       };
       bannerUntil = Date.now() + 1100;

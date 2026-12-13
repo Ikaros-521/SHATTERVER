@@ -1,5 +1,6 @@
-import { dict, getLang } from '../core/i18n';
+import { dict, getLang, t } from '../core/i18n';
 import type { BuffDef } from '../game/buffs/defs';
+import type { CompanionSkillKind } from '../game/companions';
 import { difficultyOf, type Difficulty, type DifficultyId } from '../game/difficulty';
 import { CHAPTERS, COMBO_TIERS } from '../game/levels/definitions';
 import type { BossDef, ModifierDef, ReactionDef } from '../game/levels/definitions';
@@ -141,4 +142,16 @@ export function rarityName(rarity: Rarity): string {
 
 export function tagName(tag: Tag): string {
   return overrides()?.tags[tag] ?? TAG_INFO[tag].name;
+}
+
+// ── companions ──
+
+/** The name of the skill a companion throws when carried with `kind`: what her banner, badge and pill say. */
+export function companionSkillName(id: string, kind: CompanionSkillKind): string {
+  return t(`companion.${id}.skills.${kind}.name`);
+}
+
+/** What that skill does, as the shop's cards and the chips' tooltips tell it. */
+export function companionSkillDesc(id: string, kind: CompanionSkillKind): string {
+  return t(`companion.${id}.skills.${kind}.desc`);
 }

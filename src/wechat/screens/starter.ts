@@ -15,7 +15,7 @@
 
 import { t } from '../../core/i18n';
 import type { SaveData } from '../../core/storage';
-import { companionsAvailable, partySeats } from '../../game/companions';
+import { chosenSkill, companionsAvailable, nextSkill, partySeats } from '../../game/companions';
 import { PROTOCOLS, supplyCost, slotLimit } from '../../game/economy/catalog';
 import {
   STARTERS,
@@ -26,6 +26,7 @@ import {
 } from '../../game/starters';
 import { DIFFICULTIES, type DifficultyId } from '../../game/difficulty';
 import {
+  companionSkillName,
   difficultyDetail,
   difficultyName,
   starterDesc,
@@ -68,6 +69,8 @@ export interface StarterActions {
   toggleParty(id: string): void;
   setCompanionAuto(id: string, auto: boolean): void;
   moveParty(id: string, to: number): void;
+  /** Takes a carried companion to the next of her skills round. */
+  setCompanionSkill?(id: string): void;
   start(starter: Starter): void;
 }
 
@@ -280,6 +283,25 @@ export function starterTree(
               },
             ),
           );
+          // A companion with more than the one skill wears a second pill: the one she is carried
+          // with, and one press takes the next of hers round.
+          const chosen = chosenSkill(companion.id, save.economy.partySkills);
+          if (actions.setCompanionSkill && nextSkill(companion.id, chosen.kind)) {
+            parts.push(
+              button(
+                companionSkillName(companion.id, chosen.kind),
+                () => actions.setCompanionSkill?.(companion.id),
+                {
+                  variant: 'ghost',
+                  size: 12,
+                  paddingH: 10,
+                  fillOverride: 'rgba(0, 0, 0, 0)',
+                  strokeOverride: rgba(companion.def.color, 0.75),
+                  textColor: 'ink',
+                },
+              ),
+            );
+          }
         }
         return row(parts, { gap: 8, align: 'start', wrap: true });
       }),

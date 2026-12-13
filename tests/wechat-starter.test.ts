@@ -226,6 +226,39 @@ describe('starterTree', () => {
     expect(chips.some((b) => b.text === '‹' || b.text === '›')).toBe(true);
   });
 
+  it('gives a carried companion with more than the one skill a pill naming it, which takes the next of hers', () => {
+    const save = defaultSave();
+    save.economy.companions = ['hiyori', 'fox'];
+    save.economy.party = ['hiyori', 'fox'];
+    save.economy.partySkills = { hiyori: 'bolt' };
+    const buttonsOf = (acts: StarterActions): ButtonWidget[] => {
+      const found: ButtonWidget[] = [];
+      const walk = (w: Widget): void => {
+        if (w.kind === 'button') found.push(w);
+        if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+        if (w.kind === 'scroll') walk(w.child);
+      };
+      walk(tree(save, acts));
+      return found;
+    };
+    const taken: string[] = [];
+    const chips = buttonsOf(
+      actions({
+        setCompanionSkill: (id: string): void => {
+          taken.push(id);
+        },
+      }),
+    );
+    // Her pill names the skill chosen for her, and asks the shell for the next of hers.
+    const pill = chips.find((b) => b.text === t('companion.hiyori.skills.bolt.name'));
+    expect(pill).toBeDefined();
+    pill?.onTap?.();
+    expect(taken).toEqual(['hiyori']);
+    // A companion with the one skill wears no pill, and without the door none is drawn at all.
+    expect(chips.some((b) => b.text === t('companion.fox.skills.lanterns.name'))).toBe(false);
+    expect(buttonsOf(actions()).some((b) => b.text === t('companion.hiyori.skills.bolt.name'))).toBe(false);
+  });
+
   it('hides the sort chips until a shop protocol is owned, then marks the active one', () => {
     expect(sortChipsOf(tree(defaultSave()))).toHaveLength(0);
 

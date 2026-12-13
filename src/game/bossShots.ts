@@ -759,9 +759,10 @@ const BEAM_STEP = 0.22;
  */
 /**
  * The columns a volley of lanes is laid on: `count` of them `spacing` apart about `about`, kept in
- * from the walls — and where that crowds two of them against one wall, they are one lane.
+ * from the walls — and where that crowds two of them against one wall, they are one lane. 日和's
+ * lightning thrown for the player (`companionSkills.ts`) lays its lanes by the same rule.
  */
-function lanesAbout(about: number, count: number, spacing: number): number[] {
+export function lanesAbout(about: number, count: number, spacing: number): number[] {
   const columns: number[] = [];
   for (let at = 0; at < count; at++) {
     const x = clamp(about + (at - (count - 1) / 2) * spacing, WALL + 30, ARENA_W - WALL - 30);

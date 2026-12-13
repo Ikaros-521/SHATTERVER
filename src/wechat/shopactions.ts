@@ -8,7 +8,16 @@
  */
 
 import { storeSave, type SaveData } from '../core/storage';
-import { COMPANION_MAP, companionsAvailable, mayBuyCompanion, partySeats } from '../game/companions';
+import {
+  chosenSkill,
+  COMPANION_MAP,
+  companionsAvailable,
+  isCompanionSkill,
+  mayBuyCompanion,
+  nextSkill,
+  partySeats,
+  type CompanionSkillKind,
+} from '../game/companions';
 import { PROTOCOL_MAP, SUPPLY_MAP, isSupplyId, slotLimit, supplyCost } from '../game/economy/catalog';
 import { SKIN_MAP, canBuySkin, canEquipSkin, type SkinKind } from '../render/skins';
 import {
@@ -195,6 +204,20 @@ export function setCompanionAuto(save: SaveData, id: string, auto: boolean): voi
   if (!auto) manual.push(id);
   econ.partyManual = manual;
   storeSave(save);
+}
+
+/**
+ * Carries a companion with another of her skills — the next one round where `kind` is left out.
+ * False when she is not available or the skill is not one of hers.
+ */
+export function setCompanionSkill(save: SaveData, id: string, kind?: CompanionSkillKind): boolean {
+  const econ = save.economy;
+  if (!companionsOwned(save).some((one) => one.id === id)) return false;
+  const chosen = kind ?? nextSkill(id, chosenSkill(id, econ.partySkills).kind)?.kind;
+  if (!chosen || !isCompanionSkill(id, chosen)) return false;
+  econ.partySkills = { ...econ.partySkills, [id]: chosen };
+  storeSave(save);
+  return true;
 }
 
 /** Moves a carried companion to `to` in the turn order. */

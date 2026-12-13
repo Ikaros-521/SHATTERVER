@@ -164,24 +164,31 @@ import {
   companionWorth,
   REWIND_SPAN,
   stepCompanionBeam,
+  stepCompanionBolts,
+  stepCompanionHack,
   stepCompanionPlunges,
   stepCompanionShots,
   stepCompanionSongs,
+  stepCompanionWard,
   type CompanionBeam,
+  type CompanionBolt,
   type CompanionPlunge,
   type CompanionShot,
   type CompanionSong,
+  type HackField,
 } from './companionSkills';
 import {
   AUTO_HOLD,
   COMPANION_COST,
-  COMPANION_MAP,
   MOMENTUM_BONUS,
   MOMENTUM_BONUS_MANUAL,
   MOMENTUM_WINDOW,
   START_CHARGE,
   isCompanionId,
+  skillOf,
   type CompanionPick,
+  type CompanionSkill,
+  type CompanionSkillKind,
 } from './companions';
 import { isLive, isSpent, offWalls, stepFlight, WALL_HIT, type FlightDrift } from './bulletFlight';
 import { latticeAttack } from './latticeBoss';
@@ -192,6 +199,7 @@ import {
   wingTipsOf,
   type BossDisc,
   type CharacterDef,
+  type WardState,
   type WingTips,
 } from './character';
 import { BUFFS, BUFF_MAP, COVER, OFFENCE, type ActiveBuff, type BuffDef, type BuffId } from './buffs/defs';
@@ -589,8 +597,21 @@ export interface WorldEvents {
   floorBounce: { x: number };
   /** 「弹反协议」: a blocked shot was batted back from here. */
   parry: { x: number; y: number };
-  /** A companion threw her cast from over the paddle: `boosted` when it rode a momentum window. */
-  companion: { id: string; x: number; y: number; color: number; boosted: boolean };
+  /**
+   * A companion threw her cast from over the paddle: `skill` is which of hers it was, and
+   * `boosted` when it rode a momentum window.
+   */
+  companion: {
+    id: string;
+    /** Which of her skills was thrown, by kind. */
+    skill: CompanionSkillKind;
+    x: number;
+    y: number;
+    color: number;
+    boosted: boolean;
+    /** The share the momentum window added: a quarter by autopilot, half by hand. */
+    bonus: number;
+  };
   /** The party's clock filled: a cast is waiting, and `id` is whose turn it is. */
   companionReady: { id: string };
   /** An interference field opened where it was told of: `spin` is which way it bends the balls. */
@@ -613,9 +634,21 @@ export interface WorldEvents {
   };
   /**
    * Her hexagon ward was raised, took a blow for her, or fell — `break` spent by blows, `fade`
-   * by its own clock. `faces` is how many it has left as of the moment.
+   * by its own clock. `faces` is how many it has left as of the moment. `side` is `'player'`
+   * when the ward is 日和's thrown for the player about the paddle, not one of her own.
    */
-  ward: { kind: 'raise' | 'absorb' | 'break' | 'fade'; x: number; y: number; faces: number };
+  ward: {
+    kind: 'raise' | 'absorb' | 'break' | 'fade';
+    x: number;
+    y: number;
+    faces: number;
+    side?: 'player';
+  };
+  /**
+   * 妮姆芙's domain for the player (`companionSkills.ts`'s `hack`): opened across the field at
+   * `y`, a shot taken where it flew, and closed — spent by what it took, or out with its time.
+   */
+  hack: { kind: 'open' | 'take' | 'close'; x: number; y: number; color: number };
   /** A wind rose where it was told of: `dir` is which way it runs across the field. */
   gale: { dir: number; seconds: number; x: number; y: number };
   /**
@@ -862,6 +895,20 @@ export class World {
   companionSongs: CompanionSong[] = [];
   /** 阿斯特蕾亚's Super-Vibrating Photon Swords, while they thrust and strike. */
   companionPlunges: CompanionPlunge[] = [];
+  /** 日和's lanes of lightning for the player, from the telling to the last bolt (`companionSkills.ts`). */
+  companionBolts: CompanionBolt[] = [];
+  /**
+   * 日和's ward thrown for the player: her box of six faces about the paddle, taking a blow for
+   * the player with every face (`damagePlayer`). `gone` keeps where each blow fell along the
+   * paddle — off its middle, not off the field, since the box follows it. Null where none stands.
+   */
+  playerWard: WardState | null = null;
+  /**
+   * 妮姆芙's hacking domain thrown for the player (`companionSkills.ts`): a band across the lower
+   * field taking the enemy's shots under it, each rewritten into a light sent back up the field.
+   * Null where none stands.
+   */
+  companionHack: HackField | null = null;
   /** Casts made and hits landed this level. Public: the HUD may say so, tests read them. */
   companionCasts = 0;
   companionHits = 0;
@@ -1565,6 +1612,25 @@ export class World {
     if (this.live.evade > 0 && this.rng.chance(this.live.evade)) {
       this.invuln = 0.9;
       this.events.emit('dodge', { x: this.paddle.x });
+      return;
+    }
+    // 日和's ward about the paddle takes the blow where a face is left to take it: the face is
+    // spent where the blow landed, and the grace window is claimed the way a dodge claims it —
+    // one row of shots landing together is one face, not three. Nothing else of a hit is paid.
+    const ward = this.playerWard;
+    if (ward && ward.faces > 0) {
+      ward.faces -= 1;
+      const x = source.x ?? this.paddle.x;
+      const y = this.paddle.y - PADDLE_H / 2;
+      // Where along the paddle the blow fell, kept off its middle: the box follows the paddle,
+      // and the face it opens does too.
+      ward.gone.push({ x: x - this.paddle.x, y: 0 });
+      this.invuln = 0.9;
+      this.events.emit('ward', { kind: 'absorb', x, y, faces: ward.faces, side: 'player' });
+      if (ward.faces === 0) {
+        this.playerWard = null;
+        this.events.emit('ward', { kind: 'break', x, y, faces: 0, side: 'player' });
+      }
       return;
     }
     this.hp -= amount;
@@ -3682,17 +3748,28 @@ export class World {
     return Math.max(this.momentumT, this.handT);
   }
 
+  /** The skill the companion at `index` is carried with: the one her badge names and her cast throws. */
+  companionSkillAt(index: number): CompanionSkill | null {
+    const pick = this.party[index];
+    return pick ? skillOf(pick.id, pick) : null;
+  }
+
   /** What a cast of hers is worth right now: half, when it is herself she would be landing on. */
   companionFactor(id: string): number {
-    // A clock that strikes nothing has nothing to be turned away on herself.
-    if (COMPANION_MAP[id]?.skill.kind === 'rewind') return 1;
+    // A clock that strikes nothing has nothing to be turned away on herself — and nor has a ward.
+    const kind = skillOf(
+      id,
+      this.party.find((pick) => pick.id === id),
+    ).kind;
+    if (kind === 'rewind' || kind === 'ward') return 1;
     return this.character?.def.id === id ? 0.5 : 1;
   }
 
   /**
    * Whether the companion at `index` holds a cast she is waiting to throw: her clock is full and
-   * what she would do has nothing to do yet — 日和's clock with no lost shield in its reach. A
-   * striker is never waiting: her badge says what her clock says and no more.
+   * what she would do has nothing to do yet — 日和's clock with no lost shield in its reach, her
+   * ward under a clear sky. A striker is never waiting: her badge says what her clock says and
+   * no more.
    */
   companionWaitingAt(index: number): boolean {
     const pick = this.party[index];
@@ -3703,7 +3780,8 @@ export class World {
   /**
    * Throws a companion's cast: `index` names her, left out it is the first of them holding one.
    * Her own clock must hold a cast, and the cast must have something to do — something on the
-   * field to strike or, for the one who turns the clock, a lost shield to give back; a cast
+   * field to strike or, for the one who turns the clock, a lost shield to give back; a ward
+   * thrown by the player's own hand always has (her autopilot waits for a falling shot); a cast
    * inside the momentum window lands harder — half again when the player's own hand threw it, a
    * quarter when her autopilot did — and the cast costs her clock alone. False, and nothing
    * thrown, when any of that fails.
@@ -3721,7 +3799,7 @@ export class World {
     const bonus = manual ? (handy ? MOMENTUM_BONUS_MANUAL : 0) : riding ? MOMENTUM_BONUS : 0;
     // Left out, it is the first of them whose clock holds a cast that has something to do.
     const able = (at: number): boolean =>
-      this.companionReadyAt(at) && companionWorth(this, party[at]!.id, bonus);
+      this.companionReadyAt(at) && companionWorth(this, party[at]!.id, bonus, manual);
     const at =
       index === undefined
         ? party.findIndex((_, each) => able(each))
@@ -3735,10 +3813,12 @@ export class World {
     this.autoHold[at] = 0;
     this.events.emit('companion', {
       id: pick.id,
+      skill: cast.kind,
       x: this.paddle.x,
       y: this.paddle.y - PADDLE_H / 2,
       color: cast.color,
       boosted: bonus > 0,
+      bonus,
     });
     return true;
   }
@@ -3760,6 +3840,9 @@ export class World {
       this.companionBeam = null;
       this.companionSongs.length = 0;
       this.companionPlunges.length = 0;
+      this.companionBolts.length = 0;
+      this.playerWard = null;
+      this.companionHack = null;
       return;
     }
     const run = this.run;
@@ -3775,13 +3858,26 @@ export class World {
     stepCompanionBeam(this, dt);
     stepCompanionSongs(this, dt);
     stepCompanionPlunges(this, dt);
+    stepCompanionBolts(this, dt);
+    stepCompanionWard(this, dt);
+    stepCompanionHack(this, dt);
     this.party.forEach((pick, at) => {
       if (!pick.auto || !this.companionReadyAt(at)) return;
       // A clock that would give nothing back holds her cast until the shield has lost something
       // her turn can still reach: the wait is not spent, and the hold below begins with the hit.
       if (!companionWorth(this, pick.id, this.momentumT > 0 ? MOMENTUM_BONUS : 0)) return;
-      if (this.momentumT > 0 || (this.autoHold[at] ?? 0) >= AUTO_HOLD) this.castCompanion(at);
-      else this.autoHold[at] = (this.autoHold[at] ?? 0) + dt;
+      // A ward is worth raising only while shots are on their way down: held for a window as the
+      // strikers are, it would stand after the blow it was raised for. It goes at once — and so
+      // does a domain, which is fed by the same sky.
+      const atOnce = this.companionSkillAt(at)?.kind;
+      if (
+        atOnce === 'ward' ||
+        atOnce === 'hack' ||
+        this.momentumT > 0 ||
+        (this.autoHold[at] ?? 0) >= AUTO_HOLD
+      ) {
+        this.castCompanion(at);
+      } else this.autoHold[at] = (this.autoHold[at] ?? 0) + dt;
     });
   }
 

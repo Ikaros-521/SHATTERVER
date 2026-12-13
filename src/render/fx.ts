@@ -1,5 +1,5 @@
 import { formatNumber, TAU, clamp, hexToRgb, lerp, mixHex } from '../core/math';
-import { AEGIS_Y, ARENA_H, ARENA_W, DANGER_Y, PADDLE_H, PADDLE_Y } from '../game/config';
+import { AEGIS_Y, ARENA_H, ARENA_W, DANGER_Y, PADDLE_H, PADDLE_Y, WALL } from '../game/config';
 import type { WingTips } from '../game/character';
 import { DEALT_COLORS, hitColor } from '../game/damageColors';
 import type { Brick, PickupKind } from '../game/entities';
@@ -295,27 +295,46 @@ export class Fx {
       // the whole either shattering spent or loosening away on its own clock.
       on('ward', (e) => {
         // The feel follows whoever owns the ward: the dome is cyan, the cube its own
-        // clockwork blue — the palette read off the fighter standing.
-        const cube = this.world?.character?.def.ward?.shape === 'cube';
+        // clockwork blue — the palette read off the fighter standing. 日和's box thrown round
+        // the player's paddle (`companionSkills.ts`) is the cube's, at a box's smaller scale.
+        const player = e.side === 'player';
+        const cube = player || this.world?.character?.def.ward?.shape === 'cube';
         const main = cube ? 0x384bdf : 0x4dd8ff;
         const lite = cube ? 0x93a5ff : 0x9be8ff;
         const hot = cube ? 0xdde4ff : 0xd6f4ff;
+        const k = player ? 0.6 : 1;
         if (e.kind === 'raise') {
-          this.camera.shake(0.08);
-          this.ring(e.x, e.y, 60, 150, main, 0.7, 0.5);
-          this.ring(e.x, e.y, 20, 220, lite, 0.5, 0.65);
-          this.sparks(e.x, e.y, 10, lite, 140, 0.6);
+          this.camera.shake(0.08 * k);
+          this.ring(e.x, e.y, 60 * k, 150 * k, main, 0.7, 0.5);
+          this.ring(e.x, e.y, 20 * k, 220 * k, lite, 0.5, 0.65);
+          this.sparks(e.x, e.y, 10, lite, 140 * k, 0.6);
         } else if (e.kind === 'absorb') {
           this.sparks(e.x, e.y, 7, lite, 220, 0.35, 1.6);
           this.ring(e.x, e.y, 4, 34, lite, 0.8, 0.28);
         } else if (e.kind === 'break') {
-          this.ring(e.x, e.y, 16, 120, main, 1, 0.55);
-          this.ring(e.x, e.y, 8, 220, lite, 0.7, 0.7);
+          this.ring(e.x, e.y, 16 * k, 120 * k, main, 1, 0.55);
+          this.ring(e.x, e.y, 8 * k, 220 * k, lite, 0.7, 0.7);
           this.sparks(e.x, e.y, 16, main, 300, 0.6);
           this.sparks(e.x, e.y, 8, hot, 200, 0.85);
         } else {
-          this.ring(e.x, e.y, 40, 100, main, 0.45, 0.7);
+          this.ring(e.x, e.y, 40 * k, 100 * k, main, 0.45, 0.7);
           this.sparks(e.x, e.y, 6, main, 90, 0.8);
+        }
+      }),
+      // 妮姆芙's domain for the player (`companionSkills.ts`): a row of beads coming up along the
+      // line as it opens and sinking back into it as it closes, and — the thing to watch — a shot
+      // turning where it stands: a small ring and a few sparks in the colour it has become.
+      on('hack', (e) => {
+        if (e.kind === 'take') {
+          this.frameEvents++;
+          this.ring(e.x, e.y, 3, 28, e.color, 0.9, 0.24);
+          this.sparks(e.x, e.y, 5, e.color, 210, 0.3);
+          return;
+        }
+        const opening = e.kind === 'open';
+        for (let i = 0; i < 11; i++) {
+          const x = WALL + ((ARENA_W - 2 * WALL) * (i + 0.5)) / 11;
+          this.flare(x, e.y, opening ? 8 : 26, opening ? 34 : 5, e.color, 0.2, opening ? 1.6 : 1);
         }
       }),
       // A wind rose where it was told of: a breath across the whole field, felt more than seen.

@@ -15,7 +15,7 @@ import { chargeOf, flightLanding, isLive } from '../game/bulletFlight';
 import { INFERNO_RADIUS } from '../game/bossShots';
 import { wingTipsOf, type WardState } from '../game/character';
 import type { CharacterBoss } from '../game/characterBoss';
-import { BEAM_TICK, BEAM_WIDTH } from '../game/companionSkills';
+import { BEAM_TICK, BEAM_WIDTH, BOLT_SKY, HACK_COLOR, HACK_HALF, HACK_Y } from '../game/companionSkills';
 import type { Brick, Bullet } from '../game/entities';
 import { BUFF_MAP, type BuffId } from '../game/buffs/defs';
 import type { ChapterDef } from '../game/levels/definitions';
@@ -515,6 +515,54 @@ function drawBalls(
   }
 }
 
+/**
+ * A lane of lightning told of (`bolt`): a thin lane with the wheel turning at the head of it —
+ * told the way a laser's lane is, haze gathering toward a lit thread — and a glow where it meets
+ * the paddle's line. `bracket` adds the red mark any lane's, for the hold that meets it is the
+ * same hold; a lane thrown for the player (`companionSkills.ts`) has none, there being nothing
+ * there to hold.
+ */
+function tellBoltLane(
+  pen: Pen,
+  x: number,
+  width: number,
+  color: number,
+  far: number,
+  time: number,
+  pulse: number,
+  ground: number,
+  bracket: boolean,
+): void {
+  const top = BOLT_SKY;
+  const middle = (top + ground) / 2;
+  const half = (ground - top) / 2;
+  pen.light(x, middle, width * (0.9 + 0.4 * far), half, color, 0.06 + 0.15 * far, 0.2);
+  pen.beam(x, top, x, ground, 1.4 + 1.1 * far, color, 0.22 + 0.5 * far, 0.9);
+  // The wheel at the head of the lane: a ring turning, spokes within it.
+  const wheelY = top + 34;
+  pen.light(x, wheelY, 26 + 12 * far, 26 + 12 * far, color, 0.18 + 0.4 * far, 0.4);
+  pen.ring(x, wheelY, 16, 1.6, color, (0.35 + 0.55 * far) * (0.7 + 0.3 * pulse));
+  pen.ring(x, wheelY, 10.5, 1.1, 0xfff6d8, 0.22 + 0.4 * far);
+  const spin = time * 2.6;
+  for (let spoke = 0; spoke < 4; spoke++) {
+    const at = spin + (spoke / 4) * TAU;
+    pen.beam(
+      x + Math.cos(at) * 5,
+      wheelY + Math.sin(at) * 5,
+      x + Math.cos(at) * 15,
+      wheelY + Math.sin(at) * 15,
+      1.2,
+      color,
+      0.28 + 0.5 * far,
+      0.8,
+    );
+  }
+  pen.light(x, ground, width * (0.55 + 0.45 * far), 3.5, color, 0.3 + 0.55 * far, 0.6);
+  if (bracket) {
+    pen.stroke(x, ground, width * 0.62 + 6, 3.2, 0xff3d5a, 1.6, 0.12 + 0.62 * far * (0.6 + 0.4 * pulse), 3);
+  }
+}
+
 function drawHazards(pen: Pen, world: World, time: number): void {
   const pulse = 0.5 + 0.5 * Math.sin(time * 14);
 
@@ -617,42 +665,7 @@ function drawHazards(pen: Pen, world: World, time: number): void {
       // The clock's lightning (`bolt`): a thin gold lane with the wheel turning at the head of
       // it — told the way a laser's lane is, haze gathering toward a lit thread — and the red
       // bracket any lane's, for the hold that meets it is the same hold.
-      const ground = world.paddle.y;
-      const top = WALL + 26;
-      const middle = (top + ground) / 2;
-      const half = (ground - top) / 2;
-      pen.light(beam.x, middle, beam.width * (0.9 + 0.4 * far), half, beam.color, 0.06 + 0.15 * far, 0.2);
-      pen.beam(beam.x, top, beam.x, ground, 1.4 + 1.1 * far, beam.color, 0.22 + 0.5 * far, 0.9);
-      // The wheel at the head of the lane: a ring turning, spokes within it.
-      const wheelY = top + 34;
-      pen.light(beam.x, wheelY, 26 + 12 * far, 26 + 12 * far, beam.color, 0.18 + 0.4 * far, 0.4);
-      pen.ring(beam.x, wheelY, 16, 1.6, beam.color, (0.35 + 0.55 * far) * (0.7 + 0.3 * pulse));
-      pen.ring(beam.x, wheelY, 10.5, 1.1, 0xfff6d8, 0.22 + 0.4 * far);
-      const spin = time * 2.6;
-      for (let spoke = 0; spoke < 4; spoke++) {
-        const at = spin + (spoke / 4) * TAU;
-        pen.beam(
-          beam.x + Math.cos(at) * 5,
-          wheelY + Math.sin(at) * 5,
-          beam.x + Math.cos(at) * 15,
-          wheelY + Math.sin(at) * 15,
-          1.2,
-          beam.color,
-          0.28 + 0.5 * far,
-          0.8,
-        );
-      }
-      pen.light(beam.x, ground, beam.width * (0.55 + 0.45 * far), 3.5, beam.color, 0.3 + 0.55 * far, 0.6);
-      pen.stroke(
-        beam.x,
-        ground,
-        beam.width * 0.62 + 6,
-        3.2,
-        0xff3d5a,
-        1.6,
-        0.12 + 0.62 * far * (0.6 + 0.4 * pulse),
-        3,
-      );
+      tellBoltLane(pen, beam.x, beam.width, beam.color, far, time, pulse, world.paddle.y, true);
       continue;
     }
     if (beam.form === 'lance') {
@@ -1002,6 +1015,11 @@ function drawHazards(pen: Pen, world: World, time: number): void {
   // read as what is coming down.
   for (const shot of world.companionShots) {
     const painter = SHOT_PAINTERS[shot.visual ?? 'standard'] ?? SHOT_PAINTERS.standard!;
+    if (shot.cast.kind === 'hack') {
+      // One her domain turned: the chip it was, in the green it has become — a halo of that
+      // green under it, wide enough to sort from what is still coming down in white.
+      pen.light(shot.x, shot.y, 28, 28, HACK_COLOR, 0.75, 0.45);
+    }
     painter(pen, shot, time);
     pen.ring(shot.x, shot.y, shot.r + 4, 0.8, 0xffffff, 0.3);
   }
@@ -1111,6 +1129,44 @@ function drawHazards(pen: Pen, world: World, time: number): void {
         (0.4 + 0.6 * slam) * fade,
         0.4,
       );
+    }
+  }
+  // 日和's lightning for the player (`companionSkills.ts`): each lane told of the way her own
+  // volley's is — haze gathering toward a lit thread, the wheel turning at its head — in the
+  // colour of her cast, and told again between two bolts down one lane. No bracket on the
+  // paddle's line: the lane is hers for the player, and nothing in it is to be held.
+  for (const bolt of world.companionBolts) {
+    const far = clamp(1 - bolt.left / bolt.whole, 0, 1);
+    tellBoltLane(pen, bolt.x, bolt.width, bolt.cast.color, far, time, pulse, world.paddle.y, false);
+  }
+
+  // 妮姆芙's hack field for the player (`companionSkills.ts`): a band laid across the middle of
+  // the field for as long as her domain holds, in the green it turns a shot to — a frame about a
+  // glow, and pale threads running along it as if lines were being read. It brightens as it
+  // opens and thins as it closes; what it has already turned quiets it a little.
+  const hack = world.companionHack;
+  if (hack) {
+    const fade = clamp(Math.min(hack.dur - hack.t, hack.t) / 0.25, 0, 1);
+    const strength = fade * (1 - 0.4 * (hack.taken / hack.max));
+    const left = WALL + 5;
+    const right = ARENA_W - WALL - 5;
+    const run = right - left;
+    pen.light(ARENA_W / 2, HACK_Y, run / 2, 70, HACK_COLOR, 0.2 * strength, 0.3);
+    pen.stroke(
+      ARENA_W / 2,
+      HACK_Y,
+      run / 2,
+      HACK_HALF,
+      HACK_COLOR,
+      2,
+      (0.45 + 0.35 * pulse) * fade,
+      HACK_HALF,
+    );
+    for (let thread = 0; thread < 7; thread++) {
+      const speed = 130 + 30 * (thread % 4);
+      const at = left + ((((time * speed * (thread % 2 ? -1 : 1)) % run) + run) % run);
+      const y = HACK_Y + ((thread - 3) / 3) * HACK_HALF * 0.58;
+      pen.beam(at - 20, y, at + 20, y, 1.2, 0xd6ffe2, 0.3 * strength, 0.9);
     }
   }
 }
@@ -1939,17 +1995,23 @@ const CUBE_SPANS: readonly (readonly [
 ];
 
 /**
- * Her ward where hers is a solid of six square faces (`ward.shape`): the clock's own defence, a
- * turning box of gold about her — the same ward by every rule the fight knows, drawn as what it
- * is. Eight corners carried through one turn and one tilt and a breath of perspective, the edges
- * of each face drawn between its corners exactly as the dome's cells are drawn between their
- * shared vertices; a face the fight has spent is a side not drawn, the box opening where the blow
- * went in. The box turns slowly and steadily — a clock's hand, not a thing alive.
+ * The solid of six square faces, drawn for whoever's ward it is: eight corners carried through
+ * one turn and one tilt and a breath of perspective, the edges of each face drawn between its
+ * corners exactly as the dome's cells are drawn between their shared vertices; a face the fight
+ * has spent is a side not drawn, the box opening where the blow went in — `lands` is where each
+ * blow landed. The box turns slowly and steadily — a clock's hand, not a thing alive. `size` is
+ * its half-extent on each axis, `haze` the breath of deep colour under it.
  */
-function drawWardCube(pen: Pen, boss: CharacterBoss, ward: WardState, time: number): void {
-  const cx = boss.state.x;
-  const cy = boss.state.y + 92;
-  const S = 116;
+function drawWardBox(
+  pen: Pen,
+  cx: number,
+  cy: number,
+  size: readonly [number, number, number],
+  haze: readonly [number, number],
+  ward: WardState,
+  time: number,
+  lands: readonly (readonly [number, number])[],
+): void {
   const age = ward.dur - ward.t;
   const fade = ward.t < 0.5 ? Math.max(0, ward.t / 0.5) : 1;
   const yaw = time * 0.5;
@@ -1959,10 +2021,13 @@ function drawWardCube(pen: Pen, boss: CharacterBoss, ward: WardState, time: numb
   const cosP = Math.cos(pitch);
   const sinP = Math.sin(pitch);
   const project = (x: number, y: number, z: number): [number, number] => {
-    const rx = x * cosY - z * sinY;
-    const rz = x * sinY + z * cosY;
-    const ry = y * cosP - rz * sinP;
-    const rz2 = y * sinP + rz * cosP;
+    const px = x * size[0];
+    const py = y * size[1];
+    const pz = z * size[2];
+    const rx = px * cosY - pz * sinY;
+    const rz = px * sinY + pz * cosY;
+    const ry = py * cosP - rz * sinP;
+    const rz2 = py * sinP + rz * cosP;
     const persp = 1 / (1 + Math.max(-0.9, Math.min(0.9, rz2 / 860)));
     return [cx + rx * persp, cy + ry * persp];
   };
@@ -1977,12 +2042,12 @@ function drawWardCube(pen: Pen, boss: CharacterBoss, ward: WardState, time: numb
   ];
   // A face the fight has spent: the blow that broke it landed nearest that face's centre.
   const spent = new Set<number>();
-  for (const spot of ward.gone) {
+  for (const [sx, sy] of lands) {
     let best = 0;
     let bestD = Infinity;
     for (const [at, n] of normals.entries()) {
-      const [px, py] = project(n[0] * S, n[1] * S, n[2] * S);
-      const d = Math.hypot(spot.x - px, spot.y - py);
+      const [px, py] = project(n[0], n[1], n[2]);
+      const d = Math.hypot(sx - px, sy - py);
       if (d < bestD) {
         bestD = d;
         best = at;
@@ -1990,16 +2055,12 @@ function drawWardCube(pen: Pen, boss: CharacterBoss, ward: WardState, time: numb
     }
     spent.add(best);
   }
-  pen.haze(cx, cy, S * 1.95, S * 1.95, CUBE_DEEP, 0.24 * fade);
+  pen.haze(cx, cy, haze[0], haze[1], CUBE_DEEP, 0.24 * fade);
   for (const [at, n] of normals.entries()) {
     if (spent.has(at)) continue;
     const [u, v] = CUBE_SPANS[at]!;
     const corner = (su: number, sv: number): [number, number] =>
-      project(
-        n[0] * S + u[0] * S * su + v[0] * S * sv,
-        n[1] * S + u[1] * S * su + v[1] * S * sv,
-        n[2] * S + u[2] * S * su + v[2] * S * sv,
-      );
+      project(n[0] + u[0] * su + v[0] * sv, n[1] + u[1] * su + v[1] * sv, n[2] + u[2] * su + v[2] * sv);
     const c0 = corner(-1, -1);
     const c1 = corner(1, -1);
     const c2 = corner(1, 1);
@@ -2023,6 +2084,60 @@ function drawWardCube(pen: Pen, boss: CharacterBoss, ward: WardState, time: numb
     edge(c2, c3);
     edge(c3, c0);
   }
+}
+
+/** The clock's cube about her: its half-side. */
+const CUBE_SIDE = 116;
+
+/**
+ * Her ward where hers is a solid of six square faces (`ward.shape`): the clock's own defence, a
+ * turning box of gold about her — the same ward by every rule the fight knows, drawn as what it
+ * is.
+ */
+function drawWardCube(pen: Pen, boss: CharacterBoss, ward: WardState, time: number): void {
+  drawWardBox(
+    pen,
+    boss.state.x,
+    boss.state.y + 92,
+    [CUBE_SIDE, CUBE_SIDE, CUBE_SIDE],
+    [CUBE_SIDE * 1.95, CUBE_SIDE * 1.95],
+    ward,
+    time,
+    ward.gone.map((spot) => [spot.x, spot.y] as const),
+  );
+}
+
+/** The player's ward: how far the box's half-depth and half-height stand, and how far it is lifted off the paddle's middle — enough that its lowest corner stays clear of the floor while it turns. */
+const PLAYER_WARD_HY = 30;
+const PLAYER_WARD_HZ = 34;
+const PLAYER_WARD_LIFT = 12;
+
+/**
+ * 日和's ward thrown for the player (`companionSkills.ts`'s `ward`): her clock's box standing
+ * about the paddle and following it — a box as long as the paddle and a little past either end
+ * of it, so it reads as wrapped round the thing it guards. A face the fight has spent is a side
+ * not drawn: the fight keeps where along the paddle each blow landed (`World.playerWard`), and
+ * the face that takes it is the one that stood nearest.
+ */
+function drawPlayerWard(pen: Pen, world: World, time: number): void {
+  const ward = world.playerWard;
+  if (!ward || world.state === 'dead') return;
+  const paddle = world.paddle;
+  const cx = paddle.x;
+  const cy = paddle.y + PADDLE_H / 2 - PLAYER_WARD_LIFT;
+  const hx = paddle.halfW + 16;
+  // Each blow's landing, put back on the box's top rim at the place along the paddle it fell.
+  const lands = ward.gone.map((spot) => [cx + clamp(spot.x, -hx, hx), cy - PLAYER_WARD_HY] as const);
+  drawWardBox(
+    pen,
+    cx,
+    cy,
+    [hx, PLAYER_WARD_HY, PLAYER_WARD_HZ],
+    [hx * 1.7, (PLAYER_WARD_HY + PLAYER_WARD_HZ) * 1.4],
+    ward,
+    time,
+    lands,
+  );
 }
 
 function drawBossWard(pen: Pen, world: World, time: number): void {
@@ -2550,6 +2665,7 @@ export function drawScene(
   drawTransients(pen, fx, time);
   if (world.live.aegis && world.state !== 'dead') drawAegis(pen, time);
   drawBossWard(pen, world, time);
+  drawPlayerWard(pen, world, time);
   drawGale(pen, world, time);
   drawBalls(pen, world, fx, tint, time, ballSkin, theme);
   drawHazards(pen, world, time);

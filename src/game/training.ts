@@ -22,7 +22,7 @@ import { PROTOCOLS } from './economy/catalog';
 import { BOSSES } from './levels/definitions';
 import { BOSS_EVERY, CAMPAIGN_LENGTH, isBossLevel } from './levels/generator';
 import { STARTERS, type Starter } from './starters';
-import { isCompanionId, type CompanionPick } from './companions';
+import { isCompanionId, isCompanionSkill, type CompanionPick } from './companions';
 import type { Session, SessionOptions } from './session';
 import { UPGRADES, UPGRADE_MAP } from './upgrades/defs';
 
@@ -126,7 +126,11 @@ export function normalizeTrainingConfig(raw: Partial<TrainingConfig> | null | un
   for (const pick of given.companions ?? []) {
     if (!pick || !isCompanionId(pick.id) || seen.has(pick.id)) continue;
     seen.add(pick.id);
-    companions.push({ id: pick.id, auto: pick.auto !== false });
+    companions.push({
+      id: pick.id,
+      auto: pick.auto !== false,
+      ...(isCompanionSkill(pick.id, pick.skill) ? { skill: pick.skill } : {}),
+    });
     if (companions.length >= 3) break;
   }
   return { level, boss, difficulty, starter, upgrades, companions };

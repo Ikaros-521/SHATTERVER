@@ -16,8 +16,14 @@ const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnPro
  * grows but her one line. What a companion *does* is her own signature barrage turned round
  * (`companionSkills.ts`): the fox's embers that find their own way, the stargazer's lamp volley,
  * the knight's cold light, the garden's blooms — thrown up the field from the paddle instead of
- * down it at the paddle. The one exception strikes nothing at all: 日和's clock turns back for
- * the player, and gives the shield back what it lost a breath ago (`rewind`).
+ * down it at the paddle. Some of them keep more than the one skill — the other devices of their
+ * own fight, turned round the same way — and a carried companion is carried with one of them
+ * (`CompanionPick.skill`): 日和's clock turns back for the player and gives the shield back what
+ * it lost a breath ago (`rewind`), or stands about the paddle as a box of six faces that takes a
+ * blow for each (`ward`), or lets its lightning down the lanes where the most of the field
+ * stands (`bolt`); and 妮姆芙, who rewrote the player's own shots in her fight, opens a domain
+ * that rewrites the enemy's for the player — every shot that comes under it turned round and sent
+ * back up the field (`hack`).
  *
  * Each companion keeps a clock of her own (`World`): a cast costs her the same every time, she
  * holds it until it is spent, and no one's readiness holds anyone else back — three carried
@@ -38,19 +44,23 @@ export type CompanionSkillKind =
   | 'song'
   | 'plunge'
   | 'inferno'
-  | 'rewind';
+  | 'rewind'
+  | 'ward'
+  | 'bolt'
+  | 'hack';
 
 export interface CompanionSkill {
   kind: CompanionSkillKind;
   /**
    * The most hits one cast lands before the momentum bonus. A hard cap: never an estimate.
    * For `rewind` — the one cast that strikes nothing — it is the most shield points one cast
-   * gives back.
+   * gives back; for `ward`, the faces its box opens with, a blow taken for each; for `hack`,
+   * the shots its domain may rewrite, a return each.
    */
   hits: number;
   /**
    * Damage multiplier per hit relative to `basePower(world)`: narrower or single-target casts
-   * hit harder. Unused by `rewind`, which deals no damage at all.
+   * hit harder. Unused by `rewind` and `ward`, which deal no damage at all.
    */
   power: number;
 }
@@ -63,10 +73,13 @@ export interface CompanionDef {
   home: number;
   /** What the shop asks for her, for the player who cannot reach her chapter. */
   price: number;
+  /** Every skill she may be carried with, the one she comes with first. */
+  skills: readonly CompanionSkill[];
+  /** The one she comes with: the first of `skills`, and what a carried pick with no choice throws. */
   skill: CompanionSkill;
 }
 
-/** What each of them throws on the player's side, by boss id. A boss with no line here throws the default. */
+/** What each of them throws on the player's side by default, by boss id. A boss with no line here throws the default. */
 const SKILLS: Readonly<Record<string, CompanionSkill>> = {
   // 焰狐·灼华: single-target hanging lanterns with minimal bullet-clearing footprint → high per-hit power.
   fox: { kind: 'lanterns', hits: 6, power: 2.3 },
@@ -92,6 +105,23 @@ const SKILLS: Readonly<Record<string, CompanionSkill>> = {
   hiyori: { kind: 'rewind', hits: 2, power: 1 },
 };
 
+/**
+ * What else she may be carried with, past the one she comes with: the other devices of her own
+ * fight, turned round for the player's side the same way. The order is the order her pill cycles.
+ */
+const FURTHER_SKILLS: Readonly<Record<string, readonly CompanionSkill[]>> = {
+  // 古钟之风·日和: her clock's defence about the paddle — six faces, a blow taken for the player
+  // each — and its lightning: lanes told of where the most of the field stands, and struck.
+  hiyori: [
+    { kind: 'ward', hits: 6, power: 1 },
+    { kind: 'bolt', hits: 6, power: 1.6 },
+  ],
+  // 电子之翼·妮姆芙: her interference turned on the enemy — a domain across the lower field that
+  // rewrites six of their shots into lights of the player's own, each sent back up at what stands.
+  // Lighter a strike than her song's beat: what it turns away was coming for the shield besides.
+  nymph: [{ kind: 'hack', hits: 6, power: 1.2 }],
+};
+
 /** What a boss throws for the player who has not been given a line of her own above. */
 const DEFAULT_SKILL: CompanionSkill = { kind: 'seek', hits: 6, power: 2.0 };
 
@@ -99,13 +129,17 @@ const DEFAULT_SKILL: CompanionSkill = { kind: 'seek', hits: 6, power: 2.0 };
 const PRICES = [500, 800, 1200, 1800, 2400];
 const PRICE_STEP = 600;
 
-export const COMPANIONS: readonly CompanionDef[] = BOSS_LOOP.map(({ level, def }, at) => ({
-  id: def.id,
-  def,
-  home: level,
-  price: PRICES[at] ?? (PRICES[PRICES.length - 1] ?? 500) + PRICE_STEP * (at - PRICES.length + 1),
-  skill: SKILLS[def.id] ?? DEFAULT_SKILL,
-}));
+export const COMPANIONS: readonly CompanionDef[] = BOSS_LOOP.map(({ level, def }, at) => {
+  const skill = SKILLS[def.id] ?? DEFAULT_SKILL;
+  return {
+    id: def.id,
+    def,
+    home: level,
+    price: PRICES[at] ?? (PRICES[PRICES.length - 1] ?? 500) + PRICE_STEP * (at - PRICES.length + 1),
+    skills: [skill, ...(FURTHER_SKILLS[def.id] ?? [])],
+    skill,
+  };
+});
 
 export const COMPANION_MAP: Readonly<Record<string, CompanionDef>> = Object.fromEntries(
   COMPANIONS.map((companion) => [companion.id, companion]),
@@ -115,10 +149,49 @@ export function isCompanionId(value: unknown): value is string {
   return typeof value === 'string' && hasOwn(COMPANION_MAP, value);
 }
 
-/** One companion as carried into a run: who, and whether she throws on her own or waits to be asked. */
+/**
+ * One companion as carried into a run: who, whether she throws on her own or waits to be asked,
+ * and which of her skills she throws.
+ */
 export interface CompanionPick {
   id: string;
   auto: boolean;
+  /** Which of her skills she throws, by its kind. Left out, the one she comes with. */
+  skill?: CompanionSkillKind;
+}
+
+/**
+ * The skill a carried pick throws: the one chosen for her where it is one of hers, and the one
+ * she comes with where nothing was — or where a save still remembers a skill she no longer has.
+ */
+export function skillOf(id: string, pick?: { skill?: CompanionSkillKind } | null): CompanionSkill {
+  const skills = COMPANION_MAP[id]?.skills;
+  return skills?.find((skill) => skill.kind === pick?.skill) ?? skills?.[0] ?? DEFAULT_SKILL;
+}
+
+/** Whether `kind` is one of hers: what a save, a checkpoint or a panel may carry into a run. */
+export function isCompanionSkill(id: string, kind: unknown): kind is CompanionSkillKind {
+  return typeof kind === 'string' && (COMPANION_MAP[id]?.skills ?? []).some((skill) => skill.kind === kind);
+}
+
+/**
+ * The skill a save chose for `id` — what its panels read back — and the one she comes with
+ * where nothing was, or a skill she no longer has.
+ */
+export function chosenSkill(id: string, skills: Readonly<Record<string, string>>): CompanionSkill {
+  const kind = skills[id];
+  return skillOf(id, { skill: isCompanionSkill(id, kind) ? kind : undefined });
+}
+
+/**
+ * The skill of hers after `kind`, round to the first: what one press of her pill chooses. Null
+ * where she has the one skill and nothing to choose.
+ */
+export function nextSkill(id: string, kind?: CompanionSkillKind): CompanionSkill | null {
+  const skills = COMPANION_MAP[id]?.skills ?? [];
+  if (skills.length < 2) return null;
+  const at = skills.findIndex((skill) => skill.kind === kind);
+  return skills[(Math.max(0, at) + 1) % skills.length]!;
 }
 
 // ───────────────────────────── each companion's own clock ─────────────────────────────
@@ -210,8 +283,16 @@ export function partySeats(bought: readonly string[], bestCampaign: number, camp
 
 /**
  * The party as a run carries it: every carried id that is still a companion, in the order saved,
- * each throwing on her own unless she was set to wait. Ids the roster does not know are dropped.
+ * each throwing on her own unless she was set to wait, and each with the skill chosen for her
+ * where one was. Ids the roster does not know are dropped, and so is a skill she does not have.
  */
-export function partyPicks(party: readonly string[], manual: readonly string[]): CompanionPick[] {
-  return party.filter(isCompanionId).map((id) => ({ id, auto: !manual.includes(id) }));
+export function partyPicks(
+  party: readonly string[],
+  manual: readonly string[],
+  skills: Readonly<Record<string, string>> = {},
+): CompanionPick[] {
+  return party.filter(isCompanionId).map((id) => {
+    const skill = skills[id];
+    return { id, auto: !manual.includes(id), ...(isCompanionSkill(id, skill) ? { skill } : {}) };
+  });
 }

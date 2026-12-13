@@ -8,6 +8,8 @@ import {
   bossTitle,
   buffDesc,
   buffName,
+  companionSkillDesc,
+  companionSkillName,
   difficultyDetail,
   difficultyName,
   levelName,
@@ -57,7 +59,15 @@ import {
   slotLimit,
   supplyCost,
 } from '../game/economy/catalog';
-import { COMPANIONS, companionsAvailable, partySeats, type CompanionDef } from '../game/companions';
+import {
+  COMPANIONS,
+  chosenSkill,
+  companionsAvailable,
+  nextSkill,
+  partySeats,
+  type CompanionDef,
+  type CompanionSkillKind,
+} from '../game/companions';
 import { MILESTONES } from '../game/economy/milestones';
 import { DAILY_MISSION_REWARD, dailyMissionsFor } from '../game/economy/dailies';
 import { ACHIEVEMENTS } from '../game/economy/achievements';
@@ -164,6 +174,8 @@ export interface UiActions {
   setCompanionAuto?(id: string, auto: boolean): void;
   /** Moves a carried companion to `to` in the turn order. */
   moveParty?(id: string, to: number): void;
+  /** Carries a companion with one of her skills; left out, the next of hers round. */
+  setCompanionSkill?(id: string, kind?: CompanionSkillKind): void;
   /** Every companion this save may carry, in loop order. */
   companionsOwned?(): CompanionDef[];
   /** Composes and downloads the run's score-card PNG. Resolves false when it could not be made. */
@@ -820,8 +832,10 @@ export class UI implements HudHost {
 
   /**
    * The companions' row on the starter screen. A chip is one companion: her name carries her
-   * into the party or takes her out; once carried, arrows move her in the turn order and the
-   * small pill says whether she throws on her own or waits for the player's word.
+   * into the party or takes her out; once carried, arrows move her in the turn order, the
+   * small pill says whether she throws on her own or waits for the player's word, and a
+   * companion with more than the one skill wears a second pill naming the one she is carried
+   * with — one press takes the next of hers round.
    */
   private renderParty(): void {
     const row = byId('party-row');
@@ -837,10 +851,11 @@ export class UI implements HudHost {
       const at = econ.party.indexOf(companion.id);
       const carried = at >= 0;
       const manual = econ.partyManual.includes(companion.id);
+      const chosen = chosenSkill(companion.id, econ.partySkills);
       const chip = el('div', {
         class: `party-chip${carried ? ' on' : ''}`,
         style: `--c:${hexCss(companion.def.color)}`,
-        title: `${t(`companion.${companion.id}.name`)} · ${t(`companion.${companion.id}.desc`)}`,
+        title: `${companionSkillName(companion.id, chosen.kind)} · ${companionSkillDesc(companion.id, chosen.kind)}`,
       });
       if (carried) {
         chip.append(
@@ -882,6 +897,21 @@ export class UI implements HudHost {
           this.renderParty();
         });
         chip.append(mode);
+        // The skill she is carried with, where she has another to be carried with instead.
+        const next = nextSkill(companion.id, chosen.kind);
+        if (next) {
+          const skill = el(
+            'button',
+            { class: 'party-skill', type: 'button', title: t('companion.skillTip') },
+            el('span', { text: companionSkillName(companion.id, chosen.kind) }),
+          );
+          skill.addEventListener('click', () => {
+            this.actions.setCompanionSkill?.(companion.id, next.kind);
+            this.audio.ui('uiClick');
+            this.renderParty();
+          });
+          chip.append(skill);
+        }
       }
       return chip;
     });
@@ -1735,14 +1765,31 @@ export class UI implements HudHost {
     const cards = COMPANIONS.map((companion) => {
       const has = owned.has(companion.id);
       const carried = econ.party.includes(companion.id);
-      const skill = t(`companion.${companion.id}.name`);
+      const chosen = chosenSkill(companion.id, econ.partySkills);
       return this.shopItem({
         id: companion.id,
         color: companion.def.color,
         glyph: `companion:${companion.id}`,
         name: t(`characterBoss.${companion.id}.name`),
         en: t(`characterBoss.${companion.id}.code`),
-        desc: `${skill} · ${t(`companion.${companion.id}.desc`)}`,
+        // The one skill reads as every card always did. Where she has several they are listed
+        // line by line, the one she is carried with marked, and an owned one is chosen by a
+        // press on its line.
+        ...(companion.skills.length > 1
+          ? {
+              skills: companion.skills.map((skill) => ({
+                name: companionSkillName(companion.id, skill.kind),
+                desc: companionSkillDesc(companion.id, skill.kind),
+                chosen: skill.kind === chosen.kind,
+                pick:
+                  has && skill.kind !== chosen.kind
+                    ? () => this.actions.setCompanionSkill?.(companion.id, skill.kind)
+                    : undefined,
+              })),
+            }
+          : {
+              desc: `${companionSkillName(companion.id, chosen.kind)} · ${companionSkillDesc(companion.id, chosen.kind)}`,
+            }),
         slotNote: has ? undefined : t('shop.companion.unlockNote', { n: companion.home }),
         price: companion.price,
         owned: has,
@@ -2142,7 +2189,13 @@ export class UI implements HudHost {
     glyph: string;
     name: string;
     en: string;
-    desc: string;
+    /** What the item does. Left out where `skills` says it line by line. */
+    desc?: string;
+    /**
+     * A companion's skills, each its own line — the name over what it does. `chosen` marks the
+     * one she is carried with; `pick` chooses another, and is left off a line that only reads.
+     */
+    skills?: { name: string; desc: string; chosen: boolean; pick?: () => void }[];
     price: number;
     owned: boolean;
     ownedLabel: string;
@@ -2184,7 +2237,32 @@ export class UI implements HudHost {
         el('h3', { class: 'shop-name', text: opts.name }),
         el('div', { class: 'shop-code', text: opts.en }),
         opts.slotNote ? el('div', { class: 'shop-slot-note', text: opts.slotNote }) : null,
-        el('p', { class: 'shop-desc', text: opts.desc }),
+        opts.skills
+          ? el(
+              'div',
+              { class: 'shop-skills' },
+              ...opts.skills.map((skill) => {
+                const line = el(
+                  skill.pick ? 'button' : 'div',
+                  {
+                    class: `shop-skill${skill.chosen ? ' on' : ''}`,
+                    ...(skill.pick ? { type: 'button', title: t('companion.skillTip') } : {}),
+                  },
+                  el('b', { text: skill.name }),
+                  el('span', { text: skill.desc }),
+                );
+                line.addEventListener('click', () => {
+                  if (!skill.pick) return;
+                  skill.pick();
+                  this.audio.ui('uiClick');
+                  this.renderShop();
+                });
+                return line;
+              }),
+            )
+          : opts.desc
+            ? el('p', { class: 'shop-desc', text: opts.desc })
+            : null,
       ),
       el(
         'div',

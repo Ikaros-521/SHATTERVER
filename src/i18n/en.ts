@@ -354,45 +354,98 @@ export const en: UiDict & { content: ContentOverrides } = {
   // herself keeps the name her fight knows her by (`characterBoss.<id>.name`).
   companion: {
     fox: {
-      name: 'Hanging Lanterns',
-      desc: 'Hangs six azure lantern flames in an arc over the paddle for a beat before dashing one by one towards the lowest bricks or parts, dealing 230% attack power each and clearing enemy shots they hit.',
+      skills: {
+        lanterns: {
+          name: 'Hanging Lanterns',
+          desc: 'Hangs six azure lantern flames in an arc over the paddle for a beat before dashing one by one towards the lowest bricks or parts, dealing 230% attack power each and clearing enemy shots they hit.',
+        },
+      },
     },
     vesper: {
-      name: 'Star Lamps',
-      desc: 'Eight star lamps fan up from over the paddle, dealing 170% attack power each and clearing enemy shots in their path.',
+      skills: {
+        fan: {
+          name: 'Star Lamps',
+          desc: 'Eight star lamps fan up from over the paddle, dealing 170% attack power each and clearing enemy shots in their path.',
+        },
+      },
     },
     hiyou: {
-      name: 'Petal Burst',
-      desc: "A core light climbs the paddle's column and bursts where it lands into eight petals, dealing 130% attack power per hit while clearing enemy shots in reach.",
+      skills: {
+        burst: {
+          name: 'Petal Burst',
+          desc: "A core light climbs the paddle's column and bursts where it lands into eight petals, dealing 130% attack power per hit while clearing enemy shots in reach.",
+        },
+      },
     },
     knight: {
-      name: 'Oath Ribbon',
-      desc: 'For 2.5 seconds a narrow ribbon of light follows the paddle, striking the lowest target in its lane every 0.5 seconds for 300% attack power and clearing shots it crosses.',
+      skills: {
+        beam: {
+          name: 'Oath Ribbon',
+          desc: 'For 2.5 seconds a narrow ribbon of light follows the paddle, striking the lowest target in its lane every 0.5 seconds for 300% attack power and clearing shots it crosses.',
+        },
+      },
     },
     flore: {
-      name: 'Bloom',
-      desc: 'Five marks are laid across the densest parts of the field and bloom one after another, dealing 100% attack power per strike (up to 10 hits) and clearing enemy shots within.',
+      skills: {
+        bloom: {
+          name: 'Bloom',
+          desc: 'Five marks are laid across the densest parts of the field and bloom one after another, dealing 100% attack power per strike (up to 10 hits) and clearing enemy shots within.',
+        },
+      },
     },
     ikaros: {
-      name: 'Apollon',
-      desc: 'One giant violet arrow from over the paddle, bursting where enemy shots crowd: every shot in reach is swept away, the mark and its neighbour are struck for 350% attack power each, and the rest of the burst wears 175% splash.',
+      skills: {
+        arrow: {
+          name: 'Apollon',
+          desc: 'One giant violet arrow from over the paddle, bursting where enemy shots crowd: every shot in reach is swept away, the mark and its neighbour are struck for 350% attack power each, and the rest of the burst wears 175% splash.',
+        },
+      },
     },
     nymph: {
-      name: 'Paradise Song',
-      desc: 'Pours a green cone of light from over the paddle to a patch on the field, sweeping away enemy shots inside it and striking targets within on the beat for 125% attack power up to 8 times.',
+      skills: {
+        song: {
+          name: 'Paradise Song',
+          desc: 'Pours a green cone of light from over the paddle to a patch on the field, sweeping away enemy shots inside it and striking targets within on the beat for 125% attack power up to 8 times.',
+        },
+        hack: {
+          name: 'Hack Field',
+          desc: 'Opens a hack field across the middle of the field for 8 seconds: every enemy shot that comes under it is rewritten into a return light, which turns back to the lowest target in its own column for 120% attack power and sweeps the enemy shots it passes. Up to 6 shots; 8 with Momentum, 9 when thrown by hand with it. By hand it may be thrown at any time; on auto it opens at once when a shot is on its way down.',
+        },
+      },
     },
     astraea: {
-      name: 'Super-Vibrating Photon Sword',
-      desc: 'Raises a broad blue-white photon beam straight through bricks and the boss, clearing enemy shots in its lane and striking targets along it on the beat for 150% attack power up to 8 times.',
+      skills: {
+        plunge: {
+          name: 'Super-Vibrating Photon Sword',
+          desc: 'Raises a broad blue-white photon beam straight through bricks and the boss, clearing enemy shots in its lane and striking targets along it on the beat for 150% attack power up to 8 times.',
+        },
+      },
     },
     chaos: {
-      name: 'Gathered Fireball',
-      desc: 'A black-violet fireball gathers over the paddle, hangs for a beat, then races to the densest part of the field and bursts: every enemy shot in reach is swept away, the mark and its neighbour are struck for 300% attack power each, and the rest of the burst wears 120% splash.',
+      skills: {
+        inferno: {
+          name: 'Gathered Fireball',
+          desc: 'A black-violet fireball gathers over the paddle, hangs for a beat, then races to the densest part of the field and bursts: every enemy shot in reach is swept away, the mark and its neighbour are struck for 300% attack power each, and the rest of the burst wears 120% splash.',
+        },
+      },
     },
     hiyori: {
-      name: 'Rewind',
-      desc: 'Turns the clock back: the shield returns to what it stood six seconds ago, giving back up to 2 points (a longer reach and up to 3 with Momentum). With nothing lost in that time she holds her cast, and turns the clock only once the shield has taken a hit.',
+      skills: {
+        rewind: {
+          name: 'Rewind',
+          desc: 'Turns the clock back: the shield returns to what it stood six seconds ago, giving back up to 2 points (a longer reach and up to 3 with Momentum). With nothing lost in that time she holds her cast, and turns the clock only once the shield has taken a hit.',
+        },
+        ward: {
+          name: 'Clockwork Cube',
+          desc: 'Raises a box of six faces about the paddle for 8 seconds: each face takes one hit for the shield, which loses nothing. 8 faces with Momentum, 9 when thrown by hand with it. By hand it may be thrown at any time; on auto she raises it at once when a shot is on its way down.',
+        },
+        bolt: {
+          name: 'Clockbolt',
+          desc: 'Lightning falls on the three lanes where the most of the field stands: each lane is told of for 0.45 seconds, then struck twice, the highest target in it taking 160% attack power a bolt, and the enemy shots falling above the strike cleared. 8 bolts with Momentum, 9 when thrown by hand with it.',
+        },
+      },
     },
+    skillTip: 'Tap to switch the skill she is carried with',
     boost: 'Momentum',
     boostNote:
       'By hand: +50% within 2 seconds of a perfect catch, block or parry. On auto: +25% after a perfect catch or parry only.',

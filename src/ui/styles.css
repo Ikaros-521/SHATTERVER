@@ -5049,6 +5049,67 @@ button.sigil-tile:hover {
   color: var(--ink-dim);
 }
 
+/* A companion's card, one line per skill she may be carried with: the name over what it does.
+   The chosen one is outlined in her colour and marked before its name; a line that can be
+   chosen reads as a button. */
+.shop-skills {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shop-skill {
+  position: relative;
+  margin: 0;
+  padding: 5px 8px 6px 22px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-dim);
+  font: inherit;
+  text-align: left;
+}
+
+.shop-skill b {
+  display: block;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.shop-skill span {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+button.shop-skill {
+  border-style: dashed;
+  border-color: rgb(255 255 255 / 0.16);
+  cursor: pointer;
+}
+
+button.shop-skill:hover {
+  border-style: solid;
+  border-color: var(--line);
+  background: rgb(255 255 255 / 0.05);
+}
+
+.shop-skill.on {
+  border-color: var(--c);
+}
+
+.shop-skill.on::before {
+  content: '✓';
+  position: absolute;
+  left: 8px;
+  top: 5px;
+  color: var(--c);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+
 /* Slot weight pill for supplies heavier than one loadout slot, shown under the code line. */
 .shop-slot-note {
   margin-top: 3px;
@@ -6036,12 +6097,16 @@ button.shop-theme-art:focus-visible {
 }
 
 /* The party row on the starter screen rides the loadout row's layout; a chip is the companion
-   herself, and once carried it grows her place in the turn order, a step either way, and the
-   pill that says whether she throws on her own or waits. */
+   herself, and once carried it grows her place in the turn order, a step either way, the
+   pill that says whether she throws on her own or waits, and — where she has more than the one
+   skill — the pill naming the one she is carried with. On a narrow screen the pills wrap whole
+   onto a second line inside the chip rather than breaking a name across two. */
 .party-chip {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  gap: 2px 4px;
   padding: 2px 4px 2px 2px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -6110,12 +6175,31 @@ button.shop-theme-art:focus-visible {
   color: var(--ink-dim);
   font: inherit;
   font-size: 11px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
 .party-mode.manual {
   border-color: var(--c);
   color: var(--ink);
+}
+
+/* A carried companion's second pill, where she has more than the one skill: the skill she is
+   carried with. Dashed, to read as a choice rather than a state. */
+.party-skill {
+  padding: 2px 8px;
+  border: 1px dashed color-mix(in srgb, var(--c) 75%, transparent);
+  border-radius: 999px;
+  background: none;
+  color: var(--c);
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.party-skill:hover {
+  background: color-mix(in srgb, var(--c) 14%, transparent);
 }
 
 /* The training ground's companion chips: a carried one's auto/manual pill, outlined when she waits. */
@@ -6127,6 +6211,14 @@ button.shop-theme-art:focus-visible {
 .training-party-mode.manual {
   border-color: var(--gold);
   color: var(--gold);
+}
+
+/* The training ground's skill pill, after the auto/manual one: the skill she is carried with. */
+.training-party-skill {
+  padding: 3px 9px;
+  border: 1px dashed color-mix(in srgb, var(--c) 75%, transparent);
+  color: var(--c);
+  font-size: 11.5px;
 }
 
 /* One line under the companions' shelf saying how the shared clock works. */

@@ -18,7 +18,7 @@ import { decodeSave, encodeSave } from '../core/savecodec';
 import { readStored, removeStored, writeStored } from '../core/storage';
 import { MAX_HP_BASE } from './config';
 import { HIT_LOG_CAP, parseDealt, parseHitRecord, parseTaken, parseTakenSource } from './damageLog';
-import { isCompanionId, type CompanionPick } from './companions';
+import { isCompanionId, isCompanionSkill, type CompanionPick } from './companions';
 import { isDifficultyId } from './difficulty';
 import { isSupplyId } from './economy/catalog';
 import type { ReactionId } from './levels/definitions';
@@ -148,7 +148,15 @@ export function parseCheckpoint(raw: unknown): CheckpointData | null {
         isCompanionId((pick as CompanionPick).id) &&
         !companions.some((kept) => kept.id === (pick as CompanionPick).id)
       ) {
-        companions.push({ id: (pick as CompanionPick).id, auto: (pick as CompanionPick).auto === true });
+        const id = (pick as CompanionPick).id;
+        const skill = (pick as CompanionPick).skill;
+        companions.push({
+          id,
+          auto: (pick as CompanionPick).auto === true,
+          // The skill she was carried with, where it is one of hers: an older checkpoint, or one
+          // from a build that knew her otherwise, opens with the one she comes with.
+          ...(isCompanionSkill(id, skill) ? { skill } : {}),
+        });
       }
     }
   }

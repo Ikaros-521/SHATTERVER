@@ -16,6 +16,7 @@ import {
   equipTheme,
   moveParty,
   setCompanionAuto,
+  setCompanionSkill,
   setTrialSupply,
   toggleLoadout,
   toggleParty,
@@ -160,6 +161,31 @@ describe('companion mutations', () => {
     expect(toggleParty(save, COMPANIONS[0]!.id)).toBe(true);
     moveParty(save, COMPANIONS[0]!.id, 0);
     expect(save.economy.party).toEqual([COMPANIONS[0]!.id, COMPANIONS[1]!.id]);
+  });
+
+  it("chooses which of a companion's skills she is carried with — hers only, and once she is the player's", () => {
+    const save = funded(0);
+    save.economy.companions = ['hiyori', 'fox'];
+    // A skill she does not have is refused, whoever asks for it.
+    expect(setCompanionSkill(save, 'fox', 'bolt')).toBe(false);
+    expect(setCompanionSkill(save, 'hiyori', 'plunge')).toBe(false);
+    expect(save.economy.partySkills).toEqual({});
+    // She needs no seat for it: chosen carried or not, and kept past her leaving the party.
+    expect(setCompanionSkill(save, 'hiyori', 'bolt')).toBe(true);
+    expect(save.economy.partySkills).toEqual({ hiyori: 'bolt' });
+    expect(toggleParty(save, 'hiyori')).toBe(true);
+    expect(toggleParty(save, 'hiyori')).toBe(true);
+    expect(save.economy.party).toEqual([]);
+    expect(save.economy.partySkills).toEqual({ hiyori: 'bolt' });
+    // Left out, the next of hers round: bolt → rewind → ward.
+    expect(setCompanionSkill(save, 'hiyori')).toBe(true);
+    expect(save.economy.partySkills.hiyori).toBe('rewind');
+    expect(setCompanionSkill(save, 'hiyori')).toBe(true);
+    expect(save.economy.partySkills.hiyori).toBe('ward');
+    // One still to be had cannot be set.
+    const stranger = funded(0);
+    expect(setCompanionSkill(stranger, 'hiyori', 'bolt')).toBe(false);
+    expect(stranger.economy.partySkills).toEqual({});
   });
 });
 
@@ -316,12 +342,58 @@ describe('shopTree', () => {
     walk(tree('companions'));
     expect(texts).toContain(t('shop.companion.seats', { used: 0, limit: 1 }));
     expect(texts).toContain(t('shop.companion.rule'));
-    // Every companion of the roster shows her unlock note while unowned.
+    // Every companion of the roster shows her unlock note while unowned. One with the single
+    // skill reads as she always did — her name for it and what it does, on the one line.
     for (const companion of COMPANIONS) {
       expect(texts).toContain(t('shop.companion.unlockNote', { n: companion.home }));
-      // The card's line wraps at layout, so the skill name is matched per rendered line.
-      expect(texts.some((line) => line.includes(t(`companion.${companion.id}.name`)))).toBe(true);
+      if (companion.skills.length > 1) continue;
+      expect(texts).toContain(
+        `${t(`companion.${companion.id}.skills.${companion.skill.kind}.name`)} · ${t(`companion.${companion.id}.skills.${companion.skill.kind}.desc`)}`,
+      );
     }
+  });
+
+  it("lists a companion's skills on her card, the chosen one outlined, and lets an owned other one be chosen", () => {
+    const hiyori = COMPANIONS.find((one) => one.id === 'hiyori')!;
+    const names = hiyori.skills.map((skill) => t(`companion.hiyori.skills.${skill.kind}.name`));
+    const blocksOf = (root: Widget): PanelWidget[] =>
+      inside(root).filter(
+        (w): w is PanelWidget =>
+          w.kind === 'panel' &&
+          w.children.some(
+            (c) => c.kind === 'row' && c.children.some((n) => n.kind === 'label' && names.includes(n.text)),
+          ),
+      );
+    const blockOf = (blocks: PanelWidget[], name: string): PanelWidget | undefined =>
+      blocks.find((block) => inside(block).some((w) => w.kind === 'label' && w.text === name));
+
+    // Owned, with her ward chosen: that one is outlined and not a choice; her two others are.
+    const owned = funded(0);
+    owned.economy.companions = ['hiyori'];
+    owned.economy.partySkills = { hiyori: 'ward' };
+    const picked: string[] = [];
+    const cb: ShopCallbacks = {
+      ...noops,
+      setCompanionSkill: (id: string, kind?: string): void => {
+        picked.push(`${id}:${kind}`);
+      },
+    };
+    const blocks = blocksOf(shopTree(owned, { tab: 'companions' }, cb, 400, 800, m));
+    expect(blocks).toHaveLength(names.length);
+    expect(blockOf(blocks, names[1]!)!.box?.stroke).toBeTruthy();
+    expect(blockOf(blocks, names[1]!)!.onTap).toBeUndefined();
+    // A choice reads as one before it is taken: faintly outlined, where the chosen one is lit.
+    expect(blockOf(blocks, names[0]!)!.box?.stroke).toBe('rgba(255, 255, 255, 0.16)');
+    expect(blockOf(blocks, names[0]!)!.onTap).toBeDefined();
+    blockOf(blocks, names[2]!)!.onTap?.();
+    expect(picked).toEqual(['hiyori:bolt']);
+
+    // One still to be had: her skills read, and none of them is a choice — so none but the one
+    // she comes with is outlined at all.
+    const strays = blocksOf(shopTree(funded(0), { tab: 'companions' }, cb, 400, 800, m));
+    expect(strays).toHaveLength(names.length);
+    expect(strays.every((block) => block.onTap === undefined)).toBe(true);
+    expect(strays.filter((block) => block.box !== undefined)).toHaveLength(1);
   });
 
   it('progress tab ladders the achievements below the milestones', () => {

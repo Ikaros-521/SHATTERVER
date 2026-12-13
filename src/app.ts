@@ -28,19 +28,24 @@ import { demoLevel, demoStarter } from './game/attract';
 import { STARTERS, type Starter } from './game/starters';
 import { PROTOCOL_MAP, SUPPLY_MAP, isSupplyId, slotLimit, supplyCost } from './game/economy/catalog';
 import {
+  chosenSkill,
   COMPANION_MAP,
   companionsAvailable,
+  isCompanionSkill,
   mayBuyCompanion,
+  nextSkill,
   partyPicks,
   partySeats,
   type CompanionDef,
   type CompanionPick,
+  type CompanionSkillKind,
 } from './game/companions';
 import { settleMilestones } from './game/economy/milestones';
 import {
   buffName,
   buffShort,
   comboTierLabel,
+  companionSkillName,
   reactionDesc,
   reactionName,
   reactionRecipe,
@@ -493,6 +498,8 @@ export class App implements UiActions {
       toggle: (id: string): boolean => this.toggleParty(id),
       auto: (id: string, auto: boolean): void => this.setCompanionAuto(id, auto),
       move: (id: string, to: number): void => this.moveParty(id, to),
+      /** Chooses a skill for a companion; left out, the next of hers round. */
+      skill: (id: string, kind?: string): boolean => this.setCompanionSkill(id, kind as CompanionSkillKind),
       /** Throws a companion's cast in the run being played, by her place in the party. */
       cast: (index?: number): boolean => this.isPlaying() && this.session.world.castCompanion(index, true),
     },
@@ -962,13 +969,14 @@ export class App implements UiActions {
           }),
         ),
       ),
-      world.events.on('companion', ({ id, color, boosted }) => {
+      world.events.on('companion', ({ id, skill, color, boosted, bonus }) => {
         // The ceremony first: her portrait, flashed once, whoever asked for the cast.
         this.ui.hud.flashPortrait(id, color);
         whenPlaying(() =>
           this.ui.banner({
-            title: t(`companion.${id}.name`),
-            sub: `${t(`characterBoss.${id}.name`)}${boosted ? ` · ${t('companion.boost')} +25%` : ''}`,
+            // The skill she threw, whichever of hers she is carried with.
+            title: companionSkillName(id, skill),
+            sub: `${t(`characterBoss.${id}.name`)}${boosted ? ` · ${t('companion.boost')} +${Math.round(bonus * 100)}%` : ''}`,
             color,
             small: true,
             duration: 1.1,
@@ -1111,6 +1119,15 @@ export class App implements UiActions {
     this.ui.clearCallouts();
     this.adopt(session, false);
     session.start();
+  }
+
+  /**
+   * The skill the save chose for a companion, where it chose one of hers: what the training
+   * ground carries her with first. Nothing stored, or a skill she no longer has, gives none.
+   */
+  companionSkill(id: string): CompanionSkillKind | undefined {
+    const kind = this.save.economy.partySkills[id];
+    return isCompanionSkill(id, kind) ? kind : undefined;
   }
 
   /** Which way a training run ends: the phase listener has already kept the results flow away. */
@@ -1499,11 +1516,25 @@ export class App implements UiActions {
     this.pushWallet();
   }
 
+  /**
+   * Carries a companion with another of her skills — the next one round where `kind` is left
+   * out. False when she is not available or the skill is not one of hers.
+   */
+  setCompanionSkill(id: string, kind?: CompanionSkillKind): boolean {
+    const econ = this.save.economy;
+    if (!this.companionsOwned().some((one) => one.id === id)) return false;
+    const chosen = kind ?? nextSkill(id, chosenSkill(id, econ.partySkills).kind)?.kind;
+    if (!chosen || !isCompanionSkill(id, chosen)) return false;
+    econ.partySkills = { ...econ.partySkills, [id]: chosen };
+    storeSave(this.save);
+    return true;
+  }
+
   /** The party as a run carries it, dropping anyone no longer available. */
   partyPicks(): CompanionPick[] {
     const econ = this.save.economy;
     const owned = new Set(this.companionsOwned().map((one) => one.id));
-    return partyPicks(econ.party, econ.partyManual).filter((pick) => owned.has(pick.id));
+    return partyPicks(econ.party, econ.partyManual, econ.partySkills).filter((pick) => owned.has(pick.id));
   }
 
   // ───────────────────────────── wallet mirror (B站 Toy storage) ─────────────────────────────
@@ -2411,6 +2442,8 @@ export class App implements UiActions {
       /** Each companion's own clock, what a cast left in the air, and how much has landed. */
       companion: {
         party: world.party.map((pick) => pick.id),
+        /** Which of her skills each is carried with, by kind. */
+        skills: world.party.map((_, at) => world.companionSkillAt(at)?.kind ?? null),
         charges: world.party.map((_, at) => +world.companionChargeAt(at).toFixed(3)),
         ready: world.party.map((_, at) => world.companionReadyAt(at)),
         momentum: +world.companionMomentum.toFixed(2),
@@ -2418,6 +2451,20 @@ export class App implements UiActions {
         hits: world.companionHits,
         lights: world.companionShots.length,
         beam: world.companionBeam ? +world.companionBeam.left.toFixed(2) : null,
+        /**
+         * Lanes of lightning still to strike, the faces left on the ward about the paddle, and
+         * the hacking domain: seconds left and shots taken, of the most it may take — null where
+         * none stands.
+         */
+        bolts: world.companionBolts.reduce((sum, bolt) => sum + bolt.count, 0),
+        ward: world.playerWard?.faces ?? 0,
+        hack: world.companionHack
+          ? {
+              left: +world.companionHack.t.toFixed(2),
+              taken: world.companionHack.taken,
+              max: world.companionHack.max,
+            }
+          : null,
       },
       /** Every ball in flight, as [x, y, ordinary] in world units, for pointing a camera at one. */
       ballList: world.balls

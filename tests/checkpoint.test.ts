@@ -226,6 +226,74 @@ describe('checkpoint: wave-sector rewards', () => {
   });
 });
 
+describe('checkpoint: the party', () => {
+  it('keeps the skill each companion was carried with, where it is one of hers', () => {
+    // Built directly rather than played into: what is under test is the choice's ride home.
+    const cp = parseCheckpoint({
+      version: 1,
+      savedAt: 0,
+      phase: 'draft',
+      draft: ['fire', 'wide'],
+      rerolls: 0,
+      bans: [],
+      introPicks: 0,
+      introTaken: 0,
+      run: {
+        mode: 'endless',
+        seed: 909,
+        difficulty: 'standard',
+        level: 27,
+        levelsCleared: 1,
+        upgrades: {},
+        stats: {},
+        hp: 3,
+        maxHp: 3,
+        bonusHp: 0,
+        secondWindUsed: false,
+        crystals: 0,
+        score: 0,
+        time: 0,
+        kills: 0,
+        totalDamage: 0,
+        maxCombo: 0,
+        damageTaken: 0,
+        history: [],
+        reactions: [],
+        perfects: 0,
+        capsules: 0,
+        overdrives: 0,
+        reactionTriggers: 0,
+        bosses: 0,
+        companionT: {},
+      },
+      options: {
+        starterId: null,
+        supplies: [],
+        companions: [
+          { id: 'hiyori', auto: true, skill: 'bolt' },
+          // A skill she does not have, and a checkpoint from before there was a choice.
+          { id: 'fox', auto: false, skill: 'ward' },
+          { id: 'vesper', auto: false },
+        ],
+        characterBoss: false,
+        scoring: true,
+      },
+    });
+    expect(cp).not.toBeNull();
+    expect(cp!.options.companions).toEqual([
+      { id: 'hiyori', auto: true, skill: 'bolt' },
+      { id: 'fox', auto: false },
+      { id: 'vesper', auto: false },
+    ]);
+    const session = restored(cp!);
+    // The run carries each with the skill kept for her, and the rest with the one they come with.
+    expect(session.world.party.map((pick) => pick.skill)).toEqual(['bolt', undefined, undefined]);
+    // And it survives the storage round trip untouched.
+    saveCheckpoint(session, true);
+    expect(loadCheckpoint()!.options.companions).toEqual(cp!.options.companions);
+  });
+});
+
 describe('checkpoint: lifecycle', () => {
   it('clears on a deliberate walk away and reads back null', () => {
     const session = new Session('campaign', 5, { bot: true });

@@ -329,6 +329,13 @@ export interface DialogFrame {
    * pause box, held open by its overflowing menu list).
    */
   boxWidth?: number;
+  /**
+   * Scrolls the whole box — head, body and foot — as one page, the way the DOM `.screen` does,
+   * instead of pinning the head and the foot around a body of its own. The results screen uses it:
+   * its body (the tiles, the payout, the hit log) is longer than the pinned area leaves room for,
+   * and a pinned foot would slice the hit log down to its top border.
+   */
+  scrollAll?: boolean;
 }
 
 /** One choice of a {@link pickerSheet}. */
@@ -409,6 +416,33 @@ export function dialogScreen(frame: DialogFrame, width: number, height: number, 
   const side = (width - boxW) / 2;
   // `.dialog-tall`'s `max-height: 92vh`; every shell dialog gets the cap, so the foot stays reachable.
   const maxH = Math.round(height * 0.92);
+
+  // The one box that scrolls as a page (see `DialogFrame.scrollAll`): no cap, no pinned parts —
+  // the whole dialog is the scroller's child, centred while it is shorter than the screen and
+  // scrolling from the top once it outgrows it, exactly like the DOM's `.screen > *`.
+  if (frame.scrollAll) {
+    const inside: Widget[] = [];
+    if (frame.head && frame.head.length > 0) {
+      inside.push(
+        panel(frame.head, { padding: 0, gap: 0, bg: false, stroke: false }),
+        spacer(frame.headGap ?? 20),
+      );
+    }
+    inside.push(frame.body);
+    if (frame.foot && frame.foot.length > 0) {
+      inside.push(
+        spacer(frame.footGap ?? 24),
+        panel(frame.foot, { padding: 0, gap: 12, bg: false, stroke: false }),
+      );
+    }
+    const box = panel(
+      [panel(inside, { dialog: true, paddingX: padX, paddingTop: padY, paddingBottom: padY, gap: 0 })],
+      { paddingX: side, padding: 0, bg: false, stroke: false },
+    );
+    const page = scroll(box, height, 0, true);
+    layoutWidget(page, 0, 0, width, m);
+    return page;
+  }
 
   // The body's own scroller, kept by reference: a head may carry a scroll of its own (a tab
   // strip that runs sideways), and it is the body's height the two passes are about.

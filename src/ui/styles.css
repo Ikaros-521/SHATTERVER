@@ -2245,8 +2245,9 @@ button.sigil-tile:hover {
 }
 
 /* The wall that ended the run: the chart's last word, outlined so it reads as the ending,
-   not just another bar. */
-.tl-bar.fatal {
+   not just another bar. `tl-fatal`, never `fatal` — that class belongs to the crash overlay
+   (main.ts), and sharing it fixed the bar into a full-screen slab over the results. */
+.tl-bar.tl-fatal {
   box-shadow:
     0 0 0 1.5px var(--danger),
     0 0 10px rgb(255 61 90 / 0.55);

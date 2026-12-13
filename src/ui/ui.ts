@@ -1577,7 +1577,9 @@ export class UI implements HudHost {
       ...bars.map((record, i) => {
         const color = mixHex(DEFAULT_ACCENT, 0xff3d5a, Math.min(1, record.damageTaken / 3));
         const bar = el('div', {
-          class: `tl-bar${record.level % 5 === 0 ? ' boss' : ''}${record.fatal ? ' fatal' : ''}`,
+          // `tl-fatal`, not `fatal`: `.fatal` is the crash overlay's full-screen class (main.ts),
+          // and borrowing it turned the chart's last bar into a fixed slab over the screen.
+          class: `tl-bar${record.level % 5 === 0 ? ' boss' : ''}${record.fatal ? ' tl-fatal' : ''}`,
           style: `height:${Math.max(10, (record.time / longest) * 100).toFixed(1)}%;--c:${hexCss(color)}`,
           title: t('over.timelineTip', {
             level: record.level,

@@ -301,6 +301,11 @@ export function resultsTree(
         stretch: true,
       }),
     ]),
+    // The web's results page is one flow (the DOM `.screen` scrolls the whole dialog), and the
+    // hit log needs that room: under a pinned head and foot on a notched phone its body is only
+    // ~390px tall — less than the tiles, the payout and the upload line together — and the hit
+    // log's top border was all that showed above the buttons.
+    scrollAll: true,
   };
   return dialogScreen(frame, width, height, m);
 }

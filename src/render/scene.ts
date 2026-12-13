@@ -20,7 +20,7 @@ import type { Brick, Bullet } from '../game/entities';
 import { BUFF_MAP, type BuffId } from '../game/buffs/defs';
 import type { ChapterDef } from '../game/levels/definitions';
 import type { World } from '../game/world';
-import type { Pen } from './batch';
+import type { Color, Pen } from './batch';
 import {
   FLAG_BURN,
   FLAG_BOSS,
@@ -1173,53 +1173,37 @@ function drawHazards(pen: Pen, world: World, time: number): void {
 
 /** How far a shot's dark rim stands out from it, in world units. */
 const SHOT_RIM = 2.2;
-/** Artemis's colours, read off the picture: the red of her blade, the maroon it cools to inside
- *  the shield, and the fire's own red. */
-const ARTEMIS_RED = 0xe8405c;
-const ARTEMIS_CORE = 0x7d4a56;
-const ARTEMIS_FIRE_RED = 0xe8505e;
 /**
- * Artemis's plume: three fires in one another — red at the skirt, her own pink through the
- * body, white-hot at the root — each a run of hazy glows drawn in pairs, one to either side of
- * the course: the flame leaves her at the flanks of her rear half and trails back and out as
- * it goes. Per glow: how far back of the rear half's root it sits, its two radii, and how far
- * out to the side it is centred. A tint of null is the shot's own colour.
+ * Artemis's colours, read off the picture. They are what the frame is to hold once the tone map
+ * has had it, worked back through it: a plain red out of a hex comes out of ACES a soft pink, and
+ * hers is a crimson. The red of her blade; the dark of the groove it cools in; the maroon it
+ * cools to in there, and the pink it has taken by the groove's far end.
  */
-const ARTEMIS_FIRE: {
-  tint: number | null;
-  alpha: number;
-  sharp: number;
-  run: readonly (readonly [number, number, number, number])[];
-}[] = [
-  {
-    tint: ARTEMIS_FIRE_RED,
-    alpha: 0.55,
-    sharp: 0.18,
-    run: [
-      [0, 22, 14, 9],
-      [20, 26, 18, 4],
-      [44, 28, 20, 0],
-    ],
-  },
-  {
-    tint: null,
-    alpha: 0.55,
-    sharp: 0.25,
-    run: [
-      [0, 18, 10, 6],
-      [20, 22, 13, 3],
-      [40, 24, 14, 0],
-    ],
-  },
-  {
-    tint: 0xfff3f8,
-    alpha: 0.75,
-    sharp: 0.3,
-    run: [
-      [0, 14, 7, 1.6],
-      [16, 18, 8, 0],
-    ],
-  },
+const ARTEMIS_RED: Color = [1.12, 0.19, 0.23];
+const ARTEMIS_GROOVE = 0x3a262e;
+const ARTEMIS_CORE = 0x7d4a56;
+const ARTEMIS_CORE_MID = 0xb9647a;
+const ARTEMIS_CORE_PINK = 0xff7f93;
+/**
+ * Artemis's plume, the white-hot flare of the frame that caught her in flight: a cone that leaves
+ * her at the flanks of her rear half and is nearly three of her heights across by her tail. In
+ * pixels of her picture (the painter says what one is worth). Per station: how far back of the
+ * nose it sits, how far out from her middle its two lobes are centred, and how far the fire
+ * reaches to either side of her course. Two fires in one another — the skirt in her own pink, and
+ * the white heart inside it, which only picks up behind the blade's point.
+ */
+type ArtemisFire = readonly (readonly [back: number, flank: number, reach: number])[];
+const ARTEMIS_SKIRT: ArtemisFire = [
+  [236, 38, 12],
+  [412, 0, 130],
+  [515, 0, 150],
+  [824, 0, 0],
+];
+const ARTEMIS_HEART: ArtemisFire = [
+  [362, 34, 14],
+  [412, 6, 100],
+  [515, 0, 118],
+  [740, 0, 0],
 ];
 
 /**
@@ -1236,10 +1220,10 @@ const ARROW_PLUME: {
   alpha: number;
   sharp: number;
 }[] = [
-  { back: 0, rx: 38, ry: 17, tint: null, alpha: 0.6, sharp: 0.16 },
-  { back: 28, rx: 30, ry: 13, tint: 0x7a3fd6, alpha: 0.5, sharp: 0.2 },
-  { back: 60, rx: 20, ry: 8, tint: null, alpha: 0.32, sharp: 0.12 },
-  { back: 8, rx: 16, ry: 7, tint: 0xf6efff, alpha: 0.6, sharp: 0.4 },
+  { back: 0, rx: 40, ry: 65, tint: null, alpha: 0.6, sharp: 0.04 },
+  { back: 28, rx: 34, ry: 50, tint: 0x7a3fd6, alpha: 0.5, sharp: 0.05 },
+  { back: 60, rx: 26, ry: 30, tint: null, alpha: 0.32, sharp: 0.03 },
+  { back: 8, rx: 20, ry: 25, tint: 0xf6efff, alpha: 0.6, sharp: 0.1 },
 ];
 
 /**
@@ -1600,18 +1584,21 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
     };
     // The stations of it, all behind the tip: where the head is widest, where it closes again
     // behind, where the shaft runs out, and where the feathers and the plume begin.
-    const waist = 36;
-    const head = 90;
+    // Real-arrow proportions: a short slim head and small fletching on a long shaft. The head is
+    // half its old length and width, the feathers and plume wear half their old spread, and the
+    // shaft keeps the arrow's full length — only the fat ends slimmed down.
+    const waist = 18;
+    const head = 45;
     const shaft = 236;
-    const feather = 150;
+    const feather = 187;
     const plume = 244;
     // The haze it drags, laid down before any of its own surfaces: a long wake under the shaft
     // and a bloom about the head, both alpha-blended so the arrow paints over them. Light added
     // on top would wash the arrow out where it crosses her own bright picture.
     const [wx, wy] = at(-(waist + shaft) / 2, 0);
-    pen.haze(wx, wy, (shaft - waist) / 2 + 44, 13, color, 0.14, 0.1, angle);
+    pen.haze(wx, wy, (shaft - waist) / 2 + 44, 8, color, 0.14, 0.1, angle);
     const [ax, ay] = at(-waist, 0);
-    pen.haze(ax, ay, waist * 1.5, 34, color, 0.2, 0.28, angle);
+    pen.haze(ax, ay, waist * 1.5, 17, color, 0.2, 0.28, angle);
     // The plume: fires in one another, guttering off the shaft's end — the flame that trails an
     // arrow rather than the fork a tail would split into.
     for (const fire of ARROW_PLUME) {
@@ -1620,27 +1607,27 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
     }
     // The dark rim under everything, the way every shot of hers is edged: it is what keeps the
     // arrow legible where it crosses her own bright picture.
-    band(3, 0, 0, -waist, 0, 58, 0x180a22);
-    band(-(head + 5), 0, 0, -waist, 0, 58, 0x180a22);
+    band(1.5, 0, 0, -waist, 0, 32, 0x180a22);
+    band(-(head + 3), 0, 0, -waist, 0, 32, 0x180a22);
     for (const side of [-1, 1]) {
-      band(-feather + 4, side * 3, 9, -(feather + 74), side * 38, 17, 0x180a22);
+      band(-feather + 2, side * 1.5, 5, -(feather + 37), side * 19, 9, 0x180a22);
     }
     band(-waist, 0, 9, -(shaft + 5), 0, 9, 0x180a22);
     // The head: a kite — a long point forward, the widest part a third of the way back, and two
     // swept points closing behind it. Three tones in one another, deep violet at the rim through
     // the shot's own colour to a pale heart, so the shape reads as a burning point rather than a
     // flat wedge; the very tip is white-hot.
-    band(0, 0, 0, -waist, 0, 52, 0x7a3fd6);
-    band(-head, 0, 0, -waist, 0, 52, 0x7a3fd6);
-    band(-4, 0, 0, -waist, 0, 40, color);
-    band(-(head - 4), 0, 0, -waist, 0, 40, color);
-    band(-10, 0, 0, -(waist - 2), 0, 25, 0xd9b8ff, 0.75);
-    band(-(head - 10), 0, 0, -(waist - 2), 0, 25, 0xd9b8ff, 0.75);
-    band(0, 0, 0, -20, 0, 12, 0xf6efff, 0.95);
+    band(0, 0, 0, -waist, 0, 26, 0x7a3fd6);
+    band(-head, 0, 0, -waist, 0, 26, 0x7a3fd6);
+    band(-2, 0, 0, -waist, 0, 20, color);
+    band(-(head - 2), 0, 0, -waist, 0, 20, color);
+    band(-5, 0, 0, -(waist - 2), 0, 12, 0xd9b8ff, 0.75);
+    band(-(head - 5), 0, 0, -(waist - 2), 0, 12, 0xd9b8ff, 0.75);
+    band(0, 0, 0, -10, 0, 6, 0xf6efff, 0.95);
     // A lit edge down each of the head's leading sides: the line the eye follows to the point.
     for (const side of [-1, 1]) {
-      band(0, 0, 0, -waist, side * 26, 2.2, 0xe9d8ff, 0.8);
-      band(-head, 0, 0, -waist, side * 26, 2.2, 0xe9d8ff, 0.5);
+      band(0, 0, 0, -waist, side * 13, 1.4, 0xe9d8ff, 0.8);
+      band(-head, 0, 0, -waist, side * 13, 1.4, 0xe9d8ff, 0.5);
     }
     // The shaft: a slim rod, violet with a lit line down its middle, running back out of the
     // head's own rear point — never through the head, which the eye reads as a hole in it.
@@ -1650,17 +1637,17 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
     // it bends the way a feather does — dark-rimmed and lit inside, so the tail reads as a
     // fletched end and never as a crossbar.
     for (const side of [-1, 1]) {
-      band(-feather, side * 2, 3.4, -(feather + 38), side * 21, 9.5, color);
-      band(-(feather + 38), side * 21, 9.5, -(feather + 70), side * 35, 13, color);
-      band(-(feather + 16), side * 3, 1.8, -(feather + 40), side * 15, 5.5, 0xd9b8ff, 0.75);
-      band(-(feather + 40), side * 15, 5.5, -(feather + 62), side * 27, 7.5, 0xd9b8ff, 0.75);
+      band(-feather, side * 1, 1.8, -(feather + 19), side * 10.5, 5, color);
+      band(-(feather + 19), side * 10.5, 5, -(feather + 35), side * 17.5, 6.5, color);
+      band(-(feather + 8), side * 1.5, 1, -(feather + 20), side * 7.5, 3, 0xd9b8ff, 0.75);
+      band(-(feather + 20), side * 7.5, 3, -(feather + 31), side * 13.5, 4, 0xd9b8ff, 0.75);
     }
     // A breath of additive light, kept faint on purpose: the plume's glow and a spark at the
     // point, so the arrow sits in its own fire without being washed out by it.
     const [gx, gy] = at(-(plume + 6), 0);
-    pen.light(gx, gy, 72, 22, color, 0.22, 0.35, angle);
+    pen.light(gx, gy, 56, 44, color, 0.22, 0.35, angle);
     const [lx, ly] = at(-waist, 0);
-    pen.light(lx, ly, 70, 30, color, 0.2, 0.4, angle);
+    pen.light(lx, ly, 36, 15, color, 0.2, 0.4, angle);
     pen.light(bullet.x, bullet.y, 22, 12, 0xf6efff, 0.3, 0.5, angle, 0.5);
   },
   // A blade: the knight's steel. Longer and narrower than a shard, a cold pale edge with a white
@@ -1741,37 +1728,39 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
     const chasing = bullet.seek !== undefined && (bullet.age ?? 0) < bullet.seek;
     if (chasing) pen.ring(bullet.x, bullet.y, bullet.r + 6, 1.4, 0xffffff, 0.5 + 0.4 * Math.sin(time * 18));
   },
-  // Artemis: her pursuit shot, traced off the picture station by station. A slim red blade runs
-  // the length of her, out of a tall ivory shield through the slot between two ivory wings that
-  // flare back from it — the blade cooling to maroon where it passes inside the shield — and a
-  // white point at the very nose. The shield itself is near as tall as it is long, its roof and
-  // floor coming to points at the middle of its run and its ends cut to slanted shoulders, so
-  // nothing of it reads as the plain diamond every other shot is. Behind it the plume — red at
-  // its skirt, her pink through its body, white-hot where it leaves her — guttering as a flame
-  // does. The shot's own point is the nose and the whole of it trails behind, the way Apollo's
-  // arrow does, so the blade is stopped by the paddle exactly where the blade is seen to meet
-  // it. While it still turns after the paddle it wears the seeker's spinning ring.
+  // Artemis: her scatter shot, traced off the side-view picture of her, station by station — five
+  // times as long as she is tall, the missile the picture draws and not a dart of the field's own
+  // shapes. A slim red leaf of a blade leads, widest a little behind its middle and drooping to
+  // its point. The white of her starts as two wedges flanking the blade's rear third — the upper
+  // one first — and runs on behind its point as one long body, full about its middle and drawn
+  // out to a point. Down that body, set a touch below its middle, lies a long dark groove in
+  // which the blade shows once more: cooled to maroon where it reappears, pink by the groove's
+  // far end. Behind it all, the plume (ARTEMIS_SKIRT), guttering as a flame does. The shot's own
+  // point is the nose and the whole of it trails behind, the way Apollo's arrow does, so the blade
+  // is stopped by the paddle exactly where the blade is seen to meet it. While it still turns
+  // after the paddle it wears the seeker's spinning ring.
   artemis(pen, bullet, time) {
     const color = bullet.tint ?? 0xff9ad5;
     const angle = Math.atan2(bullet.vy, bullet.vx);
-    // Every measure below is hers at eight units across; another size keeps the proportions.
-    const k = bullet.r / 8;
-    // Along its course: `ux, uy` forward (towards the nose), `nx, ny` across.
+    // Every measure below is in pixels of the picture she was traced from — 94 of them tall,
+    // about 410 long. One is 17.6 / 94 world units at the game's r of 8: there she stands 17.6
+    // tall, a shade over her own hit circle, and at any other size keeps her proportions.
+    const k = (bullet.r / 8) * (17.6 / 94);
+    // Along its course: `ux, uy` forward (towards the nose). `dx, dy` is the picture's own down,
+    // carried round with her — the side her groove is set towards.
     const ux = Math.cos(angle);
     const uy = Math.sin(angle);
-    const nx = -uy;
-    const ny = ux;
-    // `along` the course from the shot's point, forward positive; `across` it. Everything of her
-    // but the nose sits BEHIND the shot's point — `aft(behind, across)` — so the blade is
-    // stopped by the paddle exactly where the blade is seen to meet it.
-    const at = (along: number, across: number): [number, number] => [
-      bullet.x + (ux * along + nx * across) * k,
-      bullet.y + (uy * along + ny * across) * k,
+    const dx = Math.sin(angle);
+    const dy = -Math.cos(angle);
+    // `aft(behind, across)`: so far back of the nose, so far towards the picture's down.
+    // Everything of her but the nose point sits BEHIND the shot's point.
+    const aft = (behind: number, across: number): [number, number] => [
+      bullet.x + (dx * across - ux * behind) * k,
+      bullet.y + (dy * across - uy * behind) * k,
     ];
-    const aft = (behind: number, across: number): [number, number] => at(-behind, across);
-    // A band of surface along the course, `w0` wide `d0` across at `b0` behind the nose and `w1`
-    // wide `d1` across at `b1` behind it. The pen's cone is only ever the wider at its second
-    // end, so the narrow end is named first.
+    // One straight stretch of her: `w0` wide, `d0` across her course, `b0` behind the nose, and
+    // `w1` wide at `d1` at `b1`. The pen's cone is only ever the wider at its second end, so the
+    // helper names the narrow end first itself.
     const rib = (
       b0: number,
       d0: number,
@@ -1779,66 +1768,153 @@ export const SHOT_PAINTERS: Record<string, (pen: Pen, bullet: Bullet, time: numb
       b1: number,
       d1: number,
       w1: number,
-      tint: number,
+      tint: Color,
       alpha = 1,
     ): void => {
+      if (w1 < w0) {
+        [b0, b1] = [b1, b0];
+        [d0, d1] = [d1, d0];
+        [w0, w1] = [w1, w0];
+      }
       const [x0, y0] = aft(b0, d0);
       const [x1, y1] = aft(b1, d1);
       pen.cone(x0, y0, w0 * k, x1, y1, w1 * k, tint, alpha);
     };
-    // The stations of her, measured off the picture: how far behind the nose the blade is widest
-    // (19), where the shield's slanted shoulders stand (about 21 and 40) and how tall it is at
-    // the middle of its run (17.6 — a shade over her own hit circle), and how far the wings
-    // reach back along the blade (to 26, two thirds of the way up the shield's height).
-    const blade = 19;
-    const shieldFront = 21;
-    const shieldMid = 30.5;
-    const shieldRear = 40;
+    // Her as one band from a run of stations — `[behind, top edge, bottom edge]`, the edges
+    // across her course — a trapezoid between each pair. Every stretch runs a little way into the
+    // ones beside it: two shapes that merely abut leave a hairline of what lies under them where
+    // their antialiased edges meet. `grow` fattens her at every station and `lead` carries her two
+    // ends out to fresh points: the dark outline under a shape is the same run drawn so.
+    const loft = (
+      run: readonly (readonly [number, number, number])[],
+      tint: Color,
+      grow = 0,
+      lead = 0,
+    ): void => {
+      const lap = 3;
+      // Where her middle and her width stand so far back of the nose, read on straight past the
+      // run's first and last stations.
+      const at = (b: number): [number, number, number] => {
+        let i = 0;
+        while (i + 2 < run.length && b > run[i + 1]![0]) i++;
+        const [b0, t0, f0] = run[i]!;
+        const [b1, t1, f1] = run[i + 1]!;
+        const t = (b - b0) / (b1 - b0);
+        const top = t0 + (t1 - t0) * t;
+        const foot = f0 + (f1 - f0) * t;
+        return [b, (top + foot) / 2, Math.max(foot - top, 0)];
+      };
+      for (let i = 0; i + 1 < run.length; i++) {
+        const first = i === 0;
+        const last = i + 2 === run.length;
+        const [b0, c0, w0] = at(run[i]![0] - (first ? 0 : lap));
+        const [b1, c1, w1] = at(run[i + 1]![0] + (last ? 0 : lap));
+        rib(
+          b0 - (first ? lead : 0),
+          c0,
+          first && lead > 0 ? 0 : w0 + grow,
+          b1 + (last ? lead : 0),
+          c1,
+          last && lead > 0 ? 0 : w1 + grow,
+          tint,
+        );
+      }
+    };
+    // The stations of her, measured off the picture: how far back of the nose each stands, and
+    // where her top and bottom edges lie across her course there.
+    // The white of her: the two wedges at the blade's flanks, met behind its point and run on.
+    const body: readonly (readonly [number, number, number])[] = [
+      [96, -27, 30],
+      [110, -30.5, 33],
+      [134, -34, 40],
+      [152, -37.5, 44.5],
+      [176, -40.5, 48.5],
+      [212, -39.5, 45.5],
+      [254, -43.5, 48.5],
+      [278, -38, 51],
+      [302, -31, 40.5],
+      [338, -22, 30],
+      [380, -13.5, 27],
+      [412, 2, 2],
+    ];
+    // The blade: a leaf, widest a little behind its middle, its rear half drooping to the point.
+    const blade: readonly (readonly [number, number, number])[] = [
+      [0, 0, 0],
+      [20, -9.5, 8.5],
+      [50, -18, 18],
+      [92, -26.5, 29.5],
+      [110, -18, 33],
+      [134, -8, 23.5],
+      [152, 1, 12.5],
+      [160, 9, 9],
+    ];
+    // The groove — a long lens set low in her body, opening from the blade's point — and the
+    // blade as it shows again inside it.
+    const groove: readonly (readonly [number, number, number])[] = [
+      [160, 9, 9],
+      [198, 6, 12],
+      [230, -6, 22],
+      [254, -9, 29],
+      [266, -6, 31],
+      [290, 2, 22],
+      [302, 5, 19],
+      [338, 5, 17],
+      [349, 11, 11],
+    ];
+    const core: readonly (readonly [number, number, number])[] = [
+      [245, 20, 20],
+      [256, -3, 27],
+      [272, -1, 26],
+      [302, 6, 18],
+      [338, 6, 17],
+      [349, 11, 11],
+    ];
     const ivory = 0xf2eff6;
     // The flicker: two out-of-step wobbles, so no two plumes shake together.
     const flicker = 1 + 0.12 * Math.sin(time * 15 + bullet.id * 1.3) + 0.06 * Math.sin(time * 31 + bullet.id);
-    // The plume: three hazy fires in one another, each a pair of lobes rooted at the flanks of
-    // her rear half — the sides of the shield — trailing back and outward the further they go.
-    // The light of them is ordered beneath every surface drawn after, and it gutters with the
-    // flicker.
-    for (const fire of ARTEMIS_FIRE) {
-      for (const [back, rx, ry, side] of fire.run) {
-        const root = shieldRear - 7 + back * flicker;
-        for (const sign of [-1, 1]) {
-          const [x, y] = aft(root, sign * side);
-          pen.haze(x, y, rx * flicker * k, ry * k, fire.tint ?? color, fire.alpha, fire.sharp, angle);
+    // The plume, first of all: its light is ordered beneath every surface drawn after it. Where a
+    // station of one of its fires has got to — the offset of its lobes and its reach — is read
+    // straight on from the fire's own table. Each fire is a run of hazy glows down its length,
+    // two to a station while its lobes are still apart at her flanks and one once they have met,
+    // every glow broader than the gap between stations: the run is one body of light and never a
+    // string of beads. It gutters with the flicker.
+    const along = (fire: ArtemisFire, back: number): [number, number] => {
+      let i = 0;
+      while (i + 2 < fire.length && back > fire[i + 1]![0]) i++;
+      const [b0, f0, r0] = fire[i]!;
+      const [b1, f1, r1] = fire[i + 1]!;
+      const t = clamp((back - b0) / (b1 - b0), 0, 1);
+      return [f0 + (f1 - f0) * t, r0 + (r1 - r0) * t];
+    };
+    const blaze = (fire: ArtemisFire, tint: Color, alpha: number, sharp: number, step: number): void => {
+      const last = fire[fire.length - 1]![0];
+      for (let back = fire[0]![0]; back < last; back += step) {
+        const [flank, reach] = along(fire, back);
+        for (const sign of flank > 0.5 ? [-1, 1] : [1]) {
+          const [x, y] = aft(back * flicker, sign * flank);
+          // A glow reaches only so far in sight as it is named: the run is sized so it shows.
+          pen.haze(x, y, step * 0.95 * flicker * k, reach * 1.25 * flicker * k, tint, alpha, sharp, angle);
         }
       }
-    }
-    // The dark rims under the body, thinner than the shared one: the picture outlines her in a
-    // fine line, and the shared breadth would eat the blade and the slot it shows through.
-    const rim = 1.1;
-    rib(0, 0, 2 * rim, blade, 0, 5.4 + 2 * rim, 0x180a22);
-    rib(shieldRear + 0.6, 0, 0.8 + 2 * rim, blade, 0, 5.4 + 2 * rim, 0x180a22);
-    for (const side of [-1, 1]) {
-      rib(5.4, side * 2.3, 2 + 2 * rim, 26, side * 6.4, 8.2 + 2 * rim, 0x180a22);
-    }
-    rib(shieldFront - 0.6, -0.4, 5.2 + 2 * rim, shieldMid, -0.5, 17.6 + 2 * rim, 0x180a22);
-    rib(shieldRear + 0.6, -0.4, 5.2 + 2 * rim, shieldMid, -0.5, 17.6 + 2 * rim, 0x180a22);
-    // The blade: red for its length, thickest where it meets the shield, a white point at the
-    // nose, and its rear drawn though the shield covers it — the slot between the wings ends
-    // where the shield begins, and a seam there would read as a break.
-    rib(0, 0, 0.5, blade, 0, 5.4, ARTEMIS_RED);
-    rib(shieldMid + 2, 0, 0.6, blade, 0, 5.4, ARTEMIS_RED);
-    rib(0, 0, 0.5, 4, 0, 2.2, ivory);
-    // The wings: ivory wedges flaring back from the blade into the shield's shoulders — broad
-    // enough that with the shield they read as one white mass, the slot between them showing
-    // the blade through.
-    for (const side of [-1, 1]) {
-      rib(6, side * 2.3, 2, 26, side * 6.4, 8.2, ivory);
-    }
-    // The shield: a fat kite, widest at the middle of its run and cut to slanted shoulders at
-    // either end — tall as it is long, so it never reads as one of the field's diamonds.
-    rib(shieldFront, -0.4, 5.2, shieldMid, -0.5, 17.6, ivory);
-    rib(shieldRear, -0.4, 5.2, shieldMid, -0.5, 17.6, ivory);
-    // The blade, cooled to maroon where it runs inside the shield, ending past the middle of it.
-    rib(shieldFront, -0.4, 5, 28, -0.5, 3.2, ARTEMIS_CORE);
-    rib(35.5, -0.5, 0.6, 28, -0.5, 3.2, ARTEMIS_CORE);
+    };
+    blaze(ARTEMIS_SKIRT, color, 1.3, 0.03, 40);
+    blaze(ARTEMIS_HEART, 0xfff3f8, 2.2, 0.06, 40);
+    // The dark outlines under the body, thinner than the shared one: the picture draws hers in a
+    // fine line, and the shared breadth would eat the blade and the groove.
+    const rim = 1.1 / k;
+    loft(body, 0x180a22, 2 * rim, rim);
+    loft(body, ivory);
+    // The blade over the body's white, its own outline with it: that outline is the line the
+    // wings are seen to end at. A white point at the very nose.
+    loft(blade, 0x180a22, 2 * rim, rim);
+    loft(blade, ARTEMIS_RED);
+    rib(0, 0, 0, 12, -0.3, 11.4, ivory);
+    // The groove in the body, and in it the blade again: maroon where it reappears, warming
+    // through to pink by the groove's far end.
+    loft(groove, ARTEMIS_GROOVE);
+    loft(core.slice(0, 3), ARTEMIS_CORE);
+    loft(core.slice(2, 4), ARTEMIS_CORE_MID);
+    loft(core.slice(3), ARTEMIS_CORE_PINK);
     const chasing = bullet.seek !== undefined && (bullet.age ?? 0) < bullet.seek;
     if (chasing) pen.ring(bullet.x, bullet.y, bullet.r + 6, 1.4, 0xffffff, 0.5 + 0.4 * Math.sin(time * 18));
   },

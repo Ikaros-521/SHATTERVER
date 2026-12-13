@@ -31,6 +31,7 @@ import {
   SHAPE_BUBBLE,
   SHAPE_CRYSTAL,
   SHAPE_CURL,
+  SHAPE_DIAMOND,
   SHAPE_FAN,
   SHAPE_FEATHER,
   SHAPE_FISH,
@@ -39,7 +40,11 @@ import {
   SHAPE_LEAF,
   SHAPE_MELON,
   SHAPE_PETAL,
+  SHAPE_PIXELS,
+  SHAPE_PLATE,
+  SHAPE_STAR,
   SHAPE_TUMBLE,
+  SHAPE_ZIG,
 } from '../src/render/shaders/sprites';
 
 import {
@@ -70,14 +75,20 @@ import {
 } from '../src/render/themes/catalog';
 import { CLOUDSEA } from '../src/render/themes/facts/cloudsea';
 import { FOREST } from '../src/render/themes/facts/forest';
+import { GILDED } from '../src/render/themes/facts/gilded';
+import { NEON } from '../src/render/themes/facts/neon';
 import { OCEAN } from '../src/render/themes/facts/ocean';
 import { PLUME } from '../src/render/themes/facts/plume';
+import { VALOR } from '../src/render/themes/facts/valor';
 import { SAKURA } from '../src/render/themes/facts/sakura';
 import { WASTELAND } from '../src/render/themes/facts/wasteland';
 import { CLOUDSEA_ART } from '../src/render/themes/art/cloudsea';
 import { FOREST_ART } from '../src/render/themes/art/forest';
+import { GILDED_ART } from '../src/render/themes/art/gilded';
+import { NEON_ART } from '../src/render/themes/art/neon';
 import { OCEAN_ART } from '../src/render/themes/art/ocean';
 import { PLUME_ART } from '../src/render/themes/art/plume';
+import { VALOR_ART } from '../src/render/themes/art/valor';
 import { SAKURA_ART } from '../src/render/themes/art/sakura';
 import { WASTELAND_ART } from '../src/render/themes/art/wasteland';
 import { THEMES, THEME_CONFIGS, ThemeRegistry } from '../src/render/themes/index';
@@ -330,7 +341,8 @@ describe('theme catalog', () => {
     expect(new Set(THEME_CONFIGS.map((theme) => theme.paddle.paint)).size).toBe(THEME_CONFIGS.length);
     expect(new Set(THEME_CONFIGS.map((theme) => theme.ball.paint)).size).toBe(THEME_CONFIGS.length);
     // Each scene is its own piece of work, built around its own landmark: a torii, coral, a hut,
-    // a wind pump, a colonnade, a great tree.
+    // a wind pump, a colonnade, a great tree, a stack of chevrons, laurel branches, a neon
+    // skyline.
     const landmarks: Record<string, string> = {
       sakura: 'torii',
       ocean: 'coral',
@@ -338,6 +350,9 @@ describe('theme catalog', () => {
       wasteland: 'windPump',
       cloudsea: 'colonnade',
       plume: 'greatTree',
+      valor: 'chevronMark',
+      gilded: 'laurelBranches',
+      neon: 'neonSkyline',
     };
     for (const theme of THEME_CONFIGS) {
       const frag = theme.bg.frag;
@@ -484,7 +499,17 @@ describe('theme catalog', () => {
   });
 
   it('every theme on the shelf is registered complete', () => {
-    expect(THEME_IDS).toEqual(['sakura', 'ocean', 'forest', 'wasteland', 'cloudsea', 'plume']);
+    expect(THEME_IDS).toEqual([
+      'sakura',
+      'ocean',
+      'forest',
+      'wasteland',
+      'cloudsea',
+      'plume',
+      'valor',
+      'gilded',
+      'neon',
+    ]);
     expect(THEME_CONFIGS.map((theme) => theme.id)).toEqual([...THEME_IDS]);
     for (const id of THEME_IDS) {
       const theme = THEMES.get(id);
@@ -502,10 +527,12 @@ describe('theme catalog', () => {
   it('keeps the facts free of the art: what a shop loads carries no shader source', () => {
     // The skin catalog, the save and the wallet mirror import the facts and nothing else of a
     // theme. A package that never draws one (the WeChat shell) must not pay for its scenes.
-    const facts = [SAKURA, OCEAN, FOREST, WASTELAND, CLOUDSEA, PLUME];
+    const facts = [SAKURA, OCEAN, FOREST, WASTELAND, CLOUDSEA, PLUME, VALOR, GILDED, NEON];
     expect(THEME_FACTS).toEqual(facts);
     const text = JSON.stringify(facts);
-    expect(text.length).toBeLessThan(4000);
+    // A set's own text is small: names and a line or two a part. The bound grows with the shelf,
+    // so a set is not refused for the eight that came before it.
+    expect(text.length).toBeLessThan(700 * facts.length);
     expect(text).not.toContain('void main');
     expect(text).not.toContain('vec2');
     expect(text).not.toContain('uniform');
@@ -517,7 +544,17 @@ describe('theme catalog', () => {
       expect(Object.hasOwn(theme, 'effects'), `${theme.id} effects`).toBe(false);
     }
     // The shader source and the recipes are in the art, once per theme, under the same id.
-    const art = [SAKURA_ART, OCEAN_ART, FOREST_ART, WASTELAND_ART, CLOUDSEA_ART, PLUME_ART];
+    const art = [
+      SAKURA_ART,
+      OCEAN_ART,
+      FOREST_ART,
+      WASTELAND_ART,
+      CLOUDSEA_ART,
+      PLUME_ART,
+      VALOR_ART,
+      GILDED_ART,
+      NEON_ART,
+    ];
     expect(art.map((a) => a.id)).toEqual(facts.map((f) => f.id));
     for (const a of art) {
       expect(Object.keys(a).sort()).toEqual(['effects', 'id', 'scene']);
@@ -923,6 +960,15 @@ describe('ThemeLayer through drawScene', () => {
       plume: {
         must: [SHAPE_FEATHER, SHAPE_MELON],
         allowed: [SHAPE_FEATHER, SHAPE_MELON],
+      },
+      valor: { must: [SHAPE_PLATE, SHAPE_DIAMOND], allowed: [SHAPE_PLATE, SHAPE_DIAMOND] },
+      gilded: {
+        must: [SHAPE_PLATE, SHAPE_DIAMOND, SHAPE_STAR],
+        allowed: [SHAPE_PLATE, SHAPE_DIAMOND, SHAPE_STAR],
+      },
+      neon: {
+        must: [SHAPE_PLATE, SHAPE_PIXELS, SHAPE_ZIG],
+        allowed: [SHAPE_PLATE, SHAPE_PIXELS, SHAPE_ZIG],
       },
     };
     for (const id of THEME_IDS) {

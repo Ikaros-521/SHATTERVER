@@ -593,6 +593,16 @@ export class Renderer {
     const gl = this.gl;
     const g = gl.gl;
     try {
+      // Whatever the frame had bound comes back after the probe. Taken before the probe's own
+      // target exists: allocating a target unbinds the framebuffer, so a snapshot taken after
+      // it would restore the canvas and lose the frame's whole instance layer.
+      const framebuffer = g.getParameter(g.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+      const viewport = g.getParameter(g.VIEWPORT) as Int32Array;
+      const blended = g.isEnabled(g.BLEND);
+      const srcRgb = g.getParameter(g.BLEND_SRC_RGB) as number;
+      const dstRgb = g.getParameter(g.BLEND_DST_RGB) as number;
+      const srcAlpha = g.getParameter(g.BLEND_SRC_ALPHA) as number;
+      const dstAlpha = g.getParameter(g.BLEND_DST_ALPHA) as number;
       if (!this.probe) {
         const batch = new InstanceBatch(1);
         const i = batch.reserve(); // a batch of one is never full
@@ -617,14 +627,6 @@ export class Renderer {
       }
       const { tex } = this.probe!;
       const program = this.progSprite!;
-      // Whatever the frame had bound comes back after the probe.
-      const framebuffer = g.getParameter(g.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
-      const viewport = g.getParameter(g.VIEWPORT) as Int32Array;
-      const blended = g.isEnabled(g.BLEND);
-      const srcRgb = g.getParameter(g.BLEND_SRC_RGB) as number;
-      const dstRgb = g.getParameter(g.BLEND_DST_RGB) as number;
-      const srcAlpha = g.getParameter(g.BLEND_SRC_ALPHA) as number;
-      const dstAlpha = g.getParameter(g.BLEND_DST_ALPHA) as number;
       try {
         gl.bind(tex);
         g.viewport(0, 0, PROBE_SIZE, PROBE_SIZE);

@@ -621,12 +621,370 @@ function plumeScene(ctx: Ctx, w: number, h: number, c: ThemeColors): void {
     feather(ctx, w * at, h * up, len * m, turn, '#fffdfd', css(c.primary));
 }
 
+// ───────────────────────────── the flat, slanted sets ─────────────────────────────
+
+/** A plate about (x, y), half `len` long and `thick` across, `cut` off each corner its mask
+ * names: 1 the top left, 2 the top right, 4 the bottom right, 8 the bottom left. The path is
+ * left open, for the caller to fill or stroke. */
+function plate(ctx: Ctx, x: number, y: number, len: number, thick: number, cut: number, mask = 15): void {
+  const k = Math.min(cut, len, thick / 2);
+  const l = mask & 1 ? k : 0;
+  const r = mask & 2 ? k : 0;
+  const b = mask & 4 ? k : 0;
+  const f = mask & 8 ? k : 0;
+  polygon(ctx, [
+    [x - len + l, y - thick / 2],
+    [x + len - r, y - thick / 2],
+    [x + len, y - thick / 2 + r],
+    [x + len, y + thick / 2 - b],
+    [x + len - b, y + thick / 2],
+    [x - len + f, y + thick / 2],
+    [x - len, y + thick / 2 - f],
+    [x - len, y - thick / 2 + l],
+  ]);
+}
+
+/** A bar rising one unit for every two across (falling, when `falling`), from (x, y): `len`
+ * along it, `thick` across. */
+function slash(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  len: number,
+  thick: number,
+  style: string,
+  falling = false,
+): void {
+  const dx = 2 / Math.hypot(2, 1);
+  const dy = (falling ? 1 : -1) / Math.hypot(2, 1);
+  const nx = -dy * thick * 0.5;
+  const ny = dx * thick * 0.5;
+  ctx.fillStyle = style;
+  polygon(ctx, [
+    [x + nx, y + ny],
+    [x + dx * len + nx, y + dy * len + ny],
+    [x + dx * len - nx, y + dy * len - ny],
+    [x - nx, y - ny],
+  ]);
+  ctx.fill();
+}
+
+/** A chevron with its point at (x, y): `wide` across, `drop` from the point down to its ends. */
+function chevron(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  wide: number,
+  drop: number,
+  thick: number,
+  style: string,
+): void {
+  ctx.strokeStyle = style;
+  ctx.lineWidth = thick;
+  ctx.lineJoin = 'miter';
+  ctx.lineCap = 'butt';
+  ctx.beginPath();
+  ctx.moveTo(x - wide / 2, y + drop);
+  ctx.lineTo(x, y);
+  ctx.lineTo(x + wide / 2, y + drop);
+  ctx.stroke();
+}
+
+/** A four-point sparkle about (x, y): two thin diamonds crossed. */
+function sparkle(ctx: Ctx, x: number, y: number, r: number, style: string): void {
+  const w = r * 0.28;
+  ctx.fillStyle = style;
+  for (const [a, b] of [
+    [r, w],
+    [w, r],
+  ]) {
+    polygon(ctx, [
+      [x, y - a],
+      [x + b, y],
+      [x, y + a],
+      [x - b, y],
+    ]);
+    ctx.fill();
+  }
+}
+
+function valorScene(ctx: Ctx, w: number, h: number, c: ThemeColors): void {
+  const m = Math.min(w, h);
+  // The navy hall, lighter towards the upper right.
+  const g = ctx.createLinearGradient(0, h, w, 0);
+  g.addColorStop(0, css(c.depths[0]));
+  g.addColorStop(1, css(c.depths[2]));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  // The stands: a dot for every seat that has its light on, tier on tier.
+  ctx.fillStyle = rgba(c.highlight, 0.3);
+  for (let tier = 0; tier < 5; tier++)
+    for (let i = 0; i < 30; i++) {
+      if ((i * 7 + tier * 5) % 4 === 0) continue;
+      ctx.fillRect(w * 0.03 + i * w * 0.033, h * 0.08 + tier * h * 0.085, m * 0.012, m * 0.012);
+    }
+  // The floor, and the red line at its far edge.
+  ctx.fillStyle = rgba(c.depths[0], 0.78);
+  ctx.fillRect(0, h * 0.8, w, h * 0.2);
+  ctx.fillStyle = rgba(c.primary, 0.9);
+  ctx.fillRect(0, h * 0.8 - m * 0.01, w, m * 0.02);
+  // A red slab running up the diagonal with a ivory line over it, and a roof line on the far side.
+  slash(ctx, -m * 0.1, h * 1.04, w * 0.62, m * 0.12, css(c.primary));
+  slash(ctx, -m * 0.1, h * 1.04 - m * 0.15, w * 0.62, m * 0.016, css(c.highlight));
+  slash(ctx, w * 0.38, -m * 0.06, w * 0.62, m * 0.014, css(c.highlight));
+  // The badge: a plate with every corner cut, holding a red half-diamond and two ivory bars.
+  ctx.save();
+  plate(ctx, w * 0.2, h * 0.36, m * 0.13, m * 0.2, m * 0.05);
+  ctx.fillStyle = css(c.depths[0]);
+  ctx.fill();
+  ctx.clip();
+  ctx.fillStyle = css(c.primary);
+  polygon(ctx, [
+    [w * 0.16, h * 0.36 - m * 0.07],
+    [w * 0.23, h * 0.36],
+    [w * 0.16, h * 0.36 + m * 0.07],
+    [w * 0.09, h * 0.36],
+  ]);
+  ctx.fill();
+  ctx.fillStyle = css(c.highlight);
+  ctx.fillRect(w * 0.235, h * 0.36 - m * 0.028, m * 0.1, m * 0.02);
+  ctx.fillRect(w * 0.235, h * 0.36 + m * 0.008, m * 0.07, m * 0.02);
+  ctx.restore();
+  plate(ctx, w * 0.2, h * 0.36, m * 0.13, m * 0.2, m * 0.05);
+  ctx.strokeStyle = css(c.highlight);
+  ctx.lineWidth = m * 0.014;
+  ctx.stroke();
+  // Chevrons stacked in the right column: two in ivory, the lowest in red.
+  for (let i = 0; i < 3; i++)
+    chevron(
+      ctx,
+      w * 0.84,
+      h * 0.4 + i * m * 0.13,
+      m * 0.3,
+      m * 0.1,
+      m * 0.055,
+      i === 2 ? css(c.primary) : css(c.highlight),
+    );
+}
+
+function gildedScene(ctx: Ctx, w: number, h: number, c: ThemeColors): void {
+  const m = Math.min(w, h);
+  ctx.fillStyle = css(c.depths[0]);
+  ctx.fillRect(0, 0, w, h);
+  // Gold from high above the field: a wash, and rays that fall from it.
+  const wash = ctx.createRadialGradient(w * 0.5, -h * 0.3, 0, w * 0.5, -h * 0.3, h * 1.5);
+  wash.addColorStop(0, rgba(c.primary, 0.5));
+  wash.addColorStop(1, rgba(c.primary, 0));
+  ctx.fillStyle = wash;
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = rgba(c.primary, 0.1);
+  for (let i = -5; i <= 5; i++) {
+    const s = i / 5;
+    polygon(ctx, [
+      [w * 0.5 + s * w * 0.05, 0],
+      [w * 0.5 + s * w * 0.05 + w * 0.02, 0],
+      [w * 0.5 + s * w * 0.62 + w * 0.06, h * 0.8],
+      [w * 0.5 + s * w * 0.62 - w * 0.02, h * 0.8],
+    ]);
+    ctx.fill();
+  }
+  // Gold dust.
+  ctx.fillStyle = rgba(c.highlight, 0.7);
+  for (let i = 0; i < 26; i++) {
+    ctx.fillRect((((i * 61) % 97) / 97) * w, (((i * 37 + 11) % 89) / 89) * h * 0.78, m * 0.014, m * 0.014);
+  }
+  // The crimson carpet, the gold line at its far edge, and the grid ruled on it.
+  const carpet = ctx.createLinearGradient(0, h * 0.8, 0, h);
+  carpet.addColorStop(0, '#3a0c18');
+  carpet.addColorStop(1, '#1c060d');
+  ctx.fillStyle = carpet;
+  ctx.fillRect(0, h * 0.8, w, h * 0.2);
+  ctx.strokeStyle = rgba(c.primary, 0.9);
+  ctx.lineWidth = m * 0.014;
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.8);
+  ctx.lineTo(w, h * 0.8);
+  ctx.stroke();
+  ctx.strokeStyle = rgba(c.primary, 0.28);
+  ctx.lineWidth = 1;
+  for (const at of [0.12, 0.3, 0.7, 0.88]) {
+    ctx.beginPath();
+    ctx.moveTo(w * at, h * 0.8);
+    ctx.lineTo(w * 0.5 + (at - 0.5) * w * 0.16, h);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.9);
+  ctx.lineTo(w, h * 0.9);
+  ctx.stroke();
+  // Two laurel branches rising from the foot, open towards the top, a leaf at every step.
+  const bx = w * 0.24;
+  const by = h * 0.46;
+  const reach = m * 0.24;
+  const gold = css(c.primary);
+  ctx.strokeStyle = gold;
+  ctx.lineWidth = m * 0.016;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(bx, by, reach, Math.PI * 0.56, Math.PI * 1.38);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(bx, by, reach, Math.PI * 1.62, Math.PI * 2.44);
+  ctx.stroke();
+  ctx.fillStyle = gold;
+  for (let i = 0; i < 9; i++) {
+    for (const side of [1, -1]) {
+      const a = Math.PI * (0.62 + i * 0.085) + (side > 0 ? 0 : Math.PI * 1.76 - i * Math.PI * 0.17);
+      ctx.beginPath();
+      ctx.ellipse(
+        bx + Math.cos(a) * reach,
+        by + Math.sin(a) * reach,
+        m * 0.034,
+        m * 0.013,
+        a + Math.PI / 2 + (i % 2 ? 0.9 : -0.7),
+        0,
+        TAU,
+      );
+      ctx.fill();
+    }
+  }
+  // The medallion: two gold rings, a tick outside every thirty degrees, a gem at its heart.
+  const mx = w * 0.82;
+  const my = h * 0.58;
+  const mr = m * 0.19;
+  ctx.strokeStyle = gold;
+  ctx.lineWidth = m * 0.02;
+  ctx.beginPath();
+  ctx.arc(mx, my, mr, 0, TAU);
+  ctx.stroke();
+  ctx.lineWidth = m * 0.008;
+  ctx.beginPath();
+  ctx.arc(mx, my, mr * 0.8, 0, TAU);
+  ctx.stroke();
+  ctx.lineWidth = m * 0.014;
+  ctx.lineCap = 'butt';
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU;
+    ctx.beginPath();
+    ctx.moveTo(mx + Math.cos(a) * mr * 1.06, my + Math.sin(a) * mr * 1.06);
+    ctx.lineTo(mx + Math.cos(a) * mr * 1.22, my + Math.sin(a) * mr * 1.22);
+    ctx.stroke();
+  }
+  gem(ctx, mx, my, mr * 0.42, c);
+}
+
+function neonScene(ctx: Ctx, w: number, h: number, c: ThemeColors): void {
+  const m = Math.min(w, h);
+  const ground = h * 0.8;
+  const sky = ctx.createLinearGradient(0, 0, 0, ground);
+  sky.addColorStop(0, css(c.depths[0]));
+  sky.addColorStop(1, css(c.depths[2]));
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+  // The sun in bands, its pink and cyan parts split off either side, setting behind the city.
+  const sx = w * 0.8;
+  const sy = ground;
+  const sr = m * 0.36;
+  ctx.lineWidth = m * 0.02;
+  const fringes: readonly (readonly [number, string])[] = [
+    [-m * 0.02, css(c.primary)],
+    [m * 0.02, css(c.secondary)],
+  ];
+  for (const [shift, tone] of fringes) {
+    ctx.strokeStyle = tone;
+    ctx.beginPath();
+    ctx.arc(sx + shift, sy, sr, Math.PI * 1.04, Math.PI * 1.96);
+    ctx.stroke();
+  }
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(sx, sy, sr, Math.PI, TAU);
+  ctx.clip();
+  const sun = ctx.createLinearGradient(0, sy - sr, 0, sy);
+  sun.addColorStop(0, '#f2d23a');
+  sun.addColorStop(0.5, css(c.primary));
+  sun.addColorStop(1, '#5a1d73');
+  ctx.fillStyle = sun;
+  ctx.fillRect(sx - sr, sy - sr, sr * 2, sr);
+  // Its cut lines, opening wider the lower they lie: each one shows the sky again.
+  ctx.fillStyle = sky;
+  for (let k = 0; k < 6; k++)
+    ctx.fillRect(sx - sr, sy - sr * 0.5 + k * sr * 0.09, sr * 2, sr * (0.012 + 0.028 * k));
+  ctx.restore();
+  // A far street, a haze before the sun, then the near one: dark, edged in two colours, lit.
+  ctx.fillStyle = rgba(c.depths[2], 0.55);
+  for (const [x0, wide, tall] of [
+    [0.1, 0.1, 0.6],
+    [0.33, 0.12, 0.72],
+    [0.55, 0.1, 0.56],
+    [0.7, 0.14, 0.62],
+  ])
+    ctx.fillRect(w * x0, ground - m * tall, w * wide, m * tall);
+  let lot = 7;
+  for (const [x0, wide, tall] of [
+    [0.0, 0.08, 0.2],
+    [0.09, 0.06, 0.34],
+    [0.17, 0.08, 0.46],
+    [0.27, 0.06, 0.3],
+    [0.36, 0.09, 0.52],
+    [0.47, 0.07, 0.36],
+    [0.56, 0.06, 0.44],
+    [0.64, 0.08, 0.26],
+    [0.87, 0.08, 0.32],
+    [0.95, 0.06, 0.22],
+  ]) {
+    const left = w * x0;
+    const top = ground - m * tall;
+    ctx.fillStyle = '#0d0618';
+    ctx.fillRect(left, top, w * wide, m * tall);
+    const edge = m * 0.014;
+    ctx.fillStyle = css(c.secondary);
+    ctx.fillRect(left, top, edge, m * tall);
+    ctx.fillStyle = css(c.primary);
+    ctx.fillRect(left + w * wide - edge, top, edge, m * tall);
+    const pane = m * 0.026;
+    for (let py = top + pane; py < ground - pane; py += pane * 2)
+      for (let px = left + pane * 1.4; px < left + w * wide - pane * 1.4; px += pane * 2) {
+        lot = (lot * 1103515245 + 12345) & 0x7fffffff;
+        if (lot % 1000 > 380) continue;
+        ctx.fillStyle = css(lot % 3 === 0 ? c.highlight : lot % 3 === 1 ? c.primary : c.secondary);
+        ctx.fillRect(px, py, pane, pane);
+      }
+  }
+  // The ground under the line: pink along the line, ruled in cyan.
+  ctx.fillStyle = '#0c0514';
+  ctx.fillRect(0, ground, w, h - ground);
+  ctx.fillStyle = rgba(c.primary, 0.9);
+  ctx.fillRect(0, ground - m * 0.008, w, m * 0.016);
+  ctx.strokeStyle = rgba(c.secondary, 0.6);
+  ctx.lineWidth = m * 0.012;
+  for (const at of [0.06, 0.2, 0.36, 0.64, 0.8, 0.94]) {
+    ctx.beginPath();
+    ctx.moveTo(w * at, ground);
+    ctx.lineTo(w * 0.5 + (at - 0.5) * w * 0.2, h);
+    ctx.stroke();
+  }
+  for (const at of [0.86, 0.93]) ctx.fillRect(0, h * at, w, m * 0.01);
+  // Bars that have slipped out of place, and scanlines over all of it.
+  ctx.fillStyle = css(c.primary);
+  ctx.fillRect(0, h * 0.3, w * 0.3, m * 0.02);
+  ctx.fillStyle = css(c.highlight);
+  ctx.fillRect(w * 0.1, h * 0.62, w * 0.26, m * 0.022);
+  ctx.fillStyle = css(c.secondary);
+  ctx.fillRect(w * 0.55, h * 0.2, w * 0.16, m * 0.02);
+  ctx.fillStyle = 'rgba(0,0,0,0.1)';
+  for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
+}
+
 const SCENES: Record<ThemeId, ScenePainter> = {
   sakura: sakuraScene,
   ocean: oceanScene,
   forest: forestScene,
   wasteland: wastelandScene,
   cloudsea: cloudseaScene,
+  valor: valorScene,
+  gilded: gildedScene,
+  neon: neonScene,
   plume: plumeScene,
 };
 
@@ -927,12 +1285,68 @@ function cloudseaPaddle(ctx: Ctx, x: number, y: number, len: number, thick: numb
   disc(ctx, x - thick * 0.18, y - thick * 0.18, thick * 0.2, 'rgba(255,255,255,0.9)');
 }
 
+function valorPaddle(ctx: Ctx, x: number, y: number, len: number, thick: number, c: ThemeColors): void {
+  // The frame in red, the face in ivory, every corner cut; a mint diamond at the heart.
+  plate(ctx, x, y, len + thick * 0.22, thick * 1.44, thick * 0.5);
+  ctx.fillStyle = css(c.primary);
+  ctx.fill();
+  plate(ctx, x, y, len, thick, thick * 0.44);
+  ctx.fillStyle = css(c.highlight);
+  ctx.fill();
+  ctx.fillStyle = css(c.secondary);
+  polygon(ctx, [
+    [x, y - thick * 0.36],
+    [x + thick * 0.36, y],
+    [x, y + thick * 0.36],
+    [x - thick * 0.36, y],
+  ]);
+  ctx.fill();
+}
+
+function gildedPaddle(ctx: Ctx, x: number, y: number, len: number, thick: number, c: ThemeColors): void {
+  // An obsidian plate in a gold frame, the top left and bottom right corners cut; a gem at the
+  // heart and a sparkle at either end.
+  plate(ctx, x, y, len + thick * 0.2, thick * 1.4, thick * 0.5, 5);
+  ctx.fillStyle = css(c.primary);
+  ctx.fill();
+  plate(ctx, x, y, len, thick, thick * 0.46, 5);
+  ctx.fillStyle = '#0d0a10';
+  ctx.fill();
+  gem(ctx, x, y, thick * 0.5, c);
+  for (const side of [-1, 1]) sparkle(ctx, x + side * len * 0.58, y, thick * 0.3, css(c.highlight));
+}
+
+function neonPaddle(ctx: Ctx, x: number, y: number, len: number, thick: number, c: ThemeColors): void {
+  // Two frames that have slipped a frame: cyan to the left, pink to the right, each cut on its
+  // own diagonal; the black plate over them; a lemon zigzag through it.
+  plate(ctx, x - thick * 0.16, y, len + thick * 0.16, thick * 1.3, thick * 0.55, 10);
+  ctx.fillStyle = css(c.secondary);
+  ctx.fill();
+  plate(ctx, x + thick * 0.16, y, len + thick * 0.16, thick * 1.3, thick * 0.55, 5);
+  ctx.fillStyle = css(c.primary);
+  ctx.fill();
+  plate(ctx, x, y, len - thick * 0.04, thick * 0.94, thick * 0.5);
+  ctx.fillStyle = '#0d0618';
+  ctx.fill();
+  ctx.strokeStyle = css(c.highlight);
+  ctx.lineWidth = thick * 0.16;
+  ctx.lineJoin = 'miter';
+  ctx.lineCap = 'butt';
+  ctx.beginPath();
+  for (let i = 0; i <= 12; i++)
+    ctx.lineTo(x - len * 0.7 + (i / 12) * len * 1.4, y + (i % 2 ? thick * 0.26 : -thick * 0.26));
+  ctx.stroke();
+}
+
 const PADDLES: Record<ThemeId, ThumbPaddle> = {
   sakura: sakuraPaddle,
   ocean: oceanPaddle,
   forest: forestPaddle,
   wasteland: wastelandPaddle,
   cloudsea: cloudseaPaddle,
+  valor: valorPaddle,
+  gilded: gildedPaddle,
+  neon: neonPaddle,
   plume: plumePaddle,
 };
 
@@ -1181,12 +1595,72 @@ function plumeBall(ctx: Ctx, x: number, y: number, r: number, c: ThemeColors): v
   feather(ctx, x + r * 1.2, y + r * 2.0, r * 0.9, -1.9, '#fffdfd', css(c.primary));
 }
 
+function valorBall(ctx: Ctx, x: number, y: number, r: number, c: ThemeColors): void {
+  halo(ctx, x, y, r, c);
+  // A thin red diamond ring well outside the hot core, which stays white.
+  ctx.strokeStyle = css(c.primary);
+  ctx.lineWidth = r * 0.3;
+  ctx.lineJoin = 'miter';
+  polygon(ctx, [
+    [x, y - r * 1.9],
+    [x + r * 1.9, y],
+    [x, y + r * 1.9],
+    [x - r * 1.9, y],
+  ]);
+  ctx.stroke();
+  disc(ctx, x, y, r * 0.95, css(c.highlight));
+  disc(ctx, x, y, r * 0.6, '#ffffff');
+}
+
+function gildedBall(ctx: Ctx, x: number, y: number, r: number, c: ThemeColors): void {
+  halo(ctx, x, y, r, c);
+  ctx.strokeStyle = css(c.primary);
+  ctx.lineWidth = r * 0.34;
+  ctx.lineJoin = 'miter';
+  polygon(ctx, [
+    [x, y - r * 1.75],
+    [x + r * 1.75, y],
+    [x, y + r * 1.75],
+    [x - r * 1.75, y],
+  ]);
+  ctx.stroke();
+  // The thin crimson ring outside it, turned the other way.
+  ctx.strokeStyle = css(c.secondary);
+  ctx.lineWidth = r * 0.14;
+  ctx.strokeRect(x - r * 1.3, y - r * 1.3, r * 2.6, r * 2.6);
+  disc(ctx, x, y, r * 0.95, css(c.highlight));
+  disc(ctx, x, y, r * 0.6, '#ffffff');
+}
+
+function neonBall(ctx: Ctx, x: number, y: number, r: number, c: ThemeColors): void {
+  halo(ctx, x, y, r, c);
+  // Two clusters of squares, the pink one set a little off the cyan one.
+  const cell = r * 1.05;
+  for (let i = -2; i < 2; i++)
+    for (let j = -2; j < 2; j++) {
+      const lot = ((i + 7) * 31 + (j + 11) * 17) % 10;
+      if (lot > 5) continue;
+      ctx.fillStyle = css(lot < 2 ? c.highlight : lot < 4 ? c.secondary : c.primary);
+      ctx.fillRect(
+        x + (i + 0.5) * cell - cell * 0.42 + (lot % 2 ? r * 0.12 : -r * 0.12),
+        y + (j + 0.5) * cell - cell * 0.42,
+        cell * 0.84,
+        cell * 0.84,
+      );
+    }
+  disc(ctx, x, y, r * 0.95, css(c.highlight));
+  disc(ctx, x, y, r * 0.6, '#ffffff');
+}
+
 const BALLS: Record<ThemeId, PartPainter> = {
   sakura: sakuraBall,
   ocean: oceanBall,
   forest: forestBall,
   wasteland: wastelandBall,
   cloudsea: cloudseaBall,
+  valor: valorBall,
+  gilded: gildedBall,
+  neon: neonBall,
   plume: plumeBall,
 };
 

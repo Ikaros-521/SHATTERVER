@@ -2,8 +2,9 @@
  * Theme sprites: the cosmetic themes' own instanced shapes, in a program of their own.
  *
  * Petals, blossoms, bubbles, leaves, crests of water, fans, boughs, gems, arcs of light,
- * little fish, gears, tumbleweeds, lengths of riveted steel, puffs of dust, feathers and round
- * melons. They share the
+ * little fish, gears, tumbleweeds, lengths of riveted steel, puffs of dust, feathers, round
+ * melons, and — for the flat graphic looks — cut-corner plates, slanted bars, chevrons, flat
+ * diamonds, stars, pixel clusters and zigzags. They share the
  * instance shader's vertex layout — a theme sprite is one instance,
  * written through `Pen.sprite` into the sprite batches — but nothing else: the game's own shapes
  * (bricks, the paddle, glows, rings, strokes) never run this code, and this code never runs for
@@ -35,12 +36,19 @@ export const SHAPE_GIRDER = 12;
 export const SHAPE_PUFF = 13;
 export const SHAPE_FEATHER = 14;
 export const SHAPE_MELON = 15;
+export const SHAPE_PLATE = 16;
+export const SHAPE_SLASH = 17;
+export const SHAPE_CHEVRON = 18;
+export const SHAPE_DIAMOND = 19;
+export const SHAPE_STAR = 20;
+export const SHAPE_PIXELS = 21;
+export const SHAPE_ZIG = 22;
 
 /** Sprite flag: the shape is mirrored across its own vertical axis. */
 export const FLAG_MIRROR = 1;
 
 /** How many shapes the program knows: anything at or past this draws nothing. */
-export const SPRITE_SHAPES = 16;
+export const SPRITE_SHAPES = 23;
 
 /** The instance shader's vertex stage, plus the third shape parameter it never needed. */
 export const SPRITE_VERT = `#version 300 es
@@ -118,6 +126,13 @@ float sdTriangle(vec2 p, vec2 p0, vec2 p1, vec2 p2) {
     vec2(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x))
   );
   return -sqrt(d.x) * sign(d.y);
+}
+/** The distance from p to the segment a-b. Unsigned. */
+float sdSeg(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a;
+  vec2 ba = b - a;
+  float t = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  return length(pa - ba * t);
 }
 float hash21(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -598,6 +613,181 @@ vec4 spMelon(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2
   return vec4((col * m + mix(rgb, vec3(1.0), 0.4) * bleed(d, unit * 0.8) * halo) * alpha, m * alpha);
 }
 
+// ── flat graphic shapes ─────────────────────────────────────────────────────────────
+// The seven below share one manner: flat fills, hard edges, no texture. They are for the looks
+// that take after a screen's own drawing rather than after anything in the world.
+
+// A flat plate with cut corners, the look of a screen's own panel. p0 is the cut, as a share of
+// the shorter half extent (0 a plain rectangle); p1 says which corners are cut, as a sum of 1
+// top left, 2 top right, 4 bottom right and 8 bottom left (15 all four, 5 and 10 the two
+// diagonals); p2 is the strength of its bevel: a thin line of light along the top and the left,
+// a shadow along the bottom and the right. A shade lighter along its top.
+vec4 spPlate(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2, float flash, float halo) {
+  float unit = min(h.x, h.y);
+  float k = clamp(p0, 0.0, 1.0) * unit;
+  vec2 ap = abs(p);
+  vec2 w = ap - h;
+  float d = length(max(w, 0.0)) + min(max(w.x, w.y), 0.0);
+  // Each cut is the half plane beyond a line laid across its corner at 45 degrees.
+  float pick = floor(p1 + 0.5);
+  float bit = mix(mix(1.0, 8.0, step(0.0, p.y)), mix(2.0, 4.0, step(0.0, p.y)), step(0.0, p.x));
+  float cutOn = mod(floor(pick / bit + 0.001), 2.0);
+  float cut = (mix(ap.y - ap.x, ap.x + ap.y, step(0.0, p.x)) - (h.x + h.y - k)) * 0.7071068;
+  // The two coverages are taken apart and mixed, not the distances first: where a cut corner's
+  // quarter meets one that is left square, the joined distance would step across that line, and
+  // the width of its antialiasing with it.
+  float m = mix(cover(d, uPixel), cover(max(d, cut), uPixel), cutOn);
+  d = max(d, cut - 1e5 * (1.0 - cutOn));
+  vec3 col = rgb * (1.06 - 0.12 * clamp(p.y / max(h.y, 1e-3) * 0.5 + 0.5, 0.0, 1.0));
+  float bevel = clamp(p2, 0.0, 1.0);
+  float lw = max(uPixel * 1.6, unit * 0.05);
+  col += mix(rgb, vec3(1.0), 0.8) * (1.0 - smoothstep(lw * 0.35, lw, h.y + p.y)) * 0.75 * bevel;
+  col += mix(rgb, vec3(1.0), 0.8) * (1.0 - smoothstep(lw * 0.35, lw, h.x + p.x)) * 0.45 * bevel;
+  col *= 1.0 - 0.38 * bevel * (1.0 - smoothstep(lw * 0.35, lw, h.y - p.y));
+  col *= 1.0 - 0.22 * bevel * (1.0 - smoothstep(lw * 0.35, lw, h.x - p.x));
+  col += rgb * flash * 0.7;
+  return vec4((col * m + mix(rgb, vec3(1.0), 0.5) * bleed(d, unit * 0.9) * halo) * alpha, m * alpha);
+}
+
+// A bar along x whose ends lean: the brisk stroke of a speed line. p0 is the lean, as how far
+// each end runs on for every unit of height it rises (0.6 a forward stroke, a negative value a
+// backward one); p1 draws its two ends out to points (0 cut with the lean, 1 a long diamond);
+// p2 thins its colour from the head at +x back to the tail at -x. Its upper edge carries a
+// line of light.
+vec4 spSlash(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2, float flash, float halo) {
+  vec2 q = p / h;
+  float lean = clamp(p0, -3.0, 3.0);
+  float u = q.x + lean * q.y;
+  float reach = 1.0 - clamp(p1, 0.0, 1.0) * abs(q.y);
+  float side = (abs(u) - reach) * h.x / sqrt(1.0 + lean * lean * h.x * h.x / max(h.y * h.y, 1e-6));
+  float d = max(side, (abs(q.y) - 1.0) * h.y);
+  float m = cover(d, uPixel);
+  float t = clamp((q.x + 1.0) * 0.5, 0.0, 1.0);
+  vec3 col = rgb * (1.0 - clamp(p2, 0.0, 1.0) * (1.0 - t) * 0.85 + 0.45 * t * t * t);
+  col += mix(rgb, vec3(1.0), 0.7) * (1.0 - smoothstep(0.0, max(uPixel * 1.5, h.y * 0.28), h.y + p.y)) * 0.32 * clamp(h.y * 0.4, 0.0, 1.0);
+  col += rgb * flash * 0.7;
+  return vec4((col * m + mix(rgb, vec3(1.0), 0.5) * bleed(d, min(h.x, h.y) * 0.9) * halo) * alpha, m * alpha);
+}
+
+// A chevron, point up: the mark of a step up, stacked p1 high in the box (1 to 6). p0 is the
+// thickness of each, as a share of its own band's height; p2 lights its outer edge. Each runs
+// from just under its band's top down to the band's foot, cut off flush at the box's sides.
+vec4 spChevron(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2, float flash, float halo) {
+  float n = clamp(floor(p1 + 0.5), 1.0, 6.0);
+  float band = 2.0 * h.y / n;
+  float yc = mod(p.y + h.y, band);
+  float thick = clamp(p0, 0.08, 0.86);
+  float drop = band * (1.0 - thick - 0.07);
+  float outer = band * 0.07 + abs(p.x) / h.x * drop;
+  // Across the arms the distance is taken square to them, so the coverage is even along them.
+  float square0 = drop / max(sqrt(h.x * h.x + drop * drop), 1e-5);
+  // Square to the box's top and bottom as well: a band's foot would otherwise wrap round into
+  // the padding above the box.
+  float d = max(max((outer - yc) * square0, (yc - outer - band * thick) * square0), max(abs(p.x) - h.x, abs(p.y) - h.y));
+  // The width of the antialiasing is worked out rather than read off the neighbours: the bands
+  // repeat, and across the line where one ends the distance steps, which would read as a feather.
+  float aa = uPixel * (square0 + drop / max(h.x, 1e-5) * square0);
+  // Nothing past the box itself: a band's foot would otherwise wrap round into the row above it.
+  float m = (1.0 - smoothstep(-aa, aa, d)) * step(abs(p.x), h.x) * step(abs(p.y), h.y);
+  float across = clamp((yc - outer) / max(band * thick, 1e-3), 0.0, 1.0);
+  vec3 col = rgb * (1.0 + 0.42 * clamp(p2, 0.0, 1.0) * (1.0 - across) - 0.16 * across);
+  col += rgb * flash * 0.7;
+  return vec4((col * m + mix(rgb, vec3(1.0), 0.5) * bleed(d, min(h.x, h.y) * 0.9) * halo) * alpha, m * alpha);
+}
+
+// A flat diamond folded along both its axes: four facets, each with its own share of the light
+// from above. p0 is the contrast between them (0 a flat lozenge); p1 opens a smaller diamond
+// through its middle, as a share of its half extents, for what is behind to show; p2 turns which
+// facet is lit brightest, in quarter turns.
+vec4 spDiamond(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2, float flash, float halo) {
+  vec2 q = p / h;
+  float unit = min(h.x, h.y) * 0.7071068;
+  float d = (abs(q.x) + abs(q.y) - 1.0) * unit;
+  float hole = clamp(p1, 0.0, 0.95);
+  d = max(d, (hole - abs(q.x) - abs(q.y)) * unit - 1e5 * step(hole, 0.02));
+  float m = cover(d, uPixel);
+  float quadrant = step(0.0, q.x) + 2.0 * step(0.0, q.y);
+  float tone = 0.775 + 0.225 * cos((quadrant - floor(p2 + 0.5)) * HALF_TAU + 0.6);
+  float contrast = clamp(p0, 0.0, 1.0);
+  vec3 col = rgb * (1.0 - 0.24 * contrast + 0.5 * contrast * tone);
+  float crease = 1.0 - smoothstep(0.0, max(uPixel, unit * 0.05), min(abs(p.x), abs(p.y)));
+  col += mix(rgb, vec3(1.0), 0.6) * crease * 0.3 * contrast;
+  col += rgb * flash * 0.7;
+  return vec4((col * m + mix(rgb, vec3(1.0), 0.5) * bleed(d, unit * 1.2) * halo) * alpha, m * alpha);
+}
+
+// A star of p0 points, the first straight up: flat and crisp, a touch lighter at its heart. p1
+// is the reach of the valleys between the points, as a share of the points' own (0.38 a true
+// five-point star, 0.7 a plump one); p2 lays a line of light along the upper side of each point.
+vec4 spStar(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2, float flash, float halo) {
+  float n = clamp(floor(p0 + 0.5), 3.0, 12.0);
+  float reach = h.y;
+  float inner = reach * clamp(p1, 0.12, 0.95);
+  float sector = TAU / n;
+  vec2 q = offCentre(p);
+  float swing = atan(q.x, -q.y);
+  float k = floor(swing / sector + 0.5);
+  float tipA = k * sector;
+  vec2 tip = reach * vec2(sin(tipA), -cos(tipA));
+  vec2 before = inner * vec2(sin(tipA - sector * 0.5), -cos(tipA - sector * 0.5));
+  vec2 after = inner * vec2(sin(tipA + sector * 0.5), -cos(tipA + sector * 0.5));
+  float toBefore = sdSeg(q, before, tip);
+  float toAfter = sdSeg(q, tip, after);
+  // Its sign from where the point lies against the outline's own reach on its bearing: the star
+  // is its own shadow from the centre, so that is the same test as which side of an edge it is on.
+  float u = abs(swing - tipA);
+  float rim = reach * inner * sin(sector * 0.5) / max(reach * sin(u) + inner * sin(sector * 0.5 - u), 1e-5);
+  float d = min(toBefore, toAfter) * sign(length(q) - rim);
+  float m = cover(d, uPixel);
+  float heart = 1.0 - smoothstep(0.0, reach, length(q));
+  vec3 col = rgb * (0.84 + 0.28 * heart);
+  col += mix(rgb, vec3(1.0), 0.7) * clamp(p2, 0.0, 1.0) * 0.55 * (1.0 - smoothstep(0.0, max(uPixel * 1.5, reach * 0.06), toBefore)) * step(toBefore, toAfter);
+  col += rgb * flash * 0.7;
+  return vec4((col * m + mix(rgb, vec3(1.0), 0.5) * bleed(d, reach * 0.8) * halo) * alpha, m * alpha);
+}
+
+// A cluster of square pixels, as a screen prints them when it slips: p0 by p0 cells over the box,
+// each on or off by its own lot, on to the share p1, from a table p2 picks. A hair of space
+// between them, so each reads as one. Flat colour and nothing else.
+vec4 spPixels(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2, float flash, float halo) {
+  float n = clamp(floor(p0 + 0.5), 2.0, 10.0);
+  vec2 cell = (p + h) / (2.0 * h) * n;
+  vec2 id = floor(cell);
+  vec2 f = fract(cell) - 0.5;
+  // The padding round the box falls in cells of a row and a column past the grid: they stay off.
+  float inside = step(0.0, id.x) * step(id.x, n - 0.5) * step(0.0, id.y) * step(id.y, n - 0.5);
+  float on = step(hash21(id + vec2(p2 * 37.0, p2 * 11.0)), clamp(p1, 0.0, 1.0)) * inside;
+  vec2 size = h / n;
+  float d = max((abs(f.x) - 0.46) * size.x * 2.0, (abs(f.y) - 0.46) * size.y * 2.0);
+  // As wide as a pixel and a half, by arithmetic: the cells repeat, and across the line where
+  // one ends the distance steps, which would read as a feather.
+  float m = (1.0 - smoothstep(-uPixel * 1.5, uPixel * 1.5, d)) * on;
+  return vec4((rgb * (1.0 + flash * 0.7) * m + rgb * bleed(d + (1.0 - on) * 80.0, min(h.x, h.y) * 0.6) * halo) * alpha, m * alpha);
+}
+
+// A zigzag running along x: a hard flat strip that climbs and falls p0 times across the box, its
+// crests at the top and its troughs at the bottom. p1 is its thickness as a share of the half
+// height; p2 drains its colour from the head at +x back to the tail at -x.
+vec4 spZig(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2, float flash, float halo) {
+  float n = clamp(floor(p0 + 0.5), 1.0, 8.0);
+  float half0 = h.x / n;
+  float thick = clamp(p1, 0.05, 0.9) * h.y;
+  float amp = max(h.y - thick, 0.0);
+  float x = mod(p.x + h.x, 2.0 * half0);
+  float slope = 2.0 * amp / max(half0, 1e-4);
+  float line = -amp + slope * min(x, 2.0 * half0 - x);
+  float d = abs(p.y - line) / sqrt(1.0 + slope * slope) - thick;
+  // The width of the antialiasing is worked out, not read off the neighbours: the line repeats,
+  // and across the line where one rise meets the last fall the distance steps.
+  float aa = uPixel * (1.0 + slope) / sqrt(1.0 + slope * slope);
+  // Nothing past the box: the line repeats, so it would run on into the padding at either end.
+  float m = (1.0 - smoothstep(-aa, aa, d)) * step(abs(p.x), h.x);
+  float t = clamp((p.x + h.x) / (2.0 * h.x), 0.0, 1.0);
+  vec3 col = rgb * (1.0 - clamp(p2, 0.0, 1.0) * (1.0 - t) * 0.8);
+  col += rgb * flash * 0.7;
+  return vec4((col * m + mix(rgb, vec3(1.0), 0.5) * bleed(d, min(h.x, h.y) * 0.9) * halo) * alpha, m * alpha);
+}
+
 void main() {
   int shape = int(vParm.x + 0.5);
   vec2 half_ = vParm.yz;
@@ -627,6 +817,13 @@ void main() {
   else if (shape == 13) outColor = spPuff(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
   else if (shape == 14) outColor = spFeather(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
   else if (shape == 15) outColor = spMelon(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
+  else if (shape == 16) outColor = spPlate(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
+  else if (shape == 17) outColor = spSlash(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
+  else if (shape == 18) outColor = spChevron(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
+  else if (shape == 19) outColor = spDiamond(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
+  else if (shape == 20) outColor = spStar(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
+  else if (shape == 21) outColor = spPixels(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
+  else if (shape == 22) outColor = spZig(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
   else outColor = vec4(0.0);
 }
 `;

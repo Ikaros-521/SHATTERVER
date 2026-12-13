@@ -2262,6 +2262,43 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Summer Sky',
         desc: 'Backdrop theme: a summer sky over a little town. White clouds drift by, a great tree on a hill and a melon patch stand to either side, and white feathers keep coming down.',
       },
+
+      valor_paddle: {
+        name: 'Cut-Corner Plate',
+        desc: 'Paddle theme: an ivory plate with all four corners cut, edged in red, and a mint diamond at its heart that lights and grows when a ball lands.',
+      },
+      valor_ball: {
+        name: 'Diamond Ring Core',
+        desc: 'Ball theme: a red diamond ring turning slowly about a white-hot core, shedding red motes behind it.',
+      },
+      valor_bg: {
+        name: 'Deep Blue Stage',
+        desc: 'Backdrop theme: a deep blue stage with slanted red plates. Stand lights come and go, a floor grid runs back to a red line far off, and streaks cross both sides.',
+      },
+      gilded_paddle: {
+        name: 'Gilded Obsidian',
+        desc: 'Paddle theme: an obsidian plate edged in gold, two corners cut on the diagonal, a crimson gem at its heart that breaks into gold light when a ball lands.',
+      },
+      gilded_ball: {
+        name: 'Gilded Gem Core',
+        desc: 'Ball theme: a gold gem turning slowly about a white-hot core, with a thin crimson ring turning the other way outside it.',
+      },
+      gilded_bg: {
+        name: 'Gilded Gala',
+        desc: 'Backdrop theme: gold rays turn slowly from high overhead in a black and gold night. Laurel branches rise on the left, a gold medallion stands on the right, and a gold grid runs back over the crimson carpet.',
+      },
+      neon_paddle: {
+        name: 'Split-Frame Plate',
+        desc: 'Paddle theme: a black plate, cyan along its left edge and pink along its right, each side set a little off as a picture out of frame is, with a lemon zigzag through it.',
+      },
+      neon_ball: {
+        name: 'Pixel Core',
+        desc: 'Ball theme: clusters of pink and cyan squares turning out of step about a white-hot core, shedding pink motes behind it.',
+      },
+      neon_bg: {
+        name: 'Neon Night City',
+        desc: 'Backdrop theme: a neon night city of blocks and lit windows. A banded sun sets behind the skyline, a cyan grid runs back to a pink line, and bars slip out of place now and then.',
+      },
     },
     theme: {
       buySet: 'Exchange set',
@@ -2292,6 +2329,19 @@ export const en: UiDict & { content: ContentOverrides } = {
       plume: {
         name: 'Feathered Sky',
         desc: 'A blue and white summer sky: white wings, a round melon and a great tree on a hill, with white feathers drifting down.',
+      },
+
+      valor: {
+        name: 'Crimson Arena',
+        desc: 'Deep blue stands with slanted red plates and fine ivory lines: the Cut-Corner Plate, the Diamond Ring Core, and stand lights coming and going.',
+      },
+      gilded: {
+        name: 'Gilded Night',
+        desc: 'A night of celebration in black, gold and crimson: the Gilded Obsidian, the Gilded Gem Core, and gold dust drifting in the light.',
+      },
+      neon: {
+        name: 'Glitch Neon',
+        desc: 'A neon night that has dropped a frame: pink and cyan outlines set apart, a pixel core, city windows and a banded sun.',
       },
     },
     ms: {

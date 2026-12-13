@@ -302,7 +302,7 @@ pnpm test          # 全量测试，含文案词汇守门
 
 ## 八、主题皮肤系统（`src/render/themes/`）
 
-四套主题（樱花物语 / 深海秘境 / 翠影森林 / 锈色荒原）各含弹板、球体、背景三个部件，可单件兑换与装备，
+九套主题（樱花物语 / 深海秘境 / 翠影森林 / 锈色荒原 / 云上古城 / 天降晴空 / 绯红赛场 / 鎏金之夜 / 错帧霓虹）各含弹板、球体、背景三个部件，可单件兑换与装备，
 也可整套装一键装备。全部程序化绘制，没有图片资源。
 
 - **目录与美术分离**：`ids.ts`（标识符）→ `facts/<id>.ts`（名称、价格、配色）→ `catalog.ts`
@@ -338,3 +338,10 @@ pnpm test          # 全量测试，含文案词汇守门
 - 锈色荒原用到的共享件：`shaders/sprites.ts` 的齿轮 `SHAPE_GEAR`、风滚草 `SHAPE_TUMBLE`、钢板
   `SHAPE_GIRDER`、尘团 `SHAPE_PUFF`；环境层的 `tumbleweed`（贴着 `ThemeLayer.begin` 传下的地面线
   弹跳）；粒子 `PK_DUST`（`drawParticlePool` 里画成哑光尘团，放在场面之下）。
+- 绯红赛场 / 鎏金之夜 / 错帧霓虹（平涂 + 斜切风格）用到的共享件与量出来的线：`shaders/sprites.ts` 的
+  `SHAPE_PLATE`（切角板，p1 是四个角的位掩码）/ `SHAPE_SLASH` / `SHAPE_CHEVRON` / `SHAPE_DIAMOND` /
+  `SHAPE_STAR` / `SHAPE_PIXELS` / `SHAPE_ZIG`；周期图形（像素簇、锯齿、折角）用**解析宽度**抗锯齿，
+  别让 `fwidth` 撞上 `fract`/`mod` 的接缝（会出整排鬼影）。HUD 实测（1600×900）：左栏面板到 108px，
+  右栏统计面板合起到约 273px、展开到约 480px——右栏地标的顶压在场地顶下 0.20~0.26 个单位
+  （各场景里的 `panelRight` 就是这条线）。想要某个显示色就反推 HDR 输入：ACES 没有解析逆，
+  代几个数试比解方程可靠（红 (1.45, 0.10, 0.12) 出来约 #FF4655，金 (1.9, 0.73, 0.22) 约 #E8B84A）。

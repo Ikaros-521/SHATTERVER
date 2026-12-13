@@ -289,7 +289,6 @@ describe('economy constants', () => {
     expect(DAILY_RUN_SOFT_CAP).toBe(500);
     expect(FIRST_GIFT).toBe(250);
     expect(FIRST_USE_REWARD).toBe(15);
-    expect(FIRST_USE_REWARD * 56).toBe(840);
     expect(SECOND_WIND_HP).toBe(2);
     expect(SUPPLY_CRYSTALS).toBe(40);
     expect(PRECHARGE_ENERGY).toBe(50);

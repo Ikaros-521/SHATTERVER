@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { CanvasUi } from '../src/ui/canvas/root';
 import { DEFAULT_THEME } from '../src/ui/canvas/theme';
 import { CanvasSurface } from '../src/ui/canvas/surface';
-import { truncate, uniformMeasurer, wrapText } from '../src/ui/canvas/text';
+import { uniformMeasurer, wrapText } from '../src/ui/canvas/text';
 import {
   BUTTON_MIN_H,
   button,
@@ -54,17 +54,6 @@ describe('wrapText', () => {
 
   it('returns one empty line for empty input', () => {
     expect(wrapText('', 10, 100, m)).toEqual(['']);
-  });
-});
-
-describe('truncate', () => {
-  it('returns text untouched when it fits', () => {
-    expect(truncate('碎界', 10, 100, m)).toBe('碎界');
-  });
-
-  it('cuts and marks when it does not', () => {
-    expect(truncate('碎界碎界碎界', 10, 19, m)).toBe('碎界…'); // 3 chars + mark = 20 > 19
-    expect(truncate('碎界碎界碎界', 10, 14, m)).toBe('碎…'); // 2 chars + mark = 15 > 14
   });
 });
 

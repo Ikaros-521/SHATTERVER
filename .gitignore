@@ -17,3 +17,4 @@ project.private.config.json
 art-src/
 __pycache__/
 .workbuddy/
+_scratch_wechat_ui/

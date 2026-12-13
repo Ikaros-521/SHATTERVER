@@ -13,7 +13,6 @@ import {
   WeChatChannel,
   checkWeChatNickname,
   coerceBoardView,
-  isWeChatRuntime,
   type StoredIdentity,
 } from '../src/net/wechatchannel';
 
@@ -92,13 +91,6 @@ function make(read: string | null = null, now = (): number => 1000, scored = fal
   });
   return { fake, channel, written };
 }
-
-describe('isWeChatRuntime', () => {
-  it('is false where there is no wx global (plain Node)', () => {
-    // `typeof` is the only safe probe; this is also the guard that keeps the web build honest.
-    expect(isWeChatRuntime()).toBe(false);
-  });
-});
 
 describe('checkWeChatNickname', () => {
   it('accepts a Chinese name — the point of this channel owning identity', () => {

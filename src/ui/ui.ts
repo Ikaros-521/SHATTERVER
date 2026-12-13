@@ -292,7 +292,9 @@ export class UI implements HudHost {
   readonly hud: HUD;
   private current: ScreenId | null = null;
   private returnTo: ScreenId = 'menu';
-  private starterMode: RunMode = 'campaign';
+  /** The starter screen's ladder. Opens on swarm — players kept walking past the mode tabs
+   *  into the campaign, so the default makes the switch visible on the very first entry. */
+  private starterMode: RunMode = 'swarm';
   /** Difficulty preselected on the starter screen; remembered across sessions via settings. */
   private difficulty: DifficultyId;
   /** Clock rate preselected for the endless and swarm starters; remembered via settings. */

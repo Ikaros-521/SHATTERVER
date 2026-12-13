@@ -2283,6 +2283,60 @@ button.sigil-tile:hover {
   color: var(--accent);
 }
 
+/* The three game modes open the starter dialog; plain text tabs read as page furniture and
+   players walked past them straight into the campaign. Boxed like the difficulty row below,
+   with a tick riding the selected mode so the ladder switch is unmissable. */
+#starter-mode-tabs {
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+#starter-mode-tabs .tab {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  max-width: 220px;
+  padding: 11px 18px 10px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-bottom: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(10 14 32 / 0.6);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
+
+#starter-mode-tabs .tab::before {
+  content: '✓';
+  width: 1em;
+  margin-right: 6px;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+#starter-mode-tabs .tab:hover {
+  border-color: rgb(var(--accent-rgb) / 0.55);
+  color: var(--ink);
+}
+
+#starter-mode-tabs .tab[aria-selected='true'] {
+  border-color: rgb(var(--accent-rgb) / 0.85);
+  border-bottom-color: rgb(var(--accent-rgb) / 0.85);
+  background: color-mix(in srgb, var(--accent) 14%, rgb(10 14 32 / 0.7));
+  color: var(--accent);
+  text-shadow: 0 0 12px rgb(var(--accent-rgb) / 0.55);
+  box-shadow:
+    0 0 18px -6px rgb(var(--accent-rgb) / 0.9),
+    inset 0 0 14px -8px rgb(var(--accent-rgb) / 0.9);
+}
+
+#starter-mode-tabs .tab[aria-selected='true']::before {
+  opacity: 1;
+}
+
 .codex-body {
   min-height: 0;
   padding-right: 8px;

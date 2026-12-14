@@ -99,13 +99,13 @@ describe('gain systems (shared core, WeChat parity)', () => {
 });
 
 describe('companion dock and shell extras', () => {
-  it('lays one dock rect per carried companion, right to left along the bottom edge', () => {
+  it('lays one dock rect per carried companion, left to right along the bottom edge', () => {
     const session = new Session('endless', 777, {
       companions: partyPicks(['fox', 'vesper'], []),
     });
     const rects = companionDockRects(session.world, 400, 800);
     expect(rects).toHaveLength(2);
-    expect(rects[0]!.x).toBeGreaterThan(rects[1]!.x); // the first turn sits rightmost
+    expect(rects[0]!.x).toBeLessThan(rects[1]!.x); // party order left to right, the DOM dock's order
     for (const rect of rects) expect(rect.y).toBe(800 - 60);
     // No party, no dock.
     const plain = new Session('endless', 777, {});

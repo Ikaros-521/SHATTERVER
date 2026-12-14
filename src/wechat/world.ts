@@ -96,6 +96,8 @@ export interface WorldCallbacks {
     color: number;
     boosted: boolean;
     bonus: number;
+    /** Thrown by the player's own hand: her ceremony preempts the queued autopilot ones. */
+    manual: boolean;
   }): void;
   /**
    * A lattice boss turned a page ('die' is her fall). The shell banners the marquee moments —

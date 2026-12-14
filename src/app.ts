@@ -801,6 +801,48 @@ export class App implements UiActions {
     const whenPlaying = (fn: () => void): void => {
       if (this.inRun && !this.paused) fn();
     };
+    // The casts' ceremony: her portrait flashed once, her banner line under it — the skill she
+    // threw, whichever of hers she is carried with. Several casts can land inside the same
+    // beat (a momentum window throws the whole party at once), and each portrait overwrote
+    // the last one on the spot, so the hand-thrown cast's face never showed and the picture
+    // on screen named someone else's skill. They queue now: a hand-thrown cast preempts, the
+    // autopilot's step in after it, each announcing itself in turn.
+    const ceremonyQueue: {
+      id: string;
+      skill: CompanionSkillKind;
+      color: number;
+      boosted: boolean;
+      bonus: number;
+    }[] = [];
+    const announceCast = (cast: {
+      id: string;
+      skill: CompanionSkillKind;
+      color: number;
+      boosted: boolean;
+      bonus: number;
+    }): void => {
+      this.ui.hud.flashPortrait(cast.id, cast.color);
+      whenPlaying(() =>
+        this.ui.banner({
+          title: companionSkillName(cast.id, cast.skill),
+          sub: `${t(`characterBoss.${cast.id}.name`)}${cast.boosted ? ` · ${t('companion.boost')} +${Math.round(cast.bonus * 100)}%` : ''}`,
+          color: cast.color,
+          small: true,
+          duration: 1.1,
+          key: 'companion',
+        }),
+      );
+    };
+    let ceremonyTimer: number | null = null;
+    const stepCeremony = (): void => {
+      const next = ceremonyQueue.shift();
+      if (!next) {
+        ceremonyTimer = null;
+        return;
+      }
+      announceCast(next);
+      ceremonyTimer = window.setTimeout(stepCeremony, 900);
+    };
     const off = [
       world.events.on('comboTier', ({ tier }) =>
         whenPlaying(() => {
@@ -969,20 +1011,21 @@ export class App implements UiActions {
           }),
         ),
       ),
-      world.events.on('companion', ({ id, skill, color, boosted, bonus }) => {
-        // The ceremony first: her portrait, flashed once, whoever asked for the cast.
-        this.ui.hud.flashPortrait(id, color);
-        whenPlaying(() =>
-          this.ui.banner({
-            // The skill she threw, whichever of hers she is carried with.
-            title: companionSkillName(id, skill),
-            sub: `${t(`characterBoss.${id}.name`)}${boosted ? ` · ${t('companion.boost')} +${Math.round(bonus * 100)}%` : ''}`,
-            color,
-            small: true,
-            duration: 1.1,
-            key: 'companion',
-          }),
-        );
+      world.events.on('companion', ({ id, skill, color, boosted, bonus, manual }) => {
+        const cast = { id, skill, color, boosted, bonus };
+        if (manual) {
+          // The player's own cast is never eaten: whatever is playing or queued steps aside.
+          if (ceremonyTimer !== null) window.clearTimeout(ceremonyTimer);
+          ceremonyQueue.length = 0;
+          announceCast(cast);
+          ceremonyTimer = window.setTimeout(stepCeremony, 900);
+          return;
+        }
+        // The autopilot's casts queue behind the one on stage, capped so a cascade never
+        // piles up: each shows her own portrait and banner when her turn comes.
+        if (ceremonyQueue.length >= 3) return;
+        ceremonyQueue.push(cast);
+        if (ceremonyTimer === null) stepCeremony();
       }),
       world.events.on('clear', () =>
         whenPlaying(() => {
@@ -1003,6 +1046,9 @@ export class App implements UiActions {
       ),
     ];
     return () => {
+      // The ceremony's timer rides real time, so it dies with the wires and never announces
+      // for a world that is already gone.
+      if (ceremonyTimer !== null) window.clearTimeout(ceremonyTimer);
       for (const fn of off) fn();
     };
   }

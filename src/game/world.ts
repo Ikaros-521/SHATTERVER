@@ -613,6 +613,8 @@ export interface WorldEvents {
     boosted: boolean;
     /** The share the momentum window added: a quarter by autopilot, half by hand. */
     bonus: number;
+    /** Thrown by the player's own hand: her cast ceremony preempts the queued autopilot ones. */
+    manual: boolean;
   };
   /** The party's clock filled: a cast is waiting, and `id` is whose turn it is. */
   companionReady: { id: string };
@@ -3861,6 +3863,8 @@ export class World {
       color: cast.color,
       boosted: bonus > 0,
       bonus,
+      /** Thrown by the player's own hand — her announcement preempts the autopilot's queue. */
+      manual,
     });
     return true;
   }

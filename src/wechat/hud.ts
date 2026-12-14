@@ -167,7 +167,9 @@ export function statsPillRect(safeTop = 0): { x: number; y: number; w: number; h
 
 /**
  * The companions' dock: one hit rectangle per carried companion, bottom-right of the field. A
- * press inside one is her cast and nothing else — never paddle steering, never overdrive.
+ * press inside one is her cast and nothing else — never paddle steering, never overdrive. The
+ * row runs in party order left to right — the DOM dock's same order — so the badge numbered 1
+ * sits on the left on both builds and the last companion is the one nearest the corner.
  */
 export function companionDockRects(
   world: World,
@@ -176,8 +178,9 @@ export function companionDockRects(
 ): { x: number; y: number; w: number; h: number }[] {
   const size = 44;
   const gap = 8;
+  const whole = world.party.length * size + (world.party.length - 1) * gap;
   return world.party.map((_pick, at) => ({
-    x: width - 16 - size - at * (size + gap),
+    x: width - 16 - whole + at * (size + gap),
     y: height - 60,
     w: size,
     h: size,

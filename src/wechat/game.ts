@@ -202,6 +202,30 @@ function boot(): void {
   /** The cast ceremony's cut-in; the shell times it on real time like the banner. */
   let flash: { id: string; color: number } | null = null;
   let flashUntil = 0;
+  // The casts waiting for the stage (back-to-back casts queue instead of overwriting): several
+  // can land inside the same beat — a momentum window throws the whole party — and each cut-in
+  // used to overwrite the last one on the spot, so the hand-thrown cast's face never showed.
+  const castQueue: { id: string; color: number; line: { title: string; sub: string; color: number } }[] = [];
+  const startCastCeremony = (
+    id: string,
+    color: number,
+    line: { title: string; sub: string; color: number },
+  ): void => {
+    banner = line;
+    bannerUntil = Date.now() + 1100;
+    flash = { id, color };
+    flashUntil = Date.now() + FLASH_MS;
+    ensureArt(id); // a party portrait missed at preload still lands mid-flash
+  };
+  /** Hands the ceremony's stage to the next queued cast, or clears it when none waits. */
+  const stepCastCeremony = (): void => {
+    const next = castQueue.shift();
+    if (!next) {
+      flash = null;
+      return;
+    }
+    startCastCeremony(next.id, next.color, next.line);
+  };
   /** The line a character boss last spoke; a NEW key lights the banner plate again. */
   let lastCharLine: string | null = null;
   // The WeChat cloud channel, this package's own leaderboard backend. In the browser harness
@@ -572,6 +596,7 @@ function boot(): void {
     statsOpen = false;
     banner = null;
     flash = null;
+    castQueue.length = 0; // a world that is gone never announces
     lastCharLine = null;
     // The roster lookup mirrors the DOM's starterById: free starters and owned protocols.
     const starter = cp.options.starterId
@@ -958,20 +983,28 @@ function boot(): void {
       color: number;
       boosted: boolean;
       bonus: number;
+      manual: boolean;
     }): void => {
       // The canvas answer to the DOM's cast ceremony: her portrait cut-in at the arena's right
       // edge, plus one tinted banner line — both timed on real time, which the frame loop only
-      // reads, so a draft screen up at that moment loses nothing.
-      banner = {
+      // reads, so a draft screen up at that moment loses nothing. Back-to-back casts queue (see
+      // `castQueue`): a hand-thrown cast preempts, the autopilot's step in after it.
+      const line = {
         // The skill she threw, whichever of hers she is carried with.
         title: companionSkillName(event.id, event.skill),
         sub: `${t(`characterBoss.${event.id}.name`)}${event.boosted ? ` · ${t('companion.boost')} +${Math.round(event.bonus * 100)}%` : ''}`,
         color: event.color,
       };
-      bannerUntil = Date.now() + 1100;
-      flash = { id: event.id, color: event.color };
-      flashUntil = Date.now() + FLASH_MS;
-      ensureArt(event.id); // a party portrait missed at preload still lands mid-flash
+      if (event.manual) {
+        // The player's own cast is never eaten: whatever is playing or queued steps aside.
+        castQueue.length = 0;
+        startCastCeremony(event.id, event.color, line);
+        return;
+      }
+      // The autopilot's casts queue behind the one on stage, capped so a cascade never piles up.
+      if (castQueue.length >= 3) return;
+      castQueue.push({ id: event.id, color: event.color, line });
+      if (!flash) startCastCeremony(event.id, event.color, line);
     },
     // The boss's marquee moments, in the DOM app's banner voice — the same two words, her colour
     // on her fall. A beat shorter than the DOM's for the enrage, which is a warning, not a win.
@@ -1097,6 +1130,7 @@ function boot(): void {
     statsOpen = false;
     banner = null;
     flash = null;
+    castQueue.length = 0; // a world that is gone never announces
     lastCharLine = null;
     current = { kind: 'run' };
     world = new WorldBinding(
@@ -1134,6 +1168,7 @@ function boot(): void {
     statsOpen = false;
     banner = null;
     flash = null;
+    castQueue.length = 0; // a world that is gone never announces
     lastCharLine = null;
     // The DOM startRun's opening bookkeeping (app.ts): the trial supply rides along as a
     // one-run gift — de-duplicated by the session — and is spent the moment a scoring run
@@ -1190,6 +1225,7 @@ function boot(): void {
     statsOpen = false;
     banner = null;
     flash = null;
+    castQueue.length = 0; // a world that is gone never announces
     lastCharLine = null;
     // A demo-style random build, so the debug run can actually clear sectors and reach drafts.
     const rng = new RNG(randomSeed());
@@ -1467,7 +1503,7 @@ function boot(): void {
       dps += (dealt / Math.max(dt, 1e-4) - dps) * (1 - Math.exp(-dt / 0.5));
       // The banner and the cut-in time out on real time; an expiry flips the signature, which repaints.
       if (banner && Date.now() > bannerUntil) banner = null;
-      if (flash && Date.now() > flashUntil) flash = null;
+      if (flash && Date.now() > flashUntil) stepCastCeremony();
       // A character boss's spoken line (`state.line` holds her last line's key): a NEW key
       // lights the banner plate under her name — the DOM HUD's 3.8s plate, same wording.
       const char = world.session.world.character;

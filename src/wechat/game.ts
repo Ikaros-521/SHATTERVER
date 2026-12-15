@@ -387,6 +387,13 @@ function boot(): void {
         ),
       );
     } else if (current.kind === 'shop') {
+      // A same-tab redraw keeps the shelf under the finger — the DOM shop records scrollTop
+      // before it re-hangs its cards; a tab switch still starts from the top.
+      const reshop = (): void => {
+        const mark = ui.scrollMark();
+        rebuild();
+        ui.restoreScrollMark(mark);
+      };
       ui.setTree(
         shopTree(
           save,
@@ -403,49 +410,49 @@ function boot(): void {
             },
             buyProtocol: (id: string): void => {
               buyProtocol(save, id);
-              rebuild();
+              reshop();
             },
             buySupply: (id: string): void => {
               buySupply(save, id);
-              rebuild();
+              reshop();
             },
             buyCompanion: (id: string): void => {
               buyCompanion(save, id);
-              rebuild();
+              reshop();
             },
             toggleParty: (id: string): void => {
-              if (toggleParty(save, id)) rebuild();
+              if (toggleParty(save, id)) reshop();
             },
             setCompanionSkill: (id: string, kind?: string): void => {
-              if (setCompanionSkill(save, id, kind as CompanionSkillKind)) rebuild();
+              if (setCompanionSkill(save, id, kind as CompanionSkillKind)) reshop();
             },
             buySkin: (id: string): void => {
               buySkin(save, id);
-              rebuild();
+              reshop();
             },
             buyTheme: (id: string): void => {
               buyTheme(save, id);
-              rebuild();
+              reshop();
             },
             equipSkin: (id: string | null, kind): void => {
               equipSkin(save, id, kind);
-              rebuild();
+              reshop();
             },
             equipTheme: (id: string | null): void => {
               equipTheme(save, id);
-              rebuild();
+              reshop();
             },
             toggleWishlist: (id: string): void => {
               toggleWishlist(save, id);
-              rebuild();
+              reshop();
             },
             toggleLoadout: (id: string): void => {
               toggleLoadout(save, id);
-              rebuild();
+              reshop();
             },
             setTrial: (id: string): void => {
               setTrialSupply(save, id);
-              rebuild();
+              reshop();
             },
           },
           width,

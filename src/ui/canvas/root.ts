@@ -91,6 +91,46 @@ export class CanvasUi {
     this.dirty = true;
   }
 
+  /**
+   * The deepest vertical scroller — the dialog body's shelf, not the centring page around the
+   * box. Same-tab redraws record where it sits before they replace the tree.
+   */
+  private deepestScroll(): ScrollWidget | null {
+    let best: ScrollWidget | null = null;
+    let bestDepth = -1;
+    if (!this.tree) return null;
+    const walk = (widget: Widget, depth: number): void => {
+      if (widget.kind === 'scroll' && widget.axis !== 'x' && depth > bestDepth) {
+        best = widget;
+        bestDepth = depth;
+      }
+      if (widget.kind === 'panel' || widget.kind === 'row') {
+        for (const child of widget.children) walk(child, depth + 1);
+        if (widget.kind === 'panel' && widget.overlay) walk(widget.overlay, depth + 1);
+      } else if (widget.kind === 'scroll') {
+        walk(widget.child, depth + 1);
+      }
+    };
+    walk(this.tree, 0);
+    return best;
+  }
+
+  /** Where the shelf sits now — the scrollTop a same-tab redraw must not lose. */
+  scrollMark(): number {
+    return this.deepestScroll()?.offset ?? 0;
+  }
+
+  /** Puts the shelf back after a redraw, clamped to whatever the new cards measure. */
+  restoreScrollMark(offset: number): void {
+    const scroller = this.deepestScroll();
+    if (!scroller) return;
+    const max = Math.max(0, scroller.contentH - scroller.viewportH);
+    const next = Math.min(Math.max(0, offset), max);
+    if (next === scroller.offset) return;
+    scroller.offset = next;
+    this.relayout();
+  }
+
   /** Paints the frame when something changed; answers whether it drew. */
   frame(): boolean {
     if (!this.tree || !this.dirty) return false;

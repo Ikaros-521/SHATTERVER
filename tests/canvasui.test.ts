@@ -18,6 +18,7 @@ import {
   paragraph,
   row,
   scroll,
+  spacer,
   type ButtonWidget,
   type Widget,
 } from '../src/ui/canvas/widgets';
@@ -174,6 +175,44 @@ describe('hitTest', () => {
     expect(b.y).toBe(0);
     expect(hitTest(sc, b.x + 1, b.y + 1)).toBe(b);
     expect(hitTest(sc, 50, 500)).toBeNull(); // below the viewport
+  });
+
+  it('carries the body scroller across a same-tab redraw', () => {
+    // The shop page's shape: a centring page scroller around the box, the shelf's own scroller
+    // nested inside it. 200 px of cards in a 40 px viewport leaves 160 to travel.
+    const makeTree = (): { page: Widget; body: ReturnType<typeof scroll> } => {
+      const body = scroll(panel([spacer(100), spacer(100)], { padding: 0, gap: 0 }), 40);
+      const page = scroll(panel([body], { padding: 0, bg: false, stroke: false }), 200, 0, true);
+      return { page, body };
+    };
+    const ui = new CanvasUi({
+      surface: {
+        width: 100,
+        height: 200,
+        clear: () => undefined,
+        box: () => undefined,
+        clip: (_x: number, _y: number, _w: number, _h: number, draw: () => void) => draw(),
+        text: () => undefined,
+        measure: (str: string, size: number) => m.measure(str, size),
+      },
+      theme: DEFAULT_THEME,
+    });
+    const first = makeTree();
+    ui.setTree(first.page);
+    // Drag the shelf up 30 px: the mark reads the body scroller, not the still-settled page one.
+    ui.pointerDown(first.body.x + 5, first.body.y + 5);
+    ui.pointerMove(first.body.x + 5, first.body.y - 25);
+    ui.pointerUp(first.body.x + 5, first.body.y - 25);
+    expect(ui.scrollMark()).toBe(30);
+    // The redraw starts from the top (setTree hands over a fresh tree); restoring puts the shelf
+    // back where it was, and a mark past the end clamps to the new content's limit.
+    const mark = ui.scrollMark();
+    ui.setTree(makeTree().page);
+    expect(ui.scrollMark()).toBe(0);
+    ui.restoreScrollMark(mark);
+    expect(ui.scrollMark()).toBe(30);
+    ui.restoreScrollMark(500);
+    expect(ui.scrollMark()).toBe(160);
   });
 });
 

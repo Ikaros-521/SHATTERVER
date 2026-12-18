@@ -3535,6 +3535,8 @@ export class UI implements HudHost {
       card.classList.remove('sheen');
       void (card as HTMLElement & { offsetWidth: number }).offsetWidth;
       card.classList.add('sheen');
+      // Hand the foil back to the idle drift once the sweep has crossed the card.
+      window.setTimeout(() => card.classList.remove('sheen'), 1200);
     });
     overlay.querySelector('.card-preview-close')?.addEventListener('click', close);
     backdrop?.addEventListener('click', (event) => {

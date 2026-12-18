@@ -2547,6 +2547,22 @@ button.sigil-tile:hover {
   animation: none;
 }
 
+/* The preview's idle drift sits behind a coarse-pointer gate: desktop steers the foil with the
+   resting mouse, touch has no pointer between taps, so the enlarged card would otherwise
+   never move on its own. The tap sweep replays what a gallery tap runs and must sit after
+   the drift — the two selectors tie on specificity, so source order decides, and the sweep
+   has to outrank the drift while `.sheen` is on (ui.ts drops the class once the sweep ends,
+   handing the foil back to the drift). The `.still` switch above gates both. */
+@media (pointer: coarse) {
+  #card-preview:not(.still) .holo-card.unlocked .holo-card-shine {
+    animation: holo-sheen 5.5s linear infinite;
+  }
+}
+
+#card-preview:not(.still) .holo-card.sheen .holo-card-shine {
+  animation: holo-sheen 1.1s ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .holo-card-shine,
   .holo-card-sparkle {
@@ -2822,6 +2838,10 @@ button.sigil-tile:hover {
   background: rgb(3 5 14 / 0.88);
   backdrop-filter: blur(7px);
   cursor: zoom-out;
+  /* A touch drag steers the card (tilt + foil) instead of scrolling the gallery behind the
+     blur; without this the browser cancels the pointer stream for page scroll mid-gesture. */
+  touch-action: none;
+  user-select: none;
 }
 
 #card-preview .holo-card {

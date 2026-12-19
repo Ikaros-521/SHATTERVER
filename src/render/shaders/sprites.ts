@@ -3,8 +3,8 @@
  *
  * Petals, blossoms, bubbles, leaves, crests of water, fans, boughs, gems, arcs of light,
  * little fish, gears, tumbleweeds, lengths of riveted steel, puffs of dust, feathers, round
- * melons, and — for the flat graphic looks — cut-corner plates, slanted bars, chevrons, flat
- * diamonds, stars, pixel clusters and zigzags. They share the
+ * melons, small worlds, and — for the flat graphic looks — cut-corner plates, slanted bars,
+ * chevrons, flat diamonds, stars, pixel clusters and zigzags. They share the
  * instance shader's vertex layout — a theme sprite is one instance,
  * written through `Pen.sprite` into the sprite batches — but nothing else: the game's own shapes
  * (bricks, the paddle, glows, rings, strokes) never run this code, and this code never runs for
@@ -43,12 +43,13 @@ export const SHAPE_DIAMOND = 19;
 export const SHAPE_STAR = 20;
 export const SHAPE_PIXELS = 21;
 export const SHAPE_ZIG = 22;
+export const SHAPE_PLANET = 23;
 
 /** Sprite flag: the shape is mirrored across its own vertical axis. */
 export const FLAG_MIRROR = 1;
 
 /** How many shapes the program knows: anything at or past this draws nothing. */
-export const SPRITE_SHAPES = 23;
+export const SPRITE_SHAPES = 24;
 
 /** The instance shader's vertex stage, plus the third shape parameter it never needed. */
 export const SPRITE_VERT = `#version 300 es
@@ -613,6 +614,42 @@ vec4 spMelon(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2
   return vec4((col * m + mix(rgb, vec3(1.0), 0.4) * bleed(d, unit * 0.8) * halo) * alpha, m * alpha);
 }
 
+// A whole small world seen square on: sea and land under a drift of cloud, lit from the upper
+// left, with a rim of air along its limb. p0 is the share of land, p1 turns the globe (the land
+// wanders east and the cloud drifts a little faster), p2 the strength of the cloud. rgb is the sea.
+vec4 spPlanet(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2, float flash, float halo) {
+  vec2 q = p / h;
+  float unit = min(h.x, h.y);
+  float r = length(q);
+  float d = (r - 0.94) * unit;
+  float m = cover(d, uPixel);
+  // On the sphere, z toward the eye, and the light from the upper left and a little in front.
+  vec2 e = q / 0.94;
+  vec3 n = vec3(e, sqrt(max(1.0 - dot(e, e), 0.0)));
+  vec3 l = vec3(-0.50, -0.62, 0.60) / 0.98;
+  float lit = clamp(dot(n, l), 0.0, 1.0);
+  // The land: blotches of two sizes, wandering east as the globe turns.
+  float share = clamp(p0, 0.0, 1.0);
+  vec2 g = vec2(n.x * 2.6 + p1 * 0.6, n.y * 2.6);
+  float landN = vnoise(g) * 0.62 + vnoise(g * 2.3 + 7.0) * 0.38;
+  float land = smoothstep(0.62 - share * 0.28, 0.64 - share * 0.28, landN);
+  float shelf = smoothstep(0.50, 0.62, landN) * (1.0 - land);
+  vec3 sea = mix(rgb * 0.42, rgb, shelf * 0.7);
+  vec3 ground = mix(vec3(0.16, 0.34, 0.14), vec3(0.44, 0.38, 0.24), vnoise(g * 1.7 + 21.0));
+  vec3 col = mix(sea, ground * (0.35 + 0.85 * lit), land);
+  col = mix(col, sea, shelf * 0.35);
+  col *= 0.30 + 0.90 * lit;
+  // The cloud, torn and drifting a little faster than the land under it.
+  float cloud = smoothstep(0.52, 0.72, vnoise(g * 1.4 + vec2(p1 * 0.35, 3.0)) * 0.6 + vnoise(g * 3.1 + 11.0) * 0.4) * clamp(p2, 0.0, 1.0);
+  col = mix(col, vec3(0.86, 0.90, 0.96) * (0.18 + 0.85 * lit), cloud * 0.85);
+  // Air lying thick toward the limb, and one highlight from the light.
+  col += vec3(0.30, 0.55, 1.05) * pow(1.0 - n.z, 3.0) * (0.20 + 0.50 * lit);
+  vec3 hv = normalize(l + vec3(0.0, 0.0, 1.0));
+  col += vec3(1.0, 0.99, 0.96) * pow(max(dot(n, hv), 0.0), 30.0) * 0.45;
+  col += rgb * flash * 0.5;
+  return vec4((col * m + mix(rgb, vec3(1.0), 0.4) * bleed(d, unit * 0.9) * halo) * alpha, m * alpha);
+}
+
 // ── flat graphic shapes ─────────────────────────────────────────────────────────────
 // The seven below share one manner: flat fills, hard edges, no texture. They are for the looks
 // that take after a screen's own drawing rather than after anything in the world.
@@ -824,6 +861,7 @@ void main() {
   else if (shape == 20) outColor = spStar(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
   else if (shape == 21) outColor = spPixels(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
   else if (shape == 22) outColor = spZig(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
+  else if (shape == 23) outColor = spPlanet(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
   else outColor = vec4(0.0);
 }
 `;

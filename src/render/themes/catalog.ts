@@ -4,6 +4,7 @@ import { OCEAN } from './facts/ocean';
 import { GILDED } from './facts/gilded';
 import { NEON } from './facts/neon';
 import { PLUME } from './facts/plume';
+import { TWINFALL } from './facts/twinfall';
 import { VALOR } from './facts/valor';
 import { SAKURA } from './facts/sakura';
 import { WASTELAND } from './facts/wasteland';
@@ -48,6 +49,7 @@ export const THEME_FACTS: readonly ThemeFacts<ThemeId>[] = [
   VALOR,
   GILDED,
   NEON,
+  TWINFALL,
 ];
 
 /** A theme's facts by id. */

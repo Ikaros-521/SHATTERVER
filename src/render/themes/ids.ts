@@ -15,6 +15,7 @@ export const THEME_IDS = [
   'valor',
   'gilded',
   'neon',
+  'twinfall',
 ] as const;
 
 /** Any theme the game knows by id. */

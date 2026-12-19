@@ -6,6 +6,7 @@ import { CLOUDSEA_ART } from './art/cloudsea';
 import { GILDED_ART } from './art/gilded';
 import { NEON_ART } from './art/neon';
 import { PLUME_ART } from './art/plume';
+import { TWINFALL_ART } from './art/twinfall';
 import { VALOR_ART } from './art/valor';
 import { themeFragment } from './background';
 import { THEME_FACTS, type ThemeId } from './catalog';
@@ -15,6 +16,7 @@ import { paintOceanBall, paintOceanPaddle } from './paint/ocean';
 import { paintGildedBall, paintGildedPaddle } from './paint/gilded';
 import { paintNeonBall, paintNeonPaddle } from './paint/neon';
 import { paintPlumeBall, paintPlumePaddle } from './paint/plume';
+import { paintTwinfallBall, paintTwinfallPaddle } from './paint/twinfall';
 import { paintValorBall, paintValorPaddle } from './paint/valor';
 import { paintSakuraBall, paintSakuraPaddle } from './paint/sakura';
 import { paintWastelandBall, paintWastelandPaddle } from './paint/wasteland';
@@ -43,6 +45,7 @@ const ART: Record<ThemeId, ThemeArt<ThemeId>> = {
   valor: VALOR_ART,
   gilded: GILDED_ART,
   neon: NEON_ART,
+  twinfall: TWINFALL_ART,
 };
 
 /** Each theme's painters, keyed by id. A theme without painters cannot be registered. */
@@ -56,6 +59,7 @@ const PAINTERS: Record<ThemeId, { paddle: PaddlePainter; ball: BallPainter }> = 
   valor: { paddle: paintValorPaddle, ball: paintValorBall },
   gilded: { paddle: paintGildedPaddle, ball: paintGildedBall },
   neon: { paddle: paintNeonPaddle, ball: paintNeonBall },
+  twinfall: { paddle: paintTwinfallPaddle, ball: paintTwinfallBall },
 };
 
 function themeOf(facts: ThemeFacts<ThemeId>): ThemeConfig<ThemeId> {

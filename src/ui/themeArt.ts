@@ -976,6 +976,80 @@ function neonScene(ctx: Ctx, w: number, h: number, c: ThemeColors): void {
   for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
 }
 
+function twinfallScene(ctx: Ctx, w: number, h: number, c: ThemeColors): void {
+  base(ctx, w, h, c);
+  const m = Math.min(w, h);
+  // The dusk, warming to gold along the horizon.
+  const band = ctx.createLinearGradient(0, h * 0.52, 0, h * 0.86);
+  band.addColorStop(0, rgba(0xe8b84a, 0));
+  band.addColorStop(1, rgba(0xe8b84a, 0.3));
+  ctx.fillStyle = band;
+  ctx.fillRect(0, h * 0.52, w, h * 0.34);
+  // The twin worlds, low and touching, each rimmed in the blue of its air.
+  for (const side of [-1, 1]) {
+    const x = w * 0.5 + side * m * 0.155;
+    const y = h * 0.74;
+    const r = m * 0.165;
+    const sea = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.15, x, y, r);
+    sea.addColorStop(0, '#6ea8e8');
+    sea.addColorStop(1, '#152a52');
+    disc(ctx, x, y, r, sea);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(64, 140, 84, 0.75)';
+    ctx.fillRect(x - r * 0.7, y - r * 0.5, r * 0.62, r * 0.5);
+    ctx.fillRect(x + r * 0.15, y + r * 0.1, r * 0.7, r * 0.55);
+    ctx.restore();
+    ctx.lineWidth = m * 0.014;
+    ctx.strokeStyle = 'rgba(130, 200, 255, 0.9)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.stroke();
+  }
+  // The star where they touch: a knot of light, a level ray and its halo.
+  const sx = w * 0.5;
+  const sy = h * 0.74 - m * 0.045;
+  const burst = ctx.createRadialGradient(sx, sy, 0, sx, sy, m * 0.24);
+  burst.addColorStop(0, 'rgba(255, 244, 214, 0.95)');
+  burst.addColorStop(1, 'rgba(255, 244, 214, 0)');
+  ctx.fillStyle = burst;
+  ctx.fillRect(sx - m * 0.24, sy - m * 0.24, m * 0.48, m * 0.48);
+  ctx.fillStyle = '#fff6dc';
+  ctx.fillRect(sx - m * 0.16, sy - m * 0.008, m * 0.32, m * 0.016);
+  disc(ctx, sx, sy, m * 0.02, '#fff6dc');
+  // The near ridge, black against the dusk.
+  ctx.fillStyle = '#0d0918';
+  polygon(ctx, [
+    [0, h * 0.9],
+    [w * 0.3, h * 0.82],
+    [w * 0.55, h * 0.92],
+    [w * 0.8, h * 0.84],
+    [w, h * 0.9],
+    [w, h],
+    [0, h],
+  ]);
+  ctx.fill();
+  // The great tree in the left column, a gold vein in its trunk.
+  ctx.fillStyle = '#16301f';
+  ctx.fillRect(w * 0.135, h * 0.66, m * 0.022, m * 0.17);
+  ctx.fillStyle = rgba(0xe8b84a, 0.8);
+  ctx.fillRect(w * 0.142, h * 0.68, m * 0.008, m * 0.13);
+  disc(ctx, w * 0.15, h * 0.58, m * 0.11, 'rgba(46, 122, 68, 0.85)');
+  disc(ctx, w * 0.21, h * 0.63, m * 0.07, 'rgba(46, 122, 68, 0.8)');
+  // The white tower in the right column, its lamp shedding light about it.
+  const lamp = ctx.createRadialGradient(w * 0.865, h * 0.49, 0, w * 0.865, h * 0.49, m * 0.1);
+  lamp.addColorStop(0, 'rgba(255, 240, 205, 0.8)');
+  lamp.addColorStop(1, 'rgba(255, 240, 205, 0)');
+  ctx.fillStyle = lamp;
+  ctx.fillRect(w * 0.765, h * 0.39, m * 0.2, m * 0.2);
+  ctx.fillStyle = 'rgba(226, 224, 214, 0.75)';
+  ctx.fillRect(w * 0.853, h * 0.5, m * 0.026, m * 0.3);
+  ctx.fillStyle = 'rgba(226, 224, 214, 0.92)';
+  ctx.fillRect(w * 0.846, h * 0.478, m * 0.04, m * 0.024);
+}
+
 const SCENES: Record<ThemeId, ScenePainter> = {
   sakura: sakuraScene,
   ocean: oceanScene,
@@ -986,6 +1060,7 @@ const SCENES: Record<ThemeId, ScenePainter> = {
   gilded: gildedScene,
   neon: neonScene,
   plume: plumeScene,
+  twinfall: twinfallScene,
 };
 
 // ───────────────────────────── paddles ─────────────────────────────
@@ -1338,6 +1413,30 @@ function neonPaddle(ctx: Ctx, x: number, y: number, len: number, thick: number, 
   ctx.stroke();
 }
 
+function twinfallPaddle(ctx: Ctx, x: number, y: number, len: number, thick: number, c: ThemeColors): void {
+  // A dark bough in a green rim, a thread of gold running along inside it, buds on its top edge.
+  capsule(ctx, x, y, len + thick * 0.25, thick * 1.5);
+  ctx.fillStyle = css(c.secondary);
+  ctx.fill();
+  capsule(ctx, x, y, len, thick);
+  ctx.fillStyle = '#122b1a';
+  ctx.fill();
+  // The vein, brightest at its middle.
+  const vein = ctx.createLinearGradient(x - len, y, x + len, y);
+  vein.addColorStop(0, rgba(0xe8b84a, 0.15));
+  vein.addColorStop(0.5, 'rgba(255, 214, 120, 0.9)');
+  vein.addColorStop(1, rgba(0xe8b84a, 0.15));
+  ctx.strokeStyle = vein;
+  ctx.lineWidth = thick * 0.24;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x - len * 0.92, y);
+  ctx.lineTo(x + len * 0.92, y);
+  ctx.stroke();
+  // The leaf buds along the top.
+  for (const u of [-0.55, 0.05, 0.6]) disc(ctx, x + u * len, y - thick * 0.62, thick * 0.13, '#ffd678');
+}
+
 const PADDLES: Record<ThemeId, ThumbPaddle> = {
   sakura: sakuraPaddle,
   ocean: oceanPaddle,
@@ -1348,6 +1447,7 @@ const PADDLES: Record<ThemeId, ThumbPaddle> = {
   gilded: gildedPaddle,
   neon: neonPaddle,
   plume: plumePaddle,
+  twinfall: twinfallPaddle,
 };
 
 // ───────────────────────────── balls ─────────────────────────────
@@ -1652,6 +1752,37 @@ function neonBall(ctx: Ctx, x: number, y: number, r: number, c: ThemeColors): vo
   disc(ctx, x, y, r * 0.6, '#ffffff');
 }
 
+function twinfallBall(ctx: Ctx, x: number, y: number, r: number, _c: ThemeColors): void {
+  // A small world: sea, land, a drift of cloud and a rim of air.
+  const glow = ctx.createRadialGradient(x, y, r * 0.5, x, y, r * 2.2);
+  glow.addColorStop(0, 'rgba(111, 168, 255, 0.4)');
+  glow.addColorStop(1, 'rgba(111, 168, 255, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 2.2, 0, TAU);
+  ctx.fill();
+  const sea = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.15, x, y, r);
+  sea.addColorStop(0, '#6ea8e8');
+  sea.addColorStop(1, '#152a52');
+  disc(ctx, x, y, r, sea);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.clip();
+  ctx.fillStyle = 'rgba(64, 140, 84, 0.85)';
+  ctx.fillRect(x - r * 0.8, y - r * 0.45, r * 0.75, r * 0.6);
+  ctx.fillRect(x + r * 0.2, y + r * 0.05, r * 0.8, r * 0.6);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.fillRect(x - r * 0.9, y + r * 0.25, r * 1.9, r * 0.16);
+  ctx.fillRect(x - r * 0.5, y - r * 0.75, r * 1.4, r * 0.14);
+  ctx.restore();
+  ctx.lineWidth = r * 0.12;
+  ctx.strokeStyle = 'rgba(130, 200, 255, 0.9)';
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.97, 0, TAU);
+  ctx.stroke();
+}
+
 const BALLS: Record<ThemeId, PartPainter> = {
   sakura: sakuraBall,
   ocean: oceanBall,
@@ -1662,6 +1793,7 @@ const BALLS: Record<ThemeId, PartPainter> = {
   gilded: gildedBall,
   neon: neonBall,
   plume: plumeBall,
+  twinfall: twinfallBall,
 };
 
 // ───────────────────────────── entry ─────────────────────────────

@@ -2299,6 +2299,18 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Neon Night City',
         desc: 'Backdrop theme: a neon night city of blocks and lit windows. A banded sun sets behind the skyline, a cyan grid runs back to a pink line, and bars slip out of place now and then.',
       },
+      twinfall_paddle: {
+        name: 'Gilded Bough',
+        desc: 'Paddle theme: a dark moss bough edged in green, a thread of gold running along inside it. Leaf buds light as the flow passes, and the whole vein flares on a catch.',
+      },
+      twinfall_ball: {
+        name: 'Azure World',
+        desc: 'Ball theme: cloud drifting over a deep blue sea, its land and its rim of air plainly seen, turning slowly.',
+      },
+      twinfall_bg: {
+        name: 'Two Worlds at Dusk',
+        desc: 'Backdrop theme: two planets close in from either horizon and touch in a burst of starlight, the seam runs gold-red, and the joined world settles into violet cracks. A great tree and a white tower stand in the columns.',
+      },
     },
     theme: {
       buySet: 'Exchange set',
@@ -2342,6 +2354,10 @@ export const en: UiDict & { content: ContentOverrides } = {
       neon: {
         name: 'Glitch Neon',
         desc: 'A neon night that has dropped a frame: pink and cyan outlines set apart, a pixel core, city windows and a banded sun.',
+      },
+      twinfall: {
+        name: 'Duskfall',
+        desc: 'A dusk of twin worlds: a great tree and a white tower stand in the columns, two azure planets touch in a burst of starlight, and the joined land cracks with gold-red light.',
       },
     },
     ms: {

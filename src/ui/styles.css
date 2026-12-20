@@ -5869,8 +5869,11 @@ button.shop-theme-art:focus-visible {
 }
 
 /* The try-on's screen is the demo itself — the live scene wearing the outfit — so this overlay
-   brings no dim and no blur of its own, only a vignette for the pill to read against. */
-.theme-preview {
+   brings no dim and no blur of its own, only a vignette for the pill to read against. The coarse
+   pointer restates the selector: the touch devices' darker `.screen` dim (same file, § coarse)
+   out-specifies a single-class override and would otherwise black the try-on out on phones. */
+.theme-preview,
+:root[data-pointer='coarse'] .theme-preview {
   align-items: flex-start;
   justify-content: center;
   background: radial-gradient(120% 95% at 50% 42%, rgb(5 6 15 / 0) 45%, rgb(5 6 15 / 0.35) 100%);

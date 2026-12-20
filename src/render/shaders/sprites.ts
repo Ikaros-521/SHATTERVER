@@ -634,18 +634,21 @@ vec4 spPlanet(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p
   float landN = vnoise(g) * 0.62 + vnoise(g * 2.3 + 7.0) * 0.38;
   float land = smoothstep(0.62 - share * 0.28, 0.64 - share * 0.28, landN);
   float shelf = smoothstep(0.50, 0.62, landN) * (1.0 - land);
-  vec3 sea = mix(rgb * 0.42, rgb, shelf * 0.7);
+  vec3 sea = mix(rgb * 0.36, rgb, shelf * 0.7);
   vec3 ground = mix(vec3(0.16, 0.34, 0.14), vec3(0.44, 0.38, 0.24), vnoise(g * 1.7 + 21.0));
   vec3 col = mix(sea, ground * (0.35 + 0.85 * lit), land);
   col = mix(col, sea, shelf * 0.35);
-  col *= 0.30 + 0.90 * lit;
+  col *= 0.22 + 0.62 * lit;
+  // White polar caps, so the little world reads as an Earth and not as any ball.
+  float cap = smoothstep(0.74, 0.86, abs(n.y));
+  col = mix(col, vec3(0.88, 0.92, 0.97) * (0.30 + 0.55 * lit), cap * 0.85);
   // The cloud, torn and drifting a little faster than the land under it.
   float cloud = smoothstep(0.52, 0.72, vnoise(g * 1.4 + vec2(p1 * 0.35, 3.0)) * 0.6 + vnoise(g * 3.1 + 11.0) * 0.4) * clamp(p2, 0.0, 1.0);
-  col = mix(col, vec3(0.86, 0.90, 0.96) * (0.18 + 0.85 * lit), cloud * 0.85);
+  col = mix(col, vec3(0.84, 0.88, 0.95) * (0.12 + 0.60 * lit), cloud * 0.85);
   // Air lying thick toward the limb, and one highlight from the light.
-  col += vec3(0.30, 0.55, 1.05) * pow(1.0 - n.z, 3.0) * (0.20 + 0.50 * lit);
+  col += vec3(0.30, 0.55, 1.05) * pow(1.0 - n.z, 3.0) * (0.14 + 0.38 * lit);
   vec3 hv = normalize(l + vec3(0.0, 0.0, 1.0));
-  col += vec3(1.0, 0.99, 0.96) * pow(max(dot(n, hv), 0.0), 30.0) * 0.45;
+  col += vec3(1.0, 0.99, 0.96) * pow(max(dot(n, hv), 0.0), 30.0) * 0.30;
   col += rgb * flash * 0.5;
   return vec4((col * m + mix(rgb, vec3(1.0), 0.4) * bleed(d, unit * 0.9) * halo) * alpha, m * alpha);
 }

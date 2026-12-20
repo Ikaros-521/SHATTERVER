@@ -12,8 +12,12 @@ import { breathe } from './common';
 const BARK: Color = [0.1, 0.3, 0.16];
 const RIM: Color = [0.22, 1.05, 0.45];
 const GOLD: Color = [1.9, 0.73, 0.22];
-const SEA: Color = [0.3, 0.55, 1.15];
-const AIR: Color = [0.65, 0.85, 1.2];
+// The sea sits low in HDR on purpose: the stock hot centre and the bloom both pile onto the ball
+// after this body is drawn, and a bright sea would bleach to white and read as a light ball.
+const SEA: Color = [0.14, 0.3, 0.66];
+// The ring of air about the limb: cool, but below the bloom threshold, so it outlines the disc
+// instead of glowing round it.
+const AIR: Color = [0.4, 0.55, 0.78];
 /** What overdrive does: the body's colour is feedback, so the theme steps aside for it. */
 const OVERDRIVE_VEIN: Color = [0.62, 0.84, 0.9];
 const OVERDRIVE_RIM: Color = [0.45, 0.85, 1.0];
@@ -91,9 +95,9 @@ export const paintTwinfallBall: BallPainter = (pen, f): void => {
   pen.sprite(SHAPE_PLANET, f.x, f.y, r, r, 0, SEA, a, {
     p0: 0.5,
     p1: roll,
-    p2: 0.55,
-    halo: 0.18,
+    p2: 0.45,
+    halo: 0.12,
     pad: 5,
   });
-  pen.ring(f.x, f.y, f.r * 1.7, 2.2, AIR, 0.5 * a);
+  pen.ring(f.x, f.y, f.r * 1.7, 2.2, AIR, 0.4 * a);
 };

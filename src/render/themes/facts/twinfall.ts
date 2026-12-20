@@ -33,12 +33,15 @@ export const TWINFALL: ThemeFacts<'twinfall'> = {
     name: '蔚蓝行星',
     en: 'AZURE WORLD',
     desc: '球体主题：深蓝海面上浮着云，陆块与蓝色大气边清晰可见，缓缓转动。',
-    glow: { glow: 0x6fa8ff, trail: 0xbcd8ff, core: 0xf2f7ff },
-    // The planet is a body with a face of its own, so it takes less of the stock glow than a
-    // comet (that glow is additive, and would bleach the sea into a pale disc), and it turns its
-    // hot heart down to a soft light pooled inside the crust.
-    halo: [0.55, 0.4],
-    coreLight: 0.2,
+    glow: { glow: 0x5f8cd8, trail: 0x9fc0ef, core: 0xeef4ff },
+    // The planet is a body with a face of its own, so it takes much less of the stock glow than a
+    // comet (that glow is additive, and would bleach the sea into a pale disc): the hot heart is
+    // dialled down to a hint of sun glare on the sea (the planet has its own lit face, and the
+    // stock centre at anything near the melon's level whites out the middle of the disc), and
+    // the wide halo and saturated bloom stay low so the rim of air outlines the ball, not a wash
+    // of light.
+    halo: [0.36, 0.31],
+    coreLight: 0.07,
   },
   bg: {
     price: 3000,

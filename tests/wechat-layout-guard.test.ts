@@ -34,6 +34,7 @@ const menuActions: MenuActions = {
   codex(): void {},
   history(): void {},
   cloud(): void {},
+  club(): void {},
   settings(): void {},
   changelog(): void {},
 };
@@ -80,6 +81,7 @@ function screens(width: number, height: number): [string, Widget][] {
           badgeText: '可兑换',
           dailyBadge: null,
           seasonText: '赛季2026-12 · 余30天',
+          showClub: false,
         },
         width,
         height,

@@ -34,6 +34,7 @@ const actions: MenuActions = {
   codex: () => fired.push('codex'),
   history: () => fired.push('history'),
   cloud: () => fired.push('cloud'),
+  club: () => fired.push('club'),
   settings: () => fired.push('settings'),
   changelog: () => fired.push('changelog'),
 };
@@ -45,6 +46,7 @@ const MODEL = {
   badgeText: '首礼',
   dailyBadge: null,
   seasonText: '赛季2026-12 · 余30天',
+  showClub: false,
 };
 
 function menu(width = 400, height = 800): Widget {
@@ -182,6 +184,20 @@ describe('menuTree', () => {
       'cloud',
       'settings',
     ]);
+  });
+
+  it('slides the game club in after the cloud board once its openlink is configured', () => {
+    const root = menuTree(actions, { ...MODEL, showClub: true }, 400, 800);
+    const all = buttons(root);
+    expect(all).toHaveLength(10);
+    // The club takes the ninth slot beside the cloud board; settings keeps the closing slot.
+    expect(all[8]?.index).toBe('09');
+    expect(all[8]?.text).toBe('游戏圈');
+    expect(all[8]?.sub).toBe('COMMUNITY');
+    expect(all[9]?.index).toBe('10');
+    expect(all[9]?.text).toBe('设置');
+    all[8]?.onTap();
+    expect(fired).toEqual(['club']);
   });
 });
 

@@ -45,6 +45,7 @@ import type { BoardInfo } from '../net/cheddaboards';
 import { formatNumber } from '../core/math';
 import { FANOUT_BOARDS } from '../net/cloud';
 import { buildMenuModel } from './menumodel';
+import { openGameClub } from './gameclub';
 import { cloudBoardTree, type CloudBoardState, type CloudTone } from './screens/cloudboard';
 import { codexTree, type CodexTab } from './screens/codex';
 import { changelogTree, changelogUnseen } from './screens/changelog';
@@ -544,6 +545,7 @@ function boot(): void {
       resultsReturn = false;
       openCloud();
     },
+    club: openGameClub,
     history: (): void => {
       resultsReturn = false;
       current = { kind: 'history', tab: 'campaign' };

@@ -230,6 +230,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     collection: 'Gallery',
     history: 'Records',
     cloud: 'Cloud board',
+    club: 'Game club',
     settings: 'Settings',
     help: 'Move the mouse to steer · <kbd>Space</kbd>/click for Overdrive · <kbd>P</kbd> to pause',
     recordsEmpty: 'No records yet. Your first run starts here.',
@@ -986,6 +987,14 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuLabel: 'Release notes',
     menuAria: 'Release notes',
     versions: [
+      {
+        version: '0.18.1',
+        date: '2026-12-22',
+        title: 'Game club entry',
+        notes: [
+          '<b>New entry</b>: the main menu gains a game club — open it in-game to see what players share, talk strategy, and leave feedback.',
+        ],
+      },
       {
         version: '0.18.0',
         date: '2026-12-12',

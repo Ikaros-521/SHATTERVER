@@ -280,6 +280,7 @@ export const zh = {
     collection: '画廊',
     history: '战绩排行',
     cloud: '云端排行榜',
+    club: '游戏圈',
     settings: '设置',
     help: '移动鼠标 控制挡板 · <kbd>空格</kbd>/点击 超载 · <kbd>P</kbd> 暂停',
     recordsEmpty: '还没有记录。第一局，从这里开始。',
@@ -1021,6 +1022,14 @@ export const zh = {
     // play, in the words the game itself uses for things, and within the platform review vocabulary
     // (no combat-flavoured terms, no inflated numbers, nothing that points off-platform).
     versions: [
+      {
+        version: '0.18.1',
+        date: '2026-12-22',
+        title: '游戏圈入口',
+        notes: [
+          '<b>新入口</b>：主菜单新增「游戏圈」，可以在游戏内打开微信游戏圈，看动态、聊玩法、提反馈。',
+        ],
+      },
       {
         version: '0.18.0',
         date: '2026-12-12',

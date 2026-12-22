@@ -50,6 +50,18 @@ interface WxKeyboardInput {
   cursor?: number;
 }
 
+/**
+ * `wx.createPageManager`'s page handle: loads a built-in page by its `openlink`, then shows it
+ * over the game. The links come from the MP console — the game club's, from 游戏圈-基础设置.
+ */
+interface WxPageManager {
+  load(options: { openlink?: string }): Promise<unknown>;
+  show(options?: Record<string, unknown>): Promise<unknown>;
+  /** Fires when the user closes the page; the manager should be destroyed after it. */
+  onClose?(callback: () => void): void;
+  destroy(): void;
+}
+
 interface WxMinGame {
   /** Absent when the base library or the project has no cloud support. */
   cloud?: WxCloud;
@@ -84,6 +96,11 @@ interface WxMinGame {
   /** App foreground/background transitions — the minigame's visibilitychange. */
   onShow?(callback: () => void): void;
   onHide?(callback: () => void): void;
+  /**
+   * Opens WeChat's built-in pages (the game club) by an MP-console `openlink`; passing one needs
+   * base library 2.30.3+. Absent on older clients and the browser harness — probe before use.
+   */
+  createPageManager?(options?: Record<string, unknown>): WxPageManager;
 }
 
 declare const wx: WxMinGame;

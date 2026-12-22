@@ -228,6 +228,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
     collection: '갤러리',
     history: '전적 랭킹',
     cloud: '클라우드 랭킹',
+    club: '게임 클럽',
     settings: '설정',
     help: '마우스로 패들 조작 · <kbd>Space</kbd>/클릭 오버드라이브 · <kbd>P</kbd> 일시정지',
     recordsEmpty: '아직 기록이 없습니다. 첫 판을 여기서 시작하세요.',
@@ -983,6 +984,14 @@ export const ko: UiDict & { content: ContentOverrides } = {
     menuLabel: '업데이트 내역',
     menuAria: '업데이트 내역 보기',
     versions: [
+      {
+        version: '0.18.1',
+        date: '2026-12-22',
+        title: '게임 클럽 입구',
+        notes: [
+          '<b>새 입구</b>: 메인 메뉴에 「게임 클럽」이 추가됩니다. 게임 안에서 열어 다른 플레이어의 소식을 보고 소통할 수 있습니다.',
+        ],
+      },
       {
         version: '0.18.0',
         date: '2026-12-12',

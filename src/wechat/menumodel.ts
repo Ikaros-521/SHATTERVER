@@ -19,6 +19,7 @@ import { CAMPAIGN_LENGTH } from '../game/levels/generator';
 import { seasonDaysLeft, seasonIndexAt, seasonTagOf } from '../game/season';
 import { starterName } from '../i18n/content';
 import type { MenuModel } from '../ui/canvas/menu';
+import { GAME_CLUB_OPENLINK } from './gameclub';
 
 /** The menu footer's records line: the same segments, in the same order, as the DOM menu. */
 export function recordsLine(save: SaveData): string {
@@ -97,5 +98,7 @@ export function buildMenuModel(save: SaveData): MenuModel {
     badgeText: badge,
     dailyBadge,
     seasonText: seasonLine(save),
+    // The club entry waits on its openlink: nothing to open until the console side exists.
+    showClub: GAME_CLUB_OPENLINK !== '',
   };
 }

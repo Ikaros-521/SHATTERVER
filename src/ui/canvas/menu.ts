@@ -43,6 +43,11 @@ export interface MenuModel {
   dailyBadge: string | null;
   /** The season ladder's countdown (plus the settled payout), always present. */
   seasonText: string;
+  /**
+   * Whether the WeChat game club (游戏圈) entry joins the list: only once its `openlink` is
+   * configured (see `src/wechat/gameclub.ts`); the DOM menu never shows one.
+   */
+  showClub: boolean;
 }
 
 export interface MenuActions {
@@ -55,6 +60,8 @@ export interface MenuActions {
   codex(): void;
   history(): void;
   cloud(): void;
+  /** The game club entry — WeChat only, and only when `showClub` let it into the list. */
+  club(): void;
   settings(): void;
   /** The release notes, from the version link under the footer. */
   changelog(): void;
@@ -70,6 +77,7 @@ const CAPTIONS = {
   codex: 'CODEX',
   history: 'RECORDS',
   cloud: 'CLOUD BOARD',
+  club: 'COMMUNITY',
   settings: 'SETTINGS',
 } as const;
 
@@ -191,22 +199,33 @@ export function menuTree(
       { padding: 0, gap: 0, bg: false, stroke: false },
     );
 
-    const list = panel(
-      [
-        entry('01', t('menu.campaign'), CAPTIONS.campaign, actions.campaign, null, g.pad),
-        entry('02', t('menu.endless'), CAPTIONS.endless, actions.endless, null, g.pad),
-        entry('03', t('shop.menuEntry'), CAPTIONS.shop, actions.shop, model.badgeText, g.pad),
-        // The daily challenge: the badge reads the settled day's best (due days show none —
-        // an empty row is the invitation, the DOM menu's same rule).
-        entry('04', t('menu.daily'), CAPTIONS.daily, actions.daily, model.dailyBadge, g.pad),
-        entry('05', t('menu.tutorial'), CAPTIONS.tutorial, actions.tutorial, null, g.pad),
-        entry('06', t('menu.codex'), CAPTIONS.codex, actions.codex, null, g.pad),
-        entry('07', t('menu.history'), CAPTIONS.history, actions.history, null, g.pad),
-        entry('08', t('menu.cloud'), CAPTIONS.cloud, actions.cloud, null, g.pad),
-        entry('09', t('menu.settings'), CAPTIONS.settings, actions.settings, null, g.pad),
-      ],
-      { padding: 0, gap, bg: false, stroke: false },
+    // The entries in list order — the club slots in after the cloud board (the online pair)
+    // once its openlink exists, so settings keeps the closing slot either way.
+    const entries: Widget[] = [
+      entry('01', t('menu.campaign'), CAPTIONS.campaign, actions.campaign, null, g.pad),
+      entry('02', t('menu.endless'), CAPTIONS.endless, actions.endless, null, g.pad),
+      entry('03', t('shop.menuEntry'), CAPTIONS.shop, actions.shop, model.badgeText, g.pad),
+      // The daily challenge: the badge reads the settled day's best (due days show none —
+      // an empty row is the invitation, the DOM menu's same rule).
+      entry('04', t('menu.daily'), CAPTIONS.daily, actions.daily, model.dailyBadge, g.pad),
+      entry('05', t('menu.tutorial'), CAPTIONS.tutorial, actions.tutorial, null, g.pad),
+      entry('06', t('menu.codex'), CAPTIONS.codex, actions.codex, null, g.pad),
+      entry('07', t('menu.history'), CAPTIONS.history, actions.history, null, g.pad),
+      entry('08', t('menu.cloud'), CAPTIONS.cloud, actions.cloud, null, g.pad),
+    ];
+    if (model.showClub)
+      entries.push(entry('09', t('menu.club'), CAPTIONS.club, actions.club, null, g.pad));
+    entries.push(
+      entry(
+        model.showClub ? '10' : '09',
+        t('menu.settings'),
+        CAPTIONS.settings,
+        actions.settings,
+        null,
+        g.pad,
+      ),
     );
+    const list = panel(entries, { padding: 0, gap, bg: false, stroke: false });
 
     // The footer (`.menu-foot`, narrow): the records line centred, an optional wishlist nudge,
     // and one closing row — the version link as its corner pill, the season countdown and the

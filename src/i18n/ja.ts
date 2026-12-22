@@ -229,6 +229,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
     collection: 'ギャラリー',
     history: '戦績ランキング',
     cloud: 'クラウドランキング',
+    club: 'ゲームサークル',
     settings: '設定',
     help: 'マウスでパドル操作 · <kbd>Space</kbd>/クリックでオーバードライブ · <kbd>P</kbd> で一時停止',
     recordsEmpty: 'まだ記録がありません。最初の1局をここから。',
@@ -985,6 +986,14 @@ export const ja: UiDict & { content: ContentOverrides } = {
     menuLabel: '更新履歴',
     menuAria: '更新履歴を見る',
     versions: [
+      {
+        version: '0.18.1',
+        date: '2026-12-22',
+        title: 'ゲームサークル入口',
+        notes: [
+          '<b>新入口</b>：メニューに「ゲームサークル」を追加。ゲーム内から開いて、プレイヤーの投稿を見たり交流したりできるようになりました。',
+        ],
+      },
       {
         version: '0.18.0',
         date: '2026-12-12',

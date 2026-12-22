@@ -17,6 +17,7 @@ const model: MenuModel = {
   badgeText: '首礼',
   dailyBadge: null,
   seasonText: '赛季2026-12 · 余30天 · 上届参与 · 发放✦200',
+  showClub: true,
 };
 
 const seen: string[] = [];

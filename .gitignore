@@ -18,3 +18,7 @@ art-src/
 __pycache__/
 .workbuddy/
 _scratch_wechat_ui/
+birthday-tribute-video/
+birthday-tribute-v3/
+birthday-tribute-fast/
+*.miora

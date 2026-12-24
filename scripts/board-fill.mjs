@@ -1,3 +1,4 @@
+/* global setTimeout, clearTimeout, AbortController, fetch */
 /**
  * board-fill.mjs — 国际榜（CheddaBoards）运营补量脚本（直发版）。
  *

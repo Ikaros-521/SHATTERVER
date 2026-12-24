@@ -1,0 +1,22 @@
+name: 国际榜日报
+
+on:
+  schedule:
+    # 10:17 北京时间，UTC 日榜换日后读取上一期归档。
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 生成日报
+        run: node scripts/international-board-daily.mjs

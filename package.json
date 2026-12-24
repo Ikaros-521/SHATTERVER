@@ -19,6 +19,8 @@
     "test:watch": "vitest",
     "lint": "eslint .",
     "check:package": "node scripts/check-package.mjs",
+    "ops:board-fill": "node scripts/board-fill.mjs",
+    "ops:board-check": "node scripts/board-fill.mjs --check",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

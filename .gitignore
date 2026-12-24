@@ -22,3 +22,7 @@ birthday-tribute-video/
 birthday-tribute-v3/
 birthday-tribute-fast/
 *.miora
+
+# 国际榜补量脚本的运行时产物（身份池状态与提交日志），只留本地。
+scripts/.board-fill-state.json*
+scripts/board-fill-log.jsonl

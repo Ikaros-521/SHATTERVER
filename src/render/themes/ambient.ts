@@ -7,6 +7,7 @@ import {
   SHAPE_FISH,
   SHAPE_LEAF,
   SHAPE_PETAL,
+  SHAPE_SNOWFLAKE,
   SHAPE_TUMBLE,
 } from '../shaders/sprites';
 
@@ -14,7 +15,7 @@ import type { AmbientKind, AmbientSpec } from './types';
 
 /**
  * The background's drifting layer: petals, bubbles, leaves, fireflies, dust, small fish,
- * tumbleweeds and feathers.
+ * tumbleweeds, feathers and snowflakes.
  *
  * It lives in window space (CSS pixels), not the world's: it is scenery behind the field, so it
  * must not shake with the camera or scale with a zoom. Each frame every particle is projected
@@ -234,6 +235,15 @@ export class AmbientField {
           );
           break;
         }
+        case 'snowflake': {
+          // Turning as it falls, and narrowing as it turns edge-on.
+          const flip = 0.55 + 0.45 * Math.abs(Math.cos(time * this.rate[i] * 1.6 + phase));
+          pen.sprite(SHAPE_SNOWFLAKE, wx, wy, s, s * flip, this.rot[i], color, 0.9 * alpha, {
+            p0: 0.92,
+            p1: 0.6,
+          });
+          break;
+        }
         case 'bubble':
           pen.sprite(SHAPE_BUBBLE, wx, wy, s, s, 0, color, 0.85 * alpha, { p0: 0.09, p1: 0.9 });
           break;
@@ -300,6 +310,7 @@ export class AmbientField {
       case 'leaf':
       case 'mote':
       case 'feather':
+      case 'snowflake':
         // Falling: in at the top, out at the bottom.
         this.xs[i] = rng.range(-MARGIN, this.width + MARGIN);
         this.ys[i] = fresh ? rng.range(-MARGIN, this.height + MARGIN) : -MARGIN * rng.range(0, 1);

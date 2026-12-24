@@ -4,7 +4,8 @@
  * Petals, blossoms, bubbles, leaves, crests of water, fans, boughs, gems, arcs of light,
  * little fish, gears, tumbleweeds, lengths of riveted steel, puffs of dust, feathers, round
  * melons, small worlds, and — for the flat graphic looks — cut-corner plates, slanted bars,
- * chevrons, flat diamonds, stars, pixel clusters and zigzags. They share the
+ * chevrons, flat diamonds, stars, pixel clusters and zigzags; and, for the winter set, sticks
+ * of candy, round mints and snowflakes. They share the
  * instance shader's vertex layout — a theme sprite is one instance,
  * written through `Pen.sprite` into the sprite batches — but nothing else: the game's own shapes
  * (bricks, the paddle, glows, rings, strokes) never run this code, and this code never runs for
@@ -44,12 +45,15 @@ export const SHAPE_STAR = 20;
 export const SHAPE_PIXELS = 21;
 export const SHAPE_ZIG = 22;
 export const SHAPE_PLANET = 23;
+export const SHAPE_CANE = 24;
+export const SHAPE_MINT = 25;
+export const SHAPE_SNOWFLAKE = 26;
 
 /** Sprite flag: the shape is mirrored across its own vertical axis. */
 export const FLAG_MIRROR = 1;
 
 /** How many shapes the program knows: anything at or past this draws nothing. */
-export const SPRITE_SHAPES = 24;
+export const SPRITE_SHAPES = 27;
 
 /** The instance shader's vertex stage, plus the third shape parameter it never needed. */
 export const SPRITE_VERT = `#version 300 es
@@ -828,6 +832,110 @@ vec4 spZig(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2, 
   return vec4((col * m + mix(rgb, vec3(1.0), 0.5) * bleed(d, min(h.x, h.y) * 0.9) * halo) * alpha, m * alpha);
 }
 
+// ── winter sweets ──────────────────────────────────────────────────────────────────
+// The three below are for the set of a snowy night: a stick of candy for the paddle, a round mint
+// for the ball and a flake of snow for what falls. Each is a lit body, not a flat mark.
+
+// A stick of candy: a round-ended bar wound with diagonal white stripes, drawn as a rod lit from
+// above, with a line of gloss along its upper side and a shade along its lower. p0 is the roundness
+// of its ends, as a share of the half height (1 a full capsule, 0 a plain bar); p1 slides the
+// stripes along the rod, counted in stripes; p2 lays a ridge of snow along its top edge, thinning
+// away before either end (0 none). rgb is the ground between the stripes.
+vec4 spCane(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2, float flash, float halo) {
+  float unit = min(h.x, h.y);
+  float r = clamp(p0, 0.0, 1.0) * h.y;
+  vec2 w = abs(p) - h + vec2(r, 0.0);
+  float d = length(max(w, 0.0)) + min(max(w.x, w.y), 0.0) - r;
+  float m = cover(d, uPixel);
+  vec2 q = p / h;
+  // The stripes: one for every two and a bit of the rod's thickness, measured across their slope.
+  // The width of their antialiasing is arithmetic: they repeat, and reading it off the neighbours
+  // would feather them.
+  float period = unit * 2.3;
+  float tri = abs(fract((p.x + p.y) / period + p1) - 0.5);
+  float aa = max(uPixel * 1.4142 / period, 0.004);
+  float stripe = 1.0 - smoothstep(0.21 - aa, 0.21 + aa, tri);
+  // A rod lit from above: bright along its upper third, in shade below.
+  float lit = 1.0 - 0.42 * smoothstep(-0.5, 1.0, q.y);
+  vec3 col = mix(rgb * (0.72 + 0.50 * lit), vec3(0.98, 1.00, 1.10) * (0.70 + 0.40 * lit), stripe);
+  // The gloss lies mostly on the white stripes: laid on the red ones at the same strength it
+  // would turn them pink.
+  float gloss = (q.y + 0.42) * 3.2;
+  col += vec3(0.90, 0.92, 0.98) * exp(-gloss * gloss) * (0.06 + 0.22 * stripe);
+  // The ridge of snow: white, a little blue in its shade, its foot uneven.
+  float cap = -h.y + p2 * h.y * (0.60 + 0.32 * vnoise(vec2(p.x * 0.11, 3.0))) * smoothstep(h.x, h.x * 0.80, abs(p.x));
+  float snow = 1.0 - smoothstep(-uPixel, uPixel, p.y - cap);
+  col = mix(col, vec3(0.80, 0.87, 1.04) * (0.92 + 0.14 * vnoise(vec2(p.x * 0.07, 9.0))), snow);
+  col += rgb * flash * 0.7;
+  return vec4((col * m + mix(rgb, vec3(1.0), 0.5) * bleed(d, unit * 0.9) * halo) * alpha, m * alpha);
+}
+
+// A round mint: a white sweet with arms of colour winding out from its middle, swept round as they
+// go the way the stripes of a pinwheel are, and turning with p1. Lit from the upper left like a
+// little world, with a ring of shade just inside its rim where the sweet is pressed. p0 is how much
+// of the arms the passed colour fills, p2 the light pooled at its heart. rgb is the colour of the arms.
+vec4 spMint(vec2 p, vec2 h, vec3 rgb, float alpha, float p0, float p1, float p2, float flash, float halo) {
+  vec2 q = p / h;
+  float unit = min(h.x, h.y);
+  float r = length(q);
+  float d = (r - 0.94) * unit;
+  float m = cover(d, uPixel);
+  // The arms: five, each turning back through a share of a turn on its way out to the rim.
+  float sweep = atan(offCentre(q).y, offCentre(q).x) + p1 + 2.2 * r;
+  float tri = abs(fract(sweep * 5.0 / TAU + 0.5) - 0.5);
+  float aa = max(fwidth(tri), 0.012);
+  float arm = (1.0 - smoothstep(0.17 - aa, 0.17 + aa, tri)) * clamp(p0, 0.0, 1.0);
+  // On the face of the sweet, z toward the eye, and the light from the upper left and a little in front.
+  vec2 e = q / 0.94;
+  vec3 n = vec3(e, sqrt(max(1.0 - dot(e, e), 0.0)));
+  vec3 l = vec3(-0.50, -0.62, 0.60) / 0.98;
+  float lit = clamp(dot(n, l), 0.0, 1.0);
+  float shade = 0.55 + 0.55 * lit;
+  vec3 col = mix(vec3(1.22, 1.26, 1.40) * shade, rgb * (0.62 + 0.46 * lit), arm);
+  // The pressed rim: shade in the groove, light on the slope outside it.
+  col *= 1.0 - 0.24 * smoothstep(0.78, 0.88, r) * (1.0 - smoothstep(0.90, 0.945, r));
+  col += mix(rgb, vec3(1.0), 0.7) * smoothstep(0.89, 0.945, r) * 0.35 * (0.3 + 0.7 * lit);
+  vec3 hv = normalize(l + vec3(0.0, 0.0, 1.0));
+  col += vec3(1.0, 0.99, 0.96) * pow(max(dot(n, hv), 0.0), 22.0) * 0.5;
+  col += mix(rgb, vec3(1.0), 0.85) * pow(max(1.0 - r / 0.94, 0.0), 2.0) * 0.4 * clamp(p2, 0.0, 1.0);
+  col += rgb * flash * 0.5;
+  return vec4((col * m + mix(rgb, vec3(1.0), 0.6) * bleed(d, unit * 0.9) * halo) * alpha, m * alpha);
+}
+
+// A snowflake: six arms from a small plate at the middle, each with a tick set off either side of
+// it part-way out, as a flake of snow grows them. Flat and crisp, a touch brighter at its heart.
+// p0 is the share of the shorter half extent the arms reach; p1 the heaviness of the arms, 0 fine
+// and 1 stout. p2 is not read.
+vec4 spSnowflake(
+  vec2 p,
+  vec2 h,
+  vec3 rgb,
+  float alpha,
+  float p0,
+  float p1,
+  float p2,
+  float flash,
+  float halo
+) {
+  float unit = min(h.x, h.y);
+  float reach = unit * clamp(p0, 0.2, 1.0) * 0.96;
+  vec2 o = offCentre(p);
+  // Folded into one sixth of the flake, about the arm that points up: u across that arm (either
+  // side the same), w along it, both as a share of the reach.
+  float sector = TAU / 6.0;
+  float swing = mod(atan(o.x, -o.y) + sector * 0.5, sector) - sector * 0.5;
+  vec2 v = vec2(abs(sin(swing)), cos(swing)) * (length(o) / reach);
+  float stout = 0.045 + 0.045 * clamp(p1, 0.0, 1.0);
+  float armD = length(vec2(v.x, clamp(v.y, 0.12, 1.0) - v.y)) - stout * (1.0 - 0.45 * v.y);
+  float tickD = sdSeg(v, vec2(0.0, 0.50), vec2(0.31, 0.68)) - stout * 0.72;
+  float d = (min(min(armD, tickD), length(v) - 0.15)) * reach;
+  float m = cover(d, uPixel);
+  float heart = 1.0 - smoothstep(0.0, reach, length(o));
+  vec3 col = rgb * (0.80 + 0.30 * heart);
+  col += rgb * flash * 0.7;
+  return vec4((col * m + mix(rgb, vec3(1.0), 0.5) * bleed(d, unit * 0.8) * halo) * alpha, m * alpha);
+}
+
 void main() {
   int shape = int(vParm.x + 0.5);
   vec2 half_ = vParm.yz;
@@ -865,6 +973,9 @@ void main() {
   else if (shape == 21) outColor = spPixels(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
   else if (shape == 22) outColor = spZig(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
   else if (shape == 23) outColor = spPlanet(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
+  else if (shape == 24) outColor = spCane(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
+  else if (shape == 25) outColor = spMint(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
+  else if (shape == 26) outColor = spSnowflake(lp, half_, rgb, alpha, p0, p1, p2, flash, vHalo);
   else outColor = vec4(0.0);
 }
 `;

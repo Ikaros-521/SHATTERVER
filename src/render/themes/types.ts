@@ -114,7 +114,7 @@ export interface Burst {
 
 /** What drifts across a theme's background. */
 export type AmbientKind =
-  'petal' | 'bubble' | 'leaf' | 'firefly' | 'mote' | 'fish' | 'tumbleweed' | 'feather';
+  'petal' | 'bubble' | 'leaf' | 'firefly' | 'mote' | 'fish' | 'tumbleweed' | 'feather' | 'snowflake';
 
 export interface AmbientSpec {
   kind: AmbientKind;

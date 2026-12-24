@@ -1050,6 +1050,190 @@ function twinfallScene(ctx: Ctx, w: number, h: number, c: ThemeColors): void {
   ctx.fillRect(w * 0.846, h * 0.478, m * 0.04, m * 0.024);
 }
 
+function snowlightScene(ctx: Ctx, w: number, h: number, c: ThemeColors): void {
+  base(ctx, w, h, c);
+  const m = Math.min(w, h);
+  const lot = (i: number, k: number): number => {
+    const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  // The stars, each a point of white or pale gold.
+  for (let i = 0; i < 26; i++) {
+    disc(ctx, lot(i, 1) * w, lot(i, 2) * h * 0.5, m * (0.006 + 0.006 * lot(i, 3)), lot(i, 4) < 0.3 ? '#ffe9b8' : '#eef4ff');
+  }
+  // The aurora: two ribbons waving across the upper sky, mint along their lower edge, violet above.
+  for (const [yc, phase, reach] of [
+    [0.27, 0.0, 0.2],
+    [0.4, 2.1, 0.16],
+  ] as const) {
+    const wave = (x: number): number => Math.sin((x / w) * Math.PI * 1.7 + phase) * h * 0.035;
+    ctx.beginPath();
+    ctx.moveTo(0, h * yc + wave(0));
+    for (let i = 1; i <= 24; i++) ctx.lineTo((w * i) / 24, h * yc + wave((w * i) / 24));
+    for (let i = 24; i >= 0; i--) ctx.lineTo((w * i) / 24, h * (yc - reach) + wave((w * i) / 24) * 0.6);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(0, h * (yc - reach), 0, h * yc);
+    g.addColorStop(0, 'rgba(150, 120, 220, 0)');
+    g.addColorStop(0.45, 'rgba(150, 120, 220, 0.22)');
+    g.addColorStop(0.86, 'rgba(95, 230, 180, 0.5)');
+    g.addColorStop(1, 'rgba(140, 255, 210, 0.7)');
+    ctx.fillStyle = g;
+    ctx.fill();
+    // Rays standing up from its lower edge, kept within the ribbon.
+    ctx.save();
+    ctx.clip();
+    for (let i = 0; i < 12; i++) {
+      ctx.fillStyle = `rgba(150, 255, 215, ${0.05 + 0.1 * lot(i, phase + 5)})`;
+      const x = ((i + 0.5) / 12) * w;
+      ctx.fillRect(x - m * 0.012, h * (yc - reach * (0.5 + 0.5 * lot(i, 9))), m * 0.024, h * reach);
+    }
+    ctx.restore();
+  }
+  // The range under snow, with the line of snow along its crests.
+  const crest = [
+    [0, 0.64],
+    [0.18, 0.56],
+    [0.36, 0.63],
+    [0.52, 0.55],
+    [0.72, 0.64],
+    [0.88, 0.58],
+    [1, 0.63],
+  ] as const;
+  const ridge = (drop: number): [number, number][] =>
+    crest.map(([fx, fy]) => [fx * w, (fy + drop) * h]);
+  ctx.fillStyle = '#243757';
+  polygon(ctx, [...ridge(0), [w, h], [0, h]]);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(168, 190, 224, 0.8)';
+  polygon(ctx, [...ridge(0), ...ridge(0.035).reverse()]);
+  ctx.fill();
+  // The drift.
+  const snow = ctx.createLinearGradient(0, h * 0.76, 0, h);
+  snow.addColorStop(0, '#c4d2e8');
+  snow.addColorStop(1, '#7f98c0');
+  ctx.fillStyle = snow;
+  ctx.fillRect(0, h * 0.76, w, h * 0.24);
+  // The woods along the foot of the range, some with one warm lamp on them.
+  for (let i = 0; i < 14; i++) {
+    const x = ((i + 0.5) / 14) * w;
+    const s = m * (0.05 + 0.035 * lot(i, 6));
+    ctx.fillStyle = '#0c1c28';
+    polygon(ctx, [
+      [x - s * 0.55, h * 0.8],
+      [x + s * 0.55, h * 0.8],
+      [x, h * 0.8 - s * 1.5],
+    ]);
+    ctx.fill();
+    if (lot(i, 7) < 0.36) disc(ctx, x, h * 0.8 - s * 1.05, m * 0.012, '#ffd27a');
+  }
+  // The lit spruce in the left column: tiers of boughs with snow on their upper slopes and a
+  // string of lamps under each rim, a star over the top and gifts at its foot.
+  const tx = w * 0.17;
+  const foot = h * 0.875;
+  const th = m * 0.62;
+  const lamps = ['#ff5a6a', '#ffcf6a', '#7fe0ff', '#fff2d0'];
+  ctx.fillStyle = '#4a3020';
+  ctx.fillRect(tx - m * 0.018, foot - th * 0.16, m * 0.036, th * 0.18);
+  const lampAt: [number, number, number][] = [];
+  for (let i = 0; i < 5; i++) {
+    const u = i / 4;
+    const yc = foot - th * (0.86 - u * 0.72);
+    const half = m * (0.045 + 0.095 * u);
+    const tier = m * 0.1 + m * 0.07 * u;
+    ctx.fillStyle = '#123a2b';
+    polygon(ctx, [
+      [tx - half, yc + tier],
+      [tx + half, yc + tier],
+      [tx, yc - tier],
+    ]);
+    ctx.fill();
+    // Snow on the upper slope of the tier only: a third of it or so, as in the scene itself, so the
+    // tree reads green with snow on it and not as a white one.
+    ctx.fillStyle = 'rgba(240, 246, 255, 0.93)';
+    polygon(ctx, [
+      [tx - half * 0.68, yc - tier * 0.1],
+      [tx + half * 0.68, yc - tier * 0.1],
+      [tx, yc - tier * 0.96],
+    ]);
+    ctx.fill();
+    // The boughs showing through under the snow, in a ragged line.
+    ctx.fillStyle = '#16452f';
+    polygon(ctx, [
+      [tx - half * 0.72, yc + tier],
+      [tx + half * 0.72, yc + tier],
+      [tx + half * 0.7, yc - tier * 0.02],
+      [tx + half * 0.42, yc + tier * 0.1],
+      [tx + half * 0.14, yc - tier * 0.26],
+      [tx - half * 0.18, yc + tier * 0.06],
+      [tx - half * 0.46, yc - tier * 0.22],
+      [tx - half * 0.72, yc + tier * 0.04],
+    ]);
+    ctx.fill();
+    for (const side of [-1, 1]) {
+      for (const along of [0.46, 0.84]) {
+        lampAt.push([tx + side * half * along, yc + tier * (1 - along) + m * 0.006, lot(i * 7 + side + 3, along)]);
+      }
+    }
+  }
+  for (const [lx, ly, pick] of lampAt) disc(ctx, lx, ly, m * 0.013, lamps[Math.min(3, Math.floor(pick * 4))]!);
+  // Gifts at its foot.
+  const gifts: readonly (readonly [number, number, string, string])[] = [
+    [-0.1, 0.085, '#d8303f', '#ffd166'],
+    [0.085, 0.07, '#2f9e62', '#9fe3ff'],
+    [-0.005, 0.055, '#4a78c8', '#ff8a94'],
+  ];
+  for (const [dx, size, paper, ribbon] of gifts) {
+    const gx = tx + dx * m;
+    const gs = size * m;
+    ctx.fillStyle = paper;
+    ctx.fillRect(gx - gs / 2, foot - gs * 0.78, gs, gs * 0.78);
+    ctx.fillStyle = ribbon;
+    ctx.fillRect(gx - gs * 0.08, foot - gs * 0.78, gs * 0.16, gs * 0.78);
+    ctx.fillRect(gx - gs / 2, foot - gs * 0.78, gs, gs * 0.14);
+    disc(ctx, gx - gs * 0.14, foot - gs * 0.86, gs * 0.15, ribbon);
+    disc(ctx, gx + gs * 0.14, foot - gs * 0.86, gs * 0.15, ribbon);
+  }
+  // The star over the top.
+  const top = foot - th;
+  const star = ctx.createRadialGradient(tx, top, 0, tx, top, m * 0.11);
+  star.addColorStop(0, 'rgba(255, 236, 170, 0.9)');
+  star.addColorStop(1, 'rgba(255, 236, 170, 0)');
+  ctx.fillStyle = star;
+  ctx.fillRect(tx - m * 0.11, top - m * 0.11, m * 0.22, m * 0.22);
+  sparkle(ctx, tx, top, m * 0.06, '#fff6dc');
+  // The wreath in the right column: pine with berries, a bow and two bells under it.
+  const wx = w * 0.84;
+  const wy = h * 0.47;
+  const wr = m * 0.125;
+  ctx.fillStyle = '#d8303f';
+  ctx.fillRect(wx - m * 0.008, wy - wr - m * 0.05, m * 0.016, m * 0.05);
+  ctx.lineWidth = m * 0.05;
+  ctx.strokeStyle = '#1d5c3c';
+  ctx.beginPath();
+  ctx.arc(wx, wy, wr, 0, TAU);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(214, 228, 246, 0.5)';
+  ctx.lineWidth = m * 0.016;
+  ctx.beginPath();
+  ctx.arc(wx, wy, wr - m * 0.012, Math.PI * 1.12, Math.PI * 1.88);
+  ctx.stroke();
+  for (let i = 0; i < 6; i++) {
+    const a = (i * TAU) / 6 + 0.5;
+    disc(ctx, wx + Math.cos(a) * wr, wy + Math.sin(a) * wr, m * 0.016, '#e2333f');
+  }
+  for (const side of [-1, 1]) disc(ctx, wx + side * m * 0.03, wy + wr + m * 0.012, m * 0.026, '#e2333f');
+  disc(ctx, wx, wy + wr + m * 0.014, m * 0.012, '#b81f2e');
+  for (const [dx, dy] of [
+    [-0.022, 0.058],
+    [0.024, 0.066],
+  ] as const) {
+    disc(ctx, wx + dx * m, wy + wr + dy * m, m * 0.024, '#f3c766');
+    disc(ctx, wx + dx * m - m * 0.007, wy + wr + dy * m - m * 0.007, m * 0.006, '#fff4d6');
+    ctx.fillStyle = '#7a4a10';
+    ctx.fillRect(wx + dx * m - m * 0.022, wy + wr + dy * m + m * 0.018, m * 0.044, m * 0.008);
+  }
+}
+
 const SCENES: Record<ThemeId, ScenePainter> = {
   sakura: sakuraScene,
   ocean: oceanScene,
@@ -1061,6 +1245,7 @@ const SCENES: Record<ThemeId, ScenePainter> = {
   neon: neonScene,
   plume: plumeScene,
   twinfall: twinfallScene,
+  snowlight: snowlightScene,
 };
 
 // ───────────────────────────── paddles ─────────────────────────────
@@ -1437,6 +1622,36 @@ function twinfallPaddle(ctx: Ctx, x: number, y: number, len: number, thick: numb
   for (const u of [-0.55, 0.05, 0.6]) disc(ctx, x + u * len, y - thick * 0.62, thick * 0.13, '#ffd678');
 }
 
+function snowlightPaddle(ctx: Ctx, x: number, y: number, len: number, thick: number, c: ThemeColors): void {
+  // A stick of candy: red under white stripes wound slantwise, a ridge of snow along its top, a
+  // shade under it and a line of gloss above its middle.
+  const span = len + thick;
+  ctx.save();
+  capsule(ctx, x, y, len, thick);
+  ctx.clip();
+  ctx.fillStyle = '#e2374a';
+  ctx.fillRect(x - span, y - thick, span * 2, thick * 2);
+  ctx.fillStyle = '#fbfdff';
+  const step = thick * 1.15;
+  for (let sx = x - span; sx < x + span; sx += step * 2) {
+    polygon(ctx, [
+      [sx, y + thick],
+      [sx + step, y + thick],
+      [sx + step + thick * 1.2, y - thick],
+      [sx + thick * 1.2, y - thick],
+    ]);
+    ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(90, 10, 20, 0.26)';
+  ctx.fillRect(x - span, y + thick * 0.3, span * 2, thick);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+  ctx.fillRect(x - span, y - thick * 0.46, span * 2, thick * 0.1);
+  ctx.fillStyle = '#f4f8ff';
+  ctx.fillRect(x - span, y - thick, span * 2, thick * 0.36);
+  ctx.restore();
+  for (const side of [-1, 1]) sparkle(ctx, x + side * len * 0.86, y - thick * 0.9, thick * 1.1, css(c.highlight));
+}
+
 const PADDLES: Record<ThemeId, ThumbPaddle> = {
   sakura: sakuraPaddle,
   ocean: oceanPaddle,
@@ -1448,6 +1663,7 @@ const PADDLES: Record<ThemeId, ThumbPaddle> = {
   neon: neonPaddle,
   plume: plumePaddle,
   twinfall: twinfallPaddle,
+  snowlight: snowlightPaddle,
 };
 
 // ───────────────────────────── balls ─────────────────────────────
@@ -1783,6 +1999,50 @@ function twinfallBall(ctx: Ctx, x: number, y: number, r: number, _c: ThemeColors
   ctx.stroke();
 }
 
+function snowlightBall(ctx: Ctx, x: number, y: number, r: number, _c: ThemeColors): void {
+  // A round mint: white, with arms of red winding out from its middle.
+  const glow = ctx.createRadialGradient(x, y, r * 0.6, x, y, r * 2.2);
+  glow.addColorStop(0, 'rgba(255, 100, 114, 0.45)');
+  glow.addColorStop(1, 'rgba(255, 100, 114, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 2.2, 0, TAU);
+  ctx.fill();
+  const face = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+  face.addColorStop(0, '#ffffff');
+  face.addColorStop(1, '#dfe5f0');
+  disc(ctx, x, y, r, face);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.95, 0, TAU);
+  ctx.clip();
+  ctx.translate(x, y);
+  ctx.fillStyle = '#e2333f';
+  for (let i = 0; i < 5; i++) {
+    ctx.save();
+    ctx.rotate((i * TAU) / 5);
+    ctx.beginPath();
+    ctx.moveTo(r * 0.08, 0);
+    ctx.bezierCurveTo(r * 0.45, r * 0.02, r * 0.72, -r * 0.3, r, -r * 0.42);
+    ctx.lineTo(r * 1.05, r * 0.1);
+    ctx.bezierCurveTo(r * 0.7, r * 0.16, r * 0.4, r * 0.2, r * 0.08, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+  // The groove where it is pressed, and a highlight from the upper left.
+  ctx.lineWidth = r * 0.1;
+  ctx.strokeStyle = 'rgba(150, 162, 188, 0.5)';
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.93, 0, TAU);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+  ctx.beginPath();
+  ctx.ellipse(x - r * 0.4, y - r * 0.46, r * 0.24, r * 0.13, -0.7, 0, TAU);
+  ctx.fill();
+}
+
 const BALLS: Record<ThemeId, PartPainter> = {
   sakura: sakuraBall,
   ocean: oceanBall,
@@ -1794,6 +2054,7 @@ const BALLS: Record<ThemeId, PartPainter> = {
   neon: neonBall,
   plume: plumeBall,
   twinfall: twinfallBall,
+  snowlight: snowlightBall,
 };
 
 // ───────────────────────────── entry ─────────────────────────────

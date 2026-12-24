@@ -2320,6 +2320,18 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Two Worlds at Dusk',
         desc: 'Backdrop theme: two planets close in from either horizon and touch in a burst of starlight, the seam runs gold-red, and the joined world settles into violet cracks. A great tree and a white tower stand in the columns.',
       },
+      snowlight_paddle: {
+        name: 'Peppermint Cane',
+        desc: 'Paddle theme: a stick of peppermint in red and white stripes with a ridge of snow along its top. The stripes slide a little on a catch, and a sparkle lights at either end.',
+      },
+      snowlight_ball: {
+        name: 'Peppermint Swirl',
+        desc: 'Ball theme: a round white mint with arms of red winding out from its middle, turning slowly as it flies.',
+      },
+      snowlight_bg: {
+        name: 'Aurora Snowfall',
+        desc: 'Backdrop theme: an aurora and the stars drift across the night. Below snowy peaks a few warm lamps show along the woods, a spruce strung with lights stands in the left column, and a wreath with bells swings gently in the right.',
+      },
     },
     theme: {
       buySet: 'Exchange set',
@@ -2367,6 +2379,10 @@ export const en: UiDict & { content: ContentOverrides } = {
       twinfall: {
         name: 'Duskfall',
         desc: 'A dusk of twin worlds: a great tree and a white tower stand in the columns, two azure planets touch in a burst of starlight, and the joined land cracks with gold-red light.',
+      },
+      snowlight: {
+        name: 'Snowlight Eve',
+        desc: 'A night of snow under an aurora: a spruce strung with coloured lamps glows warm, a wreath of pine hangs with bells, and a few lights burn along the woods under the snowy range as the snow comes down.',
       },
     },
     ms: {

@@ -29,6 +29,7 @@ import {
   SHAPE_BLOSSOM,
   SHAPE_BRANCH,
   SHAPE_BUBBLE,
+  SHAPE_CANE,
   SHAPE_CRYSTAL,
   SHAPE_CURL,
   SHAPE_DIAMOND,
@@ -39,10 +40,12 @@ import {
   SHAPE_GIRDER,
   SHAPE_LEAF,
   SHAPE_MELON,
+  SHAPE_MINT,
   SHAPE_PETAL,
   SHAPE_PIXELS,
   SHAPE_PLATE,
   SHAPE_PLANET,
+  SHAPE_SNOWFLAKE,
   SHAPE_STAR,
   SHAPE_TUMBLE,
   SHAPE_ZIG,
@@ -83,6 +86,7 @@ import { PLUME } from '../src/render/themes/facts/plume';
 import { VALOR } from '../src/render/themes/facts/valor';
 import { SAKURA } from '../src/render/themes/facts/sakura';
 import { TWINFALL } from '../src/render/themes/facts/twinfall';
+import { SNOWLIGHT } from '../src/render/themes/facts/snowlight';
 import { WASTELAND } from '../src/render/themes/facts/wasteland';
 import { CLOUDSEA_ART } from '../src/render/themes/art/cloudsea';
 import { FOREST_ART } from '../src/render/themes/art/forest';
@@ -93,6 +97,7 @@ import { PLUME_ART } from '../src/render/themes/art/plume';
 import { VALOR_ART } from '../src/render/themes/art/valor';
 import { SAKURA_ART } from '../src/render/themes/art/sakura';
 import { TWINFALL_ART } from '../src/render/themes/art/twinfall';
+import { SNOWLIGHT_ART } from '../src/render/themes/art/snowlight';
 import { WASTELAND_ART } from '../src/render/themes/art/wasteland';
 import { THEMES, THEME_CONFIGS, ThemeRegistry } from '../src/render/themes/index';
 import { ThemeLayer, themeParticleCapacity } from '../src/render/themes/layer';
@@ -345,7 +350,7 @@ describe('theme catalog', () => {
     expect(new Set(THEME_CONFIGS.map((theme) => theme.ball.paint)).size).toBe(THEME_CONFIGS.length);
     // Each scene is its own piece of work, built around its own landmark: a torii, coral, a hut,
     // a wind pump, a colonnade, a great tree, a stack of chevrons, laurel branches, a neon
-    // skyline, the twin worlds.
+    // skyline, the twin worlds, a spruce strung with lamps.
     const landmarks: Record<string, string> = {
       sakura: 'torii',
       ocean: 'coral',
@@ -357,6 +362,7 @@ describe('theme catalog', () => {
       gilded: 'laurelBranches',
       neon: 'neonSkyline',
       twinfall: 'twinWorlds',
+      snowlight: 'litSpruce',
     };
     for (const theme of THEME_CONFIGS) {
       const frag = theme.bg.frag;
@@ -514,6 +520,7 @@ describe('theme catalog', () => {
       'gilded',
       'neon',
       'twinfall',
+      'snowlight',
     ]);
     expect(THEME_CONFIGS.map((theme) => theme.id)).toEqual([...THEME_IDS]);
     for (const id of THEME_IDS) {
@@ -532,7 +539,19 @@ describe('theme catalog', () => {
   it('keeps the facts free of the art: what a shop loads carries no shader source', () => {
     // The skin catalog, the save and the wallet mirror import the facts and nothing else of a
     // theme. A package that never draws one (the WeChat shell) must not pay for its scenes.
-    const facts = [SAKURA, OCEAN, FOREST, WASTELAND, CLOUDSEA, PLUME, VALOR, GILDED, NEON, TWINFALL];
+    const facts = [
+      SAKURA,
+      OCEAN,
+      FOREST,
+      WASTELAND,
+      CLOUDSEA,
+      PLUME,
+      VALOR,
+      GILDED,
+      NEON,
+      TWINFALL,
+      SNOWLIGHT,
+    ];
     expect(THEME_FACTS).toEqual(facts);
     const text = JSON.stringify(facts);
     // A set's own text is small: names and a line or two a part. The bound grows with the shelf,
@@ -560,6 +579,7 @@ describe('theme catalog', () => {
       GILDED_ART,
       NEON_ART,
       TWINFALL_ART,
+      SNOWLIGHT_ART,
     ];
     expect(art.map((a) => a.id)).toEqual(facts.map((f) => f.id));
     for (const a of art) {
@@ -980,6 +1000,10 @@ describe('ThemeLayer through drawScene', () => {
         must: [SHAPE_BRANCH, SHAPE_PLANET],
         allowed: [SHAPE_BRANCH, SHAPE_PLANET],
       },
+      snowlight: {
+        must: [SHAPE_CANE, SHAPE_MINT, SHAPE_STAR],
+        allowed: [SHAPE_CANE, SHAPE_MINT, SHAPE_STAR],
+      },
     };
     for (const id of THEME_IDS) {
       const world = flyingWorld();
@@ -1213,6 +1237,7 @@ describe('the drifting layer', () => {
       ['mote', null],
       ['tumbleweed', SHAPE_TUMBLE],
       ['feather', SHAPE_FEATHER],
+      ['snowflake', SHAPE_SNOWFLAKE],
     ];
     const spec = SAKURA_ART.effects.ambient[0]!;
     for (const [kind, shape] of cases) {

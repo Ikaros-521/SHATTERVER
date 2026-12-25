@@ -23,7 +23,7 @@ import { isCompanionId, type CompanionPick } from './companions';
 import type { CheckpointData } from './checkpoint';
 import type { CharacterDef } from './character';
 import { buildLevel, CAMPAIGN_LENGTH, isBossLevel, sectorStart, type LevelPlan } from './levels/generator';
-import { createRun, type Run, type RunMode } from './run';
+import { clampSpeedScale, createRun, type Run, type RunMode } from './run';
 import type { Starter } from './starters';
 import { dependentsBrokenBy, meetsRequires, rollDraft } from './upgrades/draft';
 import { UPGRADE_MAP } from './upgrades/defs';
@@ -119,9 +119,10 @@ export interface SessionOptions {
   /** The swarm feed: bricks keep pouring in, bosses stand on every Nth wave, drafts ride damage. */
   swarm?: boolean;
   /**
-   * The run's clock rate, fixed here for the whole run: 2 doubles every simulated speed. Only
-   * the endless and swarm starters pass it; the campaign, the daily challenge and every test
-   * and bot run keep the default 1, so no balance gate ever sees the doubled clock.
+   * The run's clock rate, fixed here for the whole run: 2 or 3 multiplies every simulated
+   * speed. Only the endless and swarm starters pass it; the campaign, the daily challenge
+   * and every test and bot run keep the default 1, so no balance gate ever sees a scaled
+   * clock.
    */
   speedScale?: number;
 }
@@ -220,7 +221,7 @@ export class Session {
     this.run.difficulty = this.difficulty.id;
     // Clamped, not trusted: a restored checkpoint carries its own value in through the run,
     // and the constructor's option only sets the pace of a run opened from scratch.
-    this.run.speedScale = options.speedScale === 2 ? 2 : 1;
+    this.run.speedScale = clampSpeedScale(options.speedScale);
     if (options.level) this.run.level = Math.max(1, Math.floor(options.level));
     this.supplies = new Set((options.supplies ?? []).filter(isSupplyId));
     const seen = new Set<string>();
@@ -419,16 +420,16 @@ export class Session {
     return true;
   }
 
-  /** The run's clock rate (1 or 2), fixed at open. The render layers read it to keep pace. */
+  /** The run's clock rate (1, 2 or 3), fixed at open. The render layers read it to keep pace. */
   get speedScale(): number {
     return this.run.speedScale;
   }
 
   update(dt: number): void {
     if (this.phase !== 'playing') return;
-    // The doubled clock is a fast-forward of the same simulation: one multiplication before
+    // A scaled clock is a fast-forward of the same simulation: one multiplication before
     // anything moves, so balls, bullets, swaying bricks, cooldowns and timers all keep their
-    // relative speeds — no system is retuned, and the bot gates never see the doubled clock.
+    // relative speeds — no system is retuned, and the bot gates never see the scaled clock.
     const scaled = dt * this.run.speedScale;
     this.world.update(scaled);
     this.run.time += scaled;

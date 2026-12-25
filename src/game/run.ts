@@ -6,6 +6,15 @@ import { defaultStats, type BuildStats } from './upgrades/stats';
 
 export type RunMode = 'campaign' | 'endless' | 'swarm';
 
+/**
+ * The clock rates a run may open at, as multiples of the standard pace. Everything else —
+ * old snapshots, forged options, an uninitialized field — reads as the standard 1.
+ */
+export const SPEED_SCALES = [1, 2, 3] as const;
+export type SpeedScale = (typeof SPEED_SCALES)[number];
+export const clampSpeedScale = (value: unknown): SpeedScale =>
+  value === 2 || value === 3 ? value : 1;
+
 export interface LevelRecord {
   level: number;
   name: string;
@@ -22,12 +31,13 @@ export interface Run {
   /** Difficulty tier the run was started on. */
   difficulty: DifficultyId;
   /**
-   * The run's clock rate, fixed when it opens: 2 plays the whole simulation (balls, bullets,
-   * swaying bricks, cooldowns, timers) at double speed. Endless and swarm only — the campaign
-   * and the daily challenge always run at 1. Plain data, so a checkpoint carries it like any
-   * other field and a restored run keeps the pace it began with.
+   * The run's clock rate, fixed when it opens: 2 or 3 plays the whole simulation (balls,
+   * bullets, swaying bricks, cooldowns, timers) at that multiple of the standard speed.
+   * Endless and swarm only — the campaign and the daily challenge always run at 1. Plain
+   * data, so a checkpoint carries it like any other field and a restored run keeps the pace
+   * it began with.
    */
-  speedScale: number;
+  speedScale: SpeedScale;
   /** 1-based index of the level currently being played. */
   level: number;
   levelsCleared: number;

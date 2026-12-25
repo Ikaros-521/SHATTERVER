@@ -475,7 +475,8 @@ export const ko: UiDict & { content: ContentOverrides } = {
     speedRowLabel: '속도',
     speedNormal: '표준 속도',
     speedDouble: '2배속',
-    speedHint: '엔드리스와 웨이브를 2배속으로 시작: 필드의 모든 것이 2배가 되며 점수와 보상은 그대로',
+    speedTriple: '3배속',
+    speedHint: '엔드리스와 웨이브의 속도 전환: 탭할 때마다 표준·2배·3배로 순환하며 필드의 모든 것이 그 배속이 되고 점수와 보상은 그대로',
     sort: {
       label: '정렬',
       default: '기본',
@@ -534,6 +535,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
     subWon: '열한 보스, 쉰다섯 섹터, 터무니없기 짝이 없는 빌드.',
     diffSuffix: '{name} · ',
     speedSuffix: '2배속 · ',
+    speedTripleSuffix: '3배속 · ',
     campaignMode: '캠페인',
     endlessMode: '엔드리스',
     swarmMode: '연파',
@@ -860,6 +862,8 @@ export const ko: UiDict & { content: ContentOverrides } = {
     difficultyToast: '{en} · {name}',
     speedToast: '2배속 · 2×',
     speedToastBody: '이번 국은 필드의 모든 속도가 2배. 점수와 보상은 그대로.',
+    speedTripleToast: '3배속 · 3×',
+    speedTripleToastBody: '이번 국은 필드의 모든 속도가 3배. 점수와 보상은 그대로.',
     firstToastTitle: '마우스로 패들 조작',
     firstToastBody:
       '바닥에 떨어진 공은 사라지지 않습니다. 가장자리로 받으면 크게 튀고, 정중앙 캐치는 충전량이 최대입니다.',
@@ -984,6 +988,14 @@ export const ko: UiDict & { content: ContentOverrides } = {
     menuLabel: '업데이트 내역',
     menuAria: '업데이트 내역 보기',
     versions: [
+      {
+        version: '0.18.2',
+        date: '2026-12-25',
+        title: '3배속',
+        notes: [
+          '<b>새 속도</b>: 엔드리스와 웨이브 시작 전 속도 전환에 3배속 단계가 추가됩니다. 탭할 때마다 표준·2배·3배로 순환하며 필드의 모든 것이 그 배속이 되고 점수와 보상은 그대로입니다.',
+        ],
+      },
       {
         version: '0.18.1',
         date: '2026-12-22',

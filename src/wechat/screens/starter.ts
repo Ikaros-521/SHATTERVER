@@ -14,7 +14,7 @@
  */
 
 import { t } from '../../core/i18n';
-import type { SaveData } from '../../core/storage';
+import { SPEED_SCALE_BY_SETTING, type SaveData } from '../../core/storage';
 import { chosenSkill, companionsAvailable, nextSkill, partySeats } from '../../game/companions';
 import { PROTOCOLS, supplyCost, slotLimit } from '../../game/economy/catalog';
 import {
@@ -54,7 +54,7 @@ export interface StarterState {
   mode: RunMode;
   difficulty: DifficultyId;
   /** Clock rate for the endless mode; the campaign tab hides the toggle and runs at normal. */
-  speed: 'normal' | 'double';
+  speed: 'normal' | 'double' | 'triple';
   sort: StarterSortId;
 }
 
@@ -147,17 +147,24 @@ export function starterTree(
     }),
   ];
   // The clock toggle rides under the modifier line, endless only — the campaign tab keeps its
-  // pace whatever the save says. Same chip anatomy as a tier, lit in the toggle's amber.
+  // pace whatever the save says. Same chip anatomy as a tier, lit in the toggle's amber; the
+  // tap cycles standard → double → triple.
   if (state.mode !== 'campaign') {
-    const on = state.speed === 'double';
+    const on = state.speed !== 'normal';
     const amber = 0xffb84d;
+    const speedName =
+      state.speed === 'triple'
+        ? t('starter.speedTriple')
+        : state.speed === 'double'
+          ? t('starter.speedDouble')
+          : t('starter.speedNormal');
     body.push(
       spacer(10),
       row(
         [
           cutChip(
             [
-              label(on ? t('starter.speedDouble') : t('starter.speedNormal'), {
+              label(speedName, {
                 size: 14,
                 weight: '800',
                 spacing: 14 * 0.12,
@@ -165,7 +172,7 @@ export function starterTree(
                 align: 'center',
                 ...(on ? { colorOverride: rgba(amber, 1), glow: rgba(amber, 0.7), glowBlur: 12 } : {}),
               }),
-              label(on ? '2×' : '1×', {
+              label(`${SPEED_SCALE_BY_SETTING[state.speed]}×`, {
                 size: 9,
                 weight: '700',
                 spacing: 9 * 0.14,

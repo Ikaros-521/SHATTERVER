@@ -28,10 +28,10 @@ export interface Settings {
   difficulty: DifficultyId;
   /**
    * The clock rate preselected on the starter screen for the endless and swarm modes: 'double'
-   * opens those runs at double speed. The campaign and the daily challenge ignore it, and a
-   * run already in play keeps the pace it opened with.
+   * or 'triple' opens those runs at that multiple of the standard pace. The campaign and the
+   * daily challenge ignore it, and a run already in play keeps the pace it opened with.
    */
-  speed: 'normal' | 'double';
+  speed: 'normal' | 'double' | 'triple';
   /** The sort order the starter screen arranges its protocol roster in. */
   starterSort: StarterSortId;
   /** True once the first-run tutorial has been shown (finished or skipped) on this device. */
@@ -288,6 +288,12 @@ export interface SaveData {
 
 /** Oldest runs fall off the local leaderboard beyond this. */
 export const HISTORY_CAP = 50;
+
+/**
+ * The pace a starter-screen clock setting opens a run at. Both shells read the save's setting
+ * once, when a run opens, and hand the scale to the session.
+ */
+export const SPEED_SCALE_BY_SETTING = { normal: 1, double: 2, triple: 3 } as const;
 
 /**
  * Local-storage key of the save. The stored value is an obfuscated blob (see `savecodec`), not
@@ -642,7 +648,8 @@ export function loadSave(): SaveData {
         : 'high',
     seed: typeof settings.seed === 'string' ? settings.seed.slice(0, 24) : '',
     difficulty: isDifficultyId(settings.difficulty) ? settings.difficulty : DEFAULT_DIFFICULTY,
-    speed: settings.speed === 'double' ? 'double' : 'normal',
+    speed:
+      settings.speed === 'double' || settings.speed === 'triple' ? settings.speed : 'normal',
     starterSort: isStarterSort(settings.starterSort) ? settings.starterSort : DEFAULT_SETTINGS.starterSort,
     tutorialSeen: bool(settings.tutorialSeen, DEFAULT_SETTINGS.tutorialSeen),
     // Deliberately not the default: only a save that predates the field lacks it, and that

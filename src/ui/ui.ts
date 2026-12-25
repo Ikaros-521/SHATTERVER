@@ -1,7 +1,7 @@
 import type { AudioDirector } from '../audio/director';
 import { applyDom, isLang, t } from '../core/i18n';
 import { formatNumber, formatScore, formatTime, mixHex } from '../core/math';
-import type { EconomyPayout, SaveData, Settings } from '../core/storage';
+import { SPEED_SCALE_BY_SETTING, type EconomyPayout, type SaveData, type Settings } from '../core/storage';
 import { APP_VERSION } from '../core/version';
 import {
   bossName,
@@ -298,7 +298,7 @@ export class UI implements HudHost {
   /** Difficulty preselected on the starter screen; remembered across sessions via settings. */
   private difficulty: DifficultyId;
   /** Clock rate preselected for the endless and swarm starters; remembered via settings. */
-  private speed: 'normal' | 'double';
+  private speed: 'normal' | 'double' | 'triple';
   /** Roster sort on the starter screen; remembered across sessions via settings. */
   private starterSort: StarterSortId;
   private codexTab: 'upgrades' | 'reactions' | 'buffs' | 'bosses' | 'relics' | 'rules' = 'upgrades';
@@ -999,28 +999,36 @@ export class UI implements HudHost {
   }
 
   /**
-   * The clock toggle beside the difficulty row. Endless and swarm only — the campaign tab hides
-   * it and its runs always open at the standard pace — and whatever it says is read once, when
-   * a run opens; a run already in play keeps the pace it began with.
+   * The clock toggle beside the difficulty row, cycling standard → double → triple. Endless
+   * and swarm only — the campaign tab hides it and its runs always open at the standard pace
+   * — and whatever it says is read once, when a run opens; a run already in play keeps the
+   * pace it began with.
    */
   private renderSpeed(): void {
     const row = byId('speed-row');
-    const double = this.speed === 'double';
+    const label =
+      this.speed === 'triple'
+        ? t('starter.speedTriple')
+        : this.speed === 'double'
+          ? t('starter.speedDouble')
+          : t('starter.speedNormal');
+    const on = this.speed !== 'normal';
     row.hidden = this.starterMode === 'campaign';
     const button = el(
       'button',
       {
-        class: `diff-btn speed-btn${double ? ' on' : ''}`,
+        class: `diff-btn speed-btn${on ? ' on' : ''}`,
         type: 'button',
         style: '--c:#ffb84d',
-        'aria-pressed': String(double),
+        'aria-pressed': String(on),
         title: t('starter.speedHint'),
       },
-      el('b', { text: double ? t('starter.speedDouble') : t('starter.speedNormal') }),
-      el('span', { text: double ? '2×' : '1×' }),
+      el('b', { text: label }),
+      el('span', { text: `${SPEED_SCALE_BY_SETTING[this.speed]}×` }),
     );
     button.addEventListener('click', () => {
-      this.speed = this.speed === 'double' ? 'normal' : 'double';
+      this.speed =
+        this.speed === 'normal' ? 'double' : this.speed === 'double' ? 'triple' : 'normal';
       this.actions.updateSettings({ speed: this.speed });
       this.audio.ui('uiClick');
       this.renderSpeed();
@@ -1471,7 +1479,12 @@ export class UI implements HudHost {
     const level = session.world.level;
     const tier = difficultyOf(run.difficulty);
     const tierSuffix = tier.id !== 'standard' ? t('over.diffSuffix', { name: difficultyName(tier) }) : '';
-    const speedSuffix = run.speedScale === 2 ? t('over.speedSuffix') : '';
+    const speedSuffix =
+      run.speedScale === 2
+        ? t('over.speedSuffix')
+        : run.speedScale === 3
+          ? t('over.speedTripleSuffix')
+          : '';
     // Where a character boss stands the sector is hers, by her own name.
     const localizedLevel = session.world.character
       ? t(`characterBoss.${session.world.character.def.id}.name`)
@@ -3717,10 +3730,12 @@ export class UI implements HudHost {
           tier.color,
         );
       }
-      // A doubled run announces itself, so the pace on screen is never a surprise — and the
+      // A scaled run announces itself, so the pace on screen is never a surprise — and the
       // player always knows which clock the score on the boards was played against.
       if (session.run.speedScale === 2) {
         this.toast(t('callouts.speedToast'), t('callouts.speedToastBody'), 0xffb84d);
+      } else if (session.run.speedScale === 3) {
+        this.toast(t('callouts.speedTripleToast'), t('callouts.speedTripleToastBody'), 0xffb84d);
       }
       this.toast(t('callouts.firstToastTitle'), t('callouts.firstToastBody'), 0x7dffe0);
     }

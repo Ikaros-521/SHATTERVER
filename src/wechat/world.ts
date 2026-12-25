@@ -14,7 +14,7 @@
 
 import { clamp } from '../core/math';
 import { randomSeed } from '../core/rng';
-import type { SaveData } from '../core/storage';
+import { SPEED_SCALE_BY_SETTING, type SaveData } from '../core/storage';
 import type { AudioDirector } from '../audio/director';
 import { ARENA_W } from '../game/config';
 import { CHAPTERS } from '../game/levels/definitions';
@@ -205,7 +205,8 @@ export class WorldBinding {
           characterBoss: !options.demo,
           // The starter screen's clock toggle, read once here as the DOM `startRun` does; the
           // campaign and the title-screen demo always play at the standard pace.
-          speedScale: !options.demo && mode !== 'campaign' && save.settings.speed === 'double' ? 2 : 1,
+          speedScale:
+            !options.demo && mode !== 'campaign' ? SPEED_SCALE_BY_SETTING[save.settings.speed] : 1,
         });
     this.scoring = options.scoring ?? false;
     this.demo = options.demo ?? false;

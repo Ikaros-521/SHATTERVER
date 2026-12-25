@@ -96,7 +96,7 @@ const DPR_CAP = 2;
 /** The screens the shell can show so far. Remaining screens join as they are ported. */
 type ShellScreen =
   | { kind: 'menu' }
-  | { kind: 'starter'; mode: RunMode; difficulty: DifficultyId; speed: 'normal' | 'double'; sort: StarterSortId }
+  | { kind: 'starter'; mode: RunMode; difficulty: DifficultyId; speed: 'normal' | 'double' | 'triple'; sort: StarterSortId }
   | ({ kind: 'history' } & HistoryState)
   | { kind: 'run' }
   | { kind: 'pause' }
@@ -666,7 +666,8 @@ function boot(): void {
     },
     toggleSpeed: (): void => {
       if (current.kind !== 'starter') return;
-      current = { ...current, speed: current.speed === 'double' ? 'normal' : 'double' };
+      const next = current.speed === 'normal' ? 'double' : current.speed === 'double' ? 'triple' : 'normal';
+      current = { ...current, speed: next };
       // Same persistence path as the DOM's `updateSettings({ speed })`; read once when a run opens.
       save.settings.speed = current.speed;
       storeSave(save);

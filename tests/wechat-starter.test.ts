@@ -314,9 +314,13 @@ describe('starterTree', () => {
 });
 
 describe('starterTree: clock toggle', () => {
-  const speedLabels = [t('starter.speedNormal'), t('starter.speedDouble')];
+  const speedLabels = [t('starter.speedNormal'), t('starter.speedDouble'), t('starter.speedTriple')];
 
-  function endlessTree(save: SaveData, acts: StarterActions, speed: 'normal' | 'double'): Widget {
+  function endlessTree(
+    save: SaveData,
+    acts: StarterActions,
+    speed: 'normal' | 'double' | 'triple',
+  ): Widget {
     const root = starterTree(
       save,
       { mode: 'endless', difficulty: 'standard', speed, sort: 'default' },
@@ -340,16 +344,18 @@ describe('starterTree: clock toggle', () => {
     expect(toggles).toHaveLength(1);
   });
 
-  it('lights the chip in its amber when the doubled pace is preselected', () => {
-    const chip = chipsOf(endlessTree(defaultSave(), actions(), 'double'), [
-      t('starter.speedDouble'),
-    ])[0];
-    expect(chip?.box?.stroke).toBe(rgba(0xffb84d, 1));
+  it('lights the chip in its amber when a scaled pace is preselected', () => {
+    for (const speed of ['double', 'triple'] as const) {
+      const chip = chipsOf(endlessTree(defaultSave(), actions(), speed), [
+        speed === 'double' ? t('starter.speedDouble') : t('starter.speedTriple'),
+      ])[0];
+      expect(chip?.box?.stroke, speed).toBe(rgba(0xffb84d, 1));
+    }
   });
 
   it('hides the toggle on the campaign tab whatever the save says', () => {
     const save = defaultSave();
-    save.settings.speed = 'double';
+    save.settings.speed = 'triple';
     expect(chipsOf(tree(save), speedLabels)).toHaveLength(0);
   });
 });

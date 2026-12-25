@@ -2,7 +2,7 @@ import { FrameTimes } from './core/frametimes';
 import { applyDom, setLang, t } from './core/i18n';
 import { clamp, formatNumber } from './core/math';
 import { hashString, randomSeed, RNG } from './core/rng';
-import { loadSave, runRank, storeSave, type RunRecord, type SaveData, type Settings } from './core/storage';
+import { SPEED_SCALE_BY_SETTING, loadSave, runRank, storeSave, type RunRecord, type SaveData, type Settings } from './core/storage';
 import { AudioDirector } from './audio/director';
 import { clearCheckpoint, loadCheckpoint, saveCheckpoint } from './game/checkpoint';
 import { ARENA_W } from './game/config';
@@ -1093,7 +1093,8 @@ export class App implements UiActions {
       // The starter screen's clock toggle: endless and swarm only. The campaign always runs at
       // the standard pace whatever the save says, and a run already in play keeps the pace it
       // opened with — the setting is read here and never again.
-      speedScale: mode !== 'campaign' && this.save.settings.speed === 'double' ? 2 : 1,
+      speedScale:
+        mode !== 'campaign' ? SPEED_SCALE_BY_SETTING[this.save.settings.speed] : 1,
     });
     this.ui.clearCallouts();
     this.dailyRun = false;

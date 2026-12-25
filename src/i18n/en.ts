@@ -475,8 +475,9 @@ export const en: UiDict & { content: ContentOverrides } = {
     speedRowLabel: 'Speed',
     speedNormal: 'Standard',
     speedDouble: 'Double Speed',
+    speedTriple: 'Triple Speed',
     speedHint:
-      'Endless and swarm runs open at double speed: everything on the field moves twice as fast; score and rewards unchanged',
+      'The clock for endless and swarm runs; tap to cycle standard, double and triple pace: everything on the field scales, score and rewards unchanged',
     sort: {
       label: 'SORT',
       default: 'Default',
@@ -535,6 +536,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     subWon: 'Ten bosses, fifty sectors, one completely absurd build.',
     diffSuffix: '{name} · ',
     speedSuffix: 'Double Speed · ',
+    speedTripleSuffix: 'Triple Speed · ',
     campaignMode: 'Campaign',
     endlessMode: 'Endless',
     swarmMode: 'Swarm',
@@ -863,6 +865,8 @@ export const en: UiDict & { content: ContentOverrides } = {
     difficultyToast: '{en} · {name}',
     speedToast: 'Double Speed · 2×',
     speedToastBody: 'Everything on the field runs twice as fast this run. Score and rewards unchanged.',
+    speedTripleToast: 'Triple Speed · 3×',
+    speedTripleToastBody: 'Everything on the field runs three times as fast this run. Score and rewards unchanged.',
     firstToastTitle: 'Move the mouse to steer',
     firstToastBody:
       'Balls that fall off the bottom are never lost. Edge catches send the ball wide; dead-center catches charge the most.',
@@ -987,6 +991,14 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuLabel: 'Release notes',
     menuAria: 'Release notes',
     versions: [
+      {
+        version: '0.18.2',
+        date: '2026-12-25',
+        title: 'Triple speed',
+        notes: [
+          '<b>New pace</b>: the clock toggle before endless and swarm runs gains a triple-speed step. Tap to cycle standard, double and triple; everything on the field scales, score and rewards unchanged.',
+        ],
+      },
       {
         version: '0.18.1',
         date: '2026-12-22',

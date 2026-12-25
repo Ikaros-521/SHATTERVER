@@ -22,7 +22,7 @@ import { isCompanionId, isCompanionSkill, type CompanionPick } from './companion
 import { isDifficultyId } from './difficulty';
 import { isSupplyId } from './economy/catalog';
 import type { ReactionId } from './levels/definitions';
-import type { Run } from './run';
+import { clampSpeedScale, type Run } from './run';
 import type { SectorReward } from './session';
 import { computeStats } from './upgrades/stats';
 import { UPGRADE_MAP } from './upgrades/defs';
@@ -245,8 +245,8 @@ function parseRun(raw: unknown): Run | null {
     // fixed-seed runs never score, and unscored runs never checkpoint.
     seed: Math.floor(num(r.seed)),
     difficulty: isDifficultyId(r.difficulty) ? r.difficulty : 'standard',
-    // A doubled run resumes doubled; snapshots from before the field existed read as normal.
-    speedScale: r.speedScale === 2 ? 2 : 1,
+    // A scaled run resumes scaled; snapshots from before the field existed read as normal.
+    speedScale: clampSpeedScale(r.speedScale),
     level: Math.max(1, whole(r.level, 1)),
     levelsCleared,
     upgrades,

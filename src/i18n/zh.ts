@@ -522,7 +522,8 @@ export const zh = {
     speedRowLabel: '速度',
     speedNormal: '标准速度',
     speedDouble: '二倍速',
-    speedHint: '无尽与连波以双倍速度开局：场上一切翻倍，分数与奖励照常',
+    speedTriple: '三倍速',
+    speedHint: '无尽与连波的时钟倍率，点按在标准、二倍、三倍间循环：场上一切随倍速，分数与奖励照常',
     sort: {
       label: '排序',
       default: '默认',
@@ -581,6 +582,7 @@ export const zh = {
     subWon: '十一个 BOSS，五十五个扇区，一套离谱到没边的构筑。',
     diffSuffix: '{name}难度 · ',
     speedSuffix: '二倍速 · ',
+    speedTripleSuffix: '三倍速 · ',
     campaignMode: '闯关模式',
     endlessMode: '无尽模式',
     swarmMode: '连波模式',
@@ -895,6 +897,8 @@ export const zh = {
     difficultyToast: '{name}难度 · {en}',
     speedToast: '二倍速 · 2× SPEED',
     speedToastBody: '本局场上一切速度翻倍，分数与奖励照常',
+    speedTripleToast: '三倍速 · 3× SPEED',
+    speedTripleToastBody: '本局场上一切速度三倍，分数与奖励照常',
     firstToastTitle: '移动鼠标控制挡板',
     firstToastBody: '球落到底部不会丢失。用挡板边缘接球可以打出大角度，正中接球大量充能。',
     bannerMutator: '变异 · {name} — {desc}',
@@ -1022,6 +1026,14 @@ export const zh = {
     // play, in the words the game itself uses for things, and within the platform review vocabulary
     // (no combat-flavoured terms, no inflated numbers, nothing that points off-platform).
     versions: [
+      {
+        version: '0.18.2',
+        date: '2026-12-25',
+        title: '三倍速',
+        notes: [
+          '<b>新速度档</b>：无尽与连波开局前的速度开关新增三倍速档位，点按在标准、二倍、三倍间循环，场上一切随倍速，分数与奖励照常。',
+        ],
+      },
       {
         version: '0.18.1',
         date: '2026-12-22',

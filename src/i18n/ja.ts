@@ -478,7 +478,8 @@ export const ja: UiDict & { content: ContentOverrides } = {
     speedRowLabel: '速度',
     speedNormal: '標準速度',
     speedDouble: '2倍速',
-    speedHint: 'エンドレスとウェーブを2倍速で開始：フィールドのすべてが2倍になり、スコアと報酬は通常どおり',
+    speedTriple: '3倍速',
+    speedHint: 'エンドレスとウェーブの速度切替：タップで標準・2倍・3倍を順送りし、フィールドのすべてがその倍速になり、スコアと報酬は通常どおり',
     sort: {
       label: '並び順',
       default: '既定',
@@ -537,6 +538,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
     subWon: '11体のBOSS、55のセクター、突飛の極みのビルド。',
     diffSuffix: '{name} · ',
     speedSuffix: '2倍速 · ',
+    speedTripleSuffix: '3倍速 · ',
     campaignMode: 'キャンペーン',
     endlessMode: 'エンドレス',
     swarmMode: '連波',
@@ -861,6 +863,8 @@ export const ja: UiDict & { content: ContentOverrides } = {
     difficultyToast: '{en} · {name}',
     speedToast: '2倍速 · 2×',
     speedToastBody: 'この局はフィールドのすべてが2倍の速度。スコアと報酬は通常どおり。',
+    speedTripleToast: '3倍速 · 3×',
+    speedTripleToastBody: 'この局はフィールドのすべてが3倍の速度。スコアと報酬は通常どおり。',
     firstToastTitle: 'マウスでパドルを操作',
     firstToastBody:
       '底に落ちたボールは失われません。端で受ければ大きく跳び、ど真ん中のキャッチはチャージ最大。',
@@ -986,6 +990,14 @@ export const ja: UiDict & { content: ContentOverrides } = {
     menuLabel: '更新履歴',
     menuAria: '更新履歴を見る',
     versions: [
+      {
+        version: '0.18.2',
+        date: '2026-12-25',
+        title: '3倍速',
+        notes: [
+          '<b>新速度</b>：エンドレスとウェーブ開始前の速度切替に3倍速を追加。タップで標準・2倍・3倍を順送りでき、フィールドのすべてがその倍速になり、スコアと報酬は通常どおり。',
+        ],
+      },
       {
         version: '0.18.1',
         date: '2026-12-22',

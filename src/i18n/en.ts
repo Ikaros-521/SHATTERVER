@@ -990,9 +990,9 @@ export const en: UiDict & { content: ContentOverrides } = {
       {
         version: '0.18.1',
         date: '2026-12-22',
-        title: 'Game club entry',
+        title: 'Community entry',
         notes: [
-          '<b>New entry</b>: the main menu gains a game club — open it in-game to see what players share, talk strategy, and leave feedback.',
+          '<b>New entry</b>: the main menu gains a community page — open it in-game to see what players share, talk strategy, and leave feedback.',
         ],
       },
       {

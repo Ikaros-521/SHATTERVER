@@ -121,6 +121,17 @@ describe('release notes', () => {
       /\b(kill\w*|weapon\w*|ammunition|military|corpse|blood\w*)\b/i,
     );
   });
+
+  it('names no other platform: the notes are shared across stores, some of which forbid it', () => {
+    // The game club entry is WeChat-only, but the dictionary ships to every store — the notes
+    // describe it as a generic community page instead of naming the feature or its platform.
+    for (const lang of LOCALES) {
+      setLang(lang);
+      expect(JSON.stringify(dict().changelog), lang).not.toMatch(
+        /游戏圈|微信|wechat|game club|ゲームサークル|게임 클럽/i,
+      );
+    }
+  });
 });
 
 describe('changelogUnseen', () => {

@@ -215,6 +215,18 @@ export const ja: UiDict & { content: ContentOverrides } = {
     fatalGeneric:
       'ページを再読み込みしてお試しください。解決しない場合は、下の情報を開発者へお知らせください。',
   },
+  rally: {
+    bank: '金の輪を受けて技を充填',
+    crossing: '光る位置で順番に2回受ける',
+    orbit: '光る位置を往復して3回受ける',
+    bonus: '残りで技を充填 · 逃してもシールドは減りません',
+    fork: '金で技を充填、青で3球を打ち返す',
+    triple: '3球返し',
+    title: 'ボスのリング',
+    rules:
+      '光る目印にパドルを合わせます。最初の輪を逃すとシールドが1つ減ります。2つ目以降は逃してもその組が終了するだけです。金の輪を受けるたびに球を打ち返し、全部受けると技が充填されます。二色が同時に落ちる時は、金で技を充填するか、青で3球を打ち返せます。',
+    tip: '光る輪をパドルで受けよう。二色が同時に落ちたら片方を選ぼう。',
+  },
   arcade: {
     title: '融合ラボ',
     intro: '通常プレイで2つの強化を揃えると融合。ここでは6種類のセットを試せます。',
@@ -380,6 +392,10 @@ export const ja: UiDict & { content: ContentOverrides } = {
     from: '{boss} · {move}',
     // 技名：パターン登録のキーに対応する日本語名。図鑑・ルール頁の言葉に合わせる。
     moves: {
+      bank: '反射リング',
+      crossing: '交差する灯',
+      orbit: '星の往復',
+      fork: '二色の分岐',
       aimed: '照準弾幕',
       volley: '連発',
       orb: '重球',
@@ -1082,6 +1098,12 @@ export const ja: UiDict & { content: ContentOverrides } = {
     menuLabel: '更新履歴',
     menuAria: '更新履歴を見る',
     versions: [
+      {
+        version: '0.21.0',
+        date: '2026-12-27',
+        title: 'ボスのリング',
+        notes: ['ボスの攻撃パターンを4種追加。', 'リングの落下位置表示と打ち返しを追加。'],
+      },
       {
         version: '0.20.0',
         date: '2026-12-27',

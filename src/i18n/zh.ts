@@ -267,6 +267,18 @@ export const zh = {
       '当前浏览器或设备不支持 WebGL2。请使用最新版 Chrome、Edge 或 Firefox，并确认已开启硬件加速。',
     fatalGeneric: '请刷新页面重试。如果问题持续，请把下面的信息反馈给开发者。',
   },
+  rally: {
+    bank: '接住金环，充满花式',
+    crossing: '跟着亮起的落点接两次',
+    orbit: '按亮起顺序往返接三次',
+    bonus: '接完充满花式 · 漏接不扣盾',
+    fork: '选一边 · 金环蓄满花式，蓝环回击三球',
+    triple: '三球回击',
+    title: 'Boss 光环',
+    rules:
+      '把挡板移到亮起的括号下。漏接首环会损失一格护盾，之后的环漏接只会结束本组。每接住一个金环就送出一颗回击球，整组接完可充满花式。双色同时落下时任选一边，金环充满花式，蓝环送出三颗回击球。',
+    tip: '用挡板接住亮圈。双色同时落下时任选一边。',
+  },
   arcade: {
     title: '融合场',
     intro: '正式对局中集齐同组强化即可融合。这里可直接体验六套预设。',
@@ -424,6 +436,10 @@ export const zh = {
     from: '{boss} · {move}',
     // 招式名：图案注册表的键对应的中文名，沿用图鉴与规则页的用词。
     moves: {
+      bank: '折光回环',
+      crossing: '双灯交错',
+      orbit: '星轨折返',
+      fork: '双色分流',
       aimed: '瞄准弹幕',
       volley: '连发',
       orb: '重球',
@@ -1118,6 +1134,12 @@ export const zh = {
     // play, in the words the game itself uses for things, and within the platform review vocabulary
     // (no combat-flavoured terms, no inflated numbers, nothing that points off-platform).
     versions: [
+      {
+        version: '0.21.0',
+        date: '2026-12-27',
+        title: 'Boss 光环',
+        notes: ['新增四种 Boss 招式。', '新增光环落点提示和接招回击。'],
+      },
       {
         version: '0.20.0',
         date: '2026-12-27',

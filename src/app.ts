@@ -866,6 +866,19 @@ export class App implements UiActions {
             });
         }),
       ),
+      world.events.on('rallyBlock', ({ blue }) =>
+        whenPlaying(() => {
+          if (!blue) return;
+          perfectAfter = world.time + 0.9;
+          this.ui.banner({
+            title: t('rally.triple'),
+            color: 0x4adfff,
+            small: true,
+            duration: 0.9,
+            key: 'perfect',
+          });
+        }),
+      ),
       world.events.on('trickCharge', () =>
         whenPlaying(() => {
           perfectAfter = world.time + 1.2;

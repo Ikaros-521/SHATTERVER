@@ -14,6 +14,7 @@ import {
   type TakenBy,
 } from '../game/damageLog';
 import { BOSSES } from '../game/levels/definitions';
+import { RALLY_LEVELS } from '../game/bossRally';
 import type { Run } from '../game/run';
 
 /**
@@ -90,6 +91,12 @@ export function hitLabel(rec: HitRecord): string {
   return originLabel(rec.origin, rec.kind);
 }
 
+/** The same damage channel covers both standing zones and timed rings. */
+export function hitTipKey(hit: HitRecord): string {
+  if (hit.origin && Object.prototype.hasOwnProperty.call(RALLY_LEVELS, hit.origin.move)) return 'rally.tip';
+  return 'log.tips.' + hit.kind;
+}
+
 /** The shield losses, as the report counts them: one entry per kind that took anything. */
 export function takenShares(taken: TakenBy): TakenShare[] {
   const out: TakenShare[] = [];
@@ -154,7 +161,11 @@ export function buildCause(run: Run, endTime: number, lost: boolean): CauseData 
     }),
     taken: takenShares(run.takenBy),
     dealt: dealtShares(run.dealtBy),
-    tip: tipKind ? t('over.causeTip', { tip: t(`log.tips.${tipKind}`) }) : null,
+    tip: tipKind
+      ? t('over.causeTip', {
+          tip: t(fatal && fatal.kind === tipKind ? hitTipKey(fatal) : 'log.tips.' + tipKind),
+        })
+      : null,
     quote: lost ? pickQuote(run) : null,
   };
 }

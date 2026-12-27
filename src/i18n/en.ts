@@ -216,6 +216,18 @@ export const en: UiDict & { content: ContentOverrides } = {
     fatalGeneric:
       'Please refresh the page and try again. If the problem persists, send the details below to the developer.',
   },
+  rally: {
+    bank: 'Catch gold to charge a trick',
+    crossing: 'Follow both marks in order',
+    orbit: 'Follow three marks, out and back',
+    bonus: 'Finish for a trick · No shield loss',
+    fork: 'Choose gold for a trick or blue for three returns',
+    triple: 'Triple Return',
+    title: 'Boss rings',
+    rules:
+      'Move the paddle under the bright brackets. Missing the first ring costs one shield. A later miss just ends the set. Each gold ring sends a ball back. Catch the whole set to charge a trick. When both colors land together, choose gold for a trick or blue for three return balls.',
+    tip: 'Catch the bright ring with the paddle. When both colors land, choose either side.',
+  },
   arcade: {
     title: 'Fusion Lab',
     intro: 'Collect both upgrades in a run to fuse them. Try all six presets here.',
@@ -376,6 +388,10 @@ export const en: UiDict & { content: ContentOverrides } = {
     from: '{boss} · {move}',
     // Move names: the pattern registry's keys, in the words the codex and rules pages use.
     moves: {
+      bank: 'Bank Shot',
+      crossing: 'Cross Lights',
+      orbit: 'Star Orbit',
+      fork: 'Split Path',
       aimed: 'Aimed volley',
       volley: 'Volley',
       orb: 'Heavy orb',
@@ -1084,6 +1100,12 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuLabel: 'Release notes',
     menuAria: 'Release notes',
     versions: [
+      {
+        version: '0.21.0',
+        date: '2026-12-27',
+        title: 'Boss rings',
+        notes: ['Added four boss patterns.', 'Added ring landing markers and return balls.'],
+      },
       {
         version: '0.20.0',
         date: '2026-12-27',

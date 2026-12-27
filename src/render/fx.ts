@@ -2,6 +2,7 @@ import { formatNumber, TAU, clamp, hexToRgb, lerp, mixHex } from '../core/math';
 import { AEGIS_Y, ARENA_H, ARENA_W, DANGER_Y, PADDLE_H, PADDLE_Y, WALL } from '../game/config';
 import { CHIMERA_COLOR } from '../game/companionSkills';
 import { TRICK_COLORS } from '../game/fusion';
+import { RALLY_BLUE, RALLY_GOLD, RALLY_Y } from '../game/bossRally';
 import type { WingTips } from '../game/character';
 import { DEALT_COLORS, hitColor } from '../game/damageColors';
 import type { Brick, PickupKind } from '../game/entities';
@@ -243,6 +244,12 @@ export class Fx {
       on('explode', (e) => this.onExplode(e.x, e.y, e.radius, e.color, e.kind, e.blocked)),
       on('bounce', (e) => this.onBounce(e.x, e.y)),
       on('paddle', (e) => this.onPaddle(e.x, e.perfect)),
+      on('rallyBlock', ({ x, blue, complete }) => {
+        if (!this.settings.paddleFx) return;
+        const tint = blue ? RALLY_BLUE : RALLY_GOLD;
+        this.ring(x, RALLY_Y, 18, complete ? 92 : 53, tint, 0.93, 0.34);
+        this.sparks(x, RALLY_Y, complete ? 14 : 7, tint, 310, 0.38);
+      }),
       on('trickReady', (e) => {
         if (this.settings.paddleFx) this.ring(e.x, e.y, 62, 12, 0xffd267, 0.86, 0.38);
       }),

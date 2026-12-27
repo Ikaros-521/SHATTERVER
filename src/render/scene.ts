@@ -1,5 +1,6 @@
 import { TAU, clamp, easeInCubic, easeOutCubic } from '../core/math';
 import { drawTricks } from './tricks';
+import { drawRally } from './bossRally';
 import {
   AEGIS_Y,
   ARENA_H,
@@ -2810,6 +2811,7 @@ export function drawScene(
   drawBalls(pen, world, fx, tint, time, ballSkin, theme);
   if (world.tricks && world.state === 'playing') drawTricks(pen, world, world.tricks, time);
   drawHazards(pen, world, time);
+  if (world.rally) drawRally(pen, world.rally, world.paddle);
   drawParticles(pen, fx, time);
   if (world.timeStop > 0) drawTimeStop(pen, time);
 

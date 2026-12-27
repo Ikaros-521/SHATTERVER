@@ -12,6 +12,7 @@ import { createRun } from '../src/game/run';
 import { HIYOU } from '../src/game/hiyou';
 import { VESPER } from '../src/game/vesper';
 import { World } from '../src/game/world';
+import { TrickPlay } from '../src/game/tricks';
 import { coverable, lands, REACH, type Landing } from './landings';
 
 /**
@@ -183,6 +184,88 @@ describe('the ladder', () => {
       '-',
       'stream',
     ]);
+  });
+});
+
+describe('boss ring sequences', () => {
+  function open(level: number, character: boolean) {
+    const world = stand(level, character, false);
+    world.tricks = new TrickPlay(world);
+    play(world);
+    for (const ball of world.balls) ball.docked = true;
+    for (let i = 0; i < 240 && !world.rally; i++) world.update(DT);
+    expect(world.rally).toBeTruthy();
+    return world;
+  }
+
+  it.each([5, 10, 15, 20])('offers a counter in the normal level %i wheel', (level) => {
+    const world = open(level, true);
+    const rally = world.rally!;
+    expect(rally.kind).toBe(['bank', 'crossing', 'orbit', 'fork'][level / 5 - 1]);
+    const hp = world.hp;
+    let blocks = 0;
+    world.events.on('rallyBlock', () => blocks++);
+    for (let i = 0; i < 300 && world.rally; i++) {
+      world.input.x = rally.beats[rally.index].x;
+      world.update(DT);
+    }
+    expect(blocks).toBe(rally.beats.length);
+    expect(world.rally).toBeNull();
+    expect(world.hp).toBe(hp);
+    expect(world.tricks!.charge).toBe(2);
+    expect(world.parries).toBe(blocks);
+  });
+
+  it.each([10, 15])(
+    'lets the paddle leave after the first ring at level %i without charging a trick',
+    (level) => {
+      const world = open(level, true);
+      const hp = world.hp;
+      const rally = world.rally!;
+      world.input.x = rally.beats[0].x;
+      step(world, rally.beats[1].at + 0.1);
+      expect(world.rally).toBeNull();
+      expect(world.hp).toBe(hp);
+      expect(world.blocks).toBe(1);
+      expect(world.parries).toBe(1);
+      expect(world.tricks!.charge).toBe(0);
+    },
+  );
+
+  it('keeps an already charged trick usable through the last gold ring', () => {
+    const world = open(5, false);
+    world.tricks!.charge = 2;
+    world.input.x = world.rally!.beats[0].x;
+    step(world, 2.2);
+    expect(world.parries).toBe(1);
+    expect(world.tricks!.armed).toBe(true);
+  });
+
+  it('resolves the blue branch alone, with three returns in place of the trick', () => {
+    const world = open(20, false);
+    const hp = world.hp;
+    world.input.x = world.rally!.beats[0].alternate!;
+    step(world, 2.3);
+    expect(world.hp).toBe(hp);
+    expect(world.blocks).toBe(1);
+    expect(world.parries).toBe(3);
+    expect(world.tricks!.charge).toBe(0);
+    expect(world.rally).toBeNull();
+  });
+
+  it('freezes the markers with the boss and ends the whole sequence on a single miss', () => {
+    const world = open(15, true);
+    const rally = world.rally!;
+    const hp = world.hp;
+    world.timeStop = 1;
+    step(world, 0.8);
+    expect(rally.age).toBe(0);
+    world.input.x = 90;
+    step(world, 3.7);
+    expect(world.rally).toBeNull();
+    expect(world.hp).toBe(hp - 1);
+    expect(world.run.hits.at(-1)?.origin).toEqual({ boss: 'vesper', move: 'orbit' });
+    expect(world.parries).toBe(0);
   });
 });
 

@@ -3432,6 +3432,8 @@ export class UI implements HudHost {
         el('p', { html: t('codex.ruleCatchBody') }),
         el('h3', { text: t('codex.ruleBullets') }),
         el('p', { html: t('codex.ruleBulletsBody') }),
+        el('h3', { text: t('rally.title') }),
+        el('p', { text: t('rally.rules') }),
         el('h3', { text: t('codex.ruleOverdrive') }),
         el('p', { html: t('codex.ruleOverdriveBody') }),
         el('h3', { text: t('codex.ruleBuild') }),

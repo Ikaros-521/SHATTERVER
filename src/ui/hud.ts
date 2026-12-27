@@ -15,7 +15,7 @@ import { groupHits, PLAYER_HIT_KINDS } from '../game/damageLog';
 import { COMPANION_MAP, skillOf } from '../game/companions';
 import { COMBO_TIERS, REACTIONS } from '../game/levels/definitions';
 import type { Session } from '../game/session';
-import { hitLabel } from './causeText';
+import { hitLabel, hitTipKey } from './causeText';
 import { UPGRADE_MAP } from '../game/upgrades/defs';
 import { RARITY_INFO, TAG_INFO, upgradeColor } from '../game/upgrades/present';
 import type { UpgradeDef } from '../game/upgrades/types';
@@ -48,6 +48,9 @@ export class HUD {
   /** Chips for the temporary buffs in force, last of the right-hand column. */
   private readonly buffs = new BuffBar();
   private readonly lives = byId('hud-lives');
+  private readonly rally = byId('hud-rally');
+  private readonly rallyName = byId('rally-name');
+  private readonly rallyAction = byId('rally-action');
   /** 「弹反协议」的充能 pips: invisible until the build owns the card (`#hud-parry`). */
   private readonly parryRow = byId('hud-parry');
   private parrySignature = '';
@@ -178,6 +181,14 @@ export class HUD {
   update(session: Session, dps: number, now: number, trial?: string): void {
     const world = session.world;
     const run = session.run;
+
+    const rally = world.rally;
+    if (rally) {
+      const step = rally.beats.length > 1 ? ' ' + (rally.index + 1) + '/' + rally.beats.length : '';
+      this.put(this.rallyName, t('log.moves.' + rally.kind) + step);
+      this.put(this.rallyAction, t(rally.index > 0 ? 'rally.bonus' : 'rally.' + rally.kind));
+      if (this.rally.hidden) this.rally.hidden = false;
+    } else if (!this.rally.hidden) this.rally.hidden = true;
 
     // ── lives ──
     if (this.maxLivesDrawn !== run.maxHp) {
@@ -390,9 +401,10 @@ export class HUD {
       this.rebuildLog(run);
       // A channel never met before gets its one tip, read while the lines are open.
       const last = run.hits[run.hits.length - 1];
-      if (last && PLAYER_HIT_KINDS.includes(last.kind) && !this.logTipShown.has(last.kind)) {
-        this.logTipShown.add(last.kind);
-        setText(this.logTip, t(`log.tips.${last.kind}`));
+      const tipKey = last && PLAYER_HIT_KINDS.includes(last.kind) ? hitTipKey(last) : null;
+      if (tipKey && !this.logTipShown.has(tipKey)) {
+        this.logTipShown.add(tipKey);
+        setText(this.logTip, t(tipKey));
         this.logTipFresh = true;
       }
       if (this.logPanel.hidden) this.logPanel.hidden = false;

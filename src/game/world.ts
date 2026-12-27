@@ -153,6 +153,7 @@ import {
 import type { BossPartId } from '../render/boss/types';
 import {
   fireAttack,
+  type CharacterAttack,
   type BeamSpec,
   type PlungeSpec,
   type FieldSpec,
@@ -196,6 +197,7 @@ import {
 } from './companions';
 import { isLive, isSpent, offWalls, stepFlight, WALL_HIT, type FlightDrift } from './bulletFlight';
 import { latticeAttack } from './latticeBoss';
+import { caughtRing, rallyKind, RALLY_LEVELS, RALLY_Y, type BossRally } from './bossRally';
 import {
   bossDurabilityAt,
   bossWardAbsorb,
@@ -486,6 +488,7 @@ function veerBall(ball: Ball, by: number): void {
  */
 export interface WorldEvents {
   trickCharge: Record<string, never>;
+  rallyBlock: { x: number; blue: boolean; complete: boolean };
   trickReady: { x: number; y: number };
   trick: { x: number; y: number; kind: TrickKind };
   fusion: { id: FusionId };
@@ -726,6 +729,9 @@ const BLOW_RIDE_NONE: CharacterBlowRide = {
 export class World {
   readonly events = new Emitter<WorldEvents>();
   tricks?: TrickPlay;
+  rally: BossRally | null = null;
+  private rallyTurn = 0;
+  private rallyCd = 0;
   /**
    * The build this world was opened with. Mutable on purpose: the swarm's single world re-reads
    * the run's deal in `refreshBuild` after every draft, since it never gets the fresh world a
@@ -1549,6 +1555,8 @@ export class World {
     // wave thrown this step.
     if (this.swarmDue()) this.spawnWave();
 
+    if (this.rallyCd > 0) this.rallyCd -= dt;
+    if (this.rally) this.stepRally(dt);
     this.updateBoss(dt);
     this.updateCharacter(dt);
     // The beams an attack has told of hang with the rest of the enemy's world: frozen by a time
@@ -1605,7 +1613,7 @@ export class World {
           ARENA_W - WALL - brick.w / 2 - 2,
         );
       }
-      if (brick.type === 'turret' && !brick.boss && this.state === 'playing') {
+      if (brick.type === 'turret' && !brick.boss && this.state === 'playing' && !this.rally) {
         brick.shootCd -= dt;
         if (brick.shootCd <= 0) {
           brick.shootCd = 3.8 / this.diff.bulletMult;
@@ -1685,6 +1693,7 @@ export class World {
         this.beamList.length = 0;
         this.galeZone = null;
         this.shotQueue.length = 0;
+        this.rally = null;
         for (const ball of this.balls) ball.mark = 0;
       }
     }
@@ -2052,6 +2061,59 @@ export class World {
 
   // ───────────────────────────── boss ─────────────────────────────
 
+  /** Spend a normal turn on a timed block. Keep special casts and their tells clear of it. */
+  private rallyAttack(depth: number): CharacterAttack | null {
+    if (
+      !this.tricks ||
+      !Number.isFinite(depth) ||
+      depth < RALLY_LEVELS.bank ||
+      this.rallyCd > 0 ||
+      this.rally ||
+      this.shotQueue.length ||
+      this.beamList.length ||
+      this.strikeList.length ||
+      this.bullets.length
+    )
+      return null;
+    return { kind: rallyKind(depth, this.rallyTurn) };
+  }
+
+  private stepRally(dt: number): void {
+    const rally = this.rally!;
+    if (this.state !== 'playing') {
+      this.rally = null;
+      return;
+    }
+    rally.age += dt;
+    const beat = rally.beats[rally.index];
+    if (rally.age < beat.at) return;
+    const caught = caughtRing(beat, this.paddle);
+    if (!caught) {
+      // Only the first ring threatens a shield. After it, the player can go back to the main ball.
+      this.rally = null;
+      if (rally.index > 0) return;
+      this.events.emit('bulletPass', { x: beat.x, y: RALLY_Y });
+      if (this.live.aegis) this.events.emit('aegis', { x: beat.x });
+      else this.damagePlayer(1, { kind: 'strike', origin: rally.origin, x: beat.x });
+      return;
+    }
+    const blue = caught === 'blue';
+    const x = blue ? beat.alternate! : beat.x;
+    const complete = ++rally.index === rally.beats.length;
+    this.blocks++;
+    this.paddle.flash = 1;
+    this.events.emit('rallyBlock', { x, blue, complete });
+    // The reward belongs to the paddle, including a paddle with no Riposte upgrade.
+    const point = { x, y: RALLY_Y };
+    if (blue) {
+      for (const offset of [-0.55, 0, 0.55]) this.parry(point, true, offset);
+    } else this.parry(point, true, 0);
+    if (complete) {
+      this.rally = null;
+      if (!blue) this.tricks?.ready(x, RALLY_Y);
+    }
+  }
+
   private updateBoss(dt: number): void {
     const boss = this.boss;
     if (!boss || boss.dead) return;
@@ -2099,8 +2161,9 @@ export class World {
       // exclusive. Where it has patterns of its own (`latticeBoss.ts` — the endless mode's bosses
       // do) they take every other turn, and the plain shot takes the ones between.
       boss.shootCd -= dt * boss.speed;
-      if (boss.shootCd <= 0) {
-        const attack = latticeAttack(boss, def.attacks, this.shotDepth());
+      if (boss.shootCd <= 0 && !this.rally) {
+        const depth = this.shotDepth();
+        const attack = latticeAttack(boss, def.attacks, depth) ?? this.rallyAttack(depth);
         boss.attackAt++;
         const span = attack
           ? fireAttack(
@@ -2577,6 +2640,7 @@ export class World {
       // the songs she had sung, the sword she had planted and the balls she had marked go with
       // her too: her interference was hers, and she is done.
       this.shotQueue.length = 0;
+      this.rally = null;
       this.beamList.length = 0;
       this.jamList.length = 0;
       this.galeZone = null;
@@ -2780,8 +2844,10 @@ export class World {
     // What a kind of attack does is the shot module's business (`bossShots.ts`); the world only
     // hands over the field it may fire into, and a part that is torn off fires nothing.
     boss.attackCd -= dt;
-    if (boss.attackCd > 0) return;
-    const attack = characterAttack(boss);
+    if (boss.attackCd > 0 || this.rally) return;
+    const due = characterAttack(boss);
+    const basic = !due.once && !due.cry && ['volley', 'fan', 'rain', 'orb'].includes(due.kind);
+    const attack = basic ? (this.rallyAttack(boss.level) ?? due) : due;
     // What she throws names her and the attack (`damageLog.ts`), cried skill included — the hit
     // log reads the name the fight announced, not the pattern key.
     const origin: ShotOrigin = {
@@ -2847,6 +2913,13 @@ export class World {
       },
       shootStandard: (x, y) => this.shoot(x, y, origin ?? undefined),
       announce: (x, y) => this.events.emit('shoot', { x, y }),
+      rally: (kind, from, beats) => {
+        if (!origin) return;
+        this.rally = { kind, from, beats, origin, index: 0, age: 0 };
+        this.rallyTurn++;
+        this.rallyCd = 12;
+        this.events.emit('charge', { ...from, seconds: beats[0].at });
+      },
       later: (seconds, fire, windup) => {
         // A first wave told of before it is thrown: the gathering is the world's to sound and to show.
         const tell: Queued['tell'] = windup
@@ -3500,6 +3573,7 @@ export class World {
     boss.dead = true;
     this.bosses++;
     this.shotQueue.length = 0;
+    this.rally = null;
     this.beamList.length = 0;
     this.jamList.length = 0;
     this.galeZone = null;
@@ -3602,6 +3676,8 @@ export class World {
    * parts ride the boss's own sway, not the bricks' sink).
    */
   private openBossWave(): void {
+    this.rallyTurn = 0;
+    this.rallyCd = 0;
     const wave = this.streamWave;
     const depth = wave;
     this.descentNow = this.swarmDescentAt(wave);
@@ -4442,7 +4518,7 @@ export class World {
   }
 
   /** 「弹反协议」: spend a charge on a blocked shot and bat it back as a seeking ball. */
-  private parry(bullet: Bullet, free = false): void {
+  private parry(bullet: Pick<Bullet, 'x' | 'y'>, free = false, angle?: number): void {
     const s = this.stats;
     if (this.balls.length >= MAX_BALLS) return;
     if (!free) {
@@ -4452,7 +4528,7 @@ export class World {
     const ball = makeBall({
       x: bullet.x,
       y: Math.min(bullet.y, this.paddle.y - PADDLE_H / 2 - 12),
-      angle: -Math.PI / 2 + this.rng.range(-0.4, 0.4),
+      angle: -Math.PI / 2 + (angle ?? this.rng.range(-0.4, 0.4)),
       speed: this.ballSpeed(),
       radius: BALL_RADIUS,
       mult: free ? Math.max(1, s.riposteDamage) : s.riposteDamage,

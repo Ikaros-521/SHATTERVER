@@ -214,6 +214,18 @@ export const ko: UiDict & { content: ContentOverrides } = {
     fatalGeneric:
       '페이지를 새로 고친 후 다시 시도해 주세요. 문제가 계속되면 아래 정보를 개발자에게 알려주세요.',
   },
+  rally: {
+    bank: '금빛 고리를 받아 기술 충전',
+    crossing: '빛나는 위치에서 순서대로 두 번 받기',
+    orbit: '빛나는 위치를 왕복하며 세 번 받기',
+    bonus: '모두 받으면 기술 충전 · 놓쳐도 보호막 유지',
+    fork: '금빛은 기술 충전, 파란빛은 공 3개 되받기',
+    triple: '공 3개 되받기',
+    title: '보스의 고리',
+    rules:
+      '빛나는 표시 아래로 패들을 옮기세요. 첫 고리를 놓치면 보호막이 한 칸 줄어듭니다. 그다음부터는 놓쳐도 해당 묶음만 끝납니다. 금빛 고리를 받을 때마다 공을 되받아치고, 모두 받으면 기술이 충전됩니다. 두 색이 동시에 내려오면 금빛으로 기술을 충전하거나 파란빛으로 공 3개를 되받아칠 수 있습니다.',
+    tip: '빛나는 고리를 패들로 받으세요. 두 색이 동시에 내려오면 한쪽을 고르세요.',
+  },
   arcade: {
     title: '융합 실험실',
     intro: '일반 플레이에서 두 강화를 모으면 융합됩니다. 여기서 여섯 조합을 바로 체험하세요.',
@@ -374,6 +386,10 @@ export const ko: UiDict & { content: ContentOverrides } = {
     from: '{boss} · {move}',
     // 기술 이름: 패턴 등록부 키에 해당하는 한국어 이름. 도감·규칙 페이지의 용어를 따른다.
     moves: {
+      bank: '굴절 고리',
+      crossing: '교차하는 빛',
+      orbit: '별의 궤도',
+      fork: '두 갈래 빛',
       aimed: '조준 탄막',
       volley: '연발',
       orb: '무거운 구체',
@@ -1081,6 +1097,12 @@ export const ko: UiDict & { content: ContentOverrides } = {
     menuLabel: '업데이트 내역',
     menuAria: '업데이트 내역 보기',
     versions: [
+      {
+        version: '0.21.0',
+        date: '2026-12-27',
+        title: '보스의 고리',
+        notes: ['보스 공격 패턴 4종 추가.', '고리 낙하 위치 표시와 되받아치기 추가.'],
+      },
       {
         version: '0.20.0',
         date: '2026-12-27',

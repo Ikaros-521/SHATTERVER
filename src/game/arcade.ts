@@ -20,7 +20,8 @@ const stages: Record<ArcadeId, { level: number; seed: number; extra: Record<stri
   master: {
     level: 10,
     seed: 2,
-    extra: { wide: 1, shield: 2, power: 3, multiball: 2, capacitor: 2, calibration: 1 },
+    // Leave enough time for all three returns even after the rings send extra balls back.
+    extra: { wide: 1, shield: 2, power: 2, multiball: 2, capacitor: 2, calibration: 1 },
   },
 };
 

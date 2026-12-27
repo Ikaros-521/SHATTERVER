@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_REBOUNDS, stepFlight, type FlightDrift } from '../src/game/bulletFlight';
 import { ARENA_W, WALL } from '../src/game/config';
+import { RALLY_LEVELS, RALLY_Y, ringPosition, type BossRally } from '../src/game/bossRally';
 import {
   fireAttack,
   INFERNO_BURST,
@@ -147,6 +148,48 @@ function bowsBy(thrown: Bullet): number {
 const heading = (shot: Bullet): number => Math.atan2(shot.vy, shot.vx);
 
 describe('what the ladder brings', () => {
+  it.each(Object.keys(RALLY_LEVELS))(
+    '%s shows reachable marks and lands on them even in a slow field',
+    (kind) => {
+      for (const pace of [1, 0.65]) {
+        for (const paddleX of [68, 215, 360, 535, 652]) {
+          const { ctx } = field(paddleX, 3, pace);
+          const casts: BossRally[] = [];
+          ctx.rally = (move, from, beats) =>
+            casts.push({
+              kind: move,
+              from,
+              beats,
+              age: 0,
+              index: 0,
+              origin: { boss: 'warden', move },
+            });
+          const span = fireAttack(ctx, parts(), { kind });
+          expect(casts).toHaveLength(1);
+          const rally = casts[0];
+          expect(span).toBe(rally.beats[rally.beats.length - 1].at);
+          expect(coverable(rally.beats.map(({ at, x }) => ({ t: at, x })))).toBeNull();
+          for (const [i, beat] of rally.beats.entries()) {
+            const choices = beat.alternate === undefined ? [beat.x] : [beat.x, beat.alternate];
+            for (const x of choices) {
+              expect(x).toBeGreaterThanOrEqual(WALL + 62);
+              expect(x).toBeLessThanOrEqual(ARENA_W - WALL - 62);
+              const point = ringPosition(rally, i, x, beat.at);
+              expect(point.x).toBeCloseTo(x);
+              expect(point.y).toBeCloseTo(RALLY_Y);
+              for (let t = 0; t < beat.at; t += 0.05) {
+                const pos = ringPosition(rally, i, x, t);
+                expect(pos.x).toBeGreaterThanOrEqual(WALL + 16);
+                expect(pos.x).toBeLessThanOrEqual(ARENA_W - WALL - 16);
+                expect(pos.y).toBeLessThan(RALLY_Y);
+              }
+            }
+          }
+        }
+      }
+    },
+  );
+
   it('has a pattern behind every kind the bosses name, a rung for every pattern, and a painter for every shot', () => {
     const tables = [HIYOU.attacks, VESPER.attacks, FOX.attacks, ...BOSSES.map((boss) => boss.attacks ?? [])];
     expect(tables.flat().length).toBeGreaterThan(10);

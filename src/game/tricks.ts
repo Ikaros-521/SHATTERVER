@@ -62,6 +62,15 @@ export class TrickPlay {
     return this.charge === 2 && this.w.time >= this.lastCharge + ARM_DELAY;
   }
 
+  /** A completed boss pattern replaces any partial charge, including its movement check. */
+  ready(x: number, y: number): void {
+    if (this.charge === 2) return;
+    this.charge = 2;
+    this.firstCatchX = undefined;
+    this.lastCharge = this.w.time;
+    this.w.events.emit('trickReady', { x, y });
+  }
+
   /** Keyboard movement is frame-damped. A held direction is the equivalent of a swipe. */
   get swipeSpeed(): number {
     const { input, paddle } = this.w;
@@ -103,12 +112,12 @@ export class TrickPlay {
         w.time - this.lastCharge < CHARGE_GAP
       )
         return;
-      this.lastCharge = w.time;
-      this.charge++;
-      if (this.charge === 1) {
+      if (this.charge === 0) {
+        this.lastCharge = w.time;
+        this.charge = 1;
         this.firstCatchX = w.paddle.x;
         w.events.emit('trickCharge', {});
-      } else w.events.emit('trickReady', { x: ball.x, y: ball.y });
+      } else this.ready(ball.x, ball.y);
       return;
     }
     const kind = trickKind(offset, this.swipeSpeed);

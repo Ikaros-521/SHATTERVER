@@ -1,6 +1,7 @@
 import type { RNG } from '../core/rng';
 import { clamp } from '../core/math';
 import { hasFlight, startFlight } from './bulletFlight';
+import { RALLY_LEVELS, rallyBeats, type RallyBeat, type RallyKind } from './bossRally';
 import { ARENA_W, PADDLE_W, PADDLE_Y, WALL } from './config';
 import type { Bullet, FlightSpec } from './entities';
 import type { BossDisc } from './character';
@@ -190,6 +191,8 @@ export interface ShotContext {
   shootStandard(x: number, y: number): void;
   /** Announces a shot: what the audio director and the effects hang their sounds on. */
   announce(x: number, y: number): void;
+  /** A timed series of paddle blocks. No independent shots between its beats. */
+  rally?(kind: RallyKind, from: { x: number; y: number }, beats: RallyBeat[]): void;
   /**
    * Throws something this many seconds from now, from wherever the parts stand *then* — the later
    * waves of a drawn-out attack. From a part that has since been torn off, it is not thrown at
@@ -1323,6 +1326,17 @@ const tempest: Pattern = (ctx, parts, attack) => {
   return windup + TEMPEST_HANG + (columns.length - 1) * TEMPEST_STEP;
 };
 
+/** Rings are timed strikes. Their paths are tells, with the same landing data as the block check. */
+function rallyPattern(kind: RallyKind): Pattern {
+  return (ctx, parts) => {
+    const part = parts[0];
+    if (!part || !ctx.rally) return 0;
+    const beats = rallyBeats(kind, ctx.paddle.x, ctx.pace);
+    ctx.rally(kind, { x: clamp(part.x, 210, ARENA_W - 210), y: clamp(part.y, 90, 420) }, beats);
+    return beats[beats.length - 1].at;
+  };
+}
+
 /**
  * The registry: every kind of barrage a boss can name. A new one is an entry here: it gets the
  * field, the parts standing and the table entry, and the world never hears of it.
@@ -1337,6 +1351,10 @@ const tempest: Pattern = (ctx, parts, attack) => {
  * against them, and the arrow — a shot again, and the one that goes off where it is stopped.
  */
 export const PATTERNS: Record<string, Pattern> = {
+  bank: rallyPattern('bank'),
+  crossing: rallyPattern('crossing'),
+  orbit: rallyPattern('orbit'),
+  fork: rallyPattern('fork'),
   volley,
   orb,
   rain,
@@ -1372,6 +1390,7 @@ export const PATTERNS: Record<string, Pattern> = {
  * there is, is kept for the last rung of all.
  */
 export const PATTERN_LEVELS: Readonly<Record<string, number>> = {
+  ...RALLY_LEVELS,
   volley: 1,
   orb: 1,
   rain: 1,

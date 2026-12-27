@@ -356,6 +356,50 @@ kbd {
   box-shadow: 0 0 10px #ff2fb0;
 }
 
+/* Keep the current ring and its action on the same line when space permits. */
+.hud-rally {
+  position: fixed;
+  z-index: 6;
+  top: calc(var(--ay) + 48px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(var(--aw) - 18px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  color: #fff6df;
+  font-weight: 650;
+  font-size: clamp(12px, calc(var(--aw) * 0.028), 16px);
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+  background: linear-gradient(100deg, #261f16f5, #0b1024f5);
+  border: 1px solid #ffd26a66;
+  border-radius: 5px;
+  box-shadow: 0 2px 12px #09081180;
+}
+
+.hud-rally strong {
+  flex-shrink: 0;
+  color: #ffcf61;
+  font-variant-numeric: tabular-nums;
+}
+
+#hud:has(.hud-rally:not([hidden])) .hud-character {
+  visibility: hidden;
+}
+
+@media (max-width: 900px) and (max-aspect-ratio: 19/20) {
+  .hud-rally {
+    top: max(calc(var(--band-top, 58px) + env(safe-area-inset-top, 0px) + 3px), calc(var(--ay) - 38px));
+    max-width: calc(var(--aw) - 44px);
+    gap: 7px;
+    padding: 5px 8px;
+  }
+}
+
 /* A character boss's line: a small plate under the level bar, shown while she speaks. */
 .hud-character {
   position: absolute;

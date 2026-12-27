@@ -132,6 +132,14 @@ export function botTarget(world: World): number {
   // from the moment the lanes are told of — and a distracted slice sees none of them, as it
   // sees none of the bullets.
   if (!sloppy || !world.botMind.blind) {
+    const rally = world.rally;
+    if (rally) {
+      const beat = rally.beats[rally.index];
+      if (beat.at - rally.age <= 0.4) {
+        const target = world.tricks?.armed && beat.alternate !== undefined ? beat.alternate : beat.x;
+        return clamp(target, minX, maxX);
+      }
+    }
     let soonest: { x: number; left: number } | null = null;
     for (const beam of world.beams())
       if (!soonest || beam.left < soonest.left) soonest = { x: beam.x, left: beam.left };

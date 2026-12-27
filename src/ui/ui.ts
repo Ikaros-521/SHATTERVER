@@ -42,6 +42,12 @@ import { buffColor } from '../game/buffs/present';
 import { difficultyOf, DIFFICULTIES, type DifficultyId } from '../game/difficulty';
 import { PIN_MAX } from '../game/config';
 import type { TrainingSummary } from '../game/training';
+import { pathById, type BuildPath, type PathId } from '../game/research';
+import type { Trial, TrialResult } from '../game/trials';
+import { ResearchPanel, trialLabel } from './research';
+import { ArcadePanel, arcadeLabel, trickGuide } from './arcade';
+import type { ArcadeId, ArcadeResult, ArcadeRun } from '../game/arcade';
+import { completesFusion } from '../game/fusion';
 import { CAMPAIGN_LENGTH } from '../game/levels/generator';
 import { CHAPTERS, REACTIONS } from '../game/levels/definitions';
 import type { RunMode } from '../game/run';
@@ -111,6 +117,8 @@ import { shouldAutoShow, Tutorial } from './tutorial';
 
 /** Everything the UI can ask the app to do. The UI never touches a session or the renderer directly. */
 export interface UiActions {
+  startArcade(id: ArcadeId): void;
+  startTrial(id: PathId): void;
   startRun(mode: RunMode, starter: Starter, difficulty: DifficultyId): void;
   /** 「每日挑战」: today's seeded endless run — scored once a day, practice afterwards. */
   startDaily(): void;
@@ -228,6 +236,8 @@ export type ScreenId =
   | 'history'
   | 'cloud'
   | 'shop'
+  | 'research'
+  | 'arcade'
   | 'training';
 
 const SCREENS: ScreenId[] = [
@@ -242,6 +252,8 @@ const SCREENS: ScreenId[] = [
   'history',
   'cloud',
   'shop',
+  'research',
+  'arcade',
   // The training ground mounts its own section at runtime; the WeChat package never builds it,
   // so `show` treats a missing element as already hidden instead of throwing.
   'training',
@@ -292,9 +304,13 @@ export class UI implements HudHost {
   readonly hud: HUD;
   private current: ScreenId | null = null;
   private returnTo: ScreenId = 'menu';
-  /** The starter screen's ladder. Opens on swarm — players kept walking past the mode tabs
-   *  into the campaign, so the default makes the switch visible on the very first entry. */
-  private starterMode: RunMode = 'swarm';
+  /** Start with the chapter milestones, then keep the last played mode. */
+  private starterMode: RunMode;
+  private readonly research: ResearchPanel;
+  private readonly arcade: ArcadePanel;
+  private arcadeBack: 'menu' | 'research' = 'menu';
+  private resultPath?: BuildPath;
+  private rotationTimer = 0;
   /** Difficulty preselected on the starter screen; remembered across sessions via settings. */
   private difficulty: DifficultyId;
   /** Clock rate preselected for the endless and swarm starters; remembered via settings. */
@@ -358,6 +374,24 @@ export class UI implements HudHost {
     private readonly trainingPanel: TrainingPanel | null,
   ) {
     this.difficulty = save.settings.difficulty;
+    this.starterMode = save.records.history[0]?.mode ?? 'campaign';
+    this.research = new ResearchPanel(
+      save,
+      (id) => actions.startTrial(id),
+      () => {
+        if (this.returnTo === 'over') this.actions.quitToMenu();
+        this.showStarter(this.starterMode);
+      },
+      (id) => this.showArcade(id),
+    );
+    this.arcade = new ArcadePanel(
+      save,
+      (id) => actions.startArcade(id),
+      (id) => {
+        this.research.open(pathById(id));
+        this.show('research');
+      },
+    );
     this.speed = save.settings.speed;
     this.starterSort = save.settings.starterSort;
     this.hud = new HUD(this);
@@ -408,6 +442,17 @@ export class UI implements HudHost {
     // 「开始游戏」一个入口：进 starter 屏后由模式页签做二次选择；上局玩过的模式默认选中。
     on('campaign', () => this.showStarter(this.starterMode));
     on('daily', () => this.actions.startDaily());
+    on('arcade', () => this.showArcade());
+    on('research', () => {
+      this.returnTo = this.current === 'over' ? 'over' : 'menu';
+      this.research.open(this.current === 'over' ? this.resultPath : undefined);
+      this.show('research');
+    });
+    on('missions', () => {
+      this.shopTab = 'progress';
+      this.lastShopTab = null;
+      this.showShop();
+    });
     document.querySelectorAll<HTMLButtonElement>('#starter-mode-tabs .tab').forEach((tab) => {
       tab.addEventListener('click', () => {
         const mode = tab.dataset.mode as RunMode | undefined;
@@ -584,6 +629,8 @@ export class UI implements HudHost {
 
   private show(id: ScreenId | null): void {
     this.current = id;
+    window.clearTimeout(this.rotationTimer);
+    if (id === 'menu' || id === 'over' || id === 'research') this.refreshGoals();
     // A screen this build never mounted (the training ground on the WeChat package) counts as
     // already hidden rather than a missing element.
     for (const name of SCREENS) {
@@ -619,7 +666,14 @@ export class UI implements HudHost {
 
   private back(): void {
     if (this.current === 'starter') this.showMenu();
-    else if (
+    else if (this.current === 'arcade') {
+      if (this.arcadeBack === 'research') this.show('research');
+      else this.showMenu();
+    } else if (this.current === 'research') {
+      if (this.returnTo === 'over' && this.lastResults) {
+        this.show('over');
+      } else this.showMenu();
+    } else if (
       this.current === 'codex' ||
       this.current === 'collection' ||
       this.current === 'settings' ||
@@ -675,9 +729,14 @@ export class UI implements HudHost {
   // ───────────────────────────── per-frame ─────────────────────────────
 
   /** Refreshes the HUD. Call once per frame while a run's world is visible. */
-  frame(session: Session, dps: number, now: number): void {
+  frame(session: Session, dps: number, now: number, trial?: Trial, arcade?: ArcadeRun): void {
     this.levels = session.run.upgrades;
-    this.hud.update(session, dps, now);
+    this.hud.update(
+      session,
+      dps,
+      now,
+      trial ? trialLabel(trial.id, trial.value) : arcade ? arcadeLabel(arcade.id, session.world) : undefined,
+    );
   }
 
   resetHud(): void {
@@ -685,6 +744,33 @@ export class UI implements HudHost {
   }
 
   // ───────────────────────────── screens ─────────────────────────────
+
+  /** Keep the featured trial and the mission shortcut current across local midnight. */
+  private refreshGoals(): void {
+    const now = new Date();
+    if (this.current === 'menu') {
+      this.research.preview(byId('menu-research'));
+      setText(byId('arc-count'), '★ ' + this.save.records.research.stars.length + '/6  ›');
+      const daily = this.save.economy.daily;
+      const today = dayKey(now);
+      const done = daily.date === today ? daily.missions.filter((mission) => mission.done).length : 0;
+      setText(
+        byId('menu-missions'),
+        t('shop.dailyTitle') + '  ' + done + '/' + dailyMissionsFor(today).length + '  ›',
+      );
+    } else if (this.current === 'over' && this.lastResults) {
+      const [session, , , rank, , previousPeaks] = this.lastResults;
+      const preview = byId('over-research');
+      preview.hidden = !rank;
+      this.resultPath = rank
+        ? this.research.preview(preview, session.run.upgrades, previousPeaks)
+        : undefined;
+    } else if (this.current === 'research') {
+      this.research.render();
+    } else return;
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    this.rotationTimer = window.setTimeout(() => this.refreshGoals(), midnight.getTime() - now.getTime());
+  }
 
   showMenu(): void {
     const records = this.save.records;
@@ -702,6 +788,7 @@ export class UI implements HudHost {
       );
     }
     if (records.bestEndless > 0) parts.push(t('menu.recordEndlessDepth', { n: records.bestEndless }));
+    if (records.bestSwarm > 0) parts.push(t('research.swarm', { n: records.bestSwarm }));
     if (records.bestScore > 0) parts.push(t('menu.recordBestScore', { n: formatScore(records.bestScore) }));
     if (records.wins > 0) parts.push(t('menu.recordWins', { n: records.wins }));
     if (records.runs > 0) parts.push(t('menu.recordRuns', { n: records.runs }));
@@ -790,9 +877,31 @@ export class UI implements HudHost {
       this.showMenu();
       return;
     }
+    this.returnTo = 'menu';
     this.trainingPanel.open(summary);
     this.setAccent(DEFAULT_ACCENT);
     this.show('training');
+  }
+
+  showTrialResult(result: TrialResult): void {
+    this.returnTo = 'menu';
+    this.research.open(pathById(result.id), result);
+    this.setAccent(DEFAULT_ACCENT);
+    this.show('research');
+  }
+
+  private showArcade(skill?: PathId): void {
+    this.arcadeBack = this.current === 'research' ? 'research' : 'menu';
+    if (this.arcadeBack === 'menu') this.returnTo = 'menu';
+    this.arcade.open(skill);
+    this.show('arcade');
+  }
+
+  showArcadeResult(result: ArcadeResult): void {
+    this.returnTo = 'menu';
+    this.setAccent(DEFAULT_ACCENT);
+    this.arcade.open(undefined, result);
+    this.show('arcade');
   }
 
   showStarter(mode: RunMode): void {
@@ -1062,6 +1171,17 @@ export class UI implements HudHost {
     info.options.forEach((def, i) => {
       const level = session.run.upgrades[def.id] ?? 0;
       const card = this.upgradeCard(def, level, () => this.actions.choose(def.id));
+      this.research.markDraft(card, this.levels, def.id);
+      const fusion = session.world.tricks && completesFusion(this.levels, def.id);
+      if (fusion) {
+        const label = t('arcade.fused', { name: t('arcade.' + fusion.id) });
+        card
+          .querySelector('.card-level')
+          ?.prepend(
+            el('span', { class: 'lab-focus', style: '--path:' + hexCss(fusion.color), text: '✦ ' + label }),
+          );
+        card.setAttribute('aria-label', card.getAttribute('aria-label') + ' · ' + label);
+      }
       card.style.animationDelay = `${i * 90}ms`;
       // The card is a button, and a button cannot nest one — the ban and pin corners sit beside
       // it in a wrapper, which also keeps the flex row's equal heights working across the slots.
@@ -1462,6 +1582,8 @@ export class UI implements HudHost {
 
   showPause(session: Session): void {
     setText(byId('pause-seed'), String(session.run.seed));
+    const play = session.world.tricks;
+    byId('pause-tricks').replaceChildren(...(play ? [trickGuide(play)] : []));
     this.renderLegend();
     this.show('pause');
   }
@@ -1473,8 +1595,9 @@ export class UI implements HudHost {
     newRecords: string[],
     rank: { rank: number; total: number } | null,
     payout: EconomyPayout | null = null,
+    previousPeaks?: Record<string, number>,
   ): void {
-    this.lastResults = [session, won, newRecords, rank, payout];
+    this.lastResults = [session, won, newRecords, rank, payout, previousPeaks];
     const run = session.run;
     const level = session.world.level;
     const tier = difficultyOf(run.difficulty);
@@ -3738,6 +3861,7 @@ export class UI implements HudHost {
         this.toast(t('callouts.speedTripleToast'), t('callouts.speedTripleToastBody'), 0xffb84d);
       }
       this.toast(t('callouts.firstToastTitle'), t('callouts.firstToastBody'), 0x7dffe0);
+      if (session.world.tricks) this.toast(t('arcade.aim'), t('arcade.charge'), 0xffd267, 'trick');
     }
     const mutator = plan.modifier
       ? t('callouts.bannerMutator', { name: mutatorName(plan.modifier), desc: mutatorDesc(plan.modifier) })
@@ -3823,6 +3947,12 @@ export class UI implements HudHost {
         break;
       case 'training':
         this.trainingPanel?.applyLanguage();
+        break;
+      case 'research':
+        this.research.render();
+        break;
+      case 'arcade':
+        this.arcade.render();
         break;
       case 'settings':
         this.syncSettingsControls();

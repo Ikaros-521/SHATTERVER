@@ -244,7 +244,7 @@ export function onBallHitBrick(
   const s = world.live;
   const power = ballPower(world, ball);
   const crit = world.rng.chance(s.critChance);
-  const pierce = world.rng.chance(s.pierceChance);
+  const pierce = world.rng.chance(s.pierceChance) || world.tricks?.flight(ball) === 'pierce';
   ball.dryT = 0;
   // This contact spends one guidance charge; the paddle reloads them.
   if (ball.guided > 0) ball.guided--;
@@ -610,6 +610,13 @@ export function explode(
   chain = 0,
 ): void {
   const s = world.live;
+  if (
+    kind === 'normal' &&
+    world.timeStop > 0 &&
+    world.tricks?.active.has('delay') &&
+    world.tricks.hold([world, x, y, radius, dmg, color, kind, poolPower, chain])
+  )
+    return;
   let reach = radius * s.explosionRadiusMult;
   let amount = dmg;
   if (kind === 'normal' && s.supernova > 0 && world.rng.chance(s.supernova)) {
@@ -794,6 +801,7 @@ export function fireLasers(world: World): void {
     world.events.emit('laser', { x0: x, y0: paddle.y - PADDLE_H / 2, x1: x, y1: reach });
     if (target) {
       applyDamage(world, target, power * LASER_DAMAGE * n, makeCtx(x, reach, power, 'secondary'));
+      world.tricks?.refract(target, power);
       if (s.prism) refract(world, x, reach, power, discs);
     } else if (discTarget) {
       world.strikeCharacterDisc(discTarget, power * LASER_DAMAGE * n, 0, 1, x, reach);

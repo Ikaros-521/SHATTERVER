@@ -171,6 +171,7 @@ function collideWalls(world: World, ball: Ball): void {
     ball.x = left;
     if (ball.vx < 0) {
       ball.vx = -ball.vx;
+      world.tricks?.wall(ball);
       spendOnWall(ball);
       world.events.emit('bounce', { x: left - ball.radius, y: ball.y, nx: 1, ny: 0 });
       enforceAngle(ball);
@@ -179,6 +180,7 @@ function collideWalls(world: World, ball: Ball): void {
     ball.x = right;
     if (ball.vx > 0) {
       ball.vx = -ball.vx;
+      world.tricks?.wall(ball);
       spendOnWall(ball);
       world.events.emit('bounce', { x: right + ball.radius, y: ball.y, nx: -1, ny: 0 });
       enforceAngle(ball);
@@ -189,6 +191,7 @@ function collideWalls(world: World, ball: Ball): void {
     ball.y = top;
     if (ball.vy < 0) {
       ball.vy = -ball.vy;
+      world.tricks?.wall(ball);
       spendOnWall(ball);
       world.events.emit('bounce', { x: ball.x, y: top - ball.radius, nx: 0, ny: 1 });
       enforceAngle(ball);
@@ -370,6 +373,7 @@ export function stepBall(
       const cx = ball.x - hitNx * ball.radius;
       const cy = ball.y - hitNy * ball.radius;
       world.onCharacterPartHit(ball, partId, hitNx, hitNy, cx, cy);
+      world.tricks?.hit(ball, cx, cy);
       remaining -= Math.max(used, 1e-4);
       // Parts are never pierced through: she is few, and a ball through her reads as a miss.
       const into = ball.vx * hitNx + ball.vy * hitNy;
@@ -397,6 +401,7 @@ export function stepBall(
       const cx = ball.x - hitNx * ball.radius;
       const cy = ball.y - hitNy * ball.radius;
       const pierce = onBallHitBrick(world, ball, target, hitNx, hitNy, cx, cy);
+      world.tricks?.hit(ball, cx, cy);
       remaining -= Math.max(used, 1e-4);
 
       if (!pierce) {

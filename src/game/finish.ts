@@ -19,6 +19,7 @@ import { SWIFT_SECONDS, settleMilestones } from './economy/milestones';
 import { dropRelic } from './economy/relics';
 import { advanceSeason, seasonIndexAt } from './season';
 import { addRunRecord, runRank, storeSave } from '../core/storage';
+import { studyBuild } from './research';
 import type { EconomyPayout, RunRecord, SaveData } from '../core/storage';
 import type { Session } from './session';
 
@@ -102,6 +103,7 @@ export function settleFinishedRun(
     build: { ...run.upgrades },
   };
   addRunRecord(records, record);
+  studyBuild(records.research, record.build);
   storeSave(save);
   const sameMode = records.history.filter((entry) => entry.mode === run.mode);
   return {

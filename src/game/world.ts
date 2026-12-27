@@ -82,6 +82,8 @@ import {
   GRID,
 } from './config';
 import { botTarget } from './bot';
+import type { TrickPlay } from './tricks';
+import type { FusionId, TrickKind } from './fusion';
 import {
   addTaken,
   emptyDealt,
@@ -483,6 +485,10 @@ function veerBall(ball: Ball, by: number): void {
  * the world itself has no idea how it looks or sounds.
  */
 export interface WorldEvents {
+  trickCharge: Record<string, never>;
+  trickReady: { x: number; y: number };
+  trick: { x: number; y: number; kind: TrickKind };
+  fusion: { id: FusionId };
   hit: {
     x: number;
     y: number;
@@ -719,6 +725,7 @@ const BLOW_RIDE_NONE: CharacterBlowRide = {
  */
 export class World {
   readonly events = new Emitter<WorldEvents>();
+  tricks?: TrickPlay;
   /**
    * The build this world was opened with. Mutable on purpose: the swarm's single world re-reads
    * the run's deal in `refreshBuild` after every draft, since it never gets the fresh world a
@@ -1173,6 +1180,7 @@ export class World {
    * singularity at all. Nothing in flight is touched — the pool is topped up, not reset.
    */
   refreshBuild(): void {
+    this.tricks?.refresh();
     // The session's refreshStats deals a fresh stats object every time; the swarm's single world
     // must re-read the run's build here, or everything below (and every per-frame reader of
     // `stats`) would keep seeing the snapshot the world was born with.
@@ -1361,6 +1369,7 @@ export class World {
 
       const dying = this.state === 'dying';
       if (!dying) {
+        this.tricks?.update();
         // Time stop freezes everything the enemy does; everything the player owns keeps running.
         if (this.timeStop <= 0) this.updateEnemies(dt);
         this.updateZones(dt);
@@ -1407,7 +1416,7 @@ export class World {
 
   /** How long the current Overdrive window was stretched to — Critical Mass extensions included. */
   get odMax(): number {
-    return OVERDRIVE_DURATION * this.stats.odDurationMult + this.odBonus;
+    return OVERDRIVE_DURATION * this.stats.odDurationMult + this.odBonus + (this.tricks?.extension ?? 0);
   }
 
   private endOverdrive(): void {
@@ -1840,7 +1849,8 @@ export class World {
         // Her great fireball: stopped, it goes off on the paddle, and costs nothing — see `burstBall`.
         if (bullet.burst !== undefined) this.burstBall({ ...bullet, x: meet.x, y: meet.y }, true);
         // The block itself is unchanged; with a charge in hand the shot is batted back as well.
-        if (this.stats.riposte > 0 && this.parryCharges > 0) this.parry(bullet);
+        if (this.tricks && this.time < this.tricks.reflectUntil) this.parry(bullet, true);
+        else if (this.stats.riposte > 0 && this.parryCharges > 0) this.parry(bullet);
       }
       // Aegis: while it stands, a line just under the paddle takes whatever slips past it — and
       // an arrow it takes counts as stopped: the blast goes off there all the same. Her great
@@ -3947,6 +3957,7 @@ export class World {
         this.timeStop = 0;
         this.timeStopCd = s.timeStopInterval;
         this.events.emit('timeStop', 'end');
+        this.tricks?.release();
       }
     } else if (s.timeStopInterval > 0 && this.state === 'playing') {
       this.timeStopCd -= dt;
@@ -4077,6 +4088,7 @@ export class World {
       if (hole.life <= 0) {
         hole.dead = true;
         this.events.emit('hole', { hole, phase: 'end' });
+        this.tricks?.collapse(hole);
         explode(this, hole.x, hole.y, hole.r * 1.8, hole.power * 2.2 * s.holeDamageMult, 0xb06bff, 'hole');
         continue;
       }
@@ -4193,6 +4205,7 @@ export class World {
         ball.vy *= speed / len;
       }
       ball.dryT += dt;
+      this.tricks?.steer(ball, dt);
 
       // A ball an interference boss has marked counts down to its rewrite: the ball she makes of
       // it falls where it flew, and the paddle that blocks that shot takes the ball straight
@@ -4310,6 +4323,7 @@ export class World {
       this.momentumT = MOMENTUM_WINDOW;
     }
     this.events.emit('paddle', { x: ball.x, off, perfect });
+    this.tricks?.catch(ball, landed, perfect);
   }
 
   /** +1 / −1: which horizontal side of `x` the nearest alive brick lies on. Falls back to a coin flip. */
@@ -4428,18 +4442,20 @@ export class World {
   }
 
   /** 「弹反协议」: spend a charge on a blocked shot and bat it back as a seeking ball. */
-  private parry(bullet: Bullet): void {
+  private parry(bullet: Bullet, free = false): void {
     const s = this.stats;
     if (this.balls.length >= MAX_BALLS) return;
-    this.parryCharges--;
-    this.parryCd = PARRY_REFILL;
+    if (!free) {
+      this.parryCharges--;
+      this.parryCd = PARRY_REFILL;
+    }
     const ball = makeBall({
       x: bullet.x,
       y: Math.min(bullet.y, this.paddle.y - PADDLE_H / 2 - 12),
       angle: -Math.PI / 2 + this.rng.range(-0.4, 0.4),
       speed: this.ballSpeed(),
       radius: BALL_RADIUS,
-      mult: s.riposteDamage,
+      mult: free ? Math.max(1, s.riposteDamage) : s.riposteDamage,
       child: true,
       parry: true,
       ttl: PARRY_TTL,
@@ -4520,6 +4536,7 @@ export class World {
 
   private respawn(ball: Ball): void {
     ball.alive = true;
+    this.tricks?.clear(ball);
     ball.docked = false;
     ball.x = this.paddle.x;
     ball.y = this.paddle.y - PADDLE_H / 2 - ball.radius;
@@ -4972,6 +4989,10 @@ export class World {
   }
 
   private sweepDead(): void {
+    // An expiring child can break a brick too. Resolve it before compacting either list.
+    if (this.tricks?.active.has('fireworks')) {
+      for (const ball of this.balls) if (!ball.alive && ball.child) this.tricks.expired(ball);
+    }
     let write = 0;
     for (const brick of this.bricks) {
       if (!brick.dead) this.bricks[write++] = brick;

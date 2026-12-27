@@ -202,6 +202,13 @@
             <h1 class="logo-cn" data-text="碎界" aria-label="碎界 SHATTERVERSE">碎界</h1>
             <div class="logo-en">SHATTERVERSE</div>
             <p class="logo-tag" data-i18n="menu.tagline">越打越离谱的肉鸽打砖块</p>
+            <div class="lab-launch">
+              <button type="button" id="menu-research" class="lab-link" data-action="research"></button>
+              <button type="button" class="arc-entry" data-action="arcade">
+                <strong data-i18n="arcade.title"></strong>
+                <small id="arc-count"></small>
+              </button>
+            </div>
           </div>
           <nav class="menu-list">
             <button class="menu-item" type="button" data-action="campaign">
@@ -254,6 +261,7 @@
             </button>
           </nav>
           <footer class="menu-foot">
+            <button type="button" id="menu-missions" data-action="missions"></button>
             <span id="menu-records" class="menu-records"></span>
             <span id="menu-season" class="menu-records" hidden></span>
             <span class="menu-meta">
@@ -264,6 +272,34 @@
               >移动鼠标 控制挡板 · <kbd>空格</kbd>/点击 超载 · <kbd>P</kbd> 暂停</span
             >
           </footer>
+        </div>
+      </section>
+
+      <section id="screen-research" class="screen" hidden>
+        <div class="dialog dialog-wide lab">
+          <header class="lab-line">
+            <h2 data-i18n="research.title"></h2>
+            <span id="lab-tally"></span>
+            <button type="button" class="btn btn-ghost" data-action="back" data-i18n="common.back"></button>
+          </header>
+          <div id="lab-rotation"></div>
+          <div class="lab-layout">
+            <div id="lab-list"></div>
+            <div id="lab-detail"></div>
+          </div>
+          <p class="lab-local" data-i18n="research.local"></p>
+        </div>
+      </section>
+
+      <section id="screen-arcade" class="screen" hidden>
+        <div class="dialog dialog-wide lab arc">
+          <header class="lab-line">
+            <h2 data-i18n="arcade.title"></h2>
+            <span id="arc-tally"></span>
+            <button type="button" class="btn btn-ghost" data-action="back" data-i18n="common.back"></button>
+          </header>
+          <div id="arc-body"></div>
+          <p class="lab-local" data-i18n="arcade.local"></p>
         </div>
       </section>
 
@@ -352,6 +388,7 @@
             <div class="eyebrow">PAUSED</div>
             <h2 data-i18n="pause.title">已暂停</h2>
           </header>
+          <div id="pause-tricks"></div>
           <!-- The colour guide: folded by default, one glance when a number's hue is unclear. -->
           <details class="legend">
             <summary data-i18n="log.legendTitle">颜色说明</summary>
@@ -393,6 +430,7 @@
             <p id="over-sub" class="dialog-sub"></p>
           </header>
           <div id="over-stats" class="tiles"></div>
+          <button type="button" id="over-research" class="lab-link" data-action="research" hidden></button>
           <p id="over-stardust" class="over-stardust" hidden></p>
     <!-- The loss, in words: last hit, the ten seconds before it, the run's totals, a tip, a line. -->
     <div id="over-cause" class="over-cause" hidden></div>

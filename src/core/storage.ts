@@ -10,6 +10,7 @@ import { isTier, type Tier } from '../render/governor';
 import type { QualityLevel } from '../render/layout';
 import { decodeSave, encodeSave } from './savecodec';
 import { APP_VERSION } from './version';
+import { freshResearch, restoreResearch, type ResearchState } from '../game/research';
 
 export interface Settings {
   /** 0..1 */
@@ -48,6 +49,7 @@ export interface Settings {
 }
 
 export interface Records {
+  research: ResearchState;
   /** Furthest level reached (1-based) in each mode. */
   bestCampaign: number;
   bestEndless: number;
@@ -320,6 +322,7 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 export const DEFAULT_RECORDS: Records = {
+  research: freshResearch(),
   bestCampaign: 0,
   bestEndless: 0,
   bestSwarm: 0,
@@ -418,7 +421,7 @@ export function defaultSave(): SaveData {
   return {
     version: 2,
     settings: { ...DEFAULT_SETTINGS },
-    records: { ...DEFAULT_RECORDS, discovered: [], bossDefeated: [], history: [] },
+    records: { ...DEFAULT_RECORDS, research: freshResearch(), discovered: [], bossDefeated: [], history: [] },
     economy: defaultEconomy(),
     device: null,
   };
@@ -667,6 +670,7 @@ export function loadSave(): SaveData {
       )
     : bossesDownedThrough(bestCampaign);
   save.records = {
+    research: freshResearch(),
     bestCampaign,
     bestEndless: Math.floor(num(records.bestEndless, 0)),
     bestSwarm: Math.floor(num(records.bestSwarm, 0)),
@@ -692,6 +696,7 @@ export function loadSave(): SaveData {
   // A stored economy state is kept field by field; anything else (a v1 save, a corrupted one)
   // migrates from the records, so old progress still counts towards the milestones.
   save.economy = parseEconomyState(data.economy) ?? migrateEconomy(save.records);
+  save.records.research = restoreResearch(records.research, save.records.history, save.economy.firstUsed);
   // Only the two known fields are kept, and only when they name a real step.
   save.device = isTier(data.device) ? { quality: data.device.quality, scale: data.device.scale } : null;
   return save;

@@ -24,6 +24,10 @@ import {
   type TrainingConfig,
 } from './game/training';
 import { TrainingPanel } from './ui/training';
+import { pathById, rotationAt, trialOpen, type PathId } from './game/research';
+import { TRIALS, Trial, trialConfig } from './game/trials';
+import { ArcadeRun, arcadeConfig, arcadeOpen, type ArcadeId } from './game/arcade';
+import { FUSIONS, TRICK_COLORS } from './game/fusion';
 import { demoLevel, demoStarter } from './game/attract';
 import { STARTERS, type Starter } from './game/starters';
 import { PROTOCOL_MAP, SUPPLY_MAP, isSupplyId, slotLimit, supplyCost } from './game/economy/catalog';
@@ -269,6 +273,8 @@ export class App implements UiActions {
   private readonly trainingPanel: TrainingPanel | null;
   /** The training run in flight, when one is: it scores nothing and its save is never touched. */
   private trainingConfig: TrainingConfig | null = null;
+  private trial?: Trial;
+  private arcade?: ArcadeRun;
   /** True once the training run's level has actually opened, so a later draft means the boss fell. */
   private trainingArmed = false;
   /** Seconds until the training run folds back into the panel, letting the ending play out. */
@@ -798,6 +804,8 @@ export class App implements UiActions {
 
   /** Announcements that are about the interface rather than the world: banners and toasts. */
   private wireCallouts(world: World): () => void {
+    // Don't let simultaneous catches or light blocks displace the move just announced.
+    let perfectAfter = 0;
     const whenPlaying = (fn: () => void): void => {
       if (this.inRun && !this.paused) fn();
     };
@@ -858,9 +866,58 @@ export class App implements UiActions {
             });
         }),
       ),
+      world.events.on('trickCharge', () =>
+        whenPlaying(() => {
+          perfectAfter = world.time + 1.2;
+          this.ui.banner({
+            title: 'PERFECT 1/2',
+            sub: t('arcade.move'),
+            color: 0x7dffe0,
+            small: true,
+            duration: 1.2,
+            key: 'perfect',
+          });
+        }),
+      ),
+      world.events.on('trickReady', () =>
+        whenPlaying(() => {
+          perfectAfter = world.time + 1.65;
+          this.ui.banner({
+            title: t('arcade.ready'),
+            sub: t('arcade.aim'),
+            color: 0xffdc75,
+            small: true,
+            duration: 1.65,
+            key: 'perfect',
+          });
+        }),
+      ),
+      world.events.on('trick', ({ kind }) =>
+        whenPlaying(() => {
+          perfectAfter = world.time + 0.96;
+          this.ui.banner({
+            title: t('arcade.' + kind),
+            color: TRICK_COLORS[kind],
+            small: true,
+            duration: 0.96,
+            key: 'perfect',
+          });
+        }),
+      ),
+      world.events.on('fusion', ({ id }) =>
+        whenPlaying(() => {
+          const info = FUSIONS.find((f) => f.id === id)!;
+          this.ui.toast(
+            t('arcade.fused', { name: t('arcade.' + id) }),
+            t('arcade.' + id + 'Desc'),
+            info.color,
+            'fusion',
+          );
+        }),
+      ),
       world.events.on('paddle', ({ perfect }) =>
         whenPlaying(() => {
-          if (perfect)
+          if (perfect && world.time >= perfectAfter)
             this.ui.banner({
               title: 'PERFECT',
               sub: t('callouts.perfectSub'),
@@ -875,7 +932,7 @@ export class App implements UiActions {
         whenPlaying(() => {
           // A shot stopped dead on the paddle's centre: the block's own perfect, announced in
           // the catch's voice and under the catch's key, so the two never stack a pair of banners.
-          if (perfect)
+          if (perfect && world.time >= perfectAfter)
             this.ui.banner({
               title: 'PERFECT',
               sub: t('callouts.blockSub'),
@@ -1081,6 +1138,7 @@ export class App implements UiActions {
     // de-duplicates supplies, so a repeat entry is harmless.
     const supplies = econ.trialSupply ? [...econ.loadout, econ.trialSupply] : econ.loadout;
     const session = new Session(mode, this.resolveSeed(), {
+      tricks: true,
       starter,
       level,
       difficulty: difficultyOf(difficulty),
@@ -1132,6 +1190,7 @@ export class App implements UiActions {
     this.scoring = challengeDue(econ.challenge, today);
     this.dailyRun = true;
     const session = new Session('endless', dailySeed(today), {
+      tricks: true,
       starter,
       difficulty: difficultyOf('standard'),
       supplies: [],
@@ -1154,7 +1213,26 @@ export class App implements UiActions {
 
   /** Opens the training run a panel config describes: its level, its boss, its build, unrecorded. */
   startTraining(config: TrainingConfig): void {
+    this.openTraining(config);
+  }
+
+  startTrial(id: PathId): void {
+    const path = pathById(id);
+    const now = new Date();
+    if (!path || (!trialOpen(this.save.records.research, path) && rotationAt(now).today !== path)) return;
+    this.openTraining(trialConfig(path), new Trial(id, now));
+  }
+
+  startArcade(id: ArcadeId): void {
+    const state = this.save.records.research;
+    if (!arcadeOpen(state, id)) return;
+    this.openTraining(arcadeConfig(id), new ArcadeRun(id, state));
+  }
+
+  private openTraining(config: TrainingConfig, attempt?: Trial | ArcadeRun): void {
     this.audio.unlock();
+    this.trial = attempt instanceof Trial ? attempt : undefined;
+    this.arcade = attempt instanceof ArcadeRun ? attempt : undefined;
     this.trainingConfig = config;
     this.trainingArmed = false;
     this.trainingTimer = -1;
@@ -1162,7 +1240,9 @@ export class App implements UiActions {
     this.lastRun = null;
     this.scoring = false;
     this.dailyRun = false;
-    const session = new Session('campaign', this.resolveSeed(), trainingSessionOptions(config));
+    const seed = this.trial ? TRIALS[this.trial.id].seed : (this.arcade?.seed ?? this.resolveSeed());
+    const session = new Session('campaign', seed, { ...trainingSessionOptions(config), tricks: !attempt });
+    this.arcade?.attach(session);
     this.ui.clearCallouts();
     this.adopt(session, false);
     session.start();
@@ -1186,18 +1266,25 @@ export class App implements UiActions {
     }
   }
 
-  /** Folds a settled training run away: its summary goes home with the panel, nothing is stored. */
+  /** Presets only record personal progress. Never settle these as scored runs. */
   private finishTraining(): void {
     const config = this.trainingConfig;
     if (!config) return;
     const summary = summarizeTraining(this.session, this.session.phase !== 'over');
+    const trialResult = this.trial?.finish(this.save.records.research, this.session);
+    const arcadeResult = this.arcade?.finish(this.save.records.research, this.session);
+    if (trialResult?.won || arcadeResult?.record) storeSave(this.save);
+    this.arcade = undefined;
+    this.trial = undefined;
     this.trainingConfig = null;
     this.trainingArmed = false;
     this.trainingTimer = -1;
     this.ui.clearCallouts();
     this.lastRun = null;
     this.adopt(this.createDemo(), true);
-    this.ui.showTraining(summary);
+    if (trialResult) this.ui.showTrialResult(trialResult);
+    else if (arcadeResult) this.ui.showArcadeResult(arcadeResult);
+    else this.ui.showTraining(summary);
     this.audio.setMusicDuck(1, 0.5);
   }
 
@@ -1230,6 +1317,8 @@ export class App implements UiActions {
     // accidental close never passes through here, which is exactly what the checkpoint is for.
     clearCheckpoint();
     // A training run left mid-flight folds away unrecorded, like one that finished.
+    this.arcade = undefined;
+    this.trial = undefined;
     this.trainingConfig = null;
     this.trainingArmed = false;
     this.trainingTimer = -1;
@@ -1241,6 +1330,15 @@ export class App implements UiActions {
   }
 
   retry(): void {
+    if (this.arcade && this.trainingConfig) {
+      this.openTraining(this.trainingConfig, this.arcade);
+      return;
+    }
+    if (this.trial && this.trainingConfig) {
+      // A retry from pause keeps the loaded preset even if the rotation changed in the meantime.
+      this.openTraining(this.trainingConfig, new Trial(this.trial.id));
+      return;
+    }
     // The training ground retries its own config; it never produced a lastRun to retry.
     if (this.trainingConfig) {
       this.startTraining(this.trainingConfig);
@@ -1277,6 +1375,7 @@ export class App implements UiActions {
     this.lastRun = starter ? { mode: cp.run.mode, starter, difficulty: cp.run.difficulty } : null;
     this.scoring = cp.options.scoring;
     const session = new Session(cp.run.mode, cp.run.seed, {
+      tricks: true,
       level: cp.run.level,
       difficulty: difficultyOf(cp.run.difficulty),
       supplies: cp.options.supplies,
@@ -1698,6 +1797,7 @@ export class App implements UiActions {
     // One last sweep before settlement absorbs the defeat record: a boss that fell into the
     // run's very end has owed her ceremony since the frame she went down.
     this.collectBossReveals();
+    const previousPeaks = { ...this.save.records.research.peaks };
     const result = settleFinishedRun(
       this.save,
       this.session,
@@ -1708,7 +1808,7 @@ export class App implements UiActions {
     if (result.record) this.pushWallet();
     this.lastFresh = result.fresh;
     this.audio.setMusicDuck(0.5, 0.8);
-    this.ui.showResults(this.session, won, result.fresh, result.rank, result.payout);
+    this.ui.showResults(this.session, won, result.fresh, result.rank, result.payout, previousPeaks);
     // The results settle first, then the ceremony plays above them: a first boss card this run
     // never got its mid-run moment, plus the 拾遗 manuscript the settlement just rolled.
     if (result.payout?.relic) this.revealQueue.push({ kind: 'relic', id: result.payout.relic });
@@ -2046,7 +2146,13 @@ export class App implements UiActions {
     this.audio.unlock();
     const world = this.session.world;
     const key = event.code;
-    const draft = this.inRun && this.session.phase === 'draft';
+    const draft = this.inRun && this.session.phase === 'draft' && this.ui.screen === 'draft';
+    if (key === 'Escape' && (this.ui.screen === 'research' || this.ui.screen === 'arcade')) {
+      document
+        .querySelector<HTMLButtonElement>('#screen-' + this.ui.screen + ' [data-action="back"]')
+        ?.click();
+      return;
+    }
 
     if (key === 'Space') {
       // Typing in a text field (the 固定种子 box) must keep its spaces: ignore the global
@@ -2160,6 +2266,7 @@ export class App implements UiActions {
           const speed = this.session.speedScale;
           const timeScale = this.fx.update(dt * speed, world);
           this.session.update(dt * timeScale);
+          this.trial?.sample(this.session);
           // The theme follows the same slowed clock as the gameplay FX, after the world has moved.
           this.theme.update(themeDt(dt * speed, timeScale), world);
           // Damage per second as a short exponential average: it should jump on a burst and settle quickly.
@@ -2171,7 +2278,8 @@ export class App implements UiActions {
         this.tick(dt);
       }
 
-      if (this.inRun && (this.ui.inPlay || this.paused)) this.ui.frame(this.session, this.dps, now);
+      if (this.inRun && (this.ui.inPlay || this.paused))
+        this.ui.frame(this.session, this.dps, now, this.trial, this.arcade);
 
       this.render(now / 1000);
     } catch (error) {

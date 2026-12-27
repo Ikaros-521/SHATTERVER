@@ -1,6 +1,7 @@
 import { formatNumber, TAU, clamp, hexToRgb, lerp, mixHex } from '../core/math';
 import { AEGIS_Y, ARENA_H, ARENA_W, DANGER_Y, PADDLE_H, PADDLE_Y, WALL } from '../game/config';
 import { CHIMERA_COLOR } from '../game/companionSkills';
+import { TRICK_COLORS } from '../game/fusion';
 import type { WingTips } from '../game/character';
 import { DEALT_COLORS, hitColor } from '../game/damageColors';
 import type { Brick, PickupKind } from '../game/entities';
@@ -242,6 +243,16 @@ export class Fx {
       on('explode', (e) => this.onExplode(e.x, e.y, e.radius, e.color, e.kind, e.blocked)),
       on('bounce', (e) => this.onBounce(e.x, e.y)),
       on('paddle', (e) => this.onPaddle(e.x, e.perfect)),
+      on('trickReady', (e) => {
+        if (this.settings.paddleFx) this.ring(e.x, e.y, 62, 12, 0xffd267, 0.86, 0.38);
+      }),
+      on('trick', (e) => {
+        if (!this.settings.paddleFx) return;
+        this.camera.shake(0.18);
+        this.camera.slowmo(0.52, 0.2);
+        this.ring(e.x, e.y, 14, 128, TRICK_COLORS[e.kind], 0.94, 0.4);
+        this.ring(e.x, e.y, 6, 72, 0xffffff, 0.7, 0.26);
+      }),
       on('miss', (e) => this.onMiss(e.x, e.child)),
       // A ball being unmade: a collapsing violet ring with a short inward snap.
       on('ballVoided', (e) => {

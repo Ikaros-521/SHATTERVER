@@ -180,6 +180,11 @@ export class AudioDirector {
       ),
       on('bounce', () => this.play('bounce', undefined, 0.25)),
       on('paddle', (e) => this.play(e.perfect ? 'perfect' : 'paddle', undefined, e.perfect ? 1 : 0.5)),
+      on('trickReady', () => this.play('tier', undefined, 0.65)),
+      on('trick', ({ kind }) =>
+        this.play(kind === 'spin' ? 'bolt' : kind === 'fan' ? 'reaction' : 'laser', undefined, 1.1),
+      ),
+      on('fusion', () => this.play('reaction', undefined, 0.85)),
       on('miss', (e) => {
         if (!e.child) this.play('miss');
       }),

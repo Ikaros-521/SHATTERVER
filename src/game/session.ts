@@ -30,6 +30,7 @@ import { UPGRADE_MAP } from './upgrades/defs';
 import { computeStats } from './upgrades/stats';
 import type { UpgradeDef } from './upgrades/types';
 import { World } from './world';
+import { TrickPlay } from './tricks';
 
 export type SessionPhase = 'playing' | 'draft' | 'over' | 'won';
 
@@ -79,6 +80,8 @@ export interface SessionEvents {
 }
 
 export interface SessionOptions {
+  /** Enable shared player moves and card combinations in this ruleset. */
+  tricks?: boolean;
   /** The paddle plays itself. Used by the title-screen demo and the headless balance tests. */
   bot?: boolean;
   /**
@@ -151,6 +154,7 @@ export class Session {
   readonly botSloppy: boolean;
   /** Whether a character boss stands on this run's boss levels. */
   readonly characterBoss: boolean;
+  private readonly tricks: boolean;
   /** The run's opening protocol, by id, for the checkpoint; grants already live in the build. */
   starterId: string | null;
   /** Who stands there when the training ground forces a cast; null in normal play. */
@@ -207,6 +211,7 @@ export class Session {
   private swarmResumeWave = 1;
 
   constructor(mode: RunMode, seed: number, options: SessionOptions = {}) {
+    this.tricks = options.tricks ?? false;
     this.bot = options.bot ?? false;
     this.botSloppy = options.botSloppy ?? false;
     this.characterBoss = options.characterBoss ?? false;
@@ -701,7 +706,7 @@ export class Session {
     const plan = buildLevel(index, rng, this.difficulty);
     // A sector is one place: its second wave keeps the name the first opened with.
     if (plan.wave > 1) plan.name = this.sectorOpening(plan).name;
-    return new World(run, plan, rng.fork(), {
+    const world = new World(run, plan, rng.fork(), {
       bot: this.bot,
       botSloppy: this.botSloppy,
       difficulty: this.difficulty,
@@ -723,6 +728,8 @@ export class Session {
           }
         : {}),
     });
+    if (this.tricks) world.tricks = new TrickPlay(world);
+    return world;
   }
 
   /** The plan of the sector's first wave — the level a wave sector takes its name from. */

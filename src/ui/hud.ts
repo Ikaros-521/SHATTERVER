@@ -175,7 +175,7 @@ export class HUD {
   }
 
   /** Refreshes everything from the session. Call once per frame while a run is on screen. */
-  update(session: Session, dps: number, now: number): void {
+  update(session: Session, dps: number, now: number, trial?: string): void {
     const world = session.world;
     const run = session.run;
 
@@ -221,10 +221,11 @@ export class HUD {
     // The swarm's feed has no wall to clear: the bar reads the wave count instead, and the xp
     // clock rides under the name — `brickCount` would run backwards as waves pour in.
     const swarmRun = run.mode === 'swarm';
+    this.levelName.classList.toggle('trial-goal', !!trial);
     if (swarmRun) this.progressTrack.dataset.waves = '';
     if (boss) {
-      this.put(this.levelCode, boss.def.en);
-      this.put(this.levelName, bossName(boss.def));
+      this.put(this.levelCode, trial ? '' : boss.def.en);
+      this.put(this.levelName, trial ?? bossName(boss.def));
       this.progressTrack.dataset.phase = boss.enraged ? t('hud.enraged') : t('hud.phase', { n: boss.phase });
       setWidth(this.progress, boss.hp / boss.maxHp);
     } else if (swarmRun) {

@@ -10,6 +10,7 @@ import { RARITY_INFO } from '../src/game/upgrades/present';
 import type { UpgradeDef } from '../src/game/upgrades/types';
 import { rarityName, upgradeDescribe, upgradeName } from '../src/i18n/content';
 import { rgba } from '../src/ui/canvas/theme';
+import type { BoxStyle } from '../src/ui/canvas/surface';
 import type { TextMeasurer } from '../src/ui/canvas/text';
 import { uniformMeasurer } from '../src/ui/canvas/text';
 import {
@@ -24,7 +25,13 @@ import {
   type TileWidget,
   type Widget,
 } from '../src/ui/canvas/widgets';
-import { draftTree, ruleSpans, type DraftActions, type DraftModel } from '../src/wechat/screens/draft';
+import {
+  draftTree,
+  ruleSpans,
+  type DraftActions,
+  type DraftModel,
+  type FocusMark,
+} from '../src/wechat/screens/draft';
 
 const m = uniformMeasurer(0.5);
 
@@ -537,5 +544,56 @@ describe('draftTree', () => {
       confirm.onTap();
       expect(state.banned).toEqual(['chainreaction']);
     });
+  });
+});
+
+describe('draftTree: the build lab marks', () => {
+  type Small = LabelWidget & { y: number };
+  /**
+   * A card's 12px lines: its lab marks, then the level note they sit over (the column's last
+   * small label, whichever wording it takes).
+   */
+  function smallLines(card: Widget): { marks: Small[]; level: Small } {
+    const small = ofKind(card, 'label').filter((l): l is Small => l.size === 12);
+    return { marks: small.slice(0, -1), level: small.at(-1)! };
+  }
+
+  it('prints each option’s marks above its level line, each in its own colour', () => {
+    const focus: FocusMark[][] = [
+      [{ text: '◇ 分裂协议 · 还差 2 级', color: 0x58edff }],
+      [],
+      [
+        { text: '弧光斩 · 精准校准', color: 0x82ffe2 },
+        { text: '烟花盛宴', color: 0xffd24a },
+      ],
+    ];
+    const tree = draftTree(model({ focus }), actions().acts, 400, 800, m);
+    const [first, bare, third] = cards(tree);
+    const a = smallLines(first!);
+    const b = smallLines(bare!);
+    const c = smallLines(third!);
+    expect(a.marks.map((l) => l.text)).toEqual(['◇ 分裂协议 · 还差 2 级']);
+    expect(b.marks).toEqual([]);
+    expect(c.marks.map((l) => l.text)).toEqual(['弧光斩 · 精准校准', '烟花盛宴']);
+    expect(a.marks[0]!.colorOverride).toBe(rgba(0x58edff, 1));
+    expect(c.marks[1]!.colorOverride).toBe(rgba(0xffd24a, 1));
+    // The marks close higher than the level note they sit over.
+    expect(a.marks[0]!.y).toBeLessThan(a.level.y);
+    expect(c.marks[1]!.y).toBeLessThan(c.level.y);
+  });
+
+  it('gives a card the tracked path still wants the path’s edge, glow and top bar', () => {
+    const path = 0x58edff;
+    const focus: FocusMark[][] = [[], [{ text: '◇ 分裂协议', color: path, needed: true }], []];
+    const tree = draftTree(model({ focus }), actions().acts, 400, 800, m);
+    const [plain, needed, other] = cards(tree) as (PanelWidget & { box?: BoxStyle })[];
+    expect(needed!.box).toMatchObject({
+      stroke: rgba(path, 1),
+      glow: rgba(path, 1),
+      topBar: rgba(path, 1),
+    });
+    // A card nobody waits on keeps the rarity preset: no face of its own.
+    expect(plain!.box).toBeUndefined();
+    expect(other!.box).toBeUndefined();
   });
 });

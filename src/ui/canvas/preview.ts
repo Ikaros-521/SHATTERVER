@@ -18,6 +18,16 @@ const model: MenuModel = {
   dailyBadge: null,
   seasonText: '赛季2026-12 · 余30天 · 上届参与 · 发放✦200',
   showClub: true,
+  research: {
+    title: '流派研究 · 递归分裂',
+    line: '追踪中 · 下一步 · 分裂 Lv2 · 1/3',
+    sigil: 'recursion',
+    color: 0x58edff,
+    mark: '◇',
+    ring: true,
+  },
+  arcadeCount: '★ 2/6  ›',
+  missionsText: '今日任务  1/3  ›',
 };
 
 const seen: string[] = [];

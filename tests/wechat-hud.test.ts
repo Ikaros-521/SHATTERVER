@@ -7,12 +7,21 @@
  * browser harness instead.
  */
 import { describe, expect, it } from 'vitest';
+import { t } from '../src/core/i18n';
 import { MAX_HP_BASE } from '../src/game/config';
+import type { BossRally } from '../src/game/bossRally';
 import { partyPicks } from '../src/game/companions';
 import { addTaken, recordHit, type HitRecord } from '../src/game/damageLog';
 import { SUPPLY_CRYSTALS } from '../src/game/economy/catalog';
 import { Session } from '../src/game/session';
-import { companionDockRects, hudSignature, shieldLogLine, statsPillRect } from '../src/wechat/hud';
+import type { World } from '../src/game/world';
+import {
+  companionDockRects,
+  drawRallyStrip,
+  hudSignature,
+  shieldLogLine,
+  statsPillRect,
+} from '../src/wechat/hud';
 
 /** Writes one shield loss straight into the run's log (the world's own record shape). */
 function lose(
@@ -208,5 +217,106 @@ describe('the band shield-log line', () => {
     const quiet = hudSignature(session, 0);
     lose(session, 1, 'bullet', 2, 'fox', 'aimed');
     expect(hudSignature(session, 0)).not.toBe(quiet);
+  });
+});
+
+describe('the build lab on the HUD', () => {
+  /** A canvas context that only counts: every glyph 6px wide, every fill and box remembered. */
+  function fakeCtx(): {
+    ctx: CanvasRenderingContext2D;
+    texts: { text: string; style: string }[];
+    boxes: number[][];
+  } {
+    const texts: { text: string; style: string }[] = [];
+    const boxes: number[][] = [];
+    let style = '';
+    const ctx = {
+      get fillStyle() {
+        return style;
+      },
+      set fillStyle(value: string) {
+        style = value;
+      },
+      strokeStyle: '',
+      lineWidth: 1,
+      textAlign: 'left',
+      font: '12px sans',
+      measureText: (text: string) => ({ width: [...text].length * 6 }),
+      beginPath() {},
+      roundRect(...box: number[]) {
+        boxes.push(box);
+      },
+      rect(...box: number[]) {
+        boxes.push(box);
+      },
+      fill() {},
+      stroke() {},
+      fillText(text: string) {
+        texts.push({ text, style });
+      },
+    };
+    return { ctx: ctx as unknown as CanvasRenderingContext2D, texts, boxes };
+  }
+
+  const orbit = {
+    kind: 'orbit',
+    index: 1,
+    beats: [{ at: 1.95, x: 100 }, { at: 2.65, x: 300 }, { at: 3.35, x: 100 }],
+  } as unknown as BossRally;
+
+  it('folds the lab goal and a Boss rally into the signature, so each repaints the overlay', () => {
+    const session = new Session('endless', 777, { supplies: ['headstart'] });
+    session.start();
+    session.update(1.5);
+    const plain = hudSignature(session, 0);
+    // A trial's goal ticks in the level slot (the DOM `trialLabel`).
+    const three = hudSignature(session, 0, undefined, '★ 同屏球体  3/16');
+    expect(three).not.toBe(plain);
+    expect(hudSignature(session, 0, undefined, '★ 同屏球体  4/16')).not.toBe(three);
+    expect(hudSignature(session, 0, undefined, null)).toBe(plain);
+    // A 光环 attack's strip: its move, and each step it takes through the ring.
+    const world = session.world as unknown as { rally: BossRally | null };
+    world.rally = orbit;
+    const step = hudSignature(session, 0);
+    expect(step).not.toBe(plain);
+    world.rally = { ...orbit, index: 2 };
+    expect(hudSignature(session, 0)).not.toBe(step);
+    world.rally = null;
+    expect(hudSignature(session, 0)).toBe(plain);
+  });
+
+  it('names the 光环 move and its step in gold, the catch to make beside it', () => {
+    const session = new Session('endless', 777, {});
+    (session.world as unknown as { rally: BossRally | null }).rally = orbit;
+    const { ctx, texts, boxes } = fakeCtx();
+    drawRallyStrip(ctx, session.world as unknown as World, 390, 'sans', 47, { ax: 20, ay: 220, aw: 350, ah: 500 });
+    expect(texts).toEqual([
+      { text: `${t('log.moves.orbit')} 2/3`, style: '#ffcf61' },
+      { text: t('rally.bonus'), style: '#fff6df' },
+    ]);
+    // The plate never runs past the arena's width, and hangs just over the field's top edge.
+    expect(boxes[0]![0]).toBeGreaterThanOrEqual(20);
+    expect(boxes[0]![0]! + boxes[0]![2]!).toBeLessThanOrEqual(370);
+    expect(boxes[0]![1]).toBe(220 - 38);
+    // The first beat's line is the move's own word; a single ring shows no step.
+    (session.world as unknown as { rally: BossRally | null }).rally = {
+      ...orbit,
+      kind: 'bank',
+      index: 0,
+      beats: [{ at: 2.15, x: 200 }],
+    };
+    const first = fakeCtx();
+    drawRallyStrip(first.ctx, session.world as unknown as World, 390, 'sans', 47, null);
+    expect(first.texts).toEqual([
+      { text: t('log.moves.bank'), style: '#ffcf61' },
+      { text: t('rally.bank'), style: '#fff6df' },
+    ]);
+    // Without an arena the plate centres on the window, under the HUD's own glass strip.
+    expect(first.boxes[0]![0]).toBeGreaterThan(0);
+    expect(first.boxes[0]![1]).toBe(96 + 47 + 3);
+    // An arena that reaches up into that strip cannot pull the plate onto it.
+    const high = fakeCtx();
+    drawRallyStrip(high.ctx, session.world as unknown as World, 390, 'sans', 47, { ax: 20, ay: 150, aw: 350, ah: 500 });
+    expect(high.boxes[0]![1]).toBe(96 + 47 + 3);
   });
 });

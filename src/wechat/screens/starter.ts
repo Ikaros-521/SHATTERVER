@@ -25,6 +25,7 @@ import {
   type StarterSortId,
 } from '../../game/starters';
 import { DIFFICULTIES, type DifficultyId } from '../../game/difficulty';
+import { DRIVES, type Drive } from '../../game/drives';
 import {
   companionSkillName,
   difficultyDetail,
@@ -44,6 +45,7 @@ import {
   panel,
   paragraph,
   row,
+  rule,
   sigil,
   spacer,
   type Widget,
@@ -359,6 +361,36 @@ export function starterTree(
     );
   }
 
+  // The dialog box's inner width, where both grids lay out (see `dialogScreen`).
+  const lineW = dialogWidth(width) - dialogPadX(width) * 2;
+  // The primary protocols (the DOM `#drive-grid`): sorted like the roster, compact tiles whose
+  // level line is the protocol's own rule and whose name wears its colour. A phone lays two to a
+  // line, the fifth on a row of its own at the same width (a grid's empty cell takes the rest);
+  // the desktop's five stand on one line. Each caption is the DOM `.drive-title`: the words,
+  // then a hairline to the edge.
+  const primaries = sortStarters(DRIVES, state.sort, save.economy.picksByStarter, starterName);
+  const drivePerRow = width > DRIVE_PHONE_MAX ? primaries.length : 2;
+  body.push(...sectionTitle(t('drive.primaries')));
+  for (let i = 0; i < primaries.length; i += drivePerRow) {
+    const line = primaries.slice(i, i + drivePerRow);
+    const cells = (cards: Widget[]): Widget[] =>
+      line.length < drivePerRow
+        ? [...cards, ...Array.from({ length: drivePerRow - line.length }, () => spacer(0, { flex: true }))]
+        : cards;
+    // The cards in a line share the tallest one's height (the grid's stretch).
+    const probes = line.map((drive) => driveCard(drive, width, 0, actions));
+    layoutWidget(row(cells(probes), { gap: 10, align: 'start' }), 0, 0, lineW, m);
+    const tallest = Math.max(...probes.map((c) => c.h));
+    body.push(
+      row(
+        cells(line.map((drive) => driveCard(drive, width, tallest, actions))),
+        { gap: 10, align: 'start' },
+      ),
+    );
+    if (i + drivePerRow < primaries.length) body.push(spacer(10));
+  }
+  body.push(...sectionTitle(t('drive.classic')));
+
   // The roster as the DOM lays it out: two tall cards to a line, three compact tiles past the
   // threshold. Cards in a line share the tallest one's height, like `align-items: stretch`.
   const perRow = compact ? 3 : 2;
@@ -436,7 +468,6 @@ export function starterTree(
     const line = roster.slice(i, i + perRow);
     // Measure the line's cards at their natural height, then re-make them at the tallest.
     const probeCards = line.map((starter, j) => makeCard(starter, i + j, 0));
-    const lineW = dialogWidth(width) - dialogPadX(width) * 2; // the dialog box's inner width (see dialogScreen)
     layoutWidget(row(probeCards, { gap: 10, align: 'start' }), 0, 0, lineW, m);
     const tallest = Math.max(...probeCards.map((c) => c.h));
     body.push(
@@ -466,4 +497,55 @@ export function starterTree(
     ],
   };
   return dialogScreen(frame, width, height, m);
+}
+
+/** The DOM `max-width: 760px` block: where `#drive-grid` drops from five columns to two. */
+const DRIVE_PHONE_MAX = 760;
+/** `#drive-grid .card-level`'s colour, `#c6d4e9`. */
+const DRIVE_COPY = 'rgba(198, 212, 233, 1)';
+
+/** One `.drive-title`: the caption, then a hairline running to the dialog's edge. */
+function sectionTitle(text: string): Widget[] {
+  return [
+    spacer(16),
+    row([label(text, { size: 14 }), rule(0xffffff, false, 4, 4, 0.1)], { gap: 12, align: 'center' }),
+    spacer(10),
+  ];
+}
+
+/**
+ * One primary protocol's card (the DOM `starterCardCompact` over `#drive-grid`): the compact
+ * tile with the protocol's rule where a starter's grant line goes. A phone lays it out as a
+ * 34px art beside the name, the rule on a line of its own; the desktop centres the column.
+ */
+function driveCard(drive: Drive, width: number, minHeight: number, actions: StarterActions): Widget {
+  const phone = width <= DRIVE_PHONE_MAX;
+  const tint = rgba(drive.color, 1);
+  const ruleText = paragraph(starterDesc(drive), {
+    size: 12,
+    color: 'inkDim',
+    colorOverride: DRIVE_COPY,
+    align: phone ? 'left' : 'center',
+    lineHeight: 1.45,
+  });
+  const name = label(starterName(drive), {
+    size: phone ? 14 : 15,
+    weight: '800',
+    colorOverride: tint,
+    align: phone ? 'left' : 'center',
+    lineHeight: 1.3,
+  });
+  const children: Widget[] = phone
+    ? [row([sigil(`starter:${drive.id}`, drive.color, 34), name], { gap: 5, align: 'center' }), ruleText]
+    : [sigil(`starter:${drive.id}`, drive.color, 52), name, spacer(2), ruleText];
+  return panel(children, {
+    paddingX: phone ? 9 : 10,
+    paddingY: phone ? 9 : 12,
+    gap: phone ? 5 : 4,
+    stretch: true,
+    centre: !phone,
+    card: drive.color,
+    onTap: () => actions.start(drive),
+    minHeight,
+  });
 }

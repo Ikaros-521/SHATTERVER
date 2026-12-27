@@ -1,18 +1,23 @@
 /**
  * The pause screen: resume, settings, or abandon the run — the DOM's narrow dialog over the
- * frozen run. Under the title sits the colour guide the DOM pause gained with the damage log
- * (0.15.0), folded until tapped: every hue the numbers wear, the build's output over the
- * paddle's losses. Walking away forfeits the run — no settlement, no cloud submit — the same
- * rule the DOM's 放弃本局 applies.
+ * frozen run. Under the title sit the guides a newer run carries (the DOM `#pause-tricks`): a
+ * primary protocol's own lines with the build ticking its upgrades, the 花式击球 rules with the
+ * run's meter. Then the colour guide the DOM pause gained with the damage log (0.15.0), folded
+ * until tapped: every hue the numbers wear, the build's output over the paddle's losses.
+ * Walking away forfeits the run — no settlement, no cloud submit — the same rule the DOM's
+ * 放弃本局 applies.
  */
 
 import { t } from '../../core/i18n';
 import { DEALT_COLORS, hitColor } from '../../game/damageColors';
+import type { Drive } from '../../game/drives';
+import type { TrickPlay } from '../../game/tricks';
 import type { TextMeasurer } from '../../ui/canvas/text';
 import { uniformMeasurer } from '../../ui/canvas/text';
 import { rgba } from '../../ui/canvas/theme';
 import { button, label, mark, panel, row, spacer, type Widget } from '../../ui/canvas/widgets';
 import { dialogHead, dialogScreen, vh, type DialogFrame } from './frame';
+import { driveGuideBox, trickGuideBox } from './guides';
 
 const ACCENT = 0x27e0ff;
 
@@ -21,6 +26,10 @@ export interface PauseState {
   legendOpen: boolean;
   /** The run's seed, shown in the footer. */
   seed: number | string;
+  /** The primary protocol the run plays, with its build: its guide leads the body. */
+  drive?: { def: Drive; levels: Record<string, number> };
+  /** The run's 花式击球 meter: the moves' guide, a used move ticked. */
+  tricks?: TrickPlay;
 }
 
 export interface PauseActions {
@@ -63,7 +72,12 @@ export function pauseTree(
   const small = width < 700 && height < 760;
   const labelSize = small ? 13.5 : vh(14, 0.022, 19, height);
 
-  const body: Widget[] = [legend(state.legendOpen, actions.toggleLegend)];
+  // The guides first (the DOM `#pause-tricks`): the protocol's own lines when the run plays
+  // one, the 花式击球 rules when a meter is in play — both under a 14px break.
+  const body: Widget[] = [];
+  if (state.drive) body.push(driveGuideBox(state.drive.def, state.drive.levels, width), spacer(14));
+  if (state.tricks) body.push(trickGuideBox(state.tricks, width), spacer(14));
+  body.push(legend(state.legendOpen, actions.toggleLegend));
   // The list's top margin and the legend's bottom one collapse into the larger (the DOM blocks).
   body.push(spacer(Math.max(vh(12, 0.03, 34, height), 14)));
   body.push(

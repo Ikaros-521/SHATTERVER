@@ -1777,7 +1777,7 @@ export function drawWidget(w: Widget, s: Surface, theme: Theme): void {
           weight: '700',
           spacing: w.subSpacing,
         });
-      } else if (w.stretch) {
+      } else if (w.stretch && w.index === undefined) {
         // A stretched button is a flex row's share: its label sits in the middle.
         s.text(w.text, w.x + w.w / 2, w.y + (w.h - w.size) / 2, {
           size: w.size,
@@ -1788,12 +1788,14 @@ export function drawWidget(w: Widget, s: Surface, theme: Theme): void {
           spacing,
         });
       } else {
-        // Content-sized: the label starts at the padding, where an inline-flex `.btn` puts it.
+        // Content-sized: the label starts at the padding, where an inline-flex `.btn` puts it —
+        // and so does an indexed entry whose caption the host dropped: its label stays in the
+        // column the captioned one fills, in the captioned one's 700.
         s.text(w.text, labelX, w.y + (w.h - w.size) / 2, {
           size: w.size,
           color: ink,
           alpha,
-          weight: BTN_WEIGHT,
+          weight: w.index !== undefined ? '700' : BTN_WEIGHT,
           spacing,
         });
       }

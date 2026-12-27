@@ -20,6 +20,7 @@ import { seasonDaysLeft, seasonIndexAt, seasonTagOf } from '../game/season';
 import { starterName } from '../i18n/content';
 import type { MenuModel } from '../ui/canvas/menu';
 import { GAME_CLUB_OPENLINK } from './gameclub';
+import { arcadeCount, labLinkOf, missionsLine, researchPreview } from './researchmodel';
 
 /** The menu footer's records line: the same segments, in the same order, as the DOM menu. */
 export function recordsLine(save: SaveData): string {
@@ -100,5 +101,9 @@ export function buildMenuModel(save: SaveData): MenuModel {
     seasonText: seasonLine(save),
     // The club entry waits on its openlink: nothing to open until the console side exists.
     showClub: GAME_CLUB_OPENLINK !== '',
+    // The build lab's launch row and the footer's missions shortcut (the DOM `refreshGoals`).
+    research: labLinkOf(researchPreview(save)),
+    arcadeCount: arcadeCount(save),
+    missionsText: missionsLine(save),
   };
 }

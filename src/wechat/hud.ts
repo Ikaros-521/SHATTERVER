@@ -13,6 +13,12 @@
  * companions' cast badges) — the same band discipline as the DOM phone layout, so neither
  * covers the play field. The overdrive prompt floats just above the band. The build strip and
  * buff chips fall back to the old placement under the score on a wide (unbanded) shape.
+ *
+ * Two more, off the newer systems: a Boss 光环 attack's strip under the top glass (the current
+ * ring's move and count, with what catching it does — the DOM `.hud-rally`), and a preset run's
+ * goal in the level slot — a trial's star line or a 融合场 stage's charge, in the gold, in place
+ * of the level's name (the DOM `.trial-goal`). The strip comes off the world; the goal arrives
+ * as a ready label from the shell, which reads the run's own trial or stage.
  */
 
 import { t } from '../core/i18n';
@@ -65,8 +71,16 @@ export interface HudExtras {
 
 const NO_EXTRAS: HudExtras = { statsOpen: false, banner: null, flash: null, arena: null };
 
-/** Everything the overlay draws, hashed into one comparable string. */
-export function hudSignature(session: Session, dps: number, extras: HudExtras = NO_EXTRAS): string {
+/**
+ * Everything the overlay draws, hashed into one comparable string. `goal` is the preset run's
+ * label in the level slot (null on an ordinary run).
+ */
+export function hudSignature(
+  session: Session,
+  dps: number,
+  extras: HudExtras = NO_EXTRAS,
+  goal: string | null = null,
+): string {
   const world = session.world;
   const run = session.run;
   const boss = world.boss && !world.boss.dead ? world.boss : null;
@@ -121,6 +135,9 @@ export function hudSignature(session: Session, dps: number, extras: HudExtras = 
     extras.banner ? `${extras.banner.title}|${extras.banner.sub}` : '-',
     extras.flash ? `F${Math.floor(extras.flash.phase * 10)}` : '-',
     dock,
+    // A Boss 光环 attack's strip: its move, and how far into the ring sequence it stands.
+    world.rally ? `R${world.rally.kind}${world.rally.index}/${world.rally.beats.length}` : '-',
+    goal ?? '-',
   ].join('|');
 }
 
@@ -187,6 +204,69 @@ export function companionDockRects(
   }));
 }
 
+/**
+ * The Boss 光环 strip (the DOM phone `.hud-rally`): the ring's move with its count in the gold,
+ * then what catching it does, on one amber-edged line centred over the arena. It sits a breath
+ * under the top glass — or just above the arena's own top edge where that stands lower.
+ */
+export function drawRallyStrip(
+  ctx: CanvasRenderingContext2D,
+  world: World,
+  width: number,
+  font: string,
+  safeTop: number,
+  arena: HudArena | null,
+): void {
+  const rally = world.rally!;
+  const step = rally.beats.length > 1 ? ` ${rally.index + 1}/${rally.beats.length}` : '';
+  const name = t(`log.moves.${rally.kind}`) + step;
+  const action = t(rally.index > 0 ? 'rally.bonus' : `rally.${rally.kind}`);
+  // `--aw`: the arena's width, the overlay's on a wide shape.
+  const aw = arena?.aw ?? width;
+  const cx = arena ? arena.ax + arena.aw / 2 : width / 2;
+  const top = Math.max(96 + safeTop + 3, (arena?.ay ?? 0) - 38);
+  const maxW = aw - 44;
+  const padX = 8;
+  const gap = 7;
+  const h = 27;
+  ctx.font = `700 12px ${font}`;
+  const nameW = ctx.measureText(name).width;
+  ctx.font = `600 12px ${font}`;
+  // The name is never shrunk; the action line takes what is left and is cut with an ellipsis.
+  const actionW = Math.max(0, Math.min(ctx.measureText(action).width, maxW - padX * 2 - gap - nameW));
+  const w = Math.min(maxW, padX * 2 + nameW + gap + actionW);
+  const x = cx - w / 2;
+  // `linear-gradient(100deg, #261f16f5, #0b1024f5)`: two fills, the cooler over the right end.
+  ctx.fillStyle = 'rgba(38, 31, 22, 0.96)';
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(x, top, w, h, 5);
+  else ctx.rect(x, top, w, h);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(11, 16, 36, 0.78)';
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(x + w * 0.45, top, w * 0.55, h, 5);
+  else ctx.rect(x + w * 0.45, top, w * 0.55, h);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 210, 106, 0.4)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.font = `700 12px ${font}`;
+  ctx.fillStyle = '#ffcf61';
+  ctx.fillText(name, x + padX, top + 6);
+  ctx.font = `600 12px ${font}`;
+  ctx.fillStyle = '#fff6df';
+  ctx.fillText(fitText(ctx, action, actionW), x + padX + nameW + gap, top + 6);
+}
+
+/** The text as is while it fits `room`, else cut with an ellipsis (never a bare glyph). */
+function fitText(ctx: CanvasRenderingContext2D, text: string, room: number): string {
+  if (ctx.measureText(text).width <= room || text.length <= 1) return text;
+  let out = text;
+  while (out.length > 1 && ctx.measureText(out + '…').width > room) out = out.slice(0, -1);
+  return out + '…';
+}
+
 /** The sector's code, counting its waves off on a wave sector (`4-1 · 2/3`). */
 function hudCode(world: World): string {
   const { code, wave, waves } = world.level;
@@ -202,7 +282,7 @@ function hudProgress(world: World): number {
 
 /**
  * Repaints the whole overlay (transparent background — the world shows through). Call when
- * {@link hudSignature} changed.
+ * {@link hudSignature} changed. `goal` is the preset run's label for the level slot.
  */
 export function drawHud(
   ctx: CanvasRenderingContext2D,
@@ -213,6 +293,7 @@ export function drawHud(
   font: string,
   safeTop = 0,
   extras: HudExtras = NO_EXTRAS,
+  goal: string | null = null,
 ): void {
   const world = session.world;
   const run = session.run;
@@ -249,13 +330,36 @@ export function drawHud(
 
   // Row two: sector code + name, and the clear/boss progress line under them. A character
   // boss owns the slot too — her code and name, her shield/phase tag, and the gauge reading
-  // how much of her is standing (the DOM HUD's same three-way slot).
+  // how much of her is standing (the DOM HUD's same three-way slot). A preset run's goal takes
+  // the name's place in the gold, the code gone and the tag pushed to the row's right end
+  // (the DOM `.trial-goal`).
   const boss = world.boss && !world.boss.dead ? world.boss : null;
   const char = world.character ?? null;
   ctx.textAlign = 'left';
   ctx.font = `700 14px ${font}`;
   ctx.fillStyle = '#eaf2ff';
-  if (boss) {
+  if (goal !== null) {
+    const tag = char
+      ? char.state.shielded
+        ? t(`characterBoss.${char.def.id}.shieldUp`)
+        : t('hud.phase', { n: char.state.phase })
+      : boss
+        ? boss.enraged
+          ? t('hud.enraged')
+          : t('hud.phase', { n: boss.phase })
+        : null;
+    ctx.font = `400 12px ${font}`;
+    let room = width - 32;
+    if (tag !== null) {
+      ctx.fillStyle = char ? (char.state.shielded ? '#27e0ff' : '#ffd24a') : boss!.enraged ? '#ff3d5a' : '#ffd24a';
+      ctx.textAlign = 'right';
+      ctx.fillText(tag, width - 16, 62 + safeTop);
+      room -= ctx.measureText(tag).width + 12;
+    }
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffd24a';
+    ctx.fillText(fitText(ctx, goal, room), 16, 62 + safeTop);
+  } else if (boss) {
     ctx.fillText(boss.def.id.toUpperCase(), 16, 44 + safeTop);
     ctx.font = `400 12px ${font}`;
     ctx.fillStyle = '#9fb0cf';
@@ -319,6 +423,9 @@ export function drawHud(
 
   // ── companions' dock: one badge per carried companion, tap to cast ──
   drawCompanionDock(ctx, world, width, height, font);
+
+  // ── a Boss 光环 attack's strip, under the top glass over the arena (the DOM `.hud-rally`) ──
+  if (world.rally) drawRallyStrip(ctx, world, width, font, safeTop, extras.arena);
 
   // ── 「弹反协议」的充能 pips ──
   // The riposte school's resource, in the top glass strip's free middle — the span between the

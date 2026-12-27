@@ -336,6 +336,12 @@ export interface DialogFrame {
    * and a pinned foot would slice the hit log down to its top border.
    */
   scrollAll?: boolean;
+  /**
+   * The box's own padding in place of the dialog's rule, for the one dialog the DOM re-pads on a
+   * phone (`.lab.dialog`: 14px 12px).
+   */
+  padX?: number;
+  padY?: number;
 }
 
 /** One choice of a {@link pickerSheet}. */
@@ -410,8 +416,8 @@ export function withSheet(root: Widget, sheet: Widget): Widget {
  * the dialog box. `height` is the UI viewport below the top inset.
  */
 export function dialogScreen(frame: DialogFrame, width: number, height: number, m: TextMeasurer): Widget {
-  const padY = dialogPadY(height);
-  const padX = dialogPadX(width);
+  const padY = frame.padY ?? dialogPadY(height);
+  const padX = frame.padX ?? dialogPadX(width);
   const boxW = frame.boxWidth ?? dialogWidth(width, frame.narrow);
   const side = (width - boxW) / 2;
   // `.dialog-tall`'s `max-height: 92vh`; every shell dialog gets the cap, so the foot stays reachable.

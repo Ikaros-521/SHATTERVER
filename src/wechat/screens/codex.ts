@@ -489,6 +489,7 @@ function rulesBody(): Widget {
     [t('codex.ruleTarget'), t('codex.ruleTargetBody')],
     [t('codex.ruleCatch'), t('codex.ruleCatchBody')],
     [t('codex.ruleBullets'), t('codex.ruleBulletsBody')],
+    [t('rally.title'), t('rally.rules')],
     [t('codex.ruleOverdrive'), t('codex.ruleOverdriveBody')],
     [t('codex.ruleBuild'), t('codex.ruleBuildBody', { n: UPGRADES.length })],
     [t('codex.ruleBuffs'), t('codex.ruleBuffsBody')],

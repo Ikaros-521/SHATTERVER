@@ -33,6 +33,7 @@ import { HIYORI } from '../game/hiyori';
 import type { Starter } from '../game/starters';
 import type { RunMode } from '../game/run';
 import type { World } from '../game/world';
+import type { FusionId, TrickKind } from '../game/fusion';
 import { BossLayer, frameOf } from '../render/boss/layer';
 import type { Tier } from '../render/governor';
 import { HIYOU_SHEET, HIYOU_SCALE } from '../render/boss/hiyou/draw/pieces';
@@ -76,6 +77,20 @@ import { ThemeLayer, themeDt } from '../render/themes/layer';
 import type { ThemeConfig, ThemeSlots } from '../render/themes/types';
 import { partyPicks, type CompanionSkillKind } from '../game/companions';
 import { saveCheckpoint, type CheckpointData } from '../game/checkpoint';
+import { trainingSessionOptions, type TrainingConfig } from '../game/training';
+import type { Trial } from '../game/trials';
+import { ArcadeRun } from '../game/arcade';
+
+/**
+ * A preset run: a 流派试炼 or a 融合场 stage, opened the way the DOM `App.openTraining` opens
+ * one — from a {@link TrainingConfig}, with no economy of any kind, scoring nothing, and ending
+ * the moment its boss level settles (her fall hands the next draft; a drained shield ends it
+ * mid-fight). `attempt` is the scorekeeper that reads the session when it ends.
+ */
+export interface PresetRun {
+  config: TrainingConfig;
+  attempt?: Trial | ArcadeRun;
+}
 
 export interface WorldCallbacks {
   /**
@@ -109,6 +124,19 @@ export interface WorldCallbacks {
    * (the DOM app's banner; `color` is hers). Skipped off play, like the cast above.
    */
   onCharacterDefeated?(color: number): void;
+  /**
+   * A ring of a boss's 光环 pattern came down on the paddle (`blue` says which end). The shell
+   * banners the blue catch in the DOM app's own voice.
+   */
+  onRallyBlock?(blue: boolean): void;
+  /** The 花式 meter gained a charge on a perfect catch; the next perfect return arms the move. */
+  onTrickCharge?(): void;
+  /** The 花式 meter is full: the next catch of the main ball throws the move. */
+  onTrickReady?(): void;
+  /** A 花式击球 went out — pierce, fan or spin. */
+  onTrick?(kind: TrickKind): void;
+  /** A card combination came together in the build (a fusion only real runs can show). */
+  onFusion?(id: FusionId): void;
 }
 
 export class WorldBinding {
@@ -135,6 +163,13 @@ export class WorldBinding {
   private readonly scoring: boolean;
   /** True for the menu's attract mode (see the constructor's `demo` option). */
   private readonly demo: boolean;
+  /**
+   * The preset this run plays (a 流派试炼 or a 融合场 stage), or null for an ordinary run. A
+   * preset never reaches the results flow: it folds home the moment its boss level settles.
+   */
+  readonly preset: PresetRun | null;
+  /** True once the preset's own level has opened — from there, the next draft means the boss fell. */
+  private presetArmed = false;
   /** Unlisten hooks for the session/world wires, dropped on dispose. */
   private readonly wires: (() => void)[] = [];
   /** Unlisten hooks for the CURRENT world only — replaced on every level change. */
@@ -174,15 +209,23 @@ export class WorldBinding {
        * sits under the menu's music rather than the play mix.
        */
       demo?: boolean;
+      /**
+       * A preset run (see {@link PresetRun}): the session opens from the training rule side's own
+       * options — its level, its boss, its build, and nothing else — and the attempt attaches
+       * itself to the session, as the DOM `openTraining` does. Never combined with `restore`.
+       */
+      preset?: PresetRun;
     } = {},
     /** The shell's audio director, when the platform can make sound; effects and BGM attach here. */
     audio?: AudioDirector | null,
   ) {
     const cp = options.restore;
+    const preset = options.preset ?? null;
     // A restored run rides its whole state in through the checkpoint — mode, seed, level, the
     // carried options — and the run-start bookkeeping never re-runs (the shell skips it too).
     this.session = cp
       ? new Session(cp.run.mode, cp.run.seed, {
+          tricks: true,
           difficulty: difficultyOf(cp.run.difficulty),
           level: cp.run.level,
           supplies: cp.options.supplies,
@@ -190,8 +233,18 @@ export class WorldBinding {
           characterBoss: cp.options.characterBoss,
           restore: cp,
         })
-      : new Session(mode, options.seed ?? randomSeed(), {
-          starter,
+      : preset
+        ? new Session('campaign', options.seed ?? randomSeed(), {
+            ...trainingSessionOptions(preset.config),
+            // The arcade brings its own meter along (attached below); a trial plays without one.
+            tricks: !preset.attempt,
+          })
+        : new Session(mode, options.seed ?? randomSeed(), {
+            // The shared moves — 花式击球, the card fusions, the bosses' 光环 patterns — belong to
+            // every recorded run, as the DOM's three run openings have it; the show under the menu
+            // plays plain.
+            tricks: !options.demo,
+            starter,
           difficulty: options.demo ? undefined : difficultyOf(difficultyId),
           supplies: options.supplies ?? (options.demo ? [] : save.economy.loadout),
           // The party rides along as the DOM app carries it, each with the skill chosen for her.
@@ -210,6 +263,7 @@ export class WorldBinding {
         });
     this.scoring = options.scoring ?? false;
     this.demo = options.demo ?? false;
+    this.preset = preset;
     const settings = save.settings;
     this.audio = audio ?? null;
     // The quality governor's step: the package used to run high throughout — the governor's
@@ -267,10 +321,15 @@ export class WorldBinding {
     this.wires.push(
       this.session.events.on('level', () => {
         this.attachWorld(this.session.world);
+        // A preset run ends at the next draft: arm it the moment its own level has opened (the
+        // DOM `listen`'s training rule — an opening protocol's intro draft must not count).
+        if (this.preset) this.presetArmed = true;
         // The wall just opened: this boundary is what an accidental close comes back to.
         this.maybeSaveCheckpoint();
       }),
       this.session.events.on('draft', () => {
+        // A preset whose level has played is already folding home: no draft screen may flash.
+        if (this.preset && this.presetArmed) return;
         this.cb.onDraft();
         // The cards just went up: the table stands again if the game goes away.
         this.maybeSaveCheckpoint();
@@ -281,10 +340,16 @@ export class WorldBinding {
       this.session.events.on('ban', () => this.maybeSaveCheckpoint()),
       this.session.events.on('pin', () => this.maybeSaveCheckpoint()),
       this.session.events.on('phase', ({ phase }) => {
+        // A preset's settle is the draft her fall hands over (or a drained shield, or a won
+        // campaign); the shell reads the attempt off the session while it still stands.
         if (phase === 'over' || phase === 'won') this.cb.onEnding(phase === 'won');
+        else if (phase === 'draft' && this.preset && this.presetArmed) this.cb.onEnding(true);
       }),
     );
     this.attachWorld(this.session.world);
+    // The arcade's meter rides the opened world (the DOM `ArcadeRun.attach`), with its first
+    // charge in hand; a trial attaches nothing. Before the level is announced, as on the DOM.
+    if (preset?.attempt instanceof ArcadeRun) preset.attempt.attach(this.session);
     this.session.start();
   }
 
@@ -325,6 +390,13 @@ export class WorldBinding {
             }),
           ]
         : []),
+      // The 花式 meter and the bosses' 光环 rings announce themselves the same way (the DOM
+      // `wireCallouts`): each is a banner line the shell times out on real time.
+      ...(this.cb.onRallyBlock ? [world.events.on('rallyBlock', ({ blue }) => this.cb.onRallyBlock!(blue))] : []),
+      ...(this.cb.onTrickCharge ? [world.events.on('trickCharge', () => this.cb.onTrickCharge!())] : []),
+      ...(this.cb.onTrickReady ? [world.events.on('trickReady', () => this.cb.onTrickReady!())] : []),
+      ...(this.cb.onTrick ? [world.events.on('trick', ({ kind }) => this.cb.onTrick!(kind))] : []),
+      ...(this.cb.onFusion ? [world.events.on('fusion', ({ id }) => this.cb.onFusion!(id))] : []),
     );
   }
 

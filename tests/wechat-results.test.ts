@@ -373,4 +373,66 @@ describe('resultsTree', () => {
     );
     expect(texts).not.toContain(t('over.causeTitle'));
   });
+
+  it('offers the lab’s route under the tiles when the settled build points at one, and only then', () => {
+    const fired: string[] = [];
+    const save = defaultSave();
+    const result = settleFinishedRun(save, session(), false, true, 'blank');
+    const base = {
+      won: false,
+      ...result,
+      uploadLine: null,
+      uploadOk: false,
+      build: [],
+      cause: null,
+    };
+    const route = {
+      title: '流派研究 · 无限分裂',
+      line: '下一步 · 分裂协议 Lv2 · 1/3',
+      sigil: 'recursion',
+      color: 0x58edff,
+      mark: '▷',
+      ring: false,
+    };
+    const find = (root: Widget, pred: (w: Widget) => boolean): Widget | null => {
+      let hit: Widget | null = null;
+      const step = (w: Widget): void => {
+        if (hit) return;
+        if (pred(w)) hit = w;
+        if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(step);
+        if (w.kind === 'scroll') step(w.child);
+      };
+      step(root);
+      return hit;
+    };
+    const textsOf = (w: Widget): string[] => {
+      const out: string[] = [];
+      const step = (x: Widget): void => {
+        if (x.kind === 'label' || x.kind === 'paragraph') out.push(x.text);
+        if (x.kind === 'panel' || x.kind === 'row') x.children.forEach(step);
+      };
+      step(w);
+      return out;
+    };
+    // No route: the debrief carries no link at all.
+    const plain = resultsTree({ ...base, research: null }, { ...acts, research: () => fired.push('lab') }, 400, 800, m);
+    expect(find(plain, (w) => textsOf(w).includes(route.title))).toBeNull();
+
+    const linked = resultsTree(
+      { ...base, research: route },
+      { ...acts, research: () => fired.push('lab') },
+      400,
+      800,
+      m,
+    );
+    layoutWidget(linked, 0, 0, 400, m);
+    const link = find(linked, (w) => w.kind === 'panel' && !!w.onTap && textsOf(w)[0] === route.title);
+    expect(link).not.toBeNull();
+    // The link carries the route's title and line, beside its mark and chevron.
+    expect(textsOf(link!)).toEqual(expect.arrayContaining([route.title, route.line]));
+    // Under the tiles and above the payout: the link stands in the body's lower half.
+    expect(link!.y).toBeGreaterThan(400);
+    (link as PanelWidget & { onTap: () => void }).onTap();
+    expect(fired).toEqual(['lab']);
+  });
 });

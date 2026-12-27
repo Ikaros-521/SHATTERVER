@@ -47,6 +47,8 @@ export interface BoxStyle {
   glowInset?: number;
   /** A 3px bar in this colour down the left edge, past the corner (the shop's tinted rows). */
   bar?: string;
+  /** A 3px bar in this colour along the top edge, past the corner (a draft card's tracked mark). */
+  topBar?: string;
   /**
    * A full rounding — the DOM `border-radius: 999px` pill (the menu badge, the version link).
    * Drawn with arcs rather than `roundRect`, which several mini-game runtimes lack.
@@ -277,13 +279,19 @@ export class CanvasSurface implements Surface {
       ctx.stroke();
       if (style.dash && typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
     }
-    if (style.bar) {
-      // The tinted left edge, clipped to the box so it follows the rounded corners.
+    if (style.bar || style.topBar) {
+      // The tinted edge, clipped to the box so it follows the rounded corners.
       ctx.save();
       trace();
       ctx.clip();
-      ctx.fillStyle = style.bar;
-      ctx.fillRect(x, y, 3, h);
+      if (style.bar) {
+        ctx.fillStyle = style.bar;
+        ctx.fillRect(x, y, 3, h);
+      }
+      if (style.topBar) {
+        ctx.fillStyle = style.topBar;
+        ctx.fillRect(x, y, w, 3);
+      }
       ctx.restore();
     }
   }

@@ -15,9 +15,12 @@
 
 import { t } from '../../core/i18n';
 import { APP_VERSION } from '../../core/version';
+import { labLink, type LabLinkModel } from './lablink';
 import type { TextMeasurer } from './text';
 import { uniformMeasurer } from './text';
+import { rgba } from './theme';
 import {
+  BTN_LINE,
   button,
   label,
   layoutWidget,
@@ -48,6 +51,12 @@ export interface MenuModel {
    * configured (see `src/wechat/gameclub.ts`); the DOM menu never shows one.
    */
   showClub: boolean;
+  /** The build lab's launch link under the tagline (the DOM `#menu-research`); null hides the row. */
+  research: LabLinkModel | null;
+  /** The 融合场 entry's star count (`#arc-count`), shown beside the link. */
+  arcadeCount: string | null;
+  /** The footer's day-missions shortcut (`#menu-missions`), or null for none. */
+  missionsText: string | null;
 }
 
 export interface MenuActions {
@@ -65,6 +74,12 @@ export interface MenuActions {
   settings(): void;
   /** The release notes, from the version link under the footer. */
   changelog(): void;
+  /** Into the build lab (流派研究), from the launch link under the tagline. */
+  research(): void;
+  /** Into the 融合场, from the entry beside the link. */
+  arcade(): void;
+  /** Today's missions, from the footer's shortcut. */
+  missions(): void;
 }
 
 /** The entries' English captions; shared by all four languages, same as the DOM build. */
@@ -80,6 +95,23 @@ const CAPTIONS = {
   club: 'COMMUNITY',
   settings: 'SETTINGS',
 } as const;
+
+/** The DOM `max-width: 740px` block: where the launch row tightens to a phone's spacing. */
+const LAUNCH_PHONE_MAX = 740;
+/**
+ * The DOM's phone block (`max-width: 699px and max-height: 900px`), which arrived with the
+ * launch row: there the entries give up their captions and close their padding, the room the
+ * launch row and the missions shortcut take out of a phone's one screen.
+ */
+const PHONE_MENU_MAX = 699;
+const PHONE_MENU_H = 900;
+/**
+ * A caption-less entry's touch floor. The DOM's phone rows run 27–34px; the kit's 44 is the
+ * floor for a lone button, which a list of ten cannot give back on one screen.
+ */
+const ENTRY_BARE_MIN_H = 32;
+/** The `.arc-entry` beside the link: the gold its title and count wear. */
+const ARCADE_GOLD = 0xffd24a;
 
 /** CSS `clamp(min, value, max)`. */
 const clamp = (lo: number, value: number, hi: number): number => Math.max(lo, Math.min(hi, value));
@@ -106,24 +138,32 @@ export function menuTree(
   // ── the narrow layout's numbers, each its CSS rule evaluated for this viewport ──
   // `.menu-list { width: min(390px, 88vw) }`: the column every piece below is centred in.
   const columnW = Math.min(390, width * 0.88);
-  const logoSize = clamp(52, Math.min(height * 0.14, width * 0.19), 150); // .logo-cn
+  // A phone (the DOM's 699×900 block, over its `max-width: 699px` one): the entries drop their
+  // captions and close their padding, the list and its label take the narrow block's smaller
+  // clamps, and the hero its 9.5vh one — the room the launch row and the missions shortcut take
+  // out of a phone's one screen. A wider or taller host keeps the captions while they fit.
+  const phone = width <= PHONE_MENU_MAX && height <= PHONE_MENU_H;
+  const logoSize = phone
+    ? clamp(42, height * 0.095, 78)
+    : clamp(52, Math.min(height * 0.14, width * 0.19), 150); // .logo-cn
   const enSize = clamp(11, height * 0.02, 20); // .logo-en
   const enGap = clamp(4, height * 0.01, 8); // .logo-en margin-top
   const tagSize = clamp(11, height * 0.017, 14); // .logo-tag
   const tagGap = clamp(6, height * 0.012, 12); // .logo-tag margin-top
-  const listGap = clamp(5, height * 0.01, 10); // .menu-list gap
-  const listTop = clamp(12, height * 0.03, 34); // .menu-list margin-top
+  const listGap = phone ? clamp(4, height * 0.008, 8) : clamp(5, height * 0.01, 10); // .menu-list gap
+  const listTop = phone ? clamp(8, height * 0.016, 18) : clamp(12, height * 0.03, 34); // margin-top
   const padV = clamp(7, height * 0.013, 12); // .menu-item padding
   const padH = clamp(14, width * 0.02, 20);
-  const labelSize = clamp(14, height * 0.022, 19); // .menu-label
-  const footTop = clamp(10, height * 0.026, 30); // .menu-foot margin-top
+  const labelSize = phone ? clamp(13, height * 0.02, 18) : clamp(14, height * 0.022, 19); // .menu-label
+  const footTop = phone ? clamp(6, height * 0.014, 16) : clamp(10, height * 0.026, 30); // .menu-foot
   // Small phones in portrait (the DOM's `max-height: 760px` rule, read on the height below the
-  // status bar): the entries tighten and the list closes up. The captions stay while they fit —
-  // the DOM drops them for a browser's chrome, which this viewport does not carry — and go only
-  // on a host too short for them (the DOM's sideways-phone rule).
+  // status bar): the entries tighten and the list closes up. Between that rule's floor and the
+  // phone block's ceiling the captions stay while they fit — the DOM drops them there for a
+  // browser's chrome, which this viewport does not carry — and go only on a host too short for
+  // them (the DOM's sideways-phone rule).
   const compact = height <= 760;
   const bare = height <= 640;
-  const itemPadV = compact ? 6 : padV;
+  const itemPadV = phone ? clamp(4, height * 0.0072, 7) : compact ? 6 : padV;
   const itemPadH = compact ? 12 : padH;
   // The entries' own vertical padding joins the margins as a compressible line: with nine
   // entries (the daily joined the list), a phone that eight fit can only find the ninth's
@@ -133,6 +173,9 @@ export function menuTree(
   const gap = compact ? 4 : listGap;
   const listMargin = compact ? 10 : listTop;
   const footMargin = compact ? 8 : footTop;
+  // `.lab-launch { margin-top: clamp(12px, 3.6vh, 32px) }`, 10px on a phone.
+  const launchPhone = width <= LAUNCH_PHONE_MAX;
+  const launchTop = launchPhone ? 10 : clamp(12, height * 0.036, 32);
 
   // The margins between the parts, as [min, full]: when the block would overflow a phone by
   // less than their whole range, they give way together before the block is allowed to scroll.
@@ -195,6 +238,55 @@ export function menuTree(
           spacing: tagSize * 0.22,
           lineHeight: 1.5,
         }),
+        // The launch row under the tagline (`.lab-launch`): the lab's link stretched to the
+        // column, the 融合场 entry at its right — its title over its star count, in the gold.
+        ...(model.research
+          ? [
+              spacer(launchTop),
+              row(
+                [
+                  labLink(model.research, actions.research, { compact: launchPhone }),
+                  ...(model.arcadeCount !== null
+                    ? [
+                        panel(
+                          [
+                            label(t('arcade.title'), {
+                              size: launchPhone ? 13 : 14,
+                              weight: '700',
+                              colorOverride: rgba(ARCADE_GOLD, 1),
+                              align: 'center',
+                              lineHeight: 1.35,
+                            }),
+                            label(model.arcadeCount, {
+                              size: 12,
+                              colorOverride: rgba(ARCADE_GOLD, 1),
+                              align: 'center',
+                              lineHeight: 1.35,
+                            }),
+                          ],
+                          {
+                            paddingX: launchPhone ? 8 : 10,
+                            paddingY: launchPhone ? 5 : 6,
+                            gap: 2,
+                            fit: true,
+                            centre: true,
+                            onTap: actions.arcade,
+                            box: {
+                              gradient: ['#3a2935', '#19192e'],
+                              gradientDeg: 135,
+                              stroke: 'rgba(255, 207, 104, 0.38)',
+                              strokeW: 1,
+                              radius: 5,
+                            },
+                          },
+                        ),
+                      ]
+                    : []),
+                ],
+                { gap: 7, align: 'start' },
+              ),
+            ]
+          : []),
       ],
       { padding: 0, gap: 0, bg: false, stroke: false },
     );
@@ -236,7 +328,27 @@ export function menuTree(
     tail.push(label(model.seasonText, { size: 12, color: 'inkDim', lineHeight: 1.5 }));
     if (model.stardustText !== '')
       tail.push(label(model.stardustText, { size: 15, color: 'gold', weight: '600' }));
-    const footRows: Widget[] = [paragraph(model.recordsText, { size: 12, color: 'inkDim', align: 'center' })];
+    // `#menu-missions`: today's missions in the gold, a quiet button that opens the shop's
+    // progress tab; it leads the footer (the DOM puts it above the records line).
+    const footRows: Widget[] = [];
+    if (model.missionsText !== null)
+      footRows.push(
+        row(
+          [
+            panel([label(model.missionsText, { size: 12.5, weight: '700', color: 'gold', lineHeight: 1.4 })], {
+              paddingX: 8,
+              paddingY: 4,
+              gap: 0,
+              fit: true,
+              bg: false,
+              stroke: false,
+              onTap: actions.missions,
+            }),
+          ],
+          { gap: 0, justify: 'center' },
+        ),
+      );
+    footRows.push(paragraph(model.recordsText, { size: 12, color: 'inkDim', align: 'center' }));
     if (model.wishText !== null)
       footRows.push(paragraph(model.wishText, { size: 12.5, color: 'inkDim', align: 'center' }));
     footRows.push(row(tail, { gap: 10, align: 'center', wrap: true, justify: 'center' }));
@@ -293,11 +405,17 @@ export function menuTree(
   ): Widget {
     // `.menu-item`: a hairline of white at 12%, the navy fill at 66%, the full-ink label at 700
     // with 0.06em tracking, and a 10px caption in the faint ink at 0.3em.
+    const shown = bare || phone ? undefined : caption;
     return button(text, onTap, {
       size: itemLabel,
       paddingH: itemPadH,
-      paddingV: padV,
-      sub: bare ? undefined : caption,
+      ...(shown !== undefined
+        ? { sub: shown, paddingV: padV }
+        : {
+            // Without its caption the entry is a single-line `.btn`: its line box between two
+            // paddings, the DOM's `.menu-item` with its `em` hidden, floored as a touch row.
+            padV: Math.max(padV, (ENTRY_BARE_MIN_H - itemLabel * BTN_LINE) / 2),
+          }),
       subSize: 10,
       subColor: 'inkFaint',
       subSpacing: 3,

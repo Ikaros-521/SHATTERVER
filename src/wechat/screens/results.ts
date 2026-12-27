@@ -5,8 +5,9 @@
  * line), the stat tiles two to a line with the score lit in the accent, the 星尘 payout line, the
  * cloud-upload status line, the loss in words — the red-framed readout of the last hit, the
  * final seconds, the shield's losses and the damage's make-up — and the footer's grid of
- * buttons. Pure view — the shell assembles the model from the settled session and owns the
- * upload, updating `uploadLine` as the submit settles.
+ * buttons. Over the 星尘 line, a scored run offers the build lab's route for the build it
+ * settled with (the DOM `#over-research`). Pure view — the shell assembles the model from the
+ * settled session and owns the upload, updating `uploadLine` as the submit settles.
  */
 
 import { t } from '../../core/i18n';
@@ -20,6 +21,7 @@ import { upgradeColor } from '../../game/upgrades/present';
 import type { CauseData } from '../../ui/causeText';
 import type { TextMeasurer } from '../../ui/canvas/text';
 import { uniformMeasurer } from '../../ui/canvas/text';
+import { labLink, type LabLinkModel } from '../../ui/canvas/lablink';
 import { rgba } from '../../ui/canvas/theme';
 import {
   button,
@@ -72,11 +74,15 @@ export interface ResultsModel {
     diag: string;
     data: CauseData;
   } | null;
+  /** The build lab's route for this run's build (null or absent hides the link). */
+  research?: LabLinkModel | null;
 }
 
 export interface ResultsActions {
   retry(): void;
   menu(): void;
+  /** Into the build lab, from the route link over the 星尘 line. */
+  research?(): void;
   /** Opens the local records screen (the DOM results' 查看战绩). */
   history(): void;
   /** Opens the cloud leaderboard (the DOM results' 云端榜单). */
@@ -170,6 +176,11 @@ export function resultsTree(
       if (i + 2 < tiles.length) body.push(spacer(8));
     }
     body.push(spacer(10));
+  }
+
+  // `#over-research`: the lab's route this run's build points at, a 14px break under the tiles.
+  if (model.research) {
+    body.push(spacer(14), labLink(model.research, () => actions.research?.()));
   }
 
   // The 星尘 payout (`.over-stardust`): one gold total, its parts beside it on the baseline —

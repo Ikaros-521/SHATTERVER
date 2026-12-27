@@ -16,9 +16,36 @@ import { settingsTree } from '../src/wechat/screens/settings';
 import { shopTree } from '../src/wechat/screens/shop';
 import { pauseTree } from '../src/wechat/screens/pause';
 import { cloudBoardTree } from '../src/wechat/screens/cloudboard';
+import { arcadeTree } from '../src/wechat/screens/arcade';
+import { researchTree } from '../src/wechat/screens/research';
 import { UPGRADES } from '../src/game/upgrades/defs';
+import { DRIVES, type Drive } from '../src/game/drives';
+import { Session } from '../src/game/session';
+import type { TrickPlay } from '../src/game/tricks';
 
 const m = uniformMeasurer(0.5);
+
+const PAUSE_ACTIONS = { resume(): void {}, settings(): void {}, abandon(): void {}, toggleLegend(): void {} };
+
+let labPause: Parameters<typeof pauseTree>[1] | null = null;
+/** The pause state of a run opened on a primary protocol: both of the lab's guides to show. */
+function labPauseState(): Parameters<typeof pauseTree>[1] {
+  if (labPause) return labPause;
+  const session = new Session('campaign', 3, { starter: DRIVES[1]!, tricks: true });
+  session.start();
+  session.update(1.5);
+  const world = session.world as unknown as {
+    drive?: { def: Drive };
+    tricks?: TrickPlay;
+  };
+  labPause = {
+    legendOpen: true,
+    seed: 3,
+    drive: { def: world.drive!.def, levels: { ...session.run.upgrades } },
+    tricks: world.tricks ?? undefined,
+  };
+  return labPause;
+}
 
 const SIZES: [string, number, number][] = [
   ['phone', 420, 760],
@@ -37,6 +64,9 @@ const menuActions: MenuActions = {
   club(): void {},
   settings(): void {},
   changelog(): void {},
+  research(): void {},
+  arcade(): void {},
+  missions(): void {},
 };
 
 const save: SaveData = defaultSave();
@@ -50,6 +80,15 @@ save.economy.skinBg = 'sakura_bg';
 save.records.bestCampaign = 12;
 save.records.runs = 30;
 const longName = UPGRADES[0] ?? UPGRADES[1]!;
+
+// A save that has played the build lab: a star earned and worn, a clear, a tracked path.
+const labSave: SaveData = defaultSave();
+labSave.records.research.stars = ['recursion', 'supernova'];
+labSave.records.research.equipped = ['supernova'];
+labSave.records.research.bestMs = { recursion: 18400 };
+labSave.records.research.tracked = 'rebound';
+labSave.records.research.peaks = { split: 1, explosive: 1, blastcore: 2 };
+labSave.records.research.fusionBest = { network: 40200 };
 
 const draft: DraftModel = {
   intro: false,
@@ -82,9 +121,49 @@ function screens(width: number, height: number): [string, Widget][] {
           dailyBadge: null,
           seasonText: '赛季2026-12 · 余30天',
           showClub: false,
+          // The build lab's launch row and the missions shortcut, as the shell ships them.
+          research: {
+            title: '流派研究 · 递归分裂',
+            line: '追踪中 · 下一步 · 分裂 Lv2 · 1/3',
+            sigil: 'recursion',
+            color: 0x58edff,
+            mark: '◇',
+            ring: true,
+          },
+          arcadeCount: '★ 2/6  ›',
+          missionsText: '今日任务  1/3  ›',
         },
         width,
         height,
+      ),
+    ],
+    [
+      'research',
+      researchTree(
+        labSave,
+        { selected: 'recursion', result: { id: 'recursion', won: true, star: true, value: 17, timeMs: 15000, record: true } },
+        {
+          back(): void {},
+          select(): void {},
+          toggleTrack(): void {},
+          start(): void {},
+          choose(): void {},
+          visitArcade(): void {},
+        },
+        width,
+        height,
+        m,
+      ),
+    ],
+    [
+      'arcade',
+      arcadeTree(
+        labSave,
+        { selected: 'network', result: null },
+        { back(): void {}, select(): void {}, setGroup(): void {}, study(): void {}, equip(): void {}, start(): void {} },
+        width,
+        height,
+        m,
       ),
     ],
     [
@@ -234,6 +313,9 @@ function screens(width: number, height: number): [string, Widget][] {
         m,
       ),
     ],
+    // The pause of a run opened on a primary protocol: its guide and the 花式 guide lead the
+    // body, over the colour legend unfolded — the tallest the screen ever stands.
+    ['pause with the lab guides', pauseTree(PAUSE_ACTIONS, labPauseState(), width, height, m)],
     [
       'cloud',
       cloudBoardTree(

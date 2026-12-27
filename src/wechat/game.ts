@@ -67,7 +67,11 @@ import {
   toggleWishlist,
 } from './shopactions';
 import { tutorialTree } from './screens/tutorial';
-import { draftTree } from './screens/draft';
+import { draftTree, type FocusMark } from './screens/draft';
+import { arcadeTree, type ArcadeActions } from './screens/arcade';
+import { researchTree, type ResearchActions } from './screens/research';
+import { equipSkill, toggleTrack } from './labactions';
+import { arcadeLabel, groupDefault, labLinkOf, researchPreview, trialLabel } from './researchmodel';
 import { historyTree, type HistoryState } from './screens/history';
 import { pauseTree, type PauseActions } from './screens/pause';
 import { resultsTree, type ResultsModel } from './screens/results';
@@ -90,8 +94,20 @@ import { bossCodexEntries } from '../game/bossCodex';
 import { UITextureLayer } from './uitexture';
 import { FrameTimes } from '../core/frametimes';
 import { NICKNAME_MAX, NICKNAME_MIN } from '../net/nickname';
+import { pathById, rotationAt, suggestPath, trialOpen, type PathId } from '../game/research';
+import { ArcadeRun, arcadeConfig, arcadeOpen, type ArcadeId, type ArcadeResult } from '../game/arcade';
+import { TRIALS, Trial, trialConfig, type TrialResult } from '../game/trials';
+import type { TrainingConfig } from '../game/training';
+import { DRIVES } from '../game/drives';
+import { completesFusion, FUSIONS, TRICK_COLORS, type FusionId, type TrickKind } from '../game/fusion';
+import { starterName, upgradeNameById } from '../i18n/content';
+import type { Session } from '../game/session';
 
 const DPR_CAP = 2;
+/** A banner deadline that never comes: the plate waits for play to resume (see `releaseHeldBanner`). */
+const HELD = Number.POSITIVE_INFINITY;
+/** The research screen's first path, before any selection (the DOM `ResearchPanel.selected`). */
+const PATHS_FIRST = 'recursion';
 
 /** The screens the shell can show so far. Remaining screens join as they are ported. */
 type ShellScreen =
@@ -108,7 +124,9 @@ type ShellScreen =
   | { kind: 'tutorial'; page: number }
   | { kind: 'resume'; level: number }
   | { kind: 'changelog' }
-  | ({ kind: 'cloud' } & CloudBoardState);
+  | ({ kind: 'cloud' } & CloudBoardState)
+  | { kind: 'research'; selected: PathId; result: TrialResult | null }
+  | { kind: 'arcade'; selected: ArcadeId; result: ArcadeResult | null };
 
 function boot(): void {
   // The bosses' art loaders speak DOM `Image`; the runtime needs the wx shim before any run.
@@ -166,6 +184,21 @@ function boot(): void {
   let settingsReturn: 'menu' | 'pause' = 'menu';
   /** The pause screen's colour guide, folded on every pause (the DOM `details.legend`). */
   let pauseLegendOpen = false;
+  /**
+   * Seconds of play left before a preset run (a 流派试炼 or a 融合场 stage in flight) folds home
+   * to its own record — the DOM `trainingTimer`; -1 while no preset is folding.
+   */
+  let presetTimer = -1;
+  /** The 流派研究 screen's standing selection and last result (the DOM `ResearchPanel`'s own). */
+  let researchSelected: PathId = PATHS_FIRST;
+  let researchResult: TrialResult | null = null;
+  /** Where the 流派研究 screen's back hands to: the results it opened over, else the menu. */
+  let researchReturn: 'menu' | 'results' = 'menu';
+  /** True while the 融合场 opened off the 流派研究 screen: its back returns there. */
+  let arcadeFromResearch = false;
+  let arcadeSelected: ArcadeId = 'network';
+  /** The path the results screen's lab link routes to, for the research screen it opens. */
+  let resultsPath: PathId | null = null;
   /** Frame times of the whole session, behind the settings readout (the DOM `App.frameTimes`). */
   const frameTimes = new FrameTimes();
   // The quality governor (the DOM `App`'s port): start where the player asked, unless this
@@ -346,6 +379,8 @@ function boot(): void {
             build: Object.entries(session.run.upgrades).map(([id, level]) => ({ id, level })),
             armedDiscard,
             buildOpen: draftBuildOpen,
+            // The build lab's marks (the tracked path, the protocol's note, a 融合 completed).
+            focus: labMarks(session),
           },
           draftActions,
           width,
@@ -357,8 +392,26 @@ function boot(): void {
       ui.setTree(resultsTree(resultsModel, resultsActions, width, uiH, surface));
     } else if (current.kind === 'pause') {
       ui.setTree(
-        pauseTree(pauseActions, { legendOpen: pauseLegendOpen, seed: world ? String(world.session.run.seed) : '' }, width, uiH, surface),
+        pauseTree(
+          pauseActions,
+          {
+            legendOpen: pauseLegendOpen,
+            seed: world ? String(world.session.run.seed) : '',
+            // The run's own guides (the DOM `#pause-tricks`): its protocol, its 花式 meter.
+            ...(world?.session.world.drive ? { drive: { def: world.session.world.drive.def, levels: world.session.run.upgrades } } : {}),
+            ...(world?.session.world.tricks ? { tricks: world.session.world.tricks } : {}),
+          },
+          width,
+          uiH,
+          surface,
+        ),
       );
+    } else if (current.kind === 'research') {
+      ui.setTree(
+        researchTree(save, { selected: current.selected, result: current.result }, researchActions, width, uiH, surface),
+      );
+    } else if (current.kind === 'arcade') {
+      ui.setTree(arcadeTree(save, { selected: current.selected, result: current.result }, arcadeActions, width, uiH, surface));
     } else if (current.kind === 'settings') {
       ui.setTree(settingsTree(save, { picker: current.picker }, settingsActions, perfFigures(), width, uiH, surface));
     } else if (current.kind === 'codex') {
@@ -555,6 +608,12 @@ function boot(): void {
       current = { kind: 'changelog' };
       rebuild();
     },
+    research: (): void => openResearch(),
+    arcade: (): void => openArcade(),
+    missions: (): void => {
+      current = { kind: 'shop', tab: 'progress' };
+      rebuild();
+    },
   };
   /** Any exit from the notes marks this version read — the DOM overlay's one `onClose` rule. */
   const changelogActions = {
@@ -606,10 +665,11 @@ function boot(): void {
     banner = null;
     flash = null;
     castQueue.length = 0; // a world that is gone never announces
+    presetTimer = -1; // nor does a preset that is gone ever fold
     lastCharLine = null;
-    // The roster lookup mirrors the DOM's starterById: free starters and owned protocols.
+    // The roster lookup mirrors the DOM's starterById: free starters, owned protocols, primaries.
     const starter = cp.options.starterId
-      ? (([...STARTERS, ...PROTOCOLS] as Starter[]).find((one) => one.id === cp.options.starterId) ?? null)
+      ? ([...STARTERS, ...PROTOCOLS, ...DRIVES] as Starter[]).find((one) => one.id === cp.options.starterId) ?? null
       : null;
     lastRun = starter ? { mode: cp.run.mode, starter, difficulty: cp.run.difficulty } : null;
     current = { kind: 'run' };
@@ -771,6 +831,7 @@ function boot(): void {
   /** A settled draft hands control back to the live world; a re-rolled one stays on the screen. */
   const leaveDraftIfDone = (): void => {
     if (world && world.session.phase !== 'draft') {
+      releaseHeldBanner();
       current = { kind: 'run' };
       hudSig = ''; // the draft screen replaced the HUD texture; force the overlay repaint
       ui.markDirty();
@@ -796,6 +857,12 @@ function boot(): void {
     cloud: (): void => {
       resultsReturn = true;
       openCloud();
+    },
+    // The lab's route for the build this run settled with (the DOM `#over-research`): the
+    // research screen opens on that path; its back returns here (the DOM `returnTo`).
+    research: (): void => {
+      if (!resultsModel?.research) return;
+      openResearch(resultsPath ?? undefined, null);
     },
     // The DOM results' copy button: the system clipboard, where the base library provides it.
     copyDiag: (): void => {
@@ -980,12 +1047,41 @@ function boot(): void {
     });
   };
 
-  /** The shell's half of the WorldBinding conversation: drafts yield, the finish settles. */
-  const worldCallbacks = (scoring: boolean) => ({
+  /**
+   * The shell's half of the WorldBinding conversation: drafts yield, the finish settles. A
+   * preset run (`preset`) never settles — its end only starts the fold back to its own record.
+   */
+  const worldCallbacks = (scoring: boolean, preset = false) => ({
     onDraft: (): void => {
       current = { kind: 'draft' };
       draftBuildOpen = false; // the new table refolds the strip, like the DOM's fresh draft
       rebuild();
+    },
+    // The newer systems' callouts, in the DOM app's own banner voice (one plate: the last word
+    // wins, as the DOM's one `perfect` key has it).
+    onRallyBlock: (blue: boolean): void => {
+      if (!blue) return; // a gold catch is its own reward; the blue one pays three back
+      banner = { title: t('rally.triple'), sub: '', color: 0x4adfff };
+      bannerUntil = Date.now() + 900;
+    },
+    onTrickCharge: (): void => {
+      banner = { title: 'PERFECT 1/2', sub: t('arcade.move'), color: 0x7dffe0 };
+      bannerUntil = Date.now() + 1200;
+    },
+    onTrickReady: (): void => {
+      banner = { title: t('arcade.ready'), sub: t('arcade.aim'), color: 0xffdc75 };
+      bannerUntil = Date.now() + 1650;
+    },
+    onTrick: (kind: TrickKind): void => {
+      banner = { title: t('arcade.' + kind), sub: '', color: TRICK_COLORS[kind] };
+      bannerUntil = Date.now() + 960;
+    },
+    onFusion: (id: FusionId): void => {
+      const info = FUSIONS.find((f) => f.id === id);
+      if (!info) return;
+      banner = { title: t('arcade.fused', { name: t('arcade.' + id) }), sub: t('arcade.' + id + 'Desc'), color: info.color };
+      // A fusion comes together as a card is picked, with the draft up: the plate waits for play.
+      bannerUntil = current.kind === 'run' ? Date.now() + 2400 : HELD;
     },
     onCompanionCast: (event: {
       id: string;
@@ -1031,11 +1127,18 @@ function boot(): void {
       bannerUntil = Date.now() + 2000;
     },
     onEnding: (won: boolean): void => {
+      if (preset) {
+        // A preset never settles as a scored run: it folds home after a breath of play.
+        presetTimer = 1.1;
+        return;
+      }
       // The beat before settlement runs on real time: the shell may be showing any screen
       // (a draft the run ended from included), and the frame loop does not advance there.
       setTimeout(() => {
         const finished = world;
         if (!finished) return;
+        // The build record as it stood before settling: the lab link's 「本局研究 +n」 reads it.
+        const previousPeaks = { ...save.records.research.peaks };
         // Records, 星尘, the stored entry and its rank — the shared game rule (`game/finish.ts`).
         const result = settleFinishedRun(save, finished.session, won, scoring, lastRun?.starter.id ?? null);
         // The daily gate burns on a completed run, never on an opened one (the DOM finishRun):
@@ -1056,6 +1159,7 @@ function boot(): void {
         }
         // The final build is read before the session is let go of.
         const build = Object.entries(finished.session.run.upgrades).map(([id, level]) => ({ id, level }));
+        const levels = { ...finished.session.run.upgrades };
         // The loss, in words, read off the session while it still stands (`ui/causeText.ts`,
         // the one builder the DOM results and this screen share). A won run carries none.
         // The log's clock is run time — the same one the hits recorded.
@@ -1091,6 +1195,7 @@ function boot(): void {
         finished.dispose();
         world = null;
         resultsReturn = false;
+        const route = result.rank ? researchPreview(save, levels, previousPeaks) : null;
         resultsModel = {
           won,
           record: result.record,
@@ -1101,7 +1206,10 @@ function boot(): void {
           uploadOk: false,
           build,
           cause,
+          // The lab's route for this build (the DOM `#over-research`): a scored run's only.
+          research: route ? labLinkOf(route) : null,
         };
+        resultsPath = route?.path.id ?? null;
         current = { kind: 'results' };
         ui.markDirty();
         rebuild();
@@ -1141,6 +1249,7 @@ function boot(): void {
     banner = null;
     flash = null;
     castQueue.length = 0; // a world that is gone never announces
+    presetTimer = -1; // nor does a preset that is gone ever fold
     lastCharLine = null;
     current = { kind: 'run' };
     world = new WorldBinding(
@@ -1179,6 +1288,7 @@ function boot(): void {
     banner = null;
     flash = null;
     castQueue.length = 0; // a world that is gone never announces
+    presetTimer = -1; // nor does a preset that is gone ever fold
     lastCharLine = null;
     // The DOM startRun's opening bookkeeping (app.ts): the trial supply rides along as a
     // one-run gift — de-duplicated by the session — and is spent the moment a scoring run
@@ -1214,6 +1324,204 @@ function boot(): void {
     ui.markDirty();
   };
 
+  // ───────────────────────────── the build lab (流派研究 · 融合场) ─────────────────────────────
+
+  /** The research screen, on a path (the suggested one by default) with its last result. */
+  const openResearch = (selected?: PathId, result: TrialResult | null = null): void => {
+    // Opened over the results, its back returns there; opened off the 融合场, it keeps wherever
+    // it was already going (the DOM `returnTo`).
+    if (current.kind === 'results') researchReturn = 'results';
+    else if (current.kind !== 'arcade') researchReturn = 'menu';
+    researchSelected = selected ?? suggestPath(save.records.research, save.records.history[0]?.build).id;
+    researchResult = result;
+    current = { kind: 'research', selected: researchSelected, result: researchResult };
+    rebuild();
+  };
+  /** The 融合场: from the research screen (a star's ability worn on the way in) or elsewhere. */
+  const openArcade = (skill?: PathId): void => {
+    arcadeFromResearch = current.kind === 'research';
+    if (!arcadeFromResearch) researchReturn = 'menu';
+    const state = save.records.research;
+    // An earned ability not yet worn goes on (the DOM `ArcadePanel.open`); a locked one is a look.
+    if (skill && state.stars.includes(skill) && !state.equipped.includes(skill)) equipSkill(save, skill);
+    current = { kind: 'arcade', selected: arcadeSelected, result: null };
+    rebuild();
+  };
+  const refreshResearch = (): void => {
+    if (current.kind !== 'research') return;
+    current = { kind: 'research', selected: researchSelected, result: researchResult };
+    rebuild();
+  };
+  const researchActions: ResearchActions = {
+    back: (): void => {
+      if (researchReturn === 'results' && resultsModel) {
+        current = { kind: 'results' };
+        rebuild();
+        return;
+      }
+      current = { kind: 'menu' };
+      rebuild();
+    },
+    select: (id: PathId): void => {
+      researchSelected = id;
+      refreshResearch();
+    },
+    toggleTrack: (): void => {
+      toggleTrack(save, researchSelected);
+      refreshResearch();
+    },
+    start: (id: PathId): void => startTrial(id),
+    // 「选择协议」: out to the starter screen, the results left behind (the DOM `choose`).
+    choose: (): void => {
+      researchReturn = 'menu';
+      current = {
+        kind: 'starter',
+        mode: save.records.history[0]?.mode === 'endless' ? 'endless' : 'campaign',
+        difficulty: save.settings.difficulty,
+        speed: save.settings.speed,
+        sort: save.settings.starterSort,
+      };
+      rebuild();
+    },
+    visitArcade: (skill?: PathId): void => openArcade(skill),
+  };
+  const arcadeActions: ArcadeActions = {
+    back: (): void => {
+      if (arcadeFromResearch) {
+        arcadeFromResearch = false;
+        current = { kind: 'research', selected: researchSelected, result: researchResult };
+      } else {
+        current = { kind: 'menu' };
+      }
+      rebuild();
+    },
+    select: (id: ArcadeId): void => {
+      arcadeSelected = id;
+      current = { kind: 'arcade', selected: id, result: null };
+      rebuild();
+    },
+    // A tab opens on its own first stage (the DOM `ArcadePanel`'s tabs).
+    setGroup: (group): void => {
+      arcadeSelected = groupDefault(group);
+      current = { kind: 'arcade', selected: arcadeSelected, result: null };
+      rebuild();
+    },
+    // A star not yet earned: off to the lab, on the path that earns it.
+    study: (id: PathId): void => openResearch(id, null),
+    equip: (id: PathId): void => {
+      equipSkill(save, id);
+      if (current.kind === 'arcade') rebuild();
+    },
+    start: (id: ArcadeId): void => startArcade(id),
+  };
+  /** A 流派试炼 (the DOM `startTrial`): open paths only, or the day's featured one. */
+  const startTrial = (id: PathId): void => {
+    const path = pathById(id);
+    const now = new Date();
+    if (!path || (!trialOpen(save.records.research, path) && rotationAt(now).today !== path)) return;
+    startPreset(trialConfig(path), new Trial(id, now));
+  };
+  /** A 融合场 stage (the DOM `startArcade`), with the stars' abilities the save wears. */
+  const startArcade = (id: ArcadeId): void => {
+    const state = save.records.research;
+    if (!arcadeOpen(state, id)) return;
+    startPreset(arcadeConfig(id), new ArcadeRun(id, state));
+  };
+  /**
+   * Opens a preset run (the DOM `openTraining`): the config's level, boss and build, with no
+   * economy of any kind and nothing scored — no run count, no picks, no retry, no checkpoint.
+   * A trial plays plain; a stage brings its own 花式 meter, attached by the binding.
+   */
+  const startPreset = (config: TrainingConfig, attempt?: Trial | ArcadeRun): void => {
+    if (world) {
+      world.dispose();
+      world = null;
+    }
+    presetTimer = -1;
+    lastRun = null;
+    dailyRun = false;
+    resultsModel = null;
+    statsOpen = false;
+    banner = null;
+    flash = null;
+    castQueue.length = 0; // a world that is gone never announces
+    presetTimer = -1; // nor does a preset that is gone ever fold
+    lastCharLine = null;
+    const seed =
+      attempt instanceof Trial ? TRIALS[attempt.id].seed : attempt instanceof ArcadeRun ? attempt.seed : randomSeed();
+    current = { kind: 'run' };
+    world = new WorldBinding(
+      screen,
+      save,
+      'campaign',
+      // The session is built from the preset's own options; the starter here is a stand-in.
+      { id: 'debug', name: '', en: '', desc: '', color: 0, grants: {}, crystals: 0 },
+      config.difficulty,
+      width,
+      height,
+      dpr,
+      worldCallbacks(false, true),
+      { seed, scoring: false, preset: { config, attempt }, ...qualityOpts() },
+      audio,
+    );
+    preloadPartyArt();
+    if ((current as ShellScreen).kind === 'draft') rebuild();
+    hudSig = '';
+    // The previous screen's tree stays installed but is not composited during a run.
+    ui.markDirty();
+  };
+  /**
+   * A preset run folds home: its own scorekeeper reads the session (a trial's star and time, a
+   * stage's clear and time — personal progress, never a scored run's settlement), and its screen
+   * reopens on the result.
+   */
+  const finishPreset = (): void => {
+    presetTimer = -1;
+    const finished = world;
+    const attempt = finished?.preset?.attempt ?? null;
+    if (!finished || !attempt) return;
+    const state = save.records.research;
+    const trialResult = attempt instanceof Trial ? attempt.finish(state, finished.session) : null;
+    const arcadeResult = attempt instanceof ArcadeRun ? attempt.finish(state, finished.session) : null;
+    if (trialResult?.won || arcadeResult?.record) storeSave(save);
+    finished.dispose();
+    world = null;
+    lastCharLine = null;
+    hudSig = '';
+    ui.markDirty();
+    if (trialResult) openResearch(trialResult.id, trialResult);
+    else if (arcadeResult) {
+      arcadeSelected = arcadeResult.id;
+      arcadeFromResearch = false;
+      current = { kind: 'arcade', selected: arcadeResult.id, result: arcadeResult };
+      rebuild();
+    }
+  };
+  /**
+   * The draft's lab marks per offered card (the DOM `markDraft` + `renderDraft`'s two): the
+   * tracked path's want — which also washes the card — the run's protocol noting its own upgrade,
+   * and the 融合 a card would complete. Empty lists where none apply.
+   */
+  const labMarks = (session: Session): FocusMark[][] => {
+    const path = pathById(save.records.research.tracked);
+    const levels = session.run.upgrades;
+    const drive = session.world.drive?.def;
+    const tricks = !!session.world.tricks;
+    return session.draft.map((def) => {
+      const marks: FocusMark[] = [];
+      const level = levels[def.id] ?? 0;
+      if (path && level < (path.needs[def.id] ?? 0))
+        marks.push({ text: `◇ ${t('research.tracking')} · ${upgradeNameById(path.id)}`, color: path.color, needed: true });
+      if (drive && !level && drive.upgrades.some((id) => id === def.id))
+        marks.push({ text: `${starterName(drive)} · ${t('drive.' + drive.id + '.' + def.id)}`, color: drive.color });
+      if (tricks) {
+        const fusion = completesFusion(levels, def.id);
+        if (fusion) marks.push({ text: `✦ ${t('arcade.fused', { name: t(`arcade.${fusion.id}`) })}`, color: fusion.color });
+      }
+      return marks;
+    });
+  };
+
   rebuild();
   // The boot queue: an interrupted run jumps everything (what happened to it is the one thing
   // a returning player wants asked first — the DOM boot's same precedence), then the release
@@ -1236,6 +1544,7 @@ function boot(): void {
     banner = null;
     flash = null;
     castQueue.length = 0; // a world that is gone never announces
+    presetTimer = -1; // nor does a preset that is gone ever fold
     lastCharLine = null;
     // A demo-style random build, so the debug run can actually clear sectors and reach drafts.
     const rng = new RNG(randomSeed());
@@ -1273,6 +1582,11 @@ function boot(): void {
     audio,
     /** The attract-mode run behind the menus (the DOM build's `mode: 'demo'`). */
     demo: () => demo,
+    /** The build lab, for the harness: its screens and its two preset runs. */
+    research: () => openResearch(),
+    arcade: () => openArcade(),
+    startTrial: (id: PathId) => startTrial(id),
+    startArcade: (id: ArcadeId) => startArcade(id),
   };
   // The automation bridge's evaluate runs in a different global scope than the game sandbox;
   // GameGlobal is the minigame-wide shared object, so the handle rides there too.
@@ -1326,6 +1640,7 @@ function boot(): void {
 
   const resumeRun = (): void => {
     paused = false;
+    releaseHeldBanner();
     current = { kind: 'run' };
     hudSig = '';
     ui.markDirty();
@@ -1352,12 +1667,22 @@ function boot(): void {
     abandon: (): void => {
       paused = false;
       settingsReturn = 'menu';
-      // Walking away forfeits the run: no settlement, no submit — the DOM's 放弃本局 rule.
+      // Walking away forfeits the run: no settlement, no submit — the DOM's 放弃本局 rule. A
+      // preset left mid-flight folds away unrecorded, to the menu like any other.
+      presetTimer = -1;
       world?.dispose();
       world = null;
       current = { kind: 'menu' };
       rebuild();
     },
+  };
+
+  /**
+   * A plate held for play (a fusion that came together under the draft) starts its clock the
+   * moment the run is back on the screen.
+   */
+  const releaseHeldBanner = (): void => {
+    if (banner && bannerUntil === HELD) bannerUntil = Date.now() + 2400;
   };
 
   /** True when a touch lands inside `rect` (the HUD hit zones work in CSS px). */
@@ -1504,6 +1829,15 @@ function boot(): void {
     // too — the rAF timestamp is page-relative and a difference across the two is meaningless.
     lastFrameAt = Date.now();
     if (current.kind === 'run' && world) {
+      // A preset run folds home a breath of play after its level settles (the DOM's 1.1s timer).
+      if (presetTimer >= 0) {
+        presetTimer -= dt;
+        if (presetTimer < 0) {
+          finishPreset();
+          schedule();
+          return;
+        }
+      }
       // The run renders itself, then the HUD overlay composites on top — its texture uploads
       // only when a displayed value changed (score ticks on hits, ~10 Hz, not per frame).
       world.frame(dt, clock);
@@ -1529,10 +1863,19 @@ function boot(): void {
       } else if (!spoken && lastCharLine !== null) {
         lastCharLine = null; // her fight ended or the line cleared: the next one must re-light
       }
-      const sig = hudSignature(session, dps, hudExtras());
+      // A preset's goal in the level slot: the trial's star line, read live, or the stage's meter.
+      const attempt = world.preset?.attempt ?? null;
+      if (attempt instanceof Trial) attempt.sample(session);
+      const goal =
+        attempt instanceof Trial
+          ? trialLabel(attempt.id, attempt.value)
+          : attempt instanceof ArcadeRun
+            ? arcadeLabel(attempt.id, session.world)
+            : null;
+      const sig = hudSignature(session, dps, hudExtras(), goal);
       if (sig !== hudSig) {
         hudSig = sig;
-        drawHud(hudCtx, width, height, session, dps, DEFAULT_THEME.font, safeTop, hudExtras());
+        drawHud(hudCtx, width, height, session, dps, DEFAULT_THEME.font, safeTop, hudExtras(), goal);
         layer.upload();
       }
       wrap.bind(null);

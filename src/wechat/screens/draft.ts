@@ -8,7 +8,9 @@
  * is the phone's 76px grid — the sigil in a leading column, and beside it the rarity line (its
  * name in the rarity's colour, its English in the faint ink) over the name, the rule text with its
  * coloured bold stretches, and the level jump — under a rarity-tinted face, with the ban tag in
- * the card's free corner. The build strip stays folded behind the footer's 「丢弃」 pill; open, it
+ * the card's free corner. The build lab's marks ride above the level jump, one line each in
+ * their own colour (the DOM `.lab-focus`); a card the tracked path still wants wears the path's
+ * edge and a bar along its top (the `.lab-needed`). The build strip stays folded behind the footer's 「丢弃」 pill; open, it
  * is one sigil tile per owned upgrade, and a tap on a tile raises the discard question over the
  * strip. The footer is the reroll (primary, its price in a chip) and the skip (ghost, its reward
  * in a gold chip). Pure view: the shell owns the session and rebuilds this tree after every
@@ -20,6 +22,7 @@ import { formatNumber } from '../../core/math';
 import { PIN_MAX } from '../../game/config';
 import type { SectorReward } from '../../game/session';
 import { dependentsBrokenBy } from '../../game/upgrades/draft';
+import { mix } from '../../ui/canvas/theme';
 import type { UpgradeDef } from '../../game/upgrades/types';
 import { RARITY_INFO, upgradeColor } from '../../game/upgrades/present';
 import { UPGRADE_MAP } from '../../game/upgrades/defs';
@@ -74,6 +77,21 @@ export interface DraftModel {
   armedDiscard: string | null;
   /** True while the build strip stands open (the DOM phone's quick-fold state). */
   buildOpen: boolean;
+  /**
+   * The build lab's marks per option, option-index-aligned (the DOM `.lab-focus` lines): the
+   * tracked path's, a primary protocol's own upgrade note, the 融合 a card completes. Absent or
+   * empty when the run carries none.
+   */
+  focus?: FocusMark[][];
+}
+
+/** One lab mark on a card's level line. */
+export interface FocusMark {
+  text: string;
+  /** 0xRRGGBB: the path's, the protocol's or the 融合's own colour. */
+  color: number;
+  /** True on the tracked path's mark: the card itself wears the path's edge and top bar. */
+  needed?: boolean;
 }
 
 export interface DraftActions {
@@ -93,6 +111,10 @@ export interface DraftActions {
   /** Folds the build strip open or shut (the footer's 「丢弃」 pill). */
   toggleBuild(): void;
 }
+
+/** `#0c1026` / `#060816`: the two navies a card's gradient runs between (see `widgets` `card`). */
+const CARD_NAVY = 0x0c1026;
+const CARD_DARK = 'rgba(6, 8, 22, 0.98)';
 
 /** The DOM phone card's grid: the art column and the gap before the text. */
 const ART = 76;
@@ -212,6 +234,10 @@ export function draftTree(
     // cannot cover it or this is the table's last card — a table banned empty has nowhere to pick.
     const banCost = model.banCosts[index] ?? 0;
     const banLocked = model.crystals < banCost || model.options.length <= 1;
+    const marks = model.focus?.[index];
+    // The tracked path's mark washes the card: its edge and a 3px bar along its top in the
+    // path's colour, over the card's own gradient (the DOM `#draft-cards .lab-needed`).
+    const needed = marks?.find((mark) => mark.needed === true)?.color;
     const banCorner: Widget =
       model.armedBan === def.id
         ? row(
@@ -285,6 +311,15 @@ export function draftTree(
           spans: ruleSpans(upgradeDescribe(def, next), color),
         }),
         spacer(8),
+        // The lab's marks, each on its own line above the level jump, in its own colour.
+        ...(marks ?? []).map((mark) =>
+          label(mark.text, {
+            size: 12,
+            color: 'ink',
+            colorOverride: rgba(mark.color, 1),
+            lineHeight: 16 / 12,
+          }),
+        ),
         label(levelText, {
           size: 12,
           weight: '800',
@@ -342,6 +377,21 @@ export function draftTree(
         paddingY: 12,
         gap: 0,
         card: rarity.color,
+        // The card's own face with the path's edge, its bar and its light (`0 0 25px -12px`).
+        ...(needed !== undefined
+          ? {
+              box: {
+                gradient: [rgba(mix(CARD_NAVY, rarity.color, 0.16), 0.975), CARD_DARK],
+                stroke: rgba(needed, 1),
+                strokeW: 1,
+                radius: 16,
+                glow: rgba(needed, 1),
+                glowBlur: 25,
+                glowInset: 12,
+                topBar: rgba(needed, 1),
+              },
+            }
+          : {}),
         onTap: () => actions.pick(def.id),
         overlay: panel([row([pinCorner, spacer(0, { flex: true }), banCorner], { gap: 0, align: 'start' })], {
           paddingX: 10,

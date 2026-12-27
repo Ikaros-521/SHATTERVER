@@ -8,9 +8,11 @@ import { defaultSave, type SaveData } from '../src/core/storage';
 import { STARTERS, type StarterSortId } from '../src/game/starters';
 import { COMPANIONS, partySeats } from '../src/game/companions';
 import { PROTOCOLS } from '../src/game/economy/catalog';
+import { DRIVES, driveById } from '../src/game/drives';
+import { starterDesc } from '../src/i18n/content';
 import { starterTree, type StarterActions } from '../src/wechat/screens/starter';
 import { uniformMeasurer } from '../src/ui/canvas/text';
-import type { ButtonWidget, PanelWidget, Widget } from '../src/ui/canvas/widgets';
+import type { ButtonWidget, LabelWidget, PanelWidget, Widget } from '../src/ui/canvas/widgets';
 import { layoutWidget } from '../src/ui/canvas/widgets';
 import { DIFFICULTIES, type DifficultyId } from '../src/game/difficulty';
 import { difficultyName } from '../src/i18n/content';
@@ -30,7 +32,7 @@ function paragraphsOf(root: Widget): number {
 }
 
 /** The protocol cards: the DOM `.card` — tappable panels carrying a sigil mark. */
-function cardsOf(root: Widget): PanelWidget[] {
+function allCardsOf(root: Widget): PanelWidget[] {
   const found: PanelWidget[] = [];
   const walk = (w: Widget): void => {
     if (w.kind === 'panel' && w.card !== undefined && w.onTap) found.push(w);
@@ -39,6 +41,61 @@ function cardsOf(root: Widget): PanelWidget[] {
   };
   walk(root);
   return found;
+}
+
+/** The card's sigil identity (`starter:<id>`), wherever it sits in the card. */
+function cardMark(card: Widget): string | null {
+  let id: string | null = null;
+  const walk = (w: Widget): void => {
+    if (w.kind === 'sigil' && id === null) id = w.id;
+    if (w.kind === 'panel' || w.kind === 'row') w.children.forEach(walk);
+  };
+  walk(card);
+  return id;
+}
+
+/** The classic roster's cards: everything but the primary protocols' own grid. */
+function cardsOf(root: Widget): PanelWidget[] {
+  return allCardsOf(root).filter((card) => !driveById(cardMark(card)?.slice(8) ?? ''));
+}
+
+/** The primary protocols' cards (the DOM `#drive-grid`). */
+function driveCardsOf(root: Widget): PanelWidget[] {
+  return allCardsOf(root).filter((card) => !!driveById(cardMark(card)?.slice(8) ?? ''));
+}
+
+/** Every label under a widget. */
+function labelsOf(w: Widget): string[] {
+  return allLabelsOf(w).map((one) => one.text);
+}
+
+/** Every label widget under a widget. */
+function allLabelsOf(w: Widget): LabelWidget[] {
+  const out: LabelWidget[] = [];
+  const walk = (one: Widget): void => {
+    if (one.kind === 'label') out.push(one);
+    if (one.kind === 'panel' || one.kind === 'row') one.children.forEach(walk);
+    if (one.kind === 'scroll') walk(one.child);
+  };
+  walk(w);
+  return out;
+}
+
+/** The first label under a widget with this exact text. */
+function labelOf(w: Widget, text: string): LabelWidget | undefined {
+  return allLabelsOf(w).find((one) => one.text === text);
+}
+
+/** Every paragraph's text under a widget. */
+function paragraphsOfText(w: Widget): string[] {
+  const out: string[] = [];
+  const walk = (one: Widget): void => {
+    if (one.kind === 'paragraph') out.push(one.text);
+    if (one.kind === 'panel' || one.kind === 'row') one.children.forEach(walk);
+    if (one.kind === 'scroll') walk(one.child);
+  };
+  walk(w);
+  return out;
 }
 
 /** A card's displayed name: its biggest label. */
@@ -296,7 +353,8 @@ describe('starterTree', () => {
     expect(compact[0]?.y).toBe(compact[1]?.y);
     expect(compact[1]?.y).toBe(compact[2]?.y);
     expect(compact[3]?.y).toBeGreaterThan(compact[0]?.y ?? 0);
-    expect(paragraphsOf(tree(save))).toBe(2);
+    // The two screen paragraphs (sub + detail), plus each primary protocol's own rule.
+    expect(paragraphsOf(tree(save))).toBe(2 + DRIVES.length);
     for (const card of compact) {
       expect(card.children.some((c) => c.kind === 'paragraph')).toBe(false);
       expect(card.children.some((c) => c.kind === 'label' && c.text.startsWith('PROTOCOL'))).toBe(false);
@@ -306,10 +364,54 @@ describe('starterTree', () => {
     // paragraph and its number.
     save.economy.protocols = PROTOCOLS.slice(0, 1).map((p) => p.id);
     const big = cardsOf(tree(save));
-    expect(paragraphsOf(tree(save))).toBe(2 + 5 * 2);
+    expect(paragraphsOf(tree(save))).toBe(2 + DRIVES.length + 5 * 2);
     expect(
       big.filter((c) => c.children.some((k) => k.kind === 'label' && k.text.startsWith('PROTOCOL'))),
     ).toHaveLength(5);
+  });
+});
+
+describe('starterTree: the primary protocols grid', () => {
+  it('lists the five protocols over the classic roster, under their own captions', () => {
+    const root = tree(defaultSave());
+    const drives = driveCardsOf(root);
+    expect(drives).toHaveLength(DRIVES.length);
+    expect(drives.map((card) => driveById(cardMark(card)!.slice(8))!.id)).toEqual(DRIVES.map((d) => d.id));
+    // Two to a line on a phone, the fifth on a row of its own — over an empty cell, so it keeps
+    // its column's width and left edge instead of stretching across the line; all above the roster.
+    expect(drives[0]?.y).toBe(drives[1]?.y);
+    expect(drives[2]?.y).toBe(drives[3]?.y);
+    expect(drives[2]?.y).toBeGreaterThan(drives[0]?.y ?? 0);
+    expect(drives[4]?.w).toBeCloseTo(drives[0]!.w, 1);
+    expect(drives[4]?.x).toBeCloseTo(drives[0]!.x, 5);
+    const roster = cardsOf(root);
+    expect(roster[0]?.y).toBeGreaterThan(drives[4]!.y + drives[4]!.h);
+    const texts = labelsOf(root);
+    expect(texts.indexOf(t('drive.primaries'))).toBeGreaterThanOrEqual(0);
+    expect(texts.indexOf(t('drive.classic'))).toBeGreaterThan(texts.indexOf(t('drive.primaries')));
+  });
+
+  it('names each in its own colour, with its rule where a grant line goes, and starts on tap', () => {
+    const started: string[] = [];
+    const drives = driveCardsOf(tree(defaultSave(), actions({ start: (starter) => void started.push(starter.id) })));
+    for (const [i, drive] of DRIVES.entries()) {
+      const card = drives[i]!;
+      expect(labelsOf(card)).toContain(drive.name);
+      expect(paragraphsOfText(card)).toContain(starterDesc(drive));
+      const name = labelOf(card, drive.name);
+      expect(name?.colorOverride).toBe(rgba(drive.color, 1));
+      card.onTap?.();
+    }
+    expect(started).toEqual(DRIVES.map((d) => d.id));
+  });
+
+  it('sorts the grid with the roster', () => {
+    const save = defaultSave();
+    save.economy.protocols = ['chrono'];
+    save.economy.picksByStarter = { tidejet: 4, starcore: 2 };
+    const ids = driveCardsOf(tree(save, actions(), 'standard', 'frequent')).map((card) => cardMark(card)!.slice(8));
+    expect(ids.indexOf('tidejet')).toBe(0);
+    expect(ids.indexOf('starcore')).toBe(1);
   });
 });
 

@@ -18,6 +18,7 @@ import {
   type ButtonWidget,
   type LabelWidget,
   type PanelWidget,
+  type RowWidget,
   type ScrollWidget,
   type Widget,
 } from '../src/ui/canvas/widgets';
@@ -37,6 +38,9 @@ const actions: MenuActions = {
   club: () => fired.push('club'),
   settings: () => fired.push('settings'),
   changelog: () => fired.push('changelog'),
+  research: () => fired.push('research'),
+  arcade: () => fired.push('arcade'),
+  missions: () => fired.push('missions'),
 };
 
 const MODEL = {
@@ -47,6 +51,24 @@ const MODEL = {
   dailyBadge: null,
   seasonText: '赛季2026-12 · 余30天',
   showClub: false,
+  research: null,
+  arcadeCount: null,
+  missionsText: null,
+};
+
+/** The menu as the shell ships it: the build lab's launch row and the missions shortcut on. */
+const LAB = {
+  ...MODEL,
+  research: {
+    title: '流派研究 · 递归分裂',
+    line: '追踪中 · 下一步 · 分裂 Lv2 · 1/3',
+    sigil: 'recursion',
+    color: 0x58edff,
+    mark: '◇',
+    ring: true,
+  },
+  arcadeCount: '★ 2/6  ›',
+  missionsText: '今日任务  1/3  ›',
 };
 
 function menu(width = 400, height = 800): Widget {
@@ -95,7 +117,10 @@ describe('menuTree', () => {
     expect(all[3]?.index).toBe('04');
     expect(all[3]?.text).toBe('每日挑战');
     expect(all[8]?.index).toBe('09');
-    expect(all[0]?.sub).toBe('CAMPAIGN · 55 SECTORS');
+    // 400×800 sits inside the DOM's phone block (699×900), where an entry gives up its caption;
+    // a taller host keeps it.
+    expect(all[0]?.sub).toBeUndefined();
+    expect(buttons(menuTree(actions, MODEL, 400, 940))[0]?.sub).toBe('CAMPAIGN · 55 SECTORS');
   });
 
   it("draws the entries to the DOM's `.menu-item`: white hairline, navy fill, full-ink label", () => {
@@ -109,11 +134,12 @@ describe('menuTree', () => {
   });
 
   it("puts the hero's metrics on the DOM's clamp() rules for a phone", () => {
-    // 390×797 is an iPhone 13 below its notch: logo clamp(52, min(14vh, 19vw), 150) → 74px.
+    // 390×797 is an iPhone 13 below its notch, inside the phone block: the logo takes the block's
+    // clamp(42px, 9.5vh, 78px) → 75.7px, the entry's label its clamp(13px, 2vh, 18px) → 15.9px.
     const root = menuTree(actions, MODEL, 390, 797);
     const head = blockOf(root).children[0] as { children: Widget[] };
     const hero = head.children[0] as LabelWidget;
-    expect(hero.size).toBeCloseTo(74, 0);
+    expect(hero.size).toBeCloseTo(75.7, 1);
     expect(hero.spacing).toBeCloseTo(hero.size * 0.14, 5);
     expect(hero.lineHeight).toBe(0.95);
     expect(hero.glowBlur).toBe(30);
@@ -123,15 +149,41 @@ describe('menuTree', () => {
     expect(en.spacing).toBeCloseTo(en.size * 0.8, 5);
     const list = blockOf(root).children[2] as { w: number };
     expect(list.w).toBeCloseTo(343.2, 1); // min(390px, 88vw)
+    expect(buttons(root)[0]?.size).toBeCloseTo(15.9, 1);
+    // Outside the phone block the logo keeps its own rule: clamp(52, min(14vh, 19vw), 150).
+    const tall = blockOf(menuTree(actions, MODEL, 390, 940)).children[0] as { children: Widget[] };
+    expect((tall.children[0] as LabelWidget).size).toBeCloseTo(74.1, 1);
   });
 
-  it('fits a phone in one screen — the margins give before the block scrolls', () => {
-    // Every glyph a full em (CJK width): the widest the real fonts ever lay this out. The
-    // wishlist nudge is left out: that optional line is the one case the DOM lets scroll too.
-    const root = menuTree(actions, { ...MODEL, wishText: null }, 390, 797, uniformMeasurer(1));
+  it('fits a phone in one screen — the phone block drops the captions and closes the rows', () => {
+    // The fullest menu the shell ships — the club entry, the launch row, the missions shortcut —
+    // on an iPhone 13 below its notch, with every glyph a full em (the widest the real fonts
+    // ever lay this out). The wishlist nudge is left out: that optional line is the one case the
+    // DOM lets scroll too.
+    const root = menuTree(actions, { ...LAB, showClub: true, wishText: null }, 390, 797, uniformMeasurer(1));
     const scroller = scrollerOf(root);
     expect(scroller.contentH).toBeLessThanOrEqual(scroller.viewportH + 0.01);
-    // The full DOM margins overflow this phone: the gap above the list was trimmed to fit.
+    // The DOM's `.menu-item` with its `em` hidden: no caption, the label's line box between two
+    // 0.72vh paddings (5.7px), a row of some 34px where the kit's floor would be 44.
+    const all = buttons(root);
+    expect(all).toHaveLength(10);
+    for (const entry of all) {
+      expect(entry.sub).toBeUndefined();
+      expect(entry.h).toBeGreaterThan(30);
+      expect(entry.h).toBeLessThan(35);
+    }
+    const foot = blockOf(root).children[4] as Widget;
+    // The footer closes the block, and the block stands whole inside the scroller's window.
+    expect(foot.y + foot.h).toBeCloseTo(scroller.y + scroller.h, 5);
+  });
+
+  it('gives the margins before the block scrolls, on a host that keeps its captions', () => {
+    // 390×1000 stands just over the phone block: the captions stay, and at their full DOM
+    // margins the block would overflow — the gap above the list was trimmed to fit instead.
+    const root = menuTree(actions, { ...LAB, wishText: null }, 390, 1000, uniformMeasurer(1));
+    const scroller = scrollerOf(root);
+    expect(scroller.contentH).toBeLessThanOrEqual(scroller.viewportH + 0.01);
+    expect(buttons(root)[0]?.sub).toBe('CAMPAIGN · 55 SECTORS');
     const listGap = blockOf(root).children[1] as { h: number };
     expect(listGap.h).toBeLessThan(20);
   });
@@ -186,8 +238,80 @@ describe('menuTree', () => {
     ]);
   });
 
+  it('carries the build lab launch row under the tagline, and both of its taps route', () => {
+    const root = menuTree(actions, LAB, 400, 800);
+    const head = blockOf(root).children[0] as { children: Widget[] };
+    // head → [hero, gap, EN, gap, tagline, gap, launch row]
+    const launch = head.children.at(-1) as RowWidget;
+    expect(launch.kind).toBe('row');
+    const [link, entry] = launch.children as Widget[];
+    const tagline = head.children[4] as LabelWidget;
+    expect(tagline.text).toBe('越打越离谱的肉鸽打砖块');
+    expect(launch.y).toBeGreaterThan(tagline.y + tagline.h);
+    // The link takes the column less the entry and the 7px gap, and sits above the list.
+    const list = blockOf(root).children[2] as Widget;
+    expect(link.w).toBeCloseTo(launch.w - entry.w - 7, 1);
+    expect(link.x).toBeCloseTo(launch.x, 5);
+    expect(link.x + link.w).toBeLessThanOrEqual(entry.x + 0.01);
+    expect(entry.x + entry.w).toBeCloseTo(launch.x + launch.w, 1);
+    expect(list.y).toBeGreaterThanOrEqual(launch.y + launch.h);
+    // The entry is the 融合场's title over its star count, in the gold.
+    const texts = labelsUnder(entry).map((one) => [one.text, one.colorOverride]);
+    expect(texts).toEqual([
+      ['融合场', 'rgba(255, 210, 74, 1)'],
+      ['★ 2/6  ›', 'rgba(255, 210, 74, 1)'],
+    ]);
+    (link as PanelWidget & { onTap: () => void }).onTap();
+    (entry as PanelWidget & { onTap: () => void }).onTap();
+    expect(fired).toEqual(['research', 'arcade']);
+  });
+
+  it('shows the launch row without the entry when no count is given, and none at all without a link', () => {
+    const noCount = blockOf(menuTree(actions, { ...LAB, arcadeCount: null }, 400, 800)).children[0] as {
+      children: Widget[];
+    };
+    const row = noCount.children.at(-1) as RowWidget;
+    expect(row.children).toHaveLength(1);
+    expect((row.children[0] as Widget).w).toBeCloseTo(row.w, 1);
+    // No link: the head ends at the tagline, as before the lab existed.
+    const none = blockOf(menu()).children[0] as { children: Widget[] };
+    expect((none.children.at(-1) as LabelWidget).kind).toBe('label');
+    expect(none.children).toHaveLength(5);
+  });
+
+  it('keeps the launch row on a phone inside the column, with the footer still reachable', () => {
+    const root = menuTree(actions, { ...LAB, wishText: null }, 390, 797, uniformMeasurer(1));
+    const scroller = scrollerOf(root);
+    const head = blockOf(root).children[0] as { children: Widget[] };
+    const launch = head.children.at(-1) as RowWidget;
+    // Inside the 88vw column, whichever margin the fit solver settled on.
+    const columnW = Math.min(390, 390 * 0.88);
+    expect(launch.w).toBeCloseTo(columnW, 1);
+    expect(launch.x).toBeGreaterThanOrEqual(0);
+    expect(launch.x + launch.w).toBeLessThanOrEqual(390 + 0.01);
+    // The launch row and the missions shortcut still leave the whole menu on one phone screen.
+    expect(scroller.contentH).toBeLessThanOrEqual(scroller.viewportH + 0.01);
+    const foot = blockOf(root).children[4] as Widget;
+    expect(foot.y + foot.h).toBeCloseTo(scroller.y + scroller.h, 5);
+  });
+
+  it('leads the footer with the missions shortcut, which opens the day missions', () => {
+    const root = menuTree(actions, LAB, 400, 800);
+    const foot = footOf(root);
+    const lead = foot.children[0] as RowWidget;
+    const shortcut = lead.children[0] as PanelWidget & { onTap: () => void };
+    expect(labelsUnder(shortcut).map((one) => one.text)).toEqual(['今日任务  1/3  ›']);
+    expect(labelsUnder(shortcut)[0]?.weight).toBe('700');
+    // Centred on its own line above the records.
+    expect(shortcut.x + shortcut.w / 2).toBeCloseTo(lead.x + lead.w / 2, 0);
+    expect(shortcut.y + shortcut.h).toBeLessThanOrEqual((foot.children[1] as Widget).y + 0.01);
+    shortcut.onTap();
+    expect(fired).toEqual(['missions']);
+  });
+
   it('slides the game club in after the cloud board once its openlink is configured', () => {
-    const root = menuTree(actions, { ...MODEL, showClub: true }, 400, 800);
+    // 400×940 stands over the phone block, so the entries keep their captions here.
+    const root = menuTree(actions, { ...MODEL, showClub: true }, 400, 940);
     const all = buttons(root);
     expect(all).toHaveLength(10);
     // The club takes the ninth slot beside the cloud board; settings keeps the closing slot.
@@ -302,6 +426,18 @@ describe('CanvasUi over a rendered scene', () => {
     expect(fired).toEqual(['campaign']);
   });
 });
+
+/** Every label under a widget, in tree order. */
+function labelsUnder(w: Widget): LabelWidget[] {
+  const out: LabelWidget[] = [];
+  const walk = (one: Widget): void => {
+    if (one.kind === 'label') out.push(one);
+    if (one.kind === 'panel' || one.kind === 'row') one.children.forEach(walk);
+    if (one.kind === 'scroll') walk(one.child);
+  };
+  walk(w);
+  return out;
+}
 
 /** A recording surface standing in for CanvasSurface. */
 function fakeSurface(width = 400, height = 800): { surface: Surface; clears: number; paints: number } {

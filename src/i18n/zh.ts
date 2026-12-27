@@ -279,6 +279,18 @@ export const zh = {
       '把挡板移到亮起的括号下。漏接首环会损失一格护盾，之后的环漏接只会结束本组。每接住一个金环就送出一颗回击球，整组接完可充满花式。双色同时落下时任选一边，金环充满花式，蓝环送出三颗回击球。',
     tip: '用挡板接住亮圈。双色同时落下时任选一边。',
   },
+  drive: {
+    primaries: '主攻协议',
+    classic: '常规协议',
+    combos: '强化融合',
+    try: '选择主攻协议，直接体验两项强化同时生效的效果。',
+    jet: '每轮喷流可清除一个普通光点。亮圈仍需用挡板接住。',
+    starcore: { bigball: '主球命中也蓄力。星球变大，可挡一个普通光点', split: '同时放出两颗小星球' },
+    crescent: { calibration: '完美接球也能打出双弧', shock: '每道光弧可触发一次闪电链' },
+    flarejet: { wide: '火焰扇面加宽', fire: '喷流附加灼烧' },
+    tidejet: { frost: '水柱冻结命中的砖块', shock: '水柱周期触发闪电链' },
+    coalesce: { multiball: '最多三颗主球合并', explosive: '巨球散开时爆炸' },
+  },
   arcade: {
     title: '融合场',
     intro: '正式对局中集齐同组强化即可融合。这里可直接体验六套预设。',
@@ -1134,6 +1146,12 @@ export const zh = {
     // play, in the words the game itself uses for things, and within the platform review vocabulary
     // (no combat-flavoured terms, no inflated numbers, nothing that points off-platform).
     versions: [
+      {
+        version: '0.22.0',
+        date: '2026-12-27',
+        title: '主攻协议',
+        notes: ['新增五种开局协议。', '融合场新增主攻预设。'],
+      },
       {
         version: '0.21.0',
         date: '2026-12-27',

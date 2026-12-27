@@ -68,6 +68,47 @@ export function drawSigil(ctx: CanvasRenderingContext2D, id: string, color: numb
   ctx.restore();
 
   // Main motif: a star or a plain polygon, possibly with an inner echo.
+  if (id === 'starter:starcore' || id === 'starter:coalesce') {
+    const merged = id === 'starter:coalesce';
+    ctx.beginPath();
+    ctx.arc(0, 0, merged ? 16 : 22, 0, TAU);
+    ink(4);
+    for (let i = 0; i < 3; i++) {
+      ctx.rotate(TAU / 3);
+      ctx.beginPath();
+      if (merged) ctx.arc(31, 0, 7, 0, TAU);
+      else ctx.arc(0, 0, 33, 0, 1.56);
+      ink(4, css);
+    }
+    return;
+  }
+  if (id === 'starter:crescent') {
+    for (const sign of [1, -1]) {
+      ctx.beginPath();
+      ctx.moveTo(-32, sign * 27);
+      ctx.quadraticCurveTo(0, sign * 19, 32, -sign * 30);
+      ctx.quadraticCurveTo(16, sign * 18, -32, sign * 27);
+      ink(3.5, sign === 1 ? 'white' : css);
+    }
+    return;
+  }
+  if (id === 'starter:flarejet' || id === 'starter:tidejet') {
+    const fire = id === 'starter:flarejet';
+    ctx.beginPath();
+    ctx.moveTo(0, 34);
+    ctx.bezierCurveTo(-32, 33, -34, 9, fire ? -22 : 0, fire ? -10 : -37);
+    if (fire) {
+      ctx.quadraticCurveTo(-3, 14, -5, -36);
+      ctx.quadraticCurveTo(16, -23, 16, -1);
+      ctx.lineTo(24, -10);
+    }
+    ctx.bezierCurveTo(33, 8, 30, 32, 0, 34);
+    ink(3.5);
+    ctx.beginPath();
+    ctx.arc(0, 9, 14, 0.55, 2.83);
+    ink(4, css);
+    return;
+  }
   const star = rng.chance(0.6);
   const points = star ? symmetry * 2 : symmetry;
   const outer = rng.range(30, 39);

@@ -1,6 +1,8 @@
 import { UPGRADE_MAP } from './upgrades/defs';
 import { dayKey } from './economy/coins';
-import { FUSIONS, type FusionId } from './fusion';
+import { FUSIONS } from './fusion';
+import { DRIVES } from './drives';
+import type { ArcadeId } from './arcade';
 
 /** Only the levels needed to reach a capstone are tracked. Follow the actual draft
  * dependencies, including indirect ones (e.g. Meltdown needs Blast Core II). */
@@ -38,7 +40,7 @@ export interface ResearchState {
   bestMs: Partial<Record<PathId, number>>;
   stars: PathId[];
   equipped: PathId[];
-  fusionBest: Partial<Record<FusionId | 'master', number>>;
+  fusionBest: Partial<Record<ArcadeId, number>>;
   rotation: { days: number; last: string };
 }
 
@@ -103,7 +105,7 @@ export function restoreResearch(
     if (Array.isArray(raw?.stars) && raw.stars.includes(path.id)) state.stars.push(path.id);
   }
   state.equipped = validSkills(state, Array.isArray(raw?.equipped) ? raw.equipped : state.stars);
-  for (const key of [...FUSIONS.map((f) => f.id), 'master'] as const) {
+  for (const key of [...FUSIONS.map((f) => f.id), ...DRIVES.map((d) => d.id), 'master'] as const) {
     if (key === 'master' && state.stars.length < PATHS.length) continue;
     const time = raw?.fusionBest?.[key];
     if (typeof time === 'number' && Number.isSafeInteger(time) && time > 0) state.fusionBest[key] = time;

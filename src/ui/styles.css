@@ -1810,6 +1810,74 @@ button.sigil-tile:hover {
 }
 
 /* ── a long roster wears compact tiles instead of tall cards (ui.ts's threshold) ── */
+.drive-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 10px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.drive-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+#drive-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+#drive-grid .card-level {
+  font-weight: 500;
+  font-size: 12px;
+  color: #c6d4e9;
+  letter-spacing: 0;
+}
+#drive-grid .card-name {
+  color: var(--c);
+}
+#drive-grid .card-art {
+  margin: 0 0 6px;
+}
+.drive-guide strong {
+  color: var(--path);
+}
+.drive-guide p + p {
+  margin-top: 4px;
+}
+.arc-tabs {
+  justify-content: flex-start;
+  margin: 14px 0 8px;
+}
+@media (max-width: 760px) {
+  #drive-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #drive-grid .card-starter {
+    display: grid;
+    grid-template-columns: 34px 1fr;
+    gap: 5px;
+    padding: 9px;
+    text-align: left;
+  }
+  #drive-grid .card-starter:last-child {
+    grid-column: 1 / -1;
+  }
+  #drive-grid .card-level {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 0;
+  }
+  #drive-grid .card-art {
+    width: 34px;
+    height: 34px;
+    margin: 0;
+  }
+  #drive-grid .card-name {
+    font-size: 14px;
+    margin: 0;
+  }
+}
 .cards-starter.compact {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));

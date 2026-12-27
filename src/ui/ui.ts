@@ -45,7 +45,8 @@ import type { TrainingSummary } from '../game/training';
 import { pathById, type BuildPath, type PathId } from '../game/research';
 import type { Trial, TrialResult } from '../game/trials';
 import { ResearchPanel, trialLabel } from './research';
-import { ArcadePanel, arcadeLabel, trickGuide } from './arcade';
+import { ArcadePanel, arcadeLabel, driveGuide, trickGuide } from './arcade';
+import { DRIVES, driveById } from '../game/drives';
 import type { ArcadeId, ArcadeResult, ArcadeRun } from '../game/arcade';
 import { completesFusion } from '../game/fusion';
 import { CAMPAIGN_LENGTH } from '../game/levels/generator';
@@ -920,8 +921,8 @@ export class UI implements HudHost {
     this.renderSpeed();
     this.renderStarterSort();
     const grid = byId('starter-grid');
-    // The four free protocols first, then whatever the shop has unlocked, in price order —
-    // then the chosen sort arranges the whole roster.
+    const primaries = sortStarters(DRIVES, this.starterSort, this.save.economy.picksByStarter, starterName);
+    byId('drive-grid').replaceChildren(...primaries.map((s) => this.starterCardCompact(s)));
     const unlocked = [...STARTERS, ...PROTOCOLS.filter((p) => this.save.economy.protocols.includes(p.id))];
     const roster = sortStarters(unlocked, this.starterSort, this.save.economy.picksByStarter, starterName);
     // A second shop protocol pushes the roster past what tall cards fit on any screen — six of
@@ -1173,6 +1174,14 @@ export class UI implements HudHost {
       const card = this.upgradeCard(def, level, () => this.actions.choose(def.id));
       this.research.markDraft(card, this.levels, def.id);
       const fusion = session.world.tricks && completesFusion(this.levels, def.id);
+      const drive = session.world.drive?.def;
+      if (drive && !level && drive.upgrades.some((id) => id === def.id)) {
+        const text = starterName(drive) + ' · ' + t('drive.' + drive.id + '.' + def.id);
+        card
+          .querySelector('.card-level')
+          ?.prepend(el('span', { class: 'lab-focus', style: '--path:' + hexCss(drive.color), text }));
+        card.setAttribute('aria-label', card.getAttribute('aria-label') + ' · ' + text);
+      }
       if (fusion) {
         const label = t('arcade.fused', { name: t('arcade.' + fusion.id) });
         card
@@ -1583,7 +1592,11 @@ export class UI implements HudHost {
   showPause(session: Session): void {
     setText(byId('pause-seed'), String(session.run.seed));
     const play = session.world.tricks;
-    byId('pause-tricks').replaceChildren(...(play ? [trickGuide(play)] : []));
+    const drive = session.world.drive;
+    byId('pause-tricks').replaceChildren(
+      ...(drive ? [driveGuide(drive.def, session.run.upgrades)] : []),
+      ...(play ? [trickGuide(play)] : []),
+    );
     this.renderLegend();
     this.show('pause');
   }
@@ -3191,13 +3204,14 @@ export class UI implements HudHost {
    * line. The full description rides on the desktop tooltip; the shop screen carries it too.
    */
   private starterCardCompact(starter: Starter): HTMLElement {
+    const primary = driveById(starter.id);
     const card = el(
       'button',
       {
         class: 'card card-starter compact',
         type: 'button',
         style: `--rarity:${hexCss(starter.color)};--c:${hexCss(starter.color)}`,
-        'aria-label': starterName(starter),
+        'aria-label': primary ? starterName(starter) + ' · ' + starterDesc(starter) : starterName(starter),
         title: starterDesc(starter),
         onClick: () => this.actions.startRun(this.starterMode, starter, this.difficulty),
       },
@@ -3208,7 +3222,10 @@ export class UI implements HudHost {
       ),
       el('h3', { class: 'card-name', text: starterName(starter) }),
       el('div', { class: 'card-code', text: starter.en }),
-      el('div', { class: 'card-level', text: this.starterGrantsLine(starter) }),
+      el('div', {
+        class: 'card-level',
+        text: primary ? starterDesc(primary) : this.starterGrantsLine(starter),
+      }),
     );
     this.tilt(card);
     return card;

@@ -228,6 +228,24 @@ export const en: UiDict & { content: ContentOverrides } = {
       'Move the paddle under the bright brackets. Missing the first ring costs one shield. A later miss just ends the set. Each gold ring sends a ball back. Catch the whole set to charge a trick. When both colors land together, choose gold for a trick or blue for three return balls.',
     tip: 'Catch the bright ring with the paddle. When both colors land, choose either side.',
   },
+  drive: {
+    primaries: 'Primary drives',
+    classic: 'Classic protocols',
+    combos: 'Fusions',
+    try: 'Try each drive with both of its upgrades active.',
+    jet: 'Each spray clears up to one regular light. Catch glowing rings with the paddle.',
+    starcore: {
+      bigball: 'Main ball hits also charge a larger star that blocks one regular light',
+      split: 'Launch two extra small stars',
+    },
+    crescent: {
+      calibration: 'Perfect catches also send two arcs',
+      shock: 'Each arc can trigger chain lightning once',
+    },
+    flarejet: { wide: 'Wider flame fan', fire: 'Flames inflict burn' },
+    tidejet: { frost: 'Freeze bricks in the stream', shock: 'Trigger chain lightning at intervals' },
+    coalesce: { multiball: 'Merge up to three main balls', explosive: 'Burst on separation' },
+  },
   arcade: {
     title: 'Fusion Lab',
     intro: 'Collect both upgrades in a run to fuse them. Try all six presets here.',
@@ -1101,6 +1119,12 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuAria: 'Release notes',
     versions: [
       {
+        version: '0.22.0',
+        date: '2026-12-27',
+        title: 'Primary drives',
+        notes: ['Added five starting protocols.', 'Added drive presets to the Fusion Lab.'],
+      },
+      {
         version: '0.21.0',
         date: '2026-12-27',
         title: 'Boss rings',
@@ -1945,6 +1969,26 @@ export const en: UiDict & { content: ContentOverrides } = {
       },
     },
     starters: {
+      starcore: {
+        name: 'Star Core',
+        desc: 'Breaking bricks speeds up charging. A full star travels straight up through bricks.',
+      },
+      crescent: {
+        name: 'Crescent',
+        desc: 'When both ends glow, catch a main ball for an arc. Slide as you catch for twin arcs.',
+      },
+      flarejet: {
+        name: 'Flare Jet',
+        desc: 'Sweep the flame fan across bricks. Catch main balls to recharge sooner.',
+      },
+      tidejet: {
+        name: 'Tidal Jet',
+        desc: 'Move the pulsing water jet to hit bricks and boost main balls upward.',
+      },
+      coalesce: {
+        name: 'Coalesce',
+        desc: 'Nearby main balls merge. After three hits or a short delay, they separate and scatter extra balls.',
+      },
       blank: {
         name: 'Blank Slate',
         desc: 'Depart with no upgrades but 60 crystals in your pocket — the road you take is decided by every choice after this one.',

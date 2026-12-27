@@ -1,4 +1,5 @@
 import { FUSIONS, type FusionId } from './fusion';
+import { driveById, type DriveId } from './drives';
 import { PATHS, recipe, validSkills, type PathId, type ResearchState } from './research';
 import { BOSSES } from './levels/definitions';
 import { BOSS_EVERY } from './levels/generator';
@@ -6,11 +7,16 @@ import type { Session } from './session';
 import type { TrainingConfig } from './training';
 import { TrickPlay } from './tricks';
 
-export type ArcadeId = FusionId | 'master';
+export type ArcadeId = FusionId | DriveId | 'master';
 export const MASTER_GOAL = 3;
 
 /** Different brick bosses let each combination play out before the clear. */
 const stages: Record<ArcadeId, { level: number; seed: number; extra: Record<string, number> }> = {
+  starcore: { level: 10, seed: 3, extra: { shield: 1, capacitor: 1 } },
+  crescent: { level: 10, seed: 3, extra: { shield: 1, multiball: 1 } },
+  flarejet: { level: 10, seed: 3, extra: { shield: 1, power: 1 } },
+  tidejet: { level: 10, seed: 3, extra: { shield: 1, speed: 1 } },
+  coalesce: { level: 10, seed: 3, extra: { shield: 1, bigball: 1 } },
   network: { level: 10, seed: 3, extra: { multiball: 2, split: 2, power: 1 } },
   twins: { level: 10, seed: 4, extra: { bigball: 2, power: 1 } },
   crystal: { level: 10, seed: 2, extra: { frost: 3, laser: 2, multiball: 1 } },
@@ -26,7 +32,9 @@ const stages: Record<ArcadeId, { level: number; seed: number; extra: Record<stri
 };
 
 export function arcadeOpen(state: ResearchState, id: ArcadeId): boolean {
-  return id === 'master' ? state.stars.length === PATHS.length : FUSIONS.some((f) => f.id === id);
+  return id === 'master'
+    ? state.stars.length === PATHS.length
+    : !!driveById(id) || FUSIONS.some((f) => f.id === id);
 }
 
 export function arcadeBoss(id: ArcadeId) {
@@ -35,13 +43,14 @@ export function arcadeBoss(id: ArcadeId) {
 
 export function arcadeConfig(id: ArcadeId): TrainingConfig {
   const f = FUSIONS.find((f) => f.id === id);
+  const drive = driveById(id);
   const upgrades: Record<string, number> = {};
-  for (const card of f?.pair ?? []) Object.assign(upgrades, recipe(card));
+  for (const card of f?.pair ?? drive?.upgrades ?? []) Object.assign(upgrades, recipe(card));
   return {
     level: stages[id].level,
     boss: arcadeBoss(id).id,
     difficulty: 'standard',
-    starter: 'blank',
+    starter: drive?.id ?? 'blank',
     upgrades: { ...upgrades, ...stages[id].extra },
     companions: [],
   };

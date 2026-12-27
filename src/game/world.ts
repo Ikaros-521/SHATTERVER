@@ -83,6 +83,7 @@ import {
 } from './config';
 import { botTarget } from './bot';
 import type { TrickPlay } from './tricks';
+import type { DrivePlay } from './drivePlay';
 import type { FusionId, TrickKind } from './fusion';
 import {
   addTaken,
@@ -487,6 +488,7 @@ function veerBall(ball: Ball, by: number): void {
  * the world itself has no idea how it looks or sounds.
  */
 export interface WorldEvents {
+  driveCast: { x: number; y: number; color: number };
   trickCharge: Record<string, never>;
   rallyBlock: { x: number; blue: boolean; complete: boolean };
   trickReady: { x: number; y: number };
@@ -729,6 +731,7 @@ const BLOW_RIDE_NONE: CharacterBlowRide = {
 export class World {
   readonly events = new Emitter<WorldEvents>();
   tricks?: TrickPlay;
+  drive?: DrivePlay;
   rally: BossRally | null = null;
   private rallyTurn = 0;
   private rallyCd = 0;
@@ -1380,6 +1383,7 @@ export class World {
         if (this.timeStop <= 0) this.updateEnemies(dt);
         this.updateZones(dt);
         this.updateAbilities(dt);
+        this.drive?.update(dt);
         this.updateBalls(dt);
         if (this.pendingSplit) this.splitBalls();
         this.updateShards(dt);
@@ -2325,8 +2329,8 @@ export class World {
     crit = false,
     fromExplosion = false,
     wearShare = 1,
-  ): void {
-    this.characterBlow(
+  ): number {
+    return this.characterBlow(
       disc,
       power,
       crit,
@@ -2344,6 +2348,14 @@ export class World {
       },
       wearShare,
     );
+  }
+
+  sprayCharacterDisc(disc: BossDisc, power: number, flame: boolean): void {
+    const dealt = this.strikeCharacterDisc(disc, power, 0, 1, disc.x, disc.y);
+    const s = this.live;
+    if (dealt > 0 && this.character && flame && s.fire > 0) {
+      applyCharacterBurn(this.character, disc.id, s.burnRatio * s.fire * BOSS_DOT_SCALE, power, BURN_TIME);
+    }
   }
 
   /** One blow lands on a part of her: it scores, it flinches, and the fight knows. */
@@ -4222,9 +4234,8 @@ export class World {
 
   private updateBalls(dt: number): void {
     const s = this.live;
-    const speed =
-      BALL_SPEED * s.ballSpeed * (this.odActive ? 1.22 : 1) * this.level.speedMult * this.diff.ballSpeedMult;
-    const radius = Math.min(MAX_BALL_RADIUS, BALL_RADIUS * s.ballRadius);
+    const baseSpeed = this.ballSpeed();
+    const baseRadius = Math.min(MAX_BALL_RADIUS, BALL_RADIUS * s.ballRadius);
     const solar = s.solarDps > 0;
     const aims = this.guideAims();
 
@@ -4254,6 +4265,7 @@ export class World {
 
     for (const ball of this.balls) {
       if (!ball.alive) {
+        if (this.drive?.merge?.guests.includes(ball)) continue;
         if (!ball.child && !ball.voided) {
           ball.respawnT -= dt;
           if (ball.respawnT <= 0) this.respawn(ball);
@@ -4270,6 +4282,8 @@ export class World {
         }
       }
       if (ball.emp > 0) ball.emp -= dt;
+      const speed = this.drive?.boosted(ball) ? baseSpeed * 1.34 : baseSpeed;
+      const radius = this.drive?.radius(ball, baseRadius) ?? baseRadius;
       ball.speed = speed;
       // Size eases towards its target, so a capsule swelling the ball never teleports it out of a brick.
       ball.radius = Math.abs(ball.radius - radius) < 0.01 ? radius : damp(ball.radius, radius, 16, dt);
@@ -4399,6 +4413,7 @@ export class World {
       this.momentumT = MOMENTUM_WINDOW;
     }
     this.events.emit('paddle', { x: ball.x, off, perfect });
+    this.drive?.catch(ball, perfect);
     this.tricks?.catch(ball, landed, perfect);
   }
 
@@ -4478,7 +4493,14 @@ export class World {
 
   /** A stolen shot the paddle blocked: the ball it was made from is re-launched at once. */
   private reclaimStolen(bullet: Bullet): void {
-    const lost = this.balls.find((ball) => !ball.alive && !ball.voided && !ball.child && ball.respawnT > 0);
+    const lost = this.balls.find(
+      (ball) =>
+        !ball.alive &&
+        !ball.voided &&
+        !ball.child &&
+        ball.respawnT > 0 &&
+        !this.drive?.merge?.guests.includes(ball),
+    );
     if (lost) lost.respawnT = 0;
     this.events.emit('reclaim', { x: bullet.x, y: bullet.y });
   }

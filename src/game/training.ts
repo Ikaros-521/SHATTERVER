@@ -22,6 +22,7 @@ import { PROTOCOLS } from './economy/catalog';
 import { BOSSES } from './levels/definitions';
 import { BOSS_EVERY, CAMPAIGN_LENGTH, isBossLevel } from './levels/generator';
 import { STARTERS, type Starter } from './starters';
+import { DRIVES } from './drives';
 import { isCompanionId, isCompanionSkill, type CompanionPick } from './companions';
 import type { Session, SessionOptions } from './session';
 import { UPGRADES, UPGRADE_MAP } from './upgrades/defs';
@@ -140,7 +141,7 @@ export function normalizeTrainingConfig(raw: Partial<TrainingConfig> | null | un
  * the training ground pays for nothing, so it checks for nothing either.
  */
 export function trainingStarters(): Starter[] {
-  return [...STARTERS, ...PROTOCOLS];
+  return [...STARTERS, ...DRIVES, ...PROTOCOLS];
 }
 
 /** The starter a training run opens with: the chosen protocol carrying the picked build. */

@@ -31,6 +31,8 @@ import { computeStats } from './upgrades/stats';
 import type { UpgradeDef } from './upgrades/types';
 import { World } from './world';
 import { TrickPlay } from './tricks';
+import { driveById } from './drives';
+import { DrivePlay } from './drivePlay';
 
 export type SessionPhase = 'playing' | 'draft' | 'over' | 'won';
 
@@ -729,6 +731,8 @@ export class Session {
         : {}),
     });
     if (this.tricks) world.tricks = new TrickPlay(world);
+    const drive = driveById(this.starterId);
+    if (drive) world.drive = new DrivePlay(world, drive);
     return world;
   }
 
@@ -925,6 +929,16 @@ export class Session {
       deep: this.run.mode === 'endless',
       ...(exclude.length > 0 ? { exclude } : {}),
     });
+    // The first and fourth ordinary hands each preview one compatible upgrade.
+    // Keep the other choices, all rerolls and any opening self-picks on their normal roll.
+    const drive = this.world.drive?.def;
+    if (drive && !intro && this.rerolls === 0 && fresh.length) {
+      const depth = this.draftLevel();
+      const id = depth === 1 ? drive.upgrades[0] : depth === 4 ? drive.upgrades[1] : null;
+      if (id && !this.run.upgrades[id] && !exclude.includes(id) && !fresh.some((d) => d.id === id)) {
+        fresh[fresh.length - 1] = UPGRADE_MAP[id];
+      }
+    }
     if (held.length === 0) {
       this.draft = fresh;
     } else {

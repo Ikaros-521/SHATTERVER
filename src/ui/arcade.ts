@@ -2,17 +2,40 @@ import { t } from '../core/i18n';
 import { storeSave, type SaveData } from '../core/storage';
 import { MASTER_GOAL, arcadeBoss, arcadeOpen, type ArcadeId, type ArcadeResult } from '../game/arcade';
 import { FUSIONS, TRICK_COLORS } from '../game/fusion';
+import { DRIVES, driveById, type Drive } from '../game/drives';
 import { PATHS, skillSlots, validSkills, type PathId } from '../game/research';
 import type { World } from '../game/world';
 import type { TrickPlay } from '../game/tricks';
-import { bossName, upgradeNameById } from '../i18n/content';
+import { bossName, starterDesc, starterName, upgradeNameById } from '../i18n/content';
 import { byId, el, hexCss } from './dom';
 import { sigil } from './sigil';
 
 export function arcadeLabel(id: ArcadeId, world: World): string {
   const play = world.tricks!;
   if (id === 'master') return t('arcade.master') + ' ' + play.moves.size + '/' + MASTER_GOAL;
-  return t('arcade.' + id) + ' · ' + (play.charge === 2 ? t('arcade.ready') : play.charge + '/2');
+  return arcadeName(id) + ' · ' + (play.charge === 2 ? t('arcade.ready') : play.charge + '/2');
+}
+
+function arcadeName(id: ArcadeId): string {
+  const drive = driveById(id);
+  return drive ? starterName(drive) : t('arcade.' + id);
+}
+
+export function driveGuide(drive: Drive, levels?: Record<string, number>): HTMLElement {
+  return el(
+    'div',
+    { class: 'arc-learn drive-guide', style: '--path:' + hexCss(drive.color) },
+    levels ? el('p', {}, el('strong', { text: starterName(drive) }), ' · ' + starterDesc(drive)) : null,
+    drive.id === 'flarejet' || drive.id === 'tidejet' ? el('p', { text: t('drive.jet') }) : null,
+    ...drive.upgrades.map((id) =>
+      el(
+        'p',
+        {},
+        el('strong', { text: (levels?.[id] ? '✓ ' : '') + upgradeNameById(id) }),
+        ' · ' + t('drive.' + drive.id + '.' + id),
+      ),
+    ),
+  );
 }
 
 const CHOICES: ArcadeId[] = [...FUSIONS.map((f) => f.id), 'master'];
@@ -78,14 +101,33 @@ export class ArcadePanel {
     const id = this.selected;
     const panel = byId('arc-body');
     const selected = FUSIONS.find((f) => f.id === id);
-    const color = selected?.color ?? 0xffdf7c;
+    const drive = driveById(id);
+    const color = drive?.color ?? selected?.color ?? 0xffdf7c;
     panel.style.setProperty('--path', hexCss(color));
     byId('arc-tally').textContent = '★ ' + state.stars.length + '/' + PATHS.length;
     const slots = skillSlots(state);
-    const cards = CHOICES.map((key) => {
+    const tabs = (['combos', 'primaries'] as const).map((group) => {
+      const primary = group === 'primaries';
+      const active = primary === !!drive;
+      return el('button', {
+        type: 'button',
+        class: 'sort-chip' + (active ? ' on' : ''),
+        'aria-pressed': String(active),
+        'data-choice': group,
+        text: t('drive.' + group),
+        onClick: () => {
+          if (active) return;
+          this.selected = primary ? DRIVES[0].id : 'network';
+          this.refocus(group);
+        },
+      });
+    });
+    const choices = drive ? DRIVES.map((d) => d.id) : CHOICES;
+    const cards = choices.map((key) => {
       const f = FUSIONS.find((item) => item.id === key);
-      const tint = f?.color ?? 0xffdf7c;
-      const hint = f ? f.pair.map(upgradeNameById).join(' + ') : t('arcade.six');
+      const primary = driveById(key);
+      const tint = primary?.color ?? f?.color ?? 0xffdf7c;
+      const hint = (primary?.upgrades ?? f?.pair)?.map(upgradeNameById).join(' + ') ?? t('arcade.six');
       const picked = key === id;
       return el(
         'button',
@@ -100,11 +142,11 @@ export class ArcadePanel {
             this.refocus(key);
           },
         },
-        art(f?.pair[0] ?? 'calibration', tint),
+        art(primary ? 'starter:' + key : (f?.pair[0] ?? 'calibration'), tint),
         el(
           'span',
           { class: 'lab-copy' },
-          el('strong', { text: t('arcade.' + key) + (state.fusionBest[key] ? ' ✓' : '') }),
+          el('strong', { text: arcadeName(key) + (state.fusionBest[key] ? ' ✓' : '') }),
           el('small', { text: hint }),
         ),
       );
@@ -139,7 +181,8 @@ export class ArcadePanel {
     const open = arcadeOpen(state, id);
     const objective = t('arcade.target', { name: bossName(arcadeBoss(id)) });
     panel.replaceChildren(
-      el('p', { class: 'arc-intro', text: t('arcade.intro') }),
+      el('div', { class: 'sort-row arc-tabs' }, ...tabs),
+      el('p', { class: 'arc-intro', text: t(drive ? 'drive.try' : 'arcade.intro') }),
       el(
         'div',
         { class: 'arc-grid' },
@@ -150,15 +193,15 @@ export class ArcadePanel {
           el(
             'div',
             { class: 'lab-hero' },
-            art(selected?.pair[1] ?? 'overclock', color),
+            art(drive ? 'starter:' + id : (selected?.pair[1] ?? 'overclock'), color),
             el(
               'div',
               {},
-              el('h3', { text: t('arcade.' + id) }),
-              el('p', { text: t('arcade.' + id + 'Desc') }),
+              el('h3', { text: arcadeName(id) }),
+              el('p', { text: drive ? starterDesc(drive) : t('arcade.' + id + 'Desc') }),
             ),
           ),
-          trickGuide(),
+          drive ? driveGuide(drive) : trickGuide(),
           el(
             'div',
             { class: 'lab-line' },

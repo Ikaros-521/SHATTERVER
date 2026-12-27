@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Session } from '../src/game/session';
 import { MAX_BALLS } from '../src/game/config';
-import { FUSIONS, completesFusion, matchingFusions, trickKind } from '../src/game/fusion';
+import { FUSIONS, completesFusion, matchingFusions, trickKind, type FusionId } from '../src/game/fusion';
 import { TrickPlay } from '../src/game/tricks';
-import { arcadeConfig, arcadeOpen, ArcadeRun, type ArcadeId } from '../src/game/arcade';
+import { arcadeConfig, arcadeOpen, ArcadeRun } from '../src/game/arcade';
 import {
   freshResearch,
   PATHS,
@@ -209,7 +209,7 @@ describe('star abilities', () => {
 });
 
 describe('fusion arena encounters', () => {
-  it.each<ArcadeId>([...FUSIONS.map((f) => f.id), 'master'])(
+  it.each<FusionId | 'master'>([...FUSIONS.map((f) => f.id), 'master'])(
     '%s triggers during actual play and a clear only saves the local time',
     (id) => {
       const state = freshResearch();

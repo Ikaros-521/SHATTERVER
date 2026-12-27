@@ -373,6 +373,7 @@ export function stepBall(
       const cx = ball.x - hitNx * ball.radius;
       const cy = ball.y - hitNy * ball.radius;
       world.onCharacterPartHit(ball, partId, hitNx, hitNy, cx, cy);
+      world.drive?.hit(ball);
       world.tricks?.hit(ball, cx, cy);
       remaining -= Math.max(used, 1e-4);
       // Parts are never pierced through: she is few, and a ball through her reads as a miss.
@@ -401,6 +402,7 @@ export function stepBall(
       const cx = ball.x - hitNx * ball.radius;
       const cy = ball.y - hitNy * ball.radius;
       const pierce = onBallHitBrick(world, ball, target, hitNx, hitNy, cx, cy);
+      world.drive?.hit(ball);
       world.tricks?.hit(ball, cx, cy);
       remaining -= Math.max(used, 1e-4);
 

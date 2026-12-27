@@ -138,6 +138,8 @@ export function basePower(world: World): number {
 
 export function ballPower(world: World, ball: Ball): number {
   let power = basePower(world) * ball.mult;
+  const merge = world.drive?.merge;
+  if (merge?.host === ball) power *= 1.25 + merge.guests.length;
   if (ball.emp > 0) power *= 1 + world.live.empowerBonus;
   return power * (1 + ball.momentum);
 }
@@ -337,7 +339,12 @@ function react(world: World, brick: Brick, id: ReactionId): void {
 }
 
 /** Applies one elemental status, resolving any reaction with statuses already on the brick. */
-function applyStatus(world: World, brick: Brick, kind: 'burn' | 'frost' | 'poison', power: number): void {
+export function applyStatus(
+  world: World,
+  brick: Brick,
+  kind: 'burn' | 'frost' | 'poison',
+  power: number,
+): void {
   if (brick.dead) return;
   const s = world.live;
   const melt = (): void => {

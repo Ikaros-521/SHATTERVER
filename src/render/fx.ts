@@ -244,6 +244,11 @@ export class Fx {
       on('explode', (e) => this.onExplode(e.x, e.y, e.radius, e.color, e.kind, e.blocked)),
       on('bounce', (e) => this.onBounce(e.x, e.y)),
       on('paddle', (e) => this.onPaddle(e.x, e.perfect)),
+      on('driveCast', ({ x, y, color }) => {
+        if (!this.settings.paddleFx) return;
+        this.ring(x, y, 12, 62, color, 0.8, 0.28);
+        this.sparks(x, y, 8, color, 210, 0.3);
+      }),
       on('rallyBlock', ({ x, blue, complete }) => {
         if (!this.settings.paddleFx) return;
         const tint = blue ? RALLY_BLUE : RALLY_GOLD;

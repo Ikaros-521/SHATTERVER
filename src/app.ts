@@ -30,6 +30,7 @@ import { ArcadeRun, arcadeConfig, arcadeOpen, type ArcadeId } from './game/arcad
 import { FUSIONS, TRICK_COLORS } from './game/fusion';
 import { demoLevel, demoStarter } from './game/attract';
 import { STARTERS, type Starter } from './game/starters';
+import { DRIVES } from './game/drives';
 import { PROTOCOL_MAP, SUPPLY_MAP, isSupplyId, slotLimit, supplyCost } from './game/economy/catalog';
 import {
   chosenSkill,
@@ -657,7 +658,7 @@ export class App implements UiActions {
   }
 
   private starterById(id: string): Starter | null {
-    return STARTERS.find((starter) => starter.id === id) ?? PROTOCOL_MAP[id] ?? null;
+    return [...STARTERS, ...DRIVES].find((starter) => starter.id === id) ?? PROTOCOL_MAP[id] ?? null;
   }
 
   /** A bot-driven run with a flashy random build, started a few sectors in so the screen is full from the first second. */

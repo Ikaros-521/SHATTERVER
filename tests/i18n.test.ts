@@ -10,6 +10,7 @@ import { BUFFS, BUFF_MAP } from '../src/game/buffs/defs';
 import { DIFFICULTIES } from '../src/game/difficulty';
 import { BOSSES, CHAPTERS, COMBO_TIERS, MODIFIERS, REACTIONS } from '../src/game/levels/definitions';
 import { STARTERS } from '../src/game/starters';
+import { DRIVES } from '../src/game/drives';
 import { UPGRADES } from '../src/game/upgrades/defs';
 import { RARITY_INFO, TAG_INFO } from '../src/game/upgrades/present';
 
@@ -39,6 +40,9 @@ describe('locale parity', () => {
         .filter((path) => !path.startsWith('content.'))
         .sort();
     const canonical = uiKeys(zh);
+    for (const drive of DRIVES) {
+      for (const card of drive.upgrades) expect(canonical).toContain(`drive.${drive.id}.${card}`);
+    }
     for (const [name, table] of Object.entries(TRANSLATED)) {
       expect(uiKeys(table), `${name} is missing UI keys`).toEqual(canonical);
     }
@@ -73,7 +77,7 @@ describe('locale parity', () => {
         expect(override, `${name}: difficulty ${tier.id} is untranslated`).toBeTruthy();
         expect(override.detail.length).toBe(tier.detail.length);
       }
-      for (const starter of STARTERS) {
+      for (const starter of [...STARTERS, ...DRIVES]) {
         expect(content.starters[starter.id], `${name}: starter ${starter.id} is untranslated`).toBeTruthy();
       }
       expect(content.chapters.map((chapter) => chapter.places.length)).toEqual(

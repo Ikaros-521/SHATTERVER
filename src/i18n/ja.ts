@@ -598,11 +598,16 @@ export const ja: UiDict & { content: ContentOverrides } = {
     swarmEyebrow: 'SWARM · 波は止まらない · ダメージでプロトコルを',
     crystals: '+{n} クリスタル',
     diffRowLabel: '難易度',
-    speedRowLabel: '速度',
+    optionsRowLabel: '対局オプション',
     speedNormal: '標準速度',
     speedDouble: '2倍速',
     speedTriple: '3倍速',
     speedHint: 'エンドレスとウェーブの速度切替：タップで標準・2倍・3倍を順送りし、フィールドのすべてがその倍速になり、スコアと報酬は通常どおり',
+    autoOd: 'オーバードライブ自動',
+    autoOdOn: 'オン',
+    autoOdOff: 'オフ',
+    autoOdHint:
+      'オーバードライブのゲージが満ちた瞬間に自動で発動します。スペースやタップは不要。オフにすれば発動のタイミングはあなた次第',
     sort: {
       label: '並び順',
       default: '既定',

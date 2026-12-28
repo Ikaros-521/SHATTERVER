@@ -232,12 +232,14 @@ export class WorldBinding {
           companions: cp.options.companions,
           characterBoss: cp.options.characterBoss,
           restore: cp,
+          autoOverdrive: save.settings.autoOverdrive,
         })
       : preset
         ? new Session('campaign', options.seed ?? randomSeed(), {
             ...trainingSessionOptions(preset.config),
             // The arcade brings its own meter along (attached below); a trial plays without one.
             tricks: !preset.attempt,
+            autoOverdrive: save.settings.autoOverdrive,
           })
         : new Session(mode, options.seed ?? randomSeed(), {
             // The shared moves — 花式击球, the card fusions, the bosses' 光环 patterns — belong to
@@ -260,6 +262,9 @@ export class WorldBinding {
           // campaign and the title-screen demo always play at the standard pace.
           speedScale:
             !options.demo && mode !== 'campaign' ? SPEED_SCALE_BY_SETTING[save.settings.speed] : 1,
+          // The starter screen's auto-overdrive switch, read once here as the DOM's run openings
+          // do. The demo's bot presses the button on its own whatever the save says.
+          autoOverdrive: !options.demo && save.settings.autoOverdrive,
         });
     this.scoring = options.scoring ?? false;
     this.demo = options.demo ?? false;

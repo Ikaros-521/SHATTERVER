@@ -599,12 +599,17 @@ export const en: UiDict & { content: ContentOverrides } = {
     swarmEyebrow: 'SWARM · WAVES NEVER STOP · DAMAGE TRADES FOR PROTOCOLS',
     crystals: '+{n} crystals',
     diffRowLabel: 'Difficulty',
-    speedRowLabel: 'Speed',
+    optionsRowLabel: 'Run options',
     speedNormal: 'Standard',
     speedDouble: 'Double Speed',
     speedTriple: 'Triple Speed',
     speedHint:
       'The clock for endless and swarm runs; tap to cycle standard, double and triple pace: everything on the field scales, score and rewards unchanged',
+    autoOd: 'Auto Overdrive',
+    autoOdOn: 'On',
+    autoOdOff: 'Off',
+    autoOdHint:
+      'A full overdrive meter fires itself the moment it fills — no Space, no tap; off, and the burst is yours to time',
     sort: {
       label: 'SORT',
       default: 'Default',

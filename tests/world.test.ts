@@ -19,6 +19,7 @@ import { buildLevel } from '../src/game/levels/generator';
 import { createRun } from '../src/game/run';
 import { UPGRADES } from '../src/game/upgrades/defs';
 import { computeStats } from '../src/game/upgrades/stats';
+import { Session } from '../src/game/session';
 import { World } from '../src/game/world';
 import { worldIsFinite } from './sim';
 
@@ -32,6 +33,8 @@ interface WorldOptions {
   /** Real balls on the field at the start of the level. */
   balls?: number;
   character?: boolean;
+  /** The starter screen's switch: a full meter fires itself. */
+  autoOverdrive?: boolean;
 }
 
 function makeWorld(upgrades: Record<string, number>, options: WorldOptions = {}): World {
@@ -47,6 +50,7 @@ function makeWorld(upgrades: Record<string, number>, options: WorldOptions = {})
   const rng = new RNG(seed * 31 + (options.level ?? 1));
   return new World(run, buildLevel(options.level ?? 1, rng), rng.fork(), {
     bot: options.bot ?? true,
+    autoOverdrive: options.autoOverdrive,
     character: options.character,
   });
 }
@@ -454,6 +458,45 @@ describe('world: combat systems', () => {
     runUntil(world, () => !world.odActive, 10);
     expect(world.odActive).toBe(false);
     expect(phases).toEqual(['start', 'end']);
+  });
+
+  it('leaves a full meter to the player by default', () => {
+    const world = makeWorld({}, { bot: false, balls: 1 });
+    startPlaying(world);
+    expect(world.autoOverdrive).toBe(false);
+    world.energy = 100;
+    world.update(DT);
+    expect(world.odActive).toBe(false);
+    expect(world.energy).toBe(100);
+    expect(world.overdrives).toBe(0);
+  });
+
+  it('fires a full meter itself the frame it fills under the starter switch', () => {
+    const world = makeWorld({}, { bot: false, balls: 1, autoOverdrive: true });
+    startPlaying(world);
+    const phases: string[] = [];
+    world.events.on('overdrive', (phase) => phases.push(phase));
+    world.energy = 100;
+    world.update(DT);
+    expect(world.odActive).toBe(true);
+    expect(world.energy).toBe(0);
+    expect(world.overdrives).toBe(1);
+    expect(phases).toEqual(['start']);
+  });
+
+  it('holds a full meter through the countdown under the switch, then fires on the first frame of play', () => {
+    const world = makeWorld({}, { bot: false, balls: 1, autoOverdrive: true });
+    world.energy = 100;
+    runUntil(world, () => world.state === 'playing', 3);
+    expect(world.state).toBe('playing');
+    expect(world.odActive).toBe(false);
+    world.update(DT);
+    expect(world.odActive).toBe(true);
+  });
+
+  it('carries the session switch into the level world', () => {
+    expect(new Session('campaign', 5).world.autoOverdrive).toBe(false);
+    expect(new Session('campaign', 5, { autoOverdrive: true }).world.autoOverdrive).toBe(true);
   });
 
   it('never lets the overdrive meter drain below empty', () => {

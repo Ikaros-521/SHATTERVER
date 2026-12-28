@@ -220,6 +220,17 @@ describe('starter screen state', () => {
     store.set(KEY, JSON.stringify({ version: 2, settings: { starterSort: 'cheapest' }, records: {} }));
     expect(loadSave().settings.starterSort).toBe('default');
   });
+
+  it('keeps a switched-on auto-overdrive and reads everything else as off', () => {
+    expect(defaultSave().settings.autoOverdrive).toBe(false);
+    // A save written before the switch existed has nothing to say: off.
+    store.set(KEY, JSON.stringify({ version: 2, settings: { starterSort: 'name' }, records: {} }));
+    expect(loadSave().settings.autoOverdrive).toBe(false);
+    store.set(KEY, JSON.stringify({ version: 2, settings: { autoOverdrive: true }, records: {} }));
+    expect(loadSave().settings.autoOverdrive).toBe(true);
+    store.set(KEY, JSON.stringify({ version: 2, settings: { autoOverdrive: 'yes' }, records: {} }));
+    expect(loadSave().settings.autoOverdrive).toBe(false);
+  });
 });
 
 describe('release-notes marker', () => {

@@ -130,6 +130,12 @@ export interface SessionOptions {
    * clock.
    */
   speedScale?: number;
+  /**
+   * A full overdrive meter fires itself, the frame it fills — the starter screen's switch. The
+   * bot never needed it (it always presses the button), and the default keeps the burst the
+   * player's own call. Every level of the run carries it.
+   */
+  autoOverdrive?: boolean;
 }
 
 /**
@@ -154,6 +160,8 @@ export class Session {
   readonly run: Run;
   readonly bot: boolean;
   readonly botSloppy: boolean;
+  /** A full overdrive meter fires itself while this is on (`SessionOptions.autoOverdrive`). */
+  readonly autoOverdrive: boolean;
   /** Whether a character boss stands on this run's boss levels. */
   readonly characterBoss: boolean;
   private readonly tricks: boolean;
@@ -216,6 +224,7 @@ export class Session {
     this.tricks = options.tricks ?? false;
     this.bot = options.bot ?? false;
     this.botSloppy = options.botSloppy ?? false;
+    this.autoOverdrive = options.autoOverdrive ?? false;
     this.characterBoss = options.characterBoss ?? false;
     // The swarm mode is its own feed; the option exists for tests that ask for the feed on
     // another mode's session, and the mode itself always carries it.
@@ -711,6 +720,7 @@ export class Session {
     const world = new World(run, plan, rng.fork(), {
       bot: this.bot,
       botSloppy: this.botSloppy,
+      autoOverdrive: this.autoOverdrive,
       difficulty: this.difficulty,
       startEnergy: this.supplies.has('precharge') ? PRECHARGE_ENERGY : 0,
       secondWind: this.supplies.has('secondwind'),

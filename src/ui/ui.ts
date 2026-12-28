@@ -316,6 +316,8 @@ export class UI implements HudHost {
   private difficulty: DifficultyId;
   /** Clock rate preselected for the endless and swarm starters; remembered via settings. */
   private speed: 'normal' | 'double' | 'triple';
+  /** The starter screen's auto-overdrive switch; remembered via settings, read as a run opens. */
+  private autoOverdrive: boolean;
   /** Roster sort on the starter screen; remembered across sessions via settings. */
   private starterSort: StarterSortId;
   private codexTab: 'upgrades' | 'reactions' | 'buffs' | 'bosses' | 'relics' | 'rules' = 'upgrades';
@@ -394,6 +396,7 @@ export class UI implements HudHost {
       },
     );
     this.speed = save.settings.speed;
+    this.autoOverdrive = save.settings.autoOverdrive;
     this.starterSort = save.settings.starterSort;
     this.hud = new HUD(this);
     this.cloudPanel = actions.cloud ? new CloudPanel(actions.cloud, audio) : null;
@@ -918,7 +921,7 @@ export class UI implements HudHost {
           ? t('starter.swarmEyebrow')
           : t('starter.endlessEyebrow');
     this.renderDifficulty();
-    this.renderSpeed();
+    this.renderSwitches();
     this.renderStarterSort();
     const grid = byId('starter-grid');
     const primaries = sortStarters(DRIVES, this.starterSort, this.save.economy.picksByStarter, starterName);
@@ -1109,41 +1112,64 @@ export class UI implements HudHost {
   }
 
   /**
-   * The clock toggle beside the difficulty row, cycling standard → double → triple. Endless
-   * and swarm only — the campaign tab hides it and its runs always open at the standard pace
-   * — and whatever it says is read once, when a run opens; a run already in play keeps the
-   * pace it began with.
+   * The switches under the modifier line. The clock toggle — endless and swarm only; the
+   * campaign tab leaves it out and its runs always open at the standard pace — cycles standard →
+   * double → triple. The auto-overdrive toggle stands on every tab: lit, and a full meter fires
+   * itself the frame it fills, the way the bot always has. Both say what the save says, are
+   * read once when a run opens, and a run already in play keeps what it opened with.
    */
-  private renderSpeed(): void {
-    const row = byId('speed-row');
-    const label =
-      this.speed === 'triple'
-        ? t('starter.speedTriple')
-        : this.speed === 'double'
-          ? t('starter.speedDouble')
-          : t('starter.speedNormal');
-    const on = this.speed !== 'normal';
-    row.hidden = this.starterMode === 'campaign';
-    const button = el(
+  private renderSwitches(): void {
+    const chips: HTMLElement[] = [];
+    if (this.starterMode !== 'campaign') {
+      const label =
+        this.speed === 'triple'
+          ? t('starter.speedTriple')
+          : this.speed === 'double'
+            ? t('starter.speedDouble')
+            : t('starter.speedNormal');
+      const on = this.speed !== 'normal';
+      const speed = el(
+        'button',
+        {
+          class: `diff-btn speed-btn${on ? ' on' : ''}`,
+          type: 'button',
+          style: '--c:#ffb84d',
+          'aria-pressed': String(on),
+          title: t('starter.speedHint'),
+        },
+        el('b', { text: label }),
+        el('span', { text: `${SPEED_SCALE_BY_SETTING[this.speed]}×` }),
+      );
+      speed.addEventListener('click', () => {
+        this.speed =
+          this.speed === 'normal' ? 'double' : this.speed === 'double' ? 'triple' : 'normal';
+        this.actions.updateSettings({ speed: this.speed });
+        this.audio.ui('uiClick');
+        this.renderSwitches();
+      });
+      chips.push(speed);
+    }
+    // Lit in the overdrive's own cyan when on.
+    const auto = el(
       'button',
       {
-        class: `diff-btn speed-btn${on ? ' on' : ''}`,
+        class: `diff-btn auto-od-btn${this.autoOverdrive ? ' on' : ''}`,
         type: 'button',
-        style: '--c:#ffb84d',
-        'aria-pressed': String(on),
-        title: t('starter.speedHint'),
+        style: '--c:#27e0ff',
+        'aria-pressed': String(this.autoOverdrive),
+        title: t('starter.autoOdHint'),
       },
-      el('b', { text: label }),
-      el('span', { text: `${SPEED_SCALE_BY_SETTING[this.speed]}×` }),
+      el('b', { text: t('starter.autoOd') }),
+      el('span', { text: t(this.autoOverdrive ? 'starter.autoOdOn' : 'starter.autoOdOff') }),
     );
-    button.addEventListener('click', () => {
-      this.speed =
-        this.speed === 'normal' ? 'double' : this.speed === 'double' ? 'triple' : 'normal';
-      this.actions.updateSettings({ speed: this.speed });
+    auto.addEventListener('click', () => {
+      this.autoOverdrive = !this.autoOverdrive;
+      this.actions.updateSettings({ autoOverdrive: this.autoOverdrive });
       this.audio.ui('uiClick');
-      this.renderSpeed();
+      this.renderSwitches();
     });
-    row.replaceChildren(button);
+    chips.push(auto);
+    byId('speed-row').replaceChildren(...chips);
   }
 
   showDraft(info: SessionEvents['draft'], session: Session): void {

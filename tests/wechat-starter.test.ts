@@ -117,6 +117,7 @@ function actions(seed: Partial<StarterActions> = {}): StarterActions {
     back(): void {},
     setDifficulty(): void {},
     toggleSpeed(): void {},
+    toggleAutoOverdrive(): void {},
     setSort(): void {},
     toggleLoadout(): void {},
     toggleParty(): void {},
@@ -135,7 +136,7 @@ function tree(
 ): Widget {
   const root = starterTree(
     save,
-    { mode: 'campaign', difficulty, speed: 'normal', sort },
+    { mode: 'campaign', difficulty, speed: 'normal', autoOverdrive: false, sort },
     acts,
     400,
     800,
@@ -415,25 +416,27 @@ describe('starterTree: the primary protocols grid', () => {
   });
 });
 
+/** The starter screen on the endless tab, laid out at a phone width. */
+function endlessTree(
+  save: SaveData,
+  acts: StarterActions = actions(),
+  speed: 'normal' | 'double' | 'triple' = 'normal',
+  autoOverdrive = false,
+): Widget {
+  const root = starterTree(
+    save,
+    { mode: 'endless', difficulty: 'standard', speed, autoOverdrive, sort: 'default' },
+    acts,
+    400,
+    800,
+    m,
+  );
+  layoutWidget(root, 0, 0, 400, m); // re-lay so nested probe rows carry final frames too
+  return root;
+}
+
 describe('starterTree: clock toggle', () => {
   const speedLabels = [t('starter.speedNormal'), t('starter.speedDouble'), t('starter.speedTriple')];
-
-  function endlessTree(
-    save: SaveData,
-    acts: StarterActions,
-    speed: 'normal' | 'double' | 'triple',
-  ): Widget {
-    const root = starterTree(
-      save,
-      { mode: 'endless', difficulty: 'standard', speed, sort: 'default' },
-      acts,
-      400,
-      800,
-      m,
-    );
-    layoutWidget(root, 0, 0, 400, m);
-    return root;
-  }
 
   it('shows the speed chip on the endless tab and taps through to toggleSpeed', () => {
     const toggles: number[] = [];
@@ -459,5 +462,45 @@ describe('starterTree: clock toggle', () => {
     const save = defaultSave();
     save.settings.speed = 'triple';
     expect(chipsOf(tree(save), speedLabels)).toHaveLength(0);
+  });
+});
+
+describe('starterTree: auto-overdrive toggle', () => {
+  const autoLabel = t('starter.autoOd');
+  /** The chip's small second line: the switch's state. */
+  const stateOf = (chip: PanelWidget | undefined): string | undefined =>
+    chip ? allLabelsOf(chip).find((one) => one.text !== autoLabel)?.text : undefined;
+
+  it('stands on the campaign tab too, unlit and off by default', () => {
+    const chip = chipsOf(tree(defaultSave()), [autoLabel])[0];
+    expect(chip).toBeDefined();
+    expect(chip?.box?.stroke).toBe('rgba(255, 255, 255, 0.14)');
+    expect(stateOf(chip)).toBe(t('starter.autoOdOff'));
+  });
+
+  it('taps through to toggleAutoOverdrive', () => {
+    const toggles: number[] = [];
+    const chip = chipsOf(
+      tree(defaultSave(), actions({ toggleAutoOverdrive: () => void toggles.push(1) })),
+      [autoLabel],
+    )[0];
+    chip?.onTap?.();
+    expect(toggles).toHaveLength(1);
+  });
+
+  it('lights in the overdrive cyan and says on when switched', () => {
+    const chip = chipsOf(endlessTree(defaultSave(), actions(), 'normal', true), [autoLabel])[0];
+    expect(chip?.box?.stroke).toBe(rgba(0x27e0ff, 1));
+    expect(stateOf(chip)).toBe(t('starter.autoOdOn'));
+  });
+
+  it('shares the endless tab row with the clock toggle', () => {
+    const root = endlessTree(defaultSave(), actions(), 'double');
+    const auto = chipsOf(root, [autoLabel])[0];
+    const speed = chipsOf(root, [t('starter.speedDouble')])[0];
+    expect(speed).toBeDefined();
+    // One centred line: the two chips sit on the same top edge, the clock first.
+    expect(auto?.y).toBe(speed?.y);
+    expect(speed!.x).toBeLessThan(auto!.x);
   });
 });

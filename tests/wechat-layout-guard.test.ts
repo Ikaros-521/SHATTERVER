@@ -170,11 +170,12 @@ function screens(width: number, height: number): [string, Widget][] {
       'starter',
       starterTree(
         save,
-        { mode: 'campaign', difficulty: 'standard', speed: 'normal', sort: 'default' },
+        { mode: 'campaign', difficulty: 'standard', speed: 'normal', autoOverdrive: false, sort: 'default' },
         {
           back(): void {},
           setDifficulty(): void {},
           toggleSpeed(): void {},
+          toggleAutoOverdrive(): void {},
           setSort(): void {},
           toggleLoadout(): void {},
           toggleParty(): void {},

@@ -57,6 +57,8 @@ export interface StarterState {
   difficulty: DifficultyId;
   /** Clock rate for the endless mode; the campaign tab hides the toggle and runs at normal. */
   speed: 'normal' | 'double' | 'triple';
+  /** The auto-overdrive switch: on, and a full meter fires itself the frame it fills. Every tab. */
+  autoOverdrive: boolean;
   sort: StarterSortId;
 }
 
@@ -64,6 +66,7 @@ export interface StarterActions {
   back(): void;
   setDifficulty(id: DifficultyId): void;
   toggleSpeed(): void;
+  toggleAutoOverdrive(): void;
   setSort(id: StarterSortId): void;
   /** Toggling is validated and persisted by the shell; the screen just rebuilds. */
   toggleLoadout(id: string): void;
@@ -148,9 +151,11 @@ export function starterTree(
       lineHeight: 1.4,
     }),
   ];
-  // The clock toggle rides under the modifier line, endless only — the campaign tab keeps its
-  // pace whatever the save says. Same chip anatomy as a tier, lit in the toggle's amber; the
-  // tap cycles standard → double → triple.
+  // The run's switches ride under the modifier line, the DOM `#speed-row`: one centred row of
+  // chips in a tier's anatomy. The clock toggle is endless only — the campaign tab keeps its
+  // pace whatever the save says — lit in the toggle's amber; the tap cycles standard → double →
+  // triple. The auto-overdrive toggle stands on every tab, lit in the overdrive's cyan when on.
+  const switches: Widget[] = [];
   if (state.mode !== 'campaign') {
     const on = state.speed !== 'normal';
     const amber = 0xffb84d;
@@ -160,49 +165,77 @@ export function starterTree(
         : state.speed === 'double'
           ? t('starter.speedDouble')
           : t('starter.speedNormal');
-    body.push(
-      spacer(10),
-      row(
+    switches.push(
+      cutChip(
         [
-          cutChip(
-            [
-              label(speedName, {
-                size: 14,
-                weight: '800',
-                spacing: 14 * 0.12,
-                lineHeight: 19.2 / 14,
-                align: 'center',
-                ...(on ? { colorOverride: rgba(amber, 1), glow: rgba(amber, 0.7), glowBlur: 12 } : {}),
-              }),
-              label(`${SPEED_SCALE_BY_SETTING[state.speed]}×`, {
-                size: 9,
-                weight: '700',
-                spacing: 9 * 0.14,
-                lineHeight: 10.4 / 9,
-                align: 'center',
-                color: on ? 'inkDim' : 'inkFaint',
-              }),
-            ],
-            {
-              paddingX: 14,
-              paddingTop: 7,
-              paddingBottom: 6,
-              gap: 1,
-              colour: amber,
-              on,
-              tint: 0.14,
-              glow: true,
-              onTap: () => actions.toggleSpeed(),
-            },
-          ),
+          label(speedName, {
+            size: 14,
+            weight: '800',
+            spacing: 14 * 0.12,
+            lineHeight: 19.2 / 14,
+            align: 'center',
+            ...(on ? { colorOverride: rgba(amber, 1), glow: rgba(amber, 0.7), glowBlur: 12 } : {}),
+          }),
+          label(`${SPEED_SCALE_BY_SETTING[state.speed]}×`, {
+            size: 9,
+            weight: '700',
+            spacing: 9 * 0.14,
+            lineHeight: 10.4 / 9,
+            align: 'center',
+            color: on ? 'inkDim' : 'inkFaint',
+          }),
         ],
-        { gap: 6, align: 'start', wrap: true, justify: 'center' },
+        {
+          paddingX: 14,
+          paddingTop: 7,
+          paddingBottom: 6,
+          gap: 1,
+          colour: amber,
+          on,
+          tint: 0.14,
+          glow: true,
+          onTap: () => actions.toggleSpeed(),
+        },
       ),
-      spacer(16),
     );
-  } else {
-    body.push(spacer(16));
   }
+  const cyan = 0x27e0ff;
+  switches.push(
+    cutChip(
+      [
+        label(t('starter.autoOd'), {
+          size: 14,
+          weight: '800',
+          spacing: 14 * 0.12,
+          lineHeight: 19.2 / 14,
+          align: 'center',
+          ...(state.autoOverdrive
+            ? { colorOverride: rgba(cyan, 1), glow: rgba(cyan, 0.7), glowBlur: 12 }
+            : {}),
+        }),
+        label(t(state.autoOverdrive ? 'starter.autoOdOn' : 'starter.autoOdOff'), {
+          size: 9,
+          weight: '700',
+          spacing: 9 * 0.14,
+          lineHeight: 10.4 / 9,
+          align: 'center',
+          color: state.autoOverdrive ? 'inkDim' : 'inkFaint',
+        }),
+      ],
+      {
+        paddingX: 14,
+        paddingTop: 7,
+        paddingBottom: 6,
+        gap: 1,
+        colour: cyan,
+        on: state.autoOverdrive,
+        tint: 0.14,
+        glow: true,
+        onTap: () => actions.toggleAutoOverdrive(),
+      },
+    ),
+  );
+  body.push(spacer(10), row(switches, { gap: 6, align: 'start', wrap: true, justify: 'center' }), spacer(16));
 
   // Carried supplies, only when the player owns any (the DOM hides the row otherwise): the
   // `.loadout-row` — a quiet title, pill chips with a hairline (gold once carried), the slot count.

@@ -33,6 +33,12 @@ export interface Settings {
    * daily challenge ignore it, and a run already in play keeps the pace it opened with.
    */
   speed: 'normal' | 'double' | 'triple';
+  /**
+   * The starter screen's overdrive switch: on, and a full meter fires itself the frame it
+   * fills — the player never presses the button. Off by default, so the burst stays the
+   * player's own call. A run reads it once, as it opens, whichever entry opened it.
+   */
+  autoOverdrive: boolean;
   /** The sort order the starter screen arranges its protocol roster in. */
   starterSort: StarterSortId;
   /** True once the first-run tutorial has been shown (finished or skipped) on this device. */
@@ -315,6 +321,7 @@ export const DEFAULT_SETTINGS: Settings = {
   seed: '',
   difficulty: DEFAULT_DIFFICULTY,
   speed: 'normal',
+  autoOverdrive: false,
   starterSort: 'default',
   tutorialSeen: false,
   changelogSeen: APP_VERSION,
@@ -653,6 +660,7 @@ export function loadSave(): SaveData {
     difficulty: isDifficultyId(settings.difficulty) ? settings.difficulty : DEFAULT_DIFFICULTY,
     speed:
       settings.speed === 'double' || settings.speed === 'triple' ? settings.speed : 'normal',
+    autoOverdrive: bool(settings.autoOverdrive, DEFAULT_SETTINGS.autoOverdrive),
     starterSort: isStarterSort(settings.starterSort) ? settings.starterSort : DEFAULT_SETTINGS.starterSort,
     tutorialSeen: bool(settings.tutorialSeen, DEFAULT_SETTINGS.tutorialSeen),
     // Deliberately not the default: only a save that predates the field lacks it, and that

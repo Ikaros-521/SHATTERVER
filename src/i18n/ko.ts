@@ -596,11 +596,16 @@ export const ko: UiDict & { content: ContentOverrides } = {
     swarmEyebrow: 'SWARM · 멈추지 않는 웨이브 · 데미지로 프로토콜을',
     crystals: '+{n} 크리스털',
     diffRowLabel: '난이도',
-    speedRowLabel: '속도',
+    optionsRowLabel: '시작 옵션',
     speedNormal: '표준 속도',
     speedDouble: '2배속',
     speedTriple: '3배속',
     speedHint: '엔드리스와 웨이브의 속도 전환: 탭할 때마다 표준·2배·3배로 순환하며 필드의 모든 것이 그 배속이 되고 점수와 보상은 그대로',
+    autoOd: '자동 오버드라이브',
+    autoOdOn: '켬',
+    autoOdOff: '끔',
+    autoOdHint:
+      '오버드라이브 게이지가 가득 차는 순간 자동으로 발동합니다. 스페이스나 탭은 필요 없습니다. 끄면 발동 타이밍은 직접 정합니다',
     sort: {
       label: '정렬',
       default: '기본',

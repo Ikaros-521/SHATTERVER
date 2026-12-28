@@ -112,7 +112,14 @@ const PATHS_FIRST = 'recursion';
 /** The screens the shell can show so far. Remaining screens join as they are ported. */
 type ShellScreen =
   | { kind: 'menu' }
-  | { kind: 'starter'; mode: RunMode; difficulty: DifficultyId; speed: 'normal' | 'double' | 'triple'; sort: StarterSortId }
+  | {
+      kind: 'starter';
+      mode: RunMode;
+      difficulty: DifficultyId;
+      speed: 'normal' | 'double' | 'triple';
+      autoOverdrive: boolean;
+      sort: StarterSortId;
+    }
   | ({ kind: 'history' } & HistoryState)
   | { kind: 'run' }
   | { kind: 'pause' }
@@ -347,7 +354,13 @@ function boot(): void {
       ui.setTree(
         starterTree(
           save,
-          { mode: current.mode, difficulty: current.difficulty, speed: current.speed, sort: current.sort },
+          {
+            mode: current.mode,
+            difficulty: current.difficulty,
+            speed: current.speed,
+            autoOverdrive: current.autoOverdrive,
+            sort: current.sort,
+          },
           starterActions,
           width,
           uiH,
@@ -563,6 +576,7 @@ function boot(): void {
         mode: 'campaign',
         difficulty: save.settings.difficulty,
         speed: save.settings.speed,
+        autoOverdrive: save.settings.autoOverdrive,
         sort: save.settings.starterSort,
       };
       rebuild();
@@ -573,6 +587,7 @@ function boot(): void {
         mode: 'endless',
         difficulty: save.settings.difficulty,
         speed: save.settings.speed,
+        autoOverdrive: save.settings.autoOverdrive,
         sort: save.settings.starterSort,
       };
       rebuild();
@@ -730,6 +745,14 @@ function boot(): void {
       current = { ...current, speed: next };
       // Same persistence path as the DOM's `updateSettings({ speed })`; read once when a run opens.
       save.settings.speed = current.speed;
+      storeSave(save);
+      rebuild();
+    },
+    toggleAutoOverdrive: (): void => {
+      if (current.kind !== 'starter') return;
+      current = { ...current, autoOverdrive: !current.autoOverdrive };
+      // Same persistence path as the DOM's `updateSettings({ autoOverdrive })`.
+      save.settings.autoOverdrive = current.autoOverdrive;
       storeSave(save);
       rebuild();
     },
@@ -1379,6 +1402,7 @@ function boot(): void {
         mode: save.records.history[0]?.mode === 'endless' ? 'endless' : 'campaign',
         difficulty: save.settings.difficulty,
         speed: save.settings.speed,
+        autoOverdrive: save.settings.autoOverdrive,
         sort: save.settings.starterSort,
       };
       rebuild();

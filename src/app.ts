@@ -1167,6 +1167,7 @@ export class App implements UiActions {
       // opened with — the setting is read here and never again.
       speedScale:
         mode !== 'campaign' ? SPEED_SCALE_BY_SETTING[this.save.settings.speed] : 1,
+      autoOverdrive: this.save.settings.autoOverdrive,
     });
     this.ui.clearCallouts();
     this.dailyRun = false;
@@ -1210,6 +1211,9 @@ export class App implements UiActions {
       supplies: [],
       companions: [],
       characterBoss: true,
+      // A control preference, not a loadout: the daily frame stays pure, the paddle still fires
+      // its own full meter when the player asked for that before the run.
+      autoOverdrive: this.save.settings.autoOverdrive,
     });
     this.ui.clearCallouts();
     this.adopt(session, false);
@@ -1255,7 +1259,11 @@ export class App implements UiActions {
     this.scoring = false;
     this.dailyRun = false;
     const seed = this.trial ? TRIALS[this.trial.id].seed : (this.arcade?.seed ?? this.resolveSeed());
-    const session = new Session('campaign', seed, { ...trainingSessionOptions(config), tricks: !attempt });
+    const session = new Session('campaign', seed, {
+      ...trainingSessionOptions(config),
+      autoOverdrive: this.save.settings.autoOverdrive,
+      tricks: !attempt,
+    });
     this.arcade?.attach(session);
     this.ui.clearCallouts();
     this.adopt(session, false);
@@ -1396,6 +1404,7 @@ export class App implements UiActions {
       companions: cp.options.companions,
       characterBoss: cp.options.characterBoss,
       restore: cp,
+      autoOverdrive: this.save.settings.autoOverdrive,
     });
     this.ui.clearCallouts();
     this.adopt(session, false);

@@ -752,6 +752,11 @@ export class World {
    * pay. Opt-in only; every sharp-bot anchor assumes the default.
    */
   readonly botSloppy: boolean;
+  /**
+   * When true a full meter fires itself the frame it fills — the starter screen's switch
+   * (`SessionOptions.autoOverdrive`). The bot behaves this way whatever it says.
+   */
+  readonly autoOverdrive: boolean;
   /** The sloppy bot's own stream: its slips are seeded, and never disturb the simulation's rolls. */
   readonly botRng: RNG;
   /** Attention state of the sloppy bot: when it thinks next, and whether it is watching the bullets. */
@@ -987,6 +992,8 @@ export class World {
     opts: {
       bot?: boolean;
       botSloppy?: boolean;
+      /** A full overdrive meter fires itself the frame it fills (`SessionOptions.autoOverdrive`). */
+      autoOverdrive?: boolean;
       difficulty?: Difficulty;
       startEnergy?: number;
       secondWind?: boolean;
@@ -1024,6 +1031,7 @@ export class World {
     this.diff = opts.difficulty ?? difficultyOf('standard');
     this.bot = opts.bot ?? false;
     this.botSloppy = opts.botSloppy ?? false;
+    this.autoOverdrive = opts.autoOverdrive ?? false;
     // Its own stream, hashed off the run — `fork()` would consume the level's, and every slip
     // of a mediocre paddle must never reshuffle the simulation that watches it.
     this.botRng = new RNG(hashCombine(run.seed, level.index, 0xb07));
@@ -1490,8 +1498,10 @@ export class World {
     paddle.x = damp(paddle.x, target, 34, dt);
     paddle.vx = dt > 0 ? (paddle.x - before) / dt : 0;
 
-    // The bot presses the button the moment it lights up, like any eager player would.
-    if (this.bot && !this.odActive && this.energy >= 100) this.tryOverdrive();
+    // The bot presses the button the moment it lights up, like any eager player would — and so
+    // does a player who switched the auto-fire on before the run. One frame at full, then it
+    // goes; nothing is held back for a better moment.
+    if ((this.bot || this.autoOverdrive) && !this.odActive && this.energy >= 100) this.tryOverdrive();
   }
 
   // ───────────────────────────── combo & meter ─────────────────────────────

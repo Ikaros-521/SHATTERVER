@@ -43,6 +43,20 @@ export function upgradeNameById(id: string): string {
   return overrides()?.upgrades[id]?.name ?? UPGRADE_MAP[id]?.name ?? id;
 }
 
+export function upgradeRequirementText(def: UpgradeDef): string {
+  const parts: string[] = [];
+  if (def.requires) {
+    const list = Object.entries(def.requires)
+      .map(([id, min]) => `${upgradeNameById(id)} Lv${min}`)
+      .join('、');
+    parts.push(t('codex.requires', { list }));
+  }
+  if (def.requiresAny) {
+    parts.push(t('codex.requiresAny', { list: def.requiresAny.map(upgradeNameById).join(' / ') }));
+  }
+  return parts.join(' · ');
+}
+
 // ── temporary buffs ──
 
 export function buffName(def: BuffDef): string {

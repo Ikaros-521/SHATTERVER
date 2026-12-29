@@ -1,3 +1,4 @@
+import { laserCount } from '../game/upgrades/stats';
 import { TAU, clamp, easeInCubic, easeOutCubic } from '../core/math';
 import { drawTricks } from './tricks';
 import { drawDrive } from './drives';
@@ -378,8 +379,9 @@ function drawPaddle(
   }
 
   // Laser emitters ride on top of the paddle.
-  for (let i = 0; i < s.laserLevel; i++) {
-    const x = s.laserLevel === 1 ? p.x : p.x + ((i / (s.laserLevel - 1)) * 2 - 1) * hw * 0.7;
+  const lanes = laserCount(s);
+  for (let i = 0; i < lanes; i++) {
+    const x = lanes === 1 ? p.x : p.x + ((i / (lanes - 1)) * 2 - 1) * hw * 0.7;
     pen.surface(x, p.y - hh - 3, 3.2, 5, 0xffe14d, { radius: 1.6, halo: 0.5 });
   }
 
@@ -2472,7 +2474,7 @@ function drawTransients(pen: Pen, fx: Fx, time: number): void {
   for (const beam of fx.beams) {
     const t = clamp(beam.life / beam.maxLife, 0, 1);
     const width = beam.width * (0.55 + 0.45 * t);
-    if (beam.width > 20) {
+    if (beam.column) {
       // Orbital lance: a column of light spanning the arena.
       pen.light(beam.x0, ARENA_H / 2, width, ARENA_H / 2, beam.color, 0.5 * t, 0.15);
       pen.beam(beam.x0, 0, beam.x0, ARENA_H, 7, [3.2, 2.9, 1.7], t, 2.2);

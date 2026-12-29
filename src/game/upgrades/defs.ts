@@ -1,4 +1,5 @@
 import {
+  BEAM_PADDING,
   BREAKPOINT_MULT,
   BREAKPOINT_OD_GAIN,
   LAST_STAND_BONUS,
@@ -10,6 +11,8 @@ import {
   PARRY_REFILL,
   PARRY_REBOUND_DAMAGE,
   PARRY_REBOUND_ENERGY,
+  PULSE_RATE,
+  relayPercent,
 } from '../config';
 import { b, pct } from './format';
 import type { UpgradeDef } from './types';
@@ -17,7 +20,7 @@ import type { UpgradeDef } from './types';
 const def = (u: UpgradeDef): UpgradeDef => u;
 
 /**
- * The upgrade pool. 65 upgrades across five rarities.
+ * The upgrade pool. 69 upgrades across five rarities.
  *
  * Common upgrades are raw stats; rarer ones change how the ball behaves; legendaries and mythics
  * are the "离谱" payoffs that builds converge on. Mythics always require a commitment
@@ -540,6 +543,36 @@ export const UPGRADES: UpgradeDef[] = [
   }),
   ...[SYNC_SURGE],
   ...[SYNC_FIELD],
+  def({
+    id: 'relay',
+    name: '连击接力',
+    code: 'RELAY',
+    flavor: '接住下一球，继续累积。',
+    rarity: 'rare',
+    maxLevel: 3,
+    tags: ['damage', 'defense'],
+    requires: { combo: 1 },
+    apply: (s, lv) => {
+      s.comboKeepPercent = relayPercent(lv);
+    },
+    describe: (lv) =>
+      `每次连击超时或护盾受损时，保留 ${b(relayPercent(lv) + '%')} 连击数，向下取整并重新计时。`,
+  }),
+  def({
+    id: 'widebeam',
+    name: '光束扩展',
+    code: 'WIDE BEAM',
+    flavor: '试着对准两列之间的间隙。',
+    rarity: 'rare',
+    maxLevel: 2,
+    tags: ['laser'],
+    requiresAny: ['laser', 'orbital'],
+    apply: (s, lv) => {
+      s.beamPadding = BEAM_PADDING * lv;
+    },
+    describe: (lv) =>
+      `激光阵列和轨道打击向两侧各拓宽 ${b(BEAM_PADDING * lv)}。激光清除光点的范围也随之扩大。`,
+  }),
 
   // ───────────────────────────── EPIC ─────────────────────────────
   def({
@@ -725,6 +758,34 @@ export const UPGRADES: UpgradeDef[] = [
       s.wildfire = true;
     },
     describe: () => `${b('灼烧')}中的砖块被击碎时，点燃半径 ${b(100)} 内的所有砖块与 BOSS 部件。`,
+  }),
+  def({
+    id: 'pulseclock',
+    name: '脉冲加速',
+    code: 'PULSE CLOCK',
+    flavor: '缩短两次触发之间的等待。',
+    rarity: 'epic',
+    maxLevel: 3,
+    tags: ['laser', 'shock'],
+    requiresAny: ['laser', 'orbital', 'thunderhead'],
+    apply: (s, lv) => {
+      s.autoRate += PULSE_RATE * lv;
+    },
+    describe: (lv) => `激光阵列、轨道打击和雷云的触发频率 ${b('+' + pct(PULSE_RATE * lv))}。`,
+  }),
+  def({
+    id: 'parallel',
+    name: '并行光路',
+    code: 'PARALLEL',
+    flavor: '一组光束，多一道落点。',
+    rarity: 'epic',
+    maxLevel: 1,
+    tags: ['laser'],
+    requiresAny: ['laser', 'orbital'],
+    apply: (s) => {
+      s.extraBeams = 1;
+    },
+    describe: () => `激光阵列和轨道打击每次各增加 ${b('1 道')} 光束，单束伤害不变。`,
   }),
   def({
     id: 'prism',
@@ -959,5 +1020,8 @@ export const UPGRADES: UpgradeDef[] = [
 ];
 
 export const UPGRADE_MAP: Record<string, UpgradeDef> = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));
+
+// These are direct alternatives to a regular pick, never extra random slots.
+export const AMPLIFIERS = ['relay', 'widebeam', 'pulseclock', 'parallel'].map((id) => UPGRADE_MAP[id]!);
 
 export const RARITIES: readonly UpgradeDef['rarity'][] = ['common', 'rare', 'epic', 'legendary', 'mythic'];

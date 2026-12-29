@@ -39,6 +39,8 @@ export interface UpgradeDef {
   tags: Tag[];
   /** Upgrade id → minimum level required before this one can be offered. */
   requires?: Record<string, number>;
+  /** At least one of these protocols must be owned. */
+  requiresAny?: readonly string[];
   apply: (stats: import('./stats').BuildStats, level: number) => void;
   describe: (level: number) => string;
 }

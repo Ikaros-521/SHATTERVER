@@ -26,7 +26,7 @@ import { buildLevel, CAMPAIGN_LENGTH, isBossLevel, sectorStart, type LevelPlan }
 import { clampSpeedScale, createRun, type Run, type RunMode } from './run';
 import type { Starter } from './starters';
 import { dependentsBrokenBy, meetsRequires, rollDraft } from './upgrades/draft';
-import { UPGRADE_MAP } from './upgrades/defs';
+import { AMPLIFIERS, UPGRADE_MAP } from './upgrades/defs';
 import { computeStats } from './upgrades/stats';
 import type { UpgradeDef } from './upgrades/types';
 import { World } from './world';
@@ -297,7 +297,9 @@ export class Session {
     this.introRarities = cp.introRarities ? [...cp.introRarities] : undefined;
     this.reward = cp.reward ? { ...cp.reward } : null;
     this.rewardPicks = cp.rewardPicks;
-    this.draft = cp.draft.map((id) => UPGRADE_MAP[id]).filter((def) => def !== undefined);
+    this.draft = cp.draft
+      .map((id) => UPGRADE_MAP[id])
+      .filter((def) => def !== undefined && !AMPLIFIERS.includes(def));
     // Only a card still on the restored table keeps its pin. One whose card is gone — a snapshot
     // from when a pin outlived its table, or one taken at a level's boundary — would hold a slot
     // the player can neither see nor free. Dropped, not retired: whatever was paid for it is
@@ -536,9 +538,19 @@ export class Session {
     return earned ? { ...earned, pick: earned.picks - this.rewardPicks + 1 } : null;
   }
 
+  /** Derived from the build, so rerolls, discards and restored drafts need no extra state. */
+  get amplifiers(): UpgradeDef[] {
+    if (this.phase !== 'draft' || this.introPicks > 0) return [];
+    const levels = this.run.upgrades;
+    return AMPLIFIERS.filter(
+      (def) => !this.bans.includes(def.id) && (levels[def.id] ?? 0) < def.maxLevel && meetsRequires(def, levels),
+    );
+  }
+
   choose(id: string): boolean {
     if (this.phase !== 'draft') return false;
-    const def = this.draft.find((option) => option.id === id);
+    const def =
+      this.draft.find((option) => option.id === id) ?? this.amplifiers.find((option) => option.id === id);
     if (!def) return false;
     const level = (this.run.upgrades[id] ?? 0) + 1;
     this.run.upgrades[id] = level;
@@ -923,6 +935,7 @@ export class Session {
     const intro = this.introPicks > 0;
     const width = intro ? (this.introRarities ? 4 : 3) : 3;
     const exclude = [
+      ...AMPLIFIERS.map((def) => def.id),
       ...(intro && this.introTaken > 0 ? Object.keys(this.run.upgrades) : []),
       ...this.bans,
       ...held.map((def) => def.id),

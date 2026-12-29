@@ -119,6 +119,12 @@ export const SPLIT_CHILD_GAP = 0.28;
 /** 永动引擎: overdrive energy gained while a buff is running. */
 export const PERPETUUM_GAIN = 3;
 
+/** Research values shared with the four card descriptions. */
+export const relayPercent = (level: number): number => 25 + 15 * level;
+// The first rank lets a centred orbital beam reach a neighbouring column on the standard grid.
+export const BEAM_PADDING = 16;
+export const PULSE_RATE = 0.15;
+
 /** 雷云: the automatic strike's rhythm, and its damage as a multiple of attack power. */
 export const THUNDER_INTERVAL = 2.5;
 export const THUNDER_DAMAGE = 3;

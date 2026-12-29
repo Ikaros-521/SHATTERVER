@@ -380,6 +380,7 @@ function boot(): void {
             intro: session.introPicks > 0,
             code: session.world.level.code,
             options: session.draft,
+            amplifiers: session.amplifiers,
             levels: session.draft.map((def) => session.run.upgrades[def.id] ?? 0),
             crystals: session.run.crystals,
             rerollCost: session.rerollCost,

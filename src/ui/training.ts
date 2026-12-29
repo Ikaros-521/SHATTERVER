@@ -13,6 +13,7 @@ import { t } from '../core/i18n';
 import { el, hexCss } from './dom';
 import { tr } from './trainingText';
 import {
+  AMPLIFIER_BUILD,
   TRAINING_LEVELS,
   campaignPicksAt,
   nativeBossIdAt,
@@ -393,6 +394,15 @@ export class TrainingPanel {
     );
     this.buildFoot.replaceChildren(
       this.buildCount,
+      el('button', {
+        class: 'sort-chip',
+        type: 'button',
+        text: tr('buildAmplify'),
+        onClick: () => {
+          this.config = { ...this.config, upgrades: { ...AMPLIFIER_BUILD } };
+          this.renderBuild();
+        },
+      }),
       el('button', {
         class: 'sort-chip',
         type: 'button',

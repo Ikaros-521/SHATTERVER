@@ -1,4 +1,5 @@
 import {
+  BEAM_PADDING,
   BREAKPOINT_MULT,
   BREAKPOINT_OD_GAIN,
   LAST_STAND_BONUS,
@@ -10,6 +11,8 @@ import {
   PARRY_REFILL,
   PARRY_REBOUND_DAMAGE,
   PARRY_REBOUND_ENERGY,
+  PULSE_RATE,
+  relayPercent,
 } from '../game/config';
 import { b, pct } from '../game/upgrades/format';
 import type { ContentOverrides } from './content-types';
@@ -619,6 +622,8 @@ export const ja: UiDict & { content: ContentOverrides } = {
     title: 'アップグレードを1つ選択',
     eyebrow: 'SECTOR {code} CLEAR',
     swarmEyebrow: '連波 · 第 {n} 波',
+    amplifiers: '増幅研究',
+    amplifierHint: '増幅を選ぶと今回の強化枠を使います。',
     reroll: 'リロール',
     skip: 'スキップ',
     newUpgrade: 'NEW',
@@ -832,6 +837,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
     maxLevel: '最大 Lv{n}',
     unique: '唯一',
     undiscovered: '未遭遇',
+    requiresAny: 'いずれかが必要 {list}',
     requires: '必要：{list}',
     maxedDesc: '最大：{desc}',
     nextLevel: '次のレベル：{desc}',
@@ -1052,7 +1058,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
         <li><b>警戒ライン</b>——ブロックの壁は沈み続け、底部の赤い警戒ラインを超えたブロックは砕けてシールド −1。</li>
         <li><b>弾幕</b>——タレットとBOSSはパドルへ弾幕を撃ちます。パドルで迎撃すればよく、底部に漏れると −1。</li>
       </ul>
-      <p>被弾の直後は約1秒の無敵時間があり連続で受けることはありません。ただしコンボはリセットされ、オーバードライブのチャージも一部失われます。</p>
+      <p>被弾の直後は約1秒の無敵時間があり連続で受けることはありません。オーバードライブのチャージが一部減り、コンボはリセットされます。「コンボリレー」で一部を維持できます。</p>
       <p>回復：BOSS撃破で +1。ステージ内ではたまにハートが落ちるので、受け取ると +1。<b>シールドが尽きると、その局は終わり。</b></p>`
           : `
       <p>画面左上の光るマスがあなたの<b>シールド</b>（ライフ）です。初期値は{maxHp}で、一部のアップグレードで上限を上げられます。</p>
@@ -1062,7 +1068,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
         <li><b>弾幕</b>——タレットとBOSSはパドルへ弾幕を撃ちます。パドルで迎撃すればよく、底部に漏れると −1。</li>
         <li><b>光束と地上技</b>——光束は防げません。外れていれば当たりません。地上技は灯った予告の位置に拍ごとに落ちます。そこから離れてください。</li>
       </ul>
-      <p>被弾の直後は約1秒の無敵時間があり連続で受けることはありません。ただしコンボはリセットされ、オーバードライブのチャージも一部失われます。</p>
+      <p>被弾の直後は約1秒の無敵時間があり連続で受けることはありません。オーバードライブのチャージが一部減り、コンボはリセットされます。「コンボリレー」で一部を維持できます。</p>
       <p>回復：BOSS撃破で +1。ステージ内ではたまにハートが落ちるので、受け取ると +1。<b>シールドが尽きると、その局は終わり。</b></p>`,
       },
       {
@@ -1595,6 +1601,30 @@ export const ja: UiDict & { content: ContentOverrides } = {
         name: 'コンボオーバーロード',
         flavor: '止まるな。',
         describe: (lv) => `コンボ10ごとにダメージ ${b('+' + pct(0.05 * lv))}。${b('上限なし')}。`,
+      },
+      relay: {
+        name: 'コンボリレー',
+        flavor: '次の球を受けてコンボをつなごう。',
+        describe: (lv) =>
+          `時間切れやシールド損傷のたびにコンボの ${b(relayPercent(lv) + '%')} を維持し、計時を再開する。端数切り捨て。`,
+      },
+      widebeam: {
+        name: 'ビーム拡張',
+        flavor: '列と列の間を狙おう。',
+        describe: (lv) =>
+          `レーザーアレイとオービタルランスの幅が左右に ${b(BEAM_PADDING * lv)} ずつ広がる。レーザーで光点を消せる範囲も拡大。`,
+      },
+      pulseclock: {
+        name: 'パルス加速',
+        flavor: '次の発動までの時間を短縮。',
+        describe: (lv) =>
+          `レーザーアレイ、オービタルランス、雷雲の発動頻度が ${b('+' + pct(PULSE_RATE * lv))}。`,
+      },
+      parallel: {
+        name: '並列ビーム',
+        flavor: 'もう一列をカバー。',
+        describe: () =>
+          `レーザーアレイとオービタルランスのビームが毎回それぞれ ${b('1本')} 増える。1本あたりのダメージは変わらない。`,
       },
       chainreaction: {
         name: '連鎖反応',

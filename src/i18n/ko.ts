@@ -1,4 +1,5 @@
 import {
+  BEAM_PADDING,
   BREAKPOINT_MULT,
   BREAKPOINT_OD_GAIN,
   LAST_STAND_BONUS,
@@ -10,6 +11,8 @@ import {
   PARRY_REFILL,
   PARRY_REBOUND_DAMAGE,
   PARRY_REBOUND_ENERGY,
+  PULSE_RATE,
+  relayPercent,
 } from '../game/config';
 import { b, pct } from '../game/upgrades/format';
 import type { ContentOverrides } from './content-types';
@@ -617,6 +620,8 @@ export const ko: UiDict & { content: ContentOverrides } = {
     title: '업그레이드 하나를 선택',
     eyebrow: 'SECTOR {code} CLEAR',
     swarmEyebrow: '연파 · 제 {n} 웨이브',
+    amplifiers: '증폭 연구',
+    amplifierHint: '증폭을 선택하면 이번 강화 기회를 사용합니다.',
     reroll: '리롤',
     skip: '건너뛰기',
     newUpgrade: 'NEW',
@@ -832,6 +837,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
     maxLevel: '최대 Lv{n}',
     unique: '유일',
     undiscovered: '미발견',
+    requiresAny: '다음 중 하나 필요 {list}',
     requires: '필요: {list}',
     maxedDesc: '최대: {desc}',
     nextLevel: '다음 단계: {desc}',
@@ -1051,7 +1057,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
         <li><b>경고선</b>—블록 벽은 계속 가라앉으며, 바닥의 빨간 경고선을 넘은 블록은 부서지며 실드 −1.</li>
         <li><b>탄막</b>—터렛과 보스는 패들을 향해 탄막을 쏩니다. 패들로 요격하면 되고 바닥으로 넘어가면 −1.</li>
       </ul>
-      <p>피격 직후 약 1초의 무적 시간이 있어 연속으로 맞지는 않습니다. 대신 콤보는 0이 되고 오버드라이브 충전도 일부 잃습니다.</p>
+      <p>피격 직후 약 1초의 무적 시간이 있어 연속으로 맞지는 않습니다. 오버드라이브 충전이 일부 줄고 콤보는 0이 됩니다. 콤보 릴레이가 있으면 콤보 일부가 유지됩니다.</p>
       <p>회복: 보스 격파 시 +1. 스테이지 안에서는 가끔 하트가 떨어지며, 받으면 +1. <b>실드가 0이 되면 그 판은 끝납니다.</b></p>`
           : `
       <p>화면 왼쪽 위의 빛나는 칸이 당신의 <b>실드</b>(생명)입니다. 초기값은 {maxHp}이고 일부 업그레이드로 상한을 높일 수 있습니다.</p>
@@ -1061,7 +1067,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
         <li><b>탄막</b>—터렛과 보스는 패들을 향해 탄막을 쏩니다. 패들로 요격하면 되고 바닥으로 넘어가면 −1.</li>
         <li><b>빔과 지상기</b>—빔은 막을 수 없습니다. 비켜 서 있으면 맞지 않습니다. 지상기는 밝게 표시된 예고 위치에 박자마다 떨어집니다. 그곳을 비키면 빗나갑니다.</li>
       </ul>
-      <p>피격 직후 약 1초의 무적 시간이 있어 연속으로 맞지는 않습니다. 대신 콤보는 0이 되고 오버드라이브 충전도 일부 잃습니다.</p>
+      <p>피격 직후 약 1초의 무적 시간이 있어 연속으로 맞지는 않습니다. 오버드라이브 충전이 일부 줄고 콤보는 0이 됩니다. 콤보 릴레이가 있으면 콤보 일부가 유지됩니다.</p>
       <p>회복: 보스 격파 시 +1. 스테이지 안에서는 가끔 하트가 떨어지며, 받으면 +1. <b>실드가 0이 되면 그 판은 끝납니다.</b></p>`,
       },
       {
@@ -1591,6 +1597,30 @@ export const ko: UiDict & { content: ContentOverrides } = {
         name: '콤보 오버로드',
         flavor: '멈추지 마세요.',
         describe: (lv) => `콤보 10마다 피해 ${b('+' + pct(0.05 * lv))}. ${b('상한 없음')}.`,
+      },
+      relay: {
+        name: '콤보 릴레이',
+        flavor: '다음 공을 받아 콤보를 이어 가세요.',
+        describe: (lv) =>
+          `시간이 다 되거나 실드가 손상될 때마다 콤보의 ${b(relayPercent(lv) + '%')}가 유지되고 타이머가 다시 시작됩니다. 소수점 이하는 버립니다.`,
+      },
+      widebeam: {
+        name: '광선 확장',
+        flavor: '두 열 사이를 노려 보세요.',
+        describe: (lv) =>
+          `레이저 어레이와 오비탈 랜스의 광선 폭이 양쪽으로 각각 ${b(BEAM_PADDING * lv)}만큼 늘어납니다. 레이저로 빛점을 지우는 범위도 커집니다.`,
+      },
+      pulseclock: {
+        name: '펄스 가속',
+        flavor: '다음 발동까지 기다리는 시간이 줄어듭니다.',
+        describe: (lv) =>
+          `레이저 어레이, 오비탈 랜스, 뇌운의 발동 빈도 ${b('+' + pct(PULSE_RATE * lv))}.`,
+      },
+      parallel: {
+        name: '병렬 광선',
+        flavor: '한 열을 더 덮습니다.',
+        describe: () =>
+          `레이저 어레이와 오비탈 랜스에 매번 광선이 각각 ${b('1개')} 추가됩니다. 광선 하나당 피해는 그대로입니다.`,
       },
       chainreaction: {
         name: '연쇄 반응',

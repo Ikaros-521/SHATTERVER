@@ -21,7 +21,7 @@ import { t } from '../../core/i18n';
 import { formatNumber } from '../../core/math';
 import { PIN_MAX } from '../../game/config';
 import type { SectorReward } from '../../game/session';
-import { dependentsBrokenBy } from '../../game/upgrades/draft';
+import { dependentsBrokenBy, losesRequirement } from '../../game/upgrades/draft';
 import { mix } from '../../ui/canvas/theme';
 import type { UpgradeDef } from '../../game/upgrades/types';
 import { RARITY_INFO, upgradeColor } from '../../game/upgrades/present';
@@ -56,6 +56,7 @@ export interface DraftModel {
   /** The cleared sector's display code (`1-4`); empty on the intro draft. */
   code: string;
   options: UpgradeDef[];
+  amplifiers?: UpgradeDef[];
   /** Levels of each option in the run so far, option-index-aligned. */
   levels: number[];
   crystals: number;
@@ -406,6 +407,32 @@ export function draftTree(
     );
   });
 
+  if (model.amplifiers?.length) {
+    children.push(
+      spacer(12),
+      label(t('draft.amplifiers'), { size: 14, color: 'accent', weight: '800' }),
+      paragraph(t('draft.amplifierHint'), { size: 12, color: 'inkDim' }),
+    );
+    for (const def of model.amplifiers) {
+      const next = (owned[def.id] ?? 0) + 1;
+      const color = RARITY_INFO[def.rarity].color;
+      children.push(
+        spacer(6),
+        panel(
+          [
+            label(`${upgradeName(def)} · Lv${next}/${def.maxLevel}`, {
+              size: 14,
+              colorOverride: rgba(color, 1),
+              weight: '800',
+            }),
+            paragraph('', { size: 13, color: 'ink', spans: ruleSpans(upgradeDescribe(def, next), color) }),
+          ],
+          { padding: 10, gap: 4, onTap: () => actions.pick(def.id) },
+        ),
+      );
+    }
+  }
+
   // The build strip, folded by default like the DOM phone's (`quick-closed`): the footer's
   // 「丢弃」 pill unfolds it. Open, it is one sigil tile per owned upgrade (strongest first), a
   // cross on each; a tap raises the question over the strip — a second tap confirms.
@@ -469,7 +496,7 @@ export function draftTree(
       const held = owned[disc] ?? 0;
       const name = UPGRADE_MAP[disc] ? upgradeName(UPGRADE_MAP[disc]) : disc;
       const holders = dependentsBrokenBy(disc, owned, held - 1);
-      const leaves = model.options.filter((option) => (option.requires?.[disc] ?? 0) > held - 1);
+      const leaves = model.options.filter((option) => losesRequirement(option, disc, owned, held - 1));
       const askText =
         held <= 1
           ? t('draft.discardAsk', { name })

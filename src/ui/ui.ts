@@ -25,6 +25,7 @@ import {
   upgradeFlavor,
   upgradeName,
   upgradeNameById,
+  upgradeRequirementText,
 } from '../i18n/content';
 import {
   bossCodexCode,
@@ -81,7 +82,7 @@ import { ACHIEVEMENTS } from '../game/economy/achievements';
 import { RELIC_LINES, RELICS, relicBody, relicTitle, type RelicDef } from '../game/economy/relics';
 import { dayKey } from '../game/economy/coins';
 import { UPGRADES, UPGRADE_MAP } from '../game/upgrades/defs';
-import { dependentsBrokenBy } from '../game/upgrades/draft';
+import { dependentsBrokenBy, losesRequirement } from '../game/upgrades/draft';
 import { RARITY_INFO, RARITY_ORDER, TAG_INFO, upgradeColor } from '../game/upgrades/present';
 import type { UpgradeDef } from '../game/upgrades/types';
 import type { Leaderboard } from '../net/leaderboard';
@@ -1172,6 +1173,44 @@ export class UI implements HudHost {
     byId('speed-row').replaceChildren(...chips);
   }
 
+  private renderAmplifiers(session: Session, entrance: boolean): void {
+    const section = byId<HTMLDetailsElement>('draft-amplifiers');
+    const options = session.amplifiers;
+    section.hidden = !options.length;
+    if (entrance || section.hidden) section.open = false;
+    section.replaceChildren();
+    if (section.hidden) return;
+    section.append(
+      el(
+        'summary',
+        {},
+        el('strong', { text: t('draft.amplifiers') + ' · ' + options.length }),
+        el('span', { text: options.map(upgradeName).join(' / ') }),
+      ),
+      el('p', { text: t('draft.amplifierHint') }),
+      el(
+        'div',
+        { class: 'amp-grid' },
+        ...options.map((def) => {
+          const next = (session.run.upgrades[def.id] ?? 0) + 1;
+          const color = RARITY_INFO[def.rarity].color;
+          return el(
+            'button',
+            {
+              type: 'button',
+              style: '--c:' + hexCss(color),
+              onClick: () => this.actions.choose(def.id),
+            },
+            el('img', { src: sigil(def.id, color), alt: '', draggable: 'false' }),
+            el('strong', { text: upgradeName(def) }),
+            el('span', { text: `Lv${next}/${def.maxLevel}` }),
+            el('span', { class: 'amp-desc', html: upgradeDescribe(def, next) }),
+          );
+        }),
+      ),
+    );
+  }
+
   showDraft(info: SessionEvents['draft'], session: Session): void {
     // A new set of cards starts the build strip's question — and its folding — over.
     this.discardAsk = null;
@@ -1224,6 +1263,7 @@ export class UI implements HudHost {
         el('div', { class: 'card-slot' }, card, ...(__TOY__ ? [] : [this.pinCorner(def, session)]), this.banCorner(def, session)),
       );
     });
+    this.renderAmplifiers(session, entrance);
     const reward = info.reward;
     setText(
       byId('draft-eyebrow'),
@@ -1350,7 +1390,9 @@ export class UI implements HudHost {
       return back;
     }
     // Cards on the table that need this level leave with it: said here, before the click that does it.
-    const leaves = session.draft.filter((option) => (option.requires?.[ask.def.id] ?? 0) > next);
+    const leaves = session.draft.filter((option) =>
+      losesRequirement(option, ask.def.id, session.run.upgrades, next),
+    );
     // The last level comes off outright; any other drops the upgrade one step.
     const askText =
       level === 1 ? t('draft.discardAsk', { name }) : t('draft.discardAskLower', { name, lv: level, next });
@@ -3283,11 +3325,7 @@ export class UI implements HudHost {
             el('h3', { text: `${info.en} · ${rarityName(rarity)} × ${defs.length}` }),
             ...defs.map((def) => {
               const color = upgradeColor(def.tags, def.rarity);
-              const requires = def.requires
-                ? Object.entries(def.requires)
-                    .map(([id, min]) => `${upgradeNameById(id)} Lv${min}`)
-                    .join('、')
-                : '';
+              const requires = upgradeRequirementText(def);
               return el(
                 'article',
                 { class: 'codex-row', style: `--rarity:${hexCss(info.color)};--c:${hexCss(color)}` },
@@ -3315,7 +3353,7 @@ export class UI implements HudHost {
                         html: t('codex.maxedDesc', { desc: upgradeDescribe(def, def.maxLevel) }),
                       })
                     : null,
-                  requires ? el('p', { class: 'req', text: t('codex.requires', { list: requires }) }) : null,
+                  requires ? el('p', { class: 'req', text: requires }) : null,
                   el('div', { class: 'chips' }, ...tagChips(def)),
                 ),
               );

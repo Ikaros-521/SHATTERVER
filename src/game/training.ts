@@ -25,7 +25,19 @@ import { STARTERS, type Starter } from './starters';
 import { DRIVES } from './drives';
 import { isCompanionId, isCompanionSkill, type CompanionPick } from './companions';
 import type { Session, SessionOptions } from './session';
-import { UPGRADES, UPGRADE_MAP } from './upgrades/defs';
+import { UPGRADE_MAP } from './upgrades/defs';
+import { availableUpgrades } from './upgrades/draft';
+
+export const AMPLIFIER_BUILD = {
+  combo: 1,
+  relay: 2,
+  laser: 1,
+  orbital: 1,
+  thunderhead: 1,
+  widebeam: 1,
+  pulseclock: 1,
+  parallel: 1,
+} as const;
 
 /** The boss levels a training run may open on: every fifth sector, through the campaign's end. */
 export const TRAINING_LEVELS: readonly number[] = (() => {
@@ -172,7 +184,7 @@ export function campaignPicksAt(level: number): number {
 export function randomTrainingBuild(level: number, rng: () => number = Math.random): Record<string, number> {
   const build: Record<string, number> = {};
   for (let picks = campaignPicksAt(level); picks > 0; picks--) {
-    const open = UPGRADES.filter((def) => (build[def.id] ?? 0) < def.maxLevel);
+    const open = availableUpgrades(build);
     if (open.length === 0) break;
     const def = open[Math.floor(rng() * open.length)]!;
     build[def.id] = (build[def.id] ?? 0) + 1;

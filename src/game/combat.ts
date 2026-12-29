@@ -38,6 +38,7 @@ import {
 } from './entities';
 import { REACTIONS, type ReactionDef, type ReactionId } from './levels/definitions';
 import type { BossDisc } from './character';
+import { laserCount } from './upgrades/stats';
 import type { World } from './world';
 
 /**
@@ -764,7 +765,8 @@ export function fireLasers(world: World): void {
   const s = world.live;
   const paddle = world.paddle;
   const power = basePower(world);
-  const n = s.laserLevel;
+  const n = laserCount(s);
+  const damage = power * LASER_DAMAGE * s.laserLevel;
   const discs = world.strikableDiscs();
 
   for (let i = 0; i < n; i++) {
@@ -773,7 +775,7 @@ export function fireLasers(world: World): void {
     let discTarget: BossDisc | null = null;
     let reach = paddle.y;
     for (const brick of world.bricks) {
-      if (brick.dead || Math.abs(brick.x - x) > brick.w / 2) continue;
+      if (brick.dead || Math.abs(brick.x - x) > brick.w / 2 + s.beamPadding) continue;
       const bottom = brick.y + brick.h / 2;
       if (bottom < reach) {
         reach = bottom;
@@ -784,7 +786,7 @@ export function fireLasers(world: World): void {
     // Her discs stand in the lane the same way: the beam lands on whichever of them and the bricks
     // is the obstruction highest up.
     for (const disc of discs) {
-      if (Math.abs(disc.x - x) > disc.radius) continue;
+      if (Math.abs(disc.x - x) > disc.radius + s.beamPadding) continue;
       const bottom = disc.y + disc.radius;
       if (bottom < reach) {
         reach = bottom;
@@ -804,20 +806,20 @@ export function fireLasers(world: World): void {
         !paddleAlone(bullet) &&
         bullet.y > reach &&
         bullet.y < paddle.y &&
-        Math.abs(bullet.x - x) < 12
+        Math.abs(bullet.x - x) < 12 + s.beamPadding
       ) {
         bullet.dead = true;
         world.events.emit('bulletPop', { x: bullet.x, y: bullet.y, blocked: false });
       }
     }
-    world.events.emit('laser', { x0: x, y0: paddle.y - PADDLE_H / 2, x1: x, y1: reach });
+    world.events.emit('laser', { x0: x, y0: paddle.y - PADDLE_H / 2, x1: x, y1: reach, width: 5 + s.beamPadding });
     if (target) {
-      applyDamage(world, target, power * LASER_DAMAGE * n, makeCtx(x, reach, power, 'secondary'));
+      applyDamage(world, target, damage, makeCtx(x, reach, power, 'secondary'));
       world.tricks?.refract(target, power);
-      if (s.prism) refract(world, x, reach, power, discs);
+      if (s.prism) refract(world, x, reach, power, discs, target);
     } else if (discTarget) {
-      world.strikeCharacterDisc(discTarget, power * LASER_DAMAGE * n, 0, 1, x, reach);
-      if (s.prism) refract(world, x, reach, power, discs);
+      world.strikeCharacterDisc(discTarget, damage, 0, 1, x, reach);
+      if (s.prism) refract(world, x, reach, power, discs, discTarget);
     }
   }
 }
@@ -826,13 +828,21 @@ export function fireLasers(world: World): void {
  * Prism: a laser that lands splits sideways, into the nearest brick on either side of the hit —
  * or the nearest disc of hers, within the same reach.
  */
-function refract(world: World, x: number, y: number, power: number, discs: readonly BossDisc[]): void {
+function refract(
+  world: World,
+  x: number,
+  y: number,
+  power: number,
+  discs: readonly BossDisc[],
+  primary: Brick | BossDisc,
+): void {
   for (const side of [-1, 1]) {
     let target: Brick | null = null;
     let discTarget: BossDisc | null = null;
     let best = PRISM_RANGE;
     for (const brick of world.bricks) {
-      if (brick.dead) continue;
+      // With a wider lane the primary target can itself be to one side of the beam.
+      if (brick.dead || brick === primary) continue;
       const gap = (brick.x - x) * side - brick.w / 2;
       // Only bricks level with the hit: a beam bending up or down the wall would not read as a refraction.
       if (gap <= 0 || gap >= best || Math.abs(brick.y - y) > brick.h) continue;
@@ -841,6 +851,7 @@ function refract(world: World, x: number, y: number, power: number, discs: reado
       discTarget = null;
     }
     for (const disc of discs) {
+      if (disc === primary) continue;
       const gap = (disc.x - x) * side - disc.radius;
       if (gap <= 0 || gap >= best || Math.abs(disc.y - y) > disc.radius) continue;
       best = gap;
@@ -862,24 +873,25 @@ function refract(world: World, x: number, y: number, power: number, discs: reado
 /** Orbital lances: vertical beams that pierce every brick in a column — and every disc of hers under one. */
 export function fireOrbital(world: World): void {
   const s = world.live;
+  if (!s.orbitalCount) return;
   const alive = world.bricks.filter((b) => !b.dead);
   const discs = world.strikableDiscs();
   if (alive.length === 0 && discs.length === 0) return;
   const power = basePower(world);
 
-  for (let i = 0; i < s.orbitalCount; i++) {
+  for (let i = 0; i < s.orbitalCount + s.extraBeams; i++) {
     // The column is drawn by lot from the field and her alike: both are worth a lance.
     const onDisc =
       discs.length > 0 &&
       (alive.length === 0 || world.rng.chance(discs.length / (discs.length + alive.length)));
     const x = onDisc ? world.rng.pick(discs).x : world.rng.pick(alive).x;
-    world.events.emit('beam', { x, color: 0xffe14d, width: 30 });
+    world.events.emit('beam', { x, color: 0xffe14d, width: 30 + 2 * s.beamPadding, padding: s.beamPadding });
     for (const brick of alive) {
-      if (brick.dead || Math.abs(brick.x - x) > brick.w / 2 + 16) continue;
+      if (brick.dead || Math.abs(brick.x - x) > brick.w / 2 + 16 + s.beamPadding) continue;
       applyDamage(world, brick, power * s.orbitalDamage, makeCtx(x, brick.y, power, 'secondary'));
     }
     for (const disc of discs) {
-      if (Math.abs(disc.x - x) > disc.radius + 16) continue;
+      if (Math.abs(disc.x - x) > disc.radius + 16 + s.beamPadding) continue;
       world.strikeCharacterDisc(disc, power * s.orbitalDamage, 0, 1, disc.x, disc.y);
     }
   }

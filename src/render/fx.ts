@@ -34,6 +34,7 @@ export interface FxSettings {
 }
 
 interface Beam {
+  column?: boolean;
   x0: number;
   y0: number;
   x1: number;
@@ -307,12 +308,12 @@ export class Fx {
       on('hurt', (e) => this.onHurt(e)),
       on('pickup', (e) => this.onPickup(e.x, e.y, e.kind)),
       on('bolt', (e) => this.onBolt(e.x0, e.y0, e.x1, e.y1, e.color)),
-      on('laser', (e) => this.onLaser(e.x0, e.y0, e.x1, e.y1, e.color)),
+      on('laser', (e) => this.onLaser(e.x0, e.y0, e.x1, e.y1, e.color, e.width)),
       on('companion', (e) => this.flare(e.x, e.y, e.boosted ? 16 : 10, 60, e.color, 0.16, 2.4)),
       on('beam', (e) =>
         e.form === 'lance'
           ? this.onLance(e.x, e.color, e.blocked ?? false, e.tips)
-          : this.onBeam(e.x, e.color, e.blocked),
+          : this.onBeam(e.x, e.color, e.blocked, e.padding),
       ),
       on('plunge', (e) => this.onPlunge(e.x, e.y, e.width, e.depth, e.moment, e.color)),
       // Pallas: pale-cyan hexagon panels assembling in, a face spent where the blow landed, and
@@ -972,18 +973,18 @@ export class Fx {
     this.camera.shake(dense ? 0.006 : 0.018);
   }
 
-  private onLaser(x0: number, y0: number, x1: number, y1: number, color = 0xffe14d): void {
+  private onLaser(x0: number, y0: number, x1: number, y1: number, color = 0xffe14d, width = 5): void {
     this.frameEvents++;
     if (this.beams.length < MAX_BEAMS) {
-      this.beams.push({ x0, y0, x1, y1, width: 5, life: 0.13, maxLife: 0.13, color });
+      this.beams.push({ x0, y0, x1, y1, width, life: 0.13, maxLife: 0.13, color });
     }
     this.flare(x1, y1, 14, 44, color, 0.1, 1.8);
   }
 
-  private onBeam(x: number, color: number, blocked = false): void {
+  private onBeam(x: number, color: number, blocked = false, padding = 0): void {
     this.frameEvents += 2;
     if (this.beams.length < MAX_BEAMS) {
-      this.beams.push({ x0: x, y0: 0, x1: x, y1: ARENA_H, width: 38, life: 0.46, maxLife: 0.46, color });
+      this.beams.push({ x0: x, y0: 0, x1: x, y1: ARENA_H, column: true, width: 38 + padding, life: 0.46, maxLife: 0.46, color });
     }
     if (blocked) {
       // A held lane meets the light: the lane still flashes its whole height, but the ground was
@@ -1079,7 +1080,7 @@ export class Fx {
       return;
     }
     if (this.beams.length < MAX_BEAMS) {
-      this.beams.push({ x0: x, y0: 0, x1: x, y1: y + depth, width: 44, life: 0.34, maxLife: 0.34, color });
+      this.beams.push({ x0: x, y0: 0, x1: x, y1: y + depth, column: true, width: 44, life: 0.34, maxLife: 0.34, color });
     }
     this.flare(x, ground, width * 0.3, width * 1.3, color, 0.3, 1.5);
     this.ring(x, ground, width * 0.3, width * 1.6, color, 1, 0.45);

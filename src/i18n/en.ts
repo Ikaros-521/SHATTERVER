@@ -1,4 +1,5 @@
 import {
+  BEAM_PADDING,
   BREAKPOINT_MULT,
   BREAKPOINT_OD_GAIN,
   LAST_STAND_BONUS,
@@ -10,6 +11,8 @@ import {
   PARRY_REFILL,
   PARRY_REBOUND_DAMAGE,
   PARRY_REBOUND_ENERGY,
+  PULSE_RATE,
+  relayPercent,
 } from '../game/config';
 import { b, pct } from '../game/upgrades/format';
 import type { ContentOverrides } from './content-types';
@@ -621,6 +624,8 @@ export const en: UiDict & { content: ContentOverrides } = {
     title: 'Pick one upgrade',
     eyebrow: 'SECTOR {code} CLEAR',
     swarmEyebrow: 'SWARM · WAVE {n}',
+    amplifiers: 'Amplifiers',
+    amplifierHint: 'Choosing an amplifier uses this pick.',
     reroll: 'Reroll',
     skip: 'Skip',
     newUpgrade: 'NEW',
@@ -838,6 +843,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     maxLevel: 'Max Lv {n}',
     unique: 'Unique',
     undiscovered: 'Not yet seen',
+    requiresAny: 'Requires one of {list}',
     requires: 'Requires {list}',
     maxedDesc: 'At max: {desc}',
     nextLevel: 'Next level: {desc}',
@@ -1057,7 +1063,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         <li><b>The warning line</b> — the brick wall keeps sinking; a brick that sinks past the red line at the bottom shatters and costs −1 shield.</li>
         <li><b>Barrages</b> — turrets and bosses fire at the paddle. Intercept them with the paddle; one that slips past the bottom costs −1 shield.</li>
       </ul>
-      <p>After each hit you get about a second of grace before the next one can land, but your combo resets and some Overdrive charge drains away.</p>
+      <p>After each hit you get about a second of grace before the next one can land, and lose some Overdrive charge. Your combo resets unless Relay preserves a portion.</p>
       <p>Recovery: clearing a boss restores +1; hearts occasionally drop in a level — catch one for +1. <b>At zero shields, the run ends.</b></p>`
           : `
       <p>The row of glowing cells in the top-left corner is your <b>shield</b> (your life): it starts at {maxHp}, and some upgrades raise the cap.</p>
@@ -1067,7 +1073,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         <li><b>Barrages</b> — turrets and bosses fire at the paddle. Intercept them with the paddle; one that slips past the bottom costs −1 shield.</li>
         <li><b>Beams and ground moves</b> — a beam cannot be blocked; stand anywhere else and it cannot touch you. A ground move lands on its lit marker, beat after beat — leave the marker and it misses.</li>
       </ul>
-      <p>After each hit you get about a second of grace before the next one can land, but your combo resets and some Overdrive charge drains away.</p>
+      <p>After each hit you get about a second of grace before the next one can land, and lose some Overdrive charge. Your combo resets unless Relay preserves a portion.</p>
       <p>Recovery: clearing a boss restores +1; hearts occasionally drop in a level — catch one for +1. <b>At zero shields, the run ends.</b></p>`,
       },
       {
@@ -1601,6 +1607,30 @@ export const en: UiDict & { content: ContentOverrides } = {
         name: 'Combo Flow',
         flavor: 'Do not stop.',
         describe: (lv) => `Every 10 combo, damage ${b('+' + pct(0.05 * lv))}. ${b('No cap')}.`,
+      },
+      relay: {
+        name: 'Relay',
+        flavor: 'Catch the next ball to keep building.',
+        describe: (lv) =>
+          `Each timeout or shield hit keeps ${b(relayPercent(lv) + '%')} of your combo, rounded down, and restarts the timer.`,
+      },
+      widebeam: {
+        name: 'Wide Beam',
+        flavor: 'Aim between two columns.',
+        describe: (lv) =>
+          `Laser Array and Orbital Lance beams reach ${b(BEAM_PADDING * lv)} farther on each side. Lasers also clear light orbs across the wider lane.`,
+      },
+      pulseclock: {
+        name: 'Pulse Clock',
+        flavor: 'Less time between pulses.',
+        describe: (lv) =>
+          `Laser Array, Orbital Lance and Thunderhead trigger ${b(pct(PULSE_RATE * lv))} more often.`,
+      },
+      parallel: {
+        name: 'Parallel Beams',
+        flavor: 'Cover another lane.',
+        describe: () =>
+          `Laser Array and Orbital Lance each add ${b('1 beam')} per activation. Damage per beam stays the same.`,
       },
       chainreaction: {
         name: 'Chain Reaction',

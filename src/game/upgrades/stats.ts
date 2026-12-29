@@ -32,6 +32,7 @@ export interface BuildStats {
   critChance: number;
   critMult: number;
   comboDamagePer10: number;
+  comboKeepPercent: number;
   echoChance: number;
   echoDamage: number;
   echoDelay: number;
@@ -77,6 +78,10 @@ export interface BuildStats {
   empowerBonus: number;
   empowerDuration: number;
   laserLevel: number;
+  /** Extra lanes do not raise the damage rank or enable a missing protocol. */
+  extraBeams: number;
+  beamPadding: number;
+  autoRate: number;
   orbitalCount: number;
   orbitalDamage: number;
   /** Levels of the Riposte protocol: blocked shots are batted back while charges last. */
@@ -178,6 +183,7 @@ export function defaultStats(): BuildStats {
     critChance: 0.05,
     critMult: 2,
     comboDamagePer10: 0,
+    comboKeepPercent: 0,
     echoChance: 0,
     echoDamage: 0.6,
     echoDelay: 0.25,
@@ -218,6 +224,9 @@ export function defaultStats(): BuildStats {
     empowerBonus: 0,
     empowerDuration: 3,
     laserLevel: 0,
+    extraBeams: 0,
+    beamPadding: 0,
+    autoRate: 1,
     orbitalCount: 0,
     orbitalDamage: 3,
 
@@ -271,6 +280,10 @@ export function defaultStats(): BuildStats {
 
     aegis: false,
   };
+}
+
+export function laserCount(stats: BuildStats): number {
+  return stats.laserLevel > 0 ? stats.laserLevel + stats.extraBeams : 0;
 }
 
 /** Folds every owned upgrade into one stat block. Pure and deterministic. */

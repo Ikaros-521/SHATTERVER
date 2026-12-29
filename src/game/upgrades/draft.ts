@@ -76,6 +76,7 @@ export function rarityWeights(
 }
 
 export function meetsRequires(def: UpgradeDef, levels: Record<string, number>): boolean {
+  if (def.requiresAny && !def.requiresAny.some((id) => (levels[id] ?? 0) > 0)) return false;
   if (!def.requires) return true;
   return Object.entries(def.requires).every(([id, min]) => (levels[id] ?? 0) >= min);
 }
@@ -83,6 +84,18 @@ export function meetsRequires(def: UpgradeDef, levels: Record<string, number>): 
 /** Upgrades that can still be taken: below max level, with prerequisites satisfied. */
 export function availableUpgrades(levels: Record<string, number>): UpgradeDef[] {
   return UPGRADES.filter((u) => (levels[u.id] ?? 0) < u.maxLevel && meetsRequires(u, levels));
+}
+
+/** Shared by discard enforcement and the preview of cards leaving the table. */
+export function losesRequirement(
+  def: UpgradeDef,
+  id: string,
+  levels: Record<string, number>,
+  nextLevel: number,
+): boolean {
+  if ((def.requires?.[id] ?? 0) > nextLevel) return true;
+  if (nextLevel > 0 || !def.requiresAny?.includes(id)) return false;
+  return !def.requiresAny.some((other) => other !== id && (levels[other] ?? 0) > 0);
 }
 
 /**
@@ -95,7 +108,7 @@ export function dependentsBrokenBy(
   levels: Record<string, number>,
   nextLevel: number,
 ): UpgradeDef[] {
-  return UPGRADES.filter((u) => (levels[u.id] ?? 0) > 0 && (u.requires?.[id] ?? 0) > nextLevel);
+  return UPGRADES.filter((u) => (levels[u.id] ?? 0) > 0 && losesRequirement(u, id, levels, nextLevel));
 }
 
 function synergyBoost(def: UpgradeDef, owned: Set<string>): number {

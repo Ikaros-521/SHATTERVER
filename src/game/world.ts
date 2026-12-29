@@ -540,7 +540,7 @@ export interface WorldEvents {
   explode: { x: number; y: number; radius: number; color: number; kind: ExplosionKind; blocked?: boolean };
   bolt: { x0: number; y0: number; x1: number; y1: number; color: number };
   /** A beam drawn from one point to another: a laser's lance, or a strike of a companion's column. */
-  laser: { x0: number; y0: number; x1: number; y1: number; color?: number };
+  laser: { width?: number; x0: number; y0: number; x1: number; y1: number; color?: number };
   /**
    * A told-of lane struck: where, in whose colour, how wide, and whether the paddle held it. A
    * wing thrust's strike says where its edges ran in from — the ends of her wings as they stood
@@ -550,6 +550,7 @@ export interface WorldEvents {
     x: number;
     color: number;
     width: number;
+    padding?: number;
     blocked?: boolean;
     form?: 'lance' | 'bolt';
     tips?: WingTips;
@@ -1541,9 +1542,9 @@ export class World {
       this.comboCarryUntil = this.time + SWARM_COMBO_FADE;
     }
     if (this.combo >= 10) this.events.emit('comboLost', { combo: this.combo });
-    this.combo = 0;
-    this.comboTier = -1;
-    this.comboTimer = 0;
+    this.combo = Math.floor((this.combo * this.live.comboKeepPercent) / 100);
+    this.comboTier = comboTierOf(this.combo);
+    this.comboTimer = this.combo > 0 ? COMBO_TIME : 0;
   }
 
   /** Adds (or, with a negative amount, drains) overdrive energy. Gains scale with the build; drains never do. */
@@ -4102,22 +4103,23 @@ export class World {
 
   private updateAbilities(dt: number): void {
     const s = this.live;
+    const charge = dt * s.autoRate;
     if (s.laserLevel > 0) {
-      this.laserCd -= dt;
+      this.laserCd -= charge;
       if (this.laserCd <= 0) {
         this.laserCd = LASER_INTERVAL / (this.odActive ? 2 : 1);
         fireLasers(this);
       }
     }
     if (s.orbitalCount > 0) {
-      this.orbitalCd -= dt;
+      this.orbitalCd -= charge;
       if (this.orbitalCd <= 0) {
         this.orbitalCd = ORBITAL_INTERVAL;
         fireOrbital(this);
       }
     }
     if (s.thunder > 0) {
-      this.thunderCd -= dt;
+      this.thunderCd -= charge;
       if (this.thunderCd <= 0) {
         this.thunderCd = THUNDER_INTERVAL;
         this.callThunder(s.thunder);

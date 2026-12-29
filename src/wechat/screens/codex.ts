@@ -38,7 +38,7 @@ import {
   tagName,
   upgradeDescribe,
   upgradeName,
-  upgradeNameById,
+  upgradeRequirementText,
 } from '../../i18n/content';
 import { rgba } from '../../ui/canvas/theme';
 import type { TextMeasurer } from '../../ui/canvas/text';
@@ -429,11 +429,7 @@ function upgradeGroups(state: CodexState, env: Env): Widget[] {
         groupHead(`${info.en} · ${rarityName(rarity)} × ${defs.length}`, info.color),
         defs.map((def) => {
           const color = upgradeColor(def.tags, def.rarity);
-          const requires = def.requires
-            ? Object.entries(def.requires)
-                .map(([id, min]) => `${upgradeNameById(id)} Lv${min}`)
-                .join('、')
-            : '';
+          const requires = upgradeRequirementText(def);
           return codexRow(
             sigil(def.id, color, art),
             info.color,
@@ -461,7 +457,7 @@ function upgradeGroups(state: CodexState, env: Env): Widget[] {
                       ] as [number, Widget],
                     ]
                   : []),
-                ...(requires ? [[6, req(t('codex.requires', { list: requires }))] as [number, Widget]] : []),
+                ...(requires ? [[6, req(requires)] as [number, Widget]] : []),
                 [
                   8,
                   row(

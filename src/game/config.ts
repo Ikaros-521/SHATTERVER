@@ -343,11 +343,19 @@ export const SWARM_LEVEL_PER_WAVE = 0.4;
  */
 export const SWARM_BOSS_WALLS = 0.7;
 /**
- * The swarm descent squeeze (`world.ts`): from wave `SWARM_SQUEEZE_WAVE` on, each wave's field
- * lands this much harder than the last — the endgame spiral that finally outruns the build.
+ * The field's initial acceleration, up to the start of the soft cap.
  */
 export const SWARM_SQUEEZE_PER_WAVE = 0.04;
 export const SWARM_SQUEEZE_WAVE = 30;
+/** After this wave, reach halfway to the standard limit in SWARM_DESCENT_HALF_SPAN waves. */
+export const SWARM_SOFT_CAP_WAVE = 100;
+export const SWARM_DESCENT_LIMIT = 60;
+export const SWARM_DESCENT_HALF_SPAN = 60;
+/** Minimum game seconds between a row becoming clearable and reaching the danger line. */
+export const SWARM_CLEAR_WINDOW = 2;
+/** A broken combo leaves a fading share of its damage bonus only. */
+export const SWARM_COMBO_KEEP = 0.7;
+export const SWARM_COMBO_FADE = 5;
 /**
  * What a swarm wave's wall is worth against the campaign ladder at the wave's own depth
  * (`world.ts`). The ladder was cut for a build that drafts once a level; a swarm build outgrows
@@ -388,7 +396,8 @@ export const SWARM_HERS_SECONDS = 40;
 export const SWARM_HERS_SPLASH = 12;
 /**
  * The swarm's landing hold (`combat.ts`): for this long after a poured brick's row comes under
- * the top line, the brick keeps `SWARM_LAND_KEEP` of its hit points whatever lands on it — ball,
+ * the top line (shortened to preserve SWARM_CLEAR_WINDOW), the brick keeps `SWARM_LAND_KEEP`
+ * of its hit points whatever lands on it — ball,
  * blast, chain, beam or corrosion. A wall used to vanish while it was still sliding in, gone
  * inside its own pour time for a hot build, and no amount of hit points held it. The hold is
  * counted row by row as the wall slides in, bottom row first, so the bricks come out of it in

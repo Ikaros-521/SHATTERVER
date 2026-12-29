@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { RNG, hashCombine } from '../src/core/rng';
+import { difficultyOf, type DifficultyId } from '../src/game/difficulty';
 import {
+  COMBO_TIME,
+  SWARM_CLEAR_WINDOW,
   SWARM_BOSS_EVERY,
   SWARM_BOSS_WALLS,
   SWARM_DRAFT_GAP,
@@ -19,7 +22,7 @@ import {
   SWARM_XP_FIRST,
   hpUnit,
 } from '../src/game/config';
-import { applyDamage, makeCtx } from '../src/game/combat';
+import { applyDamage, basePower, makeCtx } from '../src/game/combat';
 import { bossDurabilityAt } from '../src/game/character';
 import { BOSS_LOOP, blowsLeft, homeLevelOf } from '../src/game/characterBoss';
 import { BRICK_HP } from '../src/game/entities';
@@ -474,7 +477,7 @@ function resumedSwarm(
   seed: number,
   wave: number,
   drafts: number,
-  options: { bot?: boolean; autoDraft?: boolean; characterBoss?: boolean } = {},
+  options: { bot?: boolean; autoDraft?: boolean; characterBoss?: boolean; difficulty?: DifficultyId } = {},
 ): Session {
   const live = swarmSession(seed, options);
   const cp = live.toCheckpoint(false);
@@ -482,6 +485,7 @@ function resumedSwarm(
   cp.swarm = { wave, xpNext: SWARM_XP_FIRST, drafts };
   const restored = new Session('swarm', seed, {
     restore: cp,
+    difficulty: difficultyOf(options.difficulty ?? 'standard'),
     bot: options.bot,
     characterBoss: options.characterBoss,
   });
@@ -758,6 +762,69 @@ describe('swarm: the draft is priced by the cards dealt', () => {
 });
 
 describe('swarm: the landing hold', () => {
+  it('keeps the early climb and approaches the standard speed limit from below', () => {
+    const speeds = [51, 101, 151, 201, 501].map((wave) => {
+      const session = resumedSwarm(9, wave, 20);
+      const world = session.world;
+      play(session, () => world.state === 'playing', 3);
+      const offset = world.fieldOffset;
+      world.update(DT);
+      return (world.fieldOffset - offset) / DT;
+    });
+    expect(speeds[0]).toBeCloseTo(7.06 * 1.84);
+    expect(speeds.map(Math.round)).toEqual([13, 38, 48, 52, 57]);
+  });
+
+  it.each(['standard', 'abyss'] as const)('leaves every row at least two seconds to clear on %s', (difficulty) => {
+    let shortened = 0;
+    let shortest = Infinity;
+    for (const wave of [201, 251, 501]) {
+      const session = resumedSwarm(9, wave, 20, { difficulty });
+      const world = session.world;
+      const wall = new Set(plainBricks(world));
+      expect(wall.size).toBeGreaterThan(0);
+      for (const brick of wall) {
+        if ((brick.freshT ?? 0) < SWARM_LAND_HOLD) shortened++;
+      }
+      // Let the whole wall cross, including stragglers that see the next pour.
+      play(session, () => world.state === 'playing', 3);
+      world.balls.length = 0;
+      world.events.on('breach', ({ brick }) => {
+        if (!wall.delete(brick)) return;
+        const released = Math.ceil((brick.freshT ?? 0) / DT) * DT;
+        shortest = Math.min(shortest, world.time - released);
+      });
+      for (let i = 0; i < 20 / DT && wall.size; i++) {
+        world.hp = world.maxHp;
+        world.update(DT);
+      }
+      expect(wall.size).toBe(0);
+    }
+    expect(shortened).toBeGreaterThan(0);
+    expect(shortest).toBeGreaterThanOrEqual(SWARM_CLEAR_WINDOW - 1e-8);
+  });
+
+  it('refreshes an existing streak at the hold floor without rewarding blocked hits', () => {
+    const world = resumedSwarm(9, 2, 0).world;
+    const brick = plainBricks(world).find((b) => !b.shield)!;
+    const hit = (source: 'ball' | 'secondary' | 'area' | 'dot') =>
+      applyDamage(world, brick, brick.maxHp, makeCtx(brick.x, brick.y, 1, source));
+    hit('ball');
+    expect(world.combo).toBe(1);
+    const before = [world.score, world.totalDamage, world.energy, world.maxCombo];
+    for (const source of ['ball', 'secondary', 'area', 'dot'] as const) {
+      world.comboTimer = 0.1;
+      expect(hit(source)).toBe(0);
+      expect(world.comboTimer).toBe(source === 'ball' || source === 'secondary' ? COMBO_TIME : 0.1);
+    }
+    expect(world.combo).toBe(1);
+    expect([world.score, world.totalDamage, world.energy, world.maxCombo]).toEqual(before);
+    world.combo = world.comboTimer = 0;
+    hit('ball');
+    expect(world.comboTimer).toBe(0);
+    expect(world.combo).toBe(0);
+  });
+
   it('a poured brick keeps part of its hit points for its first moments, whatever lands on it', () => {
     const session = swarmSession(9, { bot: true });
     const world = session.world;
@@ -800,5 +867,49 @@ describe('swarm: the landing hold', () => {
       brick.maxHp,
     );
     expect(brick.dead).toBe(true);
+  });
+});
+
+describe('swarm: combo damage recovery', () => {
+  it('fades only the bonus, takes the stronger streak and never renews the same window', () => {
+    const session = swarmSession(9);
+    session.grant('combo', 3);
+    const world = session.world;
+    play(session, () => world.state === 'playing', 3);
+    const normal = basePower(world);
+    for (let i = 0; i < 1000; i++) world.addCombo();
+    expect(basePower(world) / normal).toBeCloseTo(16);
+    world.damagePlayer(1, { kind: 'breach' });
+    expect(world.combo).toBe(0);
+    expect(world.maxCombo).toBe(1000);
+    expect(basePower(world) / normal).toBeCloseTo(11.5);
+    world.time += 2;
+    expect(basePower(world) / normal).toBeCloseTo(7.3);
+    world.combo = 100;
+    expect(basePower(world) / normal).toBeCloseTo(7.3);
+    world.combo = 500;
+    expect(basePower(world) / normal).toBeCloseTo(8.5);
+    world.comboTimer = DT;
+    world.update(DT);
+    expect(world.combo).toBe(0);
+    expect(world.comboDamageBonus).toBeCloseTo(10.5 * (3 - DT) / 5);
+    world.time += 3;
+    expect(basePower(world)).toBe(normal);
+    world.combo = 100;
+    world.comboTimer = DT;
+    world.update(DT);
+    expect(world.comboDamageBonus).toBeCloseTo(1.05);
+  });
+
+  it.each(['campaign', 'endless'] as const)('keeps immediate reset in %s', (mode) => {
+    const session = new Session(mode, 9);
+    session.start();
+    const world = session.world;
+    play(session, () => world.state === 'playing', 3);
+    world.live.comboDamagePer10 = 0.15;
+    world.combo = 100;
+    expect(world.comboDamageBonus).toBeCloseTo(1.5);
+    world.damagePlayer(1);
+    expect(world.comboDamageBonus).toBe(0);
   });
 });

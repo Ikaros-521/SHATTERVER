@@ -350,9 +350,7 @@ export class HUD {
       [t('hud.statBalls'), String(world.balls.filter((ball) => ball.alive && !ball.child).length)],
       [
         t('hud.statComboBonus'),
-        s.comboDamagePer10 > 0
-          ? `+${Math.round(Math.floor(world.combo / 10) * s.comboDamagePer10 * 100)}%`
-          : '—',
+        s.comboDamagePer10 > 0 ? `+${Math.round(world.comboDamageBonus * 100)}%` : '—',
       ],
       [t('hud.statDamage'), formatNumber(run.totalDamage + world.totalDamage)],
     ];

@@ -4,6 +4,7 @@ import {
   ARENA_W,
   BASE_DMG,
   BREAKPOINT_MULT,
+  COMBO_TIME,
   CHAIN_DECAY,
   LAST_STAND_BONUS,
   LAST_STAND_CAP,
@@ -124,7 +125,7 @@ export const makeCtx = (
 export function basePower(world: World): number {
   const s = world.live;
   let power = BASE_DMG * s.damageMult * world.level.damageMult;
-  if (s.comboDamagePer10 > 0) power *= 1 + Math.floor(world.combo / 10) * s.comboDamagePer10;
+  if (s.comboDamagePer10 > 0) power *= 1 + world.comboDamageBonus;
   if (world.odActive) power *= 2 * s.odDamageBonus;
   if (world.timeStop > 0) power *= 2;
   // 「背水协议」: hurt pays, capped so a nearly-empty shield is a bonus, not a payline.
@@ -195,7 +196,11 @@ export function applyDamage(world: World, brick: Brick, amount: number, ctx: Dam
   // takes nothing, and so leaves no hit to show.
   const held = brick.freshT !== undefined && brick.freshT > world.time;
   if (held) dmg = Math.min(dmg, Math.max(0, brick.hp - Math.max(1, brick.maxHp * SWARM_LAND_KEEP)));
-  if (held && dmg <= 0) return 0;
+  const buildsCombo = ctx.source === 'ball' || ctx.source === 'secondary';
+  if (held && dmg <= 0) {
+    if (buildsCombo && world.combo > 0) world.comboTimer = COMBO_TIME;
+    return 0;
+  }
 
   const dealt = Math.min(brick.hp, dmg);
   brick.hp -= dmg;
@@ -211,7 +216,7 @@ export function applyDamage(world: World, brick: Brick, amount: number, ctx: Dam
   const points = brick.maxHp > worth ? (dealt * worth) / brick.maxHp : dealt;
   world.run.score +=
     points * (1 + world.combo * 0.01) * (1 + world.level.index * 0.25) * world.diff.scoreMult;
-  if (ctx.source === 'ball' || ctx.source === 'secondary') world.addCombo();
+  if (buildsCombo) world.addCombo();
 
   world.events.emit('hit', {
     x: ctx.x,

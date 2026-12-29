@@ -70,6 +70,12 @@ import {
   SWARM_LEVEL_PER_WAVE,
   SWARM_SQUEEZE_PER_WAVE,
   SWARM_SQUEEZE_WAVE,
+  SWARM_SOFT_CAP_WAVE,
+  SWARM_DESCENT_LIMIT,
+  SWARM_DESCENT_HALF_SPAN,
+  SWARM_CLEAR_WINDOW,
+  SWARM_COMBO_KEEP,
+  SWARM_COMBO_FADE,
   SWARM_BOSS_WALLS,
   SWARM_HERS_BLOWS_MAX,
   SWARM_HERS_BLOWS_MIN,
@@ -816,6 +822,8 @@ export class World {
 
   combo = 0;
   comboTimer = 0;
+  private comboCarry = 0;
+  private comboCarryUntil = 0;
   comboTier = -1;
   maxCombo = 0;
   hp: number;
@@ -1506,6 +1514,13 @@ export class World {
 
   // ───────────────────────────── combo & meter ─────────────────────────────
 
+  /** Shared by damage and the HUD. Scoring and records always use the actual combo. */
+  get comboDamageBonus(): number {
+    const bonus = Math.floor(this.combo / 10) * this.live.comboDamagePer10;
+    if (this.time >= this.comboCarryUntil) return bonus;
+    return Math.max(bonus, this.comboCarry * ((this.comboCarryUntil - this.time) / SWARM_COMBO_FADE));
+  }
+
   addCombo(): void {
     this.combo++;
     this.hitAcc++;
@@ -1520,6 +1535,11 @@ export class World {
   }
 
   private breakCombo(): void {
+    // A second break inside this window cannot extend it or bank the carry again.
+    if (this.stream && this.time >= this.comboCarryUntil && this.comboDamageBonus > 0) {
+      this.comboCarry = this.comboDamageBonus * SWARM_COMBO_KEEP;
+      this.comboCarryUntil = this.time + SWARM_COMBO_FADE;
+    }
     if (this.combo >= 10) this.events.emit('comboLost', { combo: this.combo });
     this.combo = 0;
     this.comboTier = -1;
@@ -3676,18 +3696,15 @@ export class World {
     return this.waveLevel(this.streamWave);
   }
 
-  /**
-   * The field's descent for a wave: the level curve, then a squeeze — from
-   * `SWARM_SQUEEZE_WAVE` on each wave lands harder than the last, so the clear windows keep
-   * shrinking and the ladder eventually outruns any build. The run ends by how far it climbed,
-   * never by a clock.
-   */
+  /** Soften the late climb before applying the tier multiplier. */
   private swarmDescentAt(wave: number): number {
     const depth = wave * SWARM_LEVEL_PER_WAVE;
-    const squeeze = 1 + SWARM_SQUEEZE_PER_WAVE * Math.max(0, wave - SWARM_SQUEEZE_WAVE);
-    return (
-      (4 + depth * 0.15) * (1 + (this.diff.descentMult - 1) * Math.min(1, 0.3 + (depth - 1) / 16)) * squeeze
-    );
+    const early = Math.min(wave, SWARM_SOFT_CAP_WAVE);
+    const squeeze = 1 + SWARM_SQUEEZE_PER_WAVE * Math.max(0, early - SWARM_SQUEEZE_WAVE);
+    const start = (4 + early * SWARM_LEVEL_PER_WAVE * 0.15) * squeeze;
+    const extra = wave - early;
+    const speed = lerp(start, SWARM_DESCENT_LIMIT, extra / (extra + SWARM_DESCENT_HALF_SPAN));
+    return speed * (1 + (this.diff.descentMult - 1) * Math.min(1, 0.3 + (depth - 1) / 16));
   }
 
   /**
@@ -3822,6 +3839,14 @@ export class World {
     const bottomY = GRID.y0 + maxRow * GRID.pitchY;
     const shift = GRID.y0 - SWARM_ENTRY_MARGIN - bottomY;
     const sink = Math.max(SWARM_SINK, -shift / SWARM_POUR_SECONDS);
+    // A few remaining bricks may see the next wave's speed. Budget the fastest possible
+    // field over the hold and clear window, even if every pour comes as soon as allowed.
+    const horizon = SWARM_POUR_SECONDS + SWARM_LAND_HOLD + SWARM_CLEAR_WINDOW;
+    const gap = this.stream.pourGap;
+    const fastest = gap > 0
+      ? this.swarmDescentAt(wave + Math.floor(horizon / gap))
+      : SWARM_DESCENT_LIMIT * this.diff.descentMult;
+    const pace = 1 - this.live.slowField;
     for (const cell of cells) {
       const part = BRICK_HP[cell.type];
       const brick = makeBrick({
@@ -3838,8 +3863,17 @@ export class World {
       brick.restY = brick.baseY - shift;
       // The landing hold, counted from the moment the brick's row comes under the top line: the
       // bottom row is in as the wave is born, every row above it a row's spacing later.
-      if (SWARM_LAND_HOLD > 0)
-        brick.freshT = this.time + ((maxRow - cell.row) * GRID.pitchY) / sink + SWARM_LAND_HOLD;
+      if (SWARM_LAND_HOLD > 0) {
+        const hold = ((maxRow - cell.row) * GRID.pitchY) / sink + SWARM_LAND_HOLD;
+        // The pour stops at restY, the field keeps moving. Both paths must reach the line.
+        const line = DANGER_Y - brick.h / 2;
+        const sliding = (line - brick.y) / (sink + fastest);
+        const parked = (line - brick.restY) / fastest;
+        const breachAt = Math.max(sliding, parked) / pace;
+        // Allow for the initial pour step and rounding the release up to a simulation tick.
+        const safeHold = Math.min(hold, breachAt - SWARM_CLEAR_WINDOW - 2 / 60);
+        if (safeHold > 0) brick.freshT = this.time + safeHold;
+      }
       this.bricks.push(brick);
       this.brickTotal++;
       fresh.push(brick);

@@ -88,7 +88,7 @@ const BASE_PREFIXES: readonly string[] = [
  * `AGENTS.md` §2.3/§2.5) — only the web build carries it.
  */
 export const RESERVED_PREFIXES: readonly string[] =
-  __TOY__ || __WECHAT__ ? BASE_PREFIXES : [...BASE_PREFIXES, 'cheddaboards', 'chedda'];
+  __XHS__ || __TOY__ || __WECHAT__ ? BASE_PREFIXES : [...BASE_PREFIXES, 'cheddaboards', 'chedda'];
 
 /**
  * Role words that must not appear as a `_`-separated segment, whatever comes before them. This is

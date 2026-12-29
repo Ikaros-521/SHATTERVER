@@ -1,0 +1,212 @@
+/* One containing block for the fixed canvas, HUD and dialogs. Keep the game and touch
+   coordinates in the same space even when the host reserves a strip at the top. */
+body {
+  position: fixed;
+  transform: translateZ(0);
+  height: auto;
+  top: var(--host-top, calc(48px + var(--safe-area-inset-top, 0px)));
+  bottom: var(--host-bottom, var(--safe-area-inset-bottom, 0px));
+  left: var(--host-left, var(--safe-area-inset-left, 0px));
+  right: var(--host-right, var(--safe-area-inset-right, 0px));
+}
+@supports (top: max(0px, env(safe-area-inset-top))) {
+  body {
+    top: max(
+      var(--host-top, calc(48px + env(safe-area-inset-top, 0px))),
+      var(--safe-area-inset-top, 0px),
+      env(safe-area-inset-top, 0px)
+    );
+    bottom: max(
+      var(--host-bottom, 0px),
+      var(--safe-area-inset-bottom, 0px),
+      env(safe-area-inset-bottom, 0px)
+    );
+    left: max(var(--host-left, 0px), var(--safe-area-inset-left, 0px), env(safe-area-inset-left, 0px));
+    right: max(var(--host-right, 0px), var(--safe-area-inset-right, 0px), env(safe-area-inset-right, 0px));
+  }
+}
+#screen-cloud .dialog {
+  max-height: 100%;
+  overflow-y: auto;
+}
+#cloud-body {
+  min-height: 128px;
+}
+#screen-cloud .dialog-head {
+  margin-bottom: 0;
+}
+#cloud-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 10px 0 0;
+}
+#cloud-tabs .tab {
+  font-size: 13px;
+  padding: 9px 0;
+  letter-spacing: normal;
+}
+#cloud-body .rank-scoreline {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+#cloud-body .rank-chip {
+  flex-shrink: 0;
+}
+#cloud-body .rank-meta {
+  display: none;
+}
+/* Local game emblem. The MiniTool public board does not supply profile pictures. */
+#cloud-body .rank-scoreline::before {
+  content: '';
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 43%, white 8%, #71f5ff 12%, #1881da 27%, transparent 30%),
+    linear-gradient(#58ddff, #58ddff) center 78% / 55% 2px no-repeat,
+    #113051;
+}
+#cloud-body .top1 .rank-scoreline::before {
+  filter: hue-rotate(210deg);
+}
+#cloud-foot .cloud-foot-text {
+  color: var(--accent);
+  font-size: 13px;
+  letter-spacing: normal;
+}
+@media (max-width: 560px) {
+  #screen-cloud .dialog {
+    padding: 16px 12px;
+  }
+  #cloud-body {
+    padding-right: 0;
+  }
+  #cloud-body .cloud-row {
+    padding: 10px 6px;
+    gap: 4px 6px;
+  }
+  #cloud-body .rank-badge {
+    flex-basis: 28px;
+    font-size: 17px;
+  }
+  #cloud-body .rank-main {
+    flex-basis: 7em;
+  }
+  #cloud-body .mine .rank-main {
+    flex-basis: 9em;
+  }
+  #cloud-body .rank-name {
+    font-size: 14px;
+  }
+  #cloud-body .rank-score {
+    font-size: 16px;
+  }
+  #cloud-tabs .tab {
+    font-size: 12px;
+  }
+  #screen-cloud .dialog-foot .btn {
+    flex: none;
+  }
+}
+@media (max-height: 700px) {
+  #screen-cloud .dialog {
+    padding: 10px 12px;
+  }
+  #screen-cloud .eyebrow {
+    display: none;
+  }
+  #screen-cloud .dialog-sub {
+    margin-top: 2px;
+    font-size: 12px;
+  }
+  #screen-cloud .dialog-foot {
+    margin-top: 6px;
+    padding-top: 4px;
+  }
+  #cloud-tabs {
+    margin-top: 4px;
+  }
+  #cloud-tabs .tab {
+    padding: 6px 0;
+  }
+  #cloud-body .cloud-season-note {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  #cloud-body .cloud-row {
+    margin-bottom: 4px;
+    padding-block: 7px;
+  }
+}
+#screen-menu .menu-list {
+  counter-reset: menu;
+}
+#screen-menu .menu-index {
+  counter-increment: menu;
+  font-size: 0;
+}
+#screen-menu .menu-index::after {
+  content: counter(menu, decimal-leading-zero);
+  font-size: 12px;
+}
+#screen-menu {
+  padding-bottom: 56px;
+}
+#xhs-boot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  background: radial-gradient(ellipse at center, #122546, #05060f 70%);
+}
+.xhs-notice {
+  position: absolute;
+  pointer-events: none;
+  bottom: 8px;
+  left: 5%;
+  width: 90%;
+  z-index: 999;
+  padding: 9px;
+  background: #111c35;
+  border: 1px solid #d6ae43;
+  text-align: center;
+  font-size: 13px;
+}
+@supports not (width: min(1vw, 1px)) {
+  .menu,
+  .dialog {
+    width: 100%;
+    max-width: 860px;
+  }
+  .dialog {
+    padding: 16px;
+  }
+  .menu-list {
+    margin: 16px auto;
+    width: 100%;
+    max-width: 390px;
+    grid-gap: 6px;
+  }
+  .menu-item {
+    padding: 9px 14px;
+    grid-gap: 8px;
+  }
+  .logo-cn {
+    font-size: 15vw;
+  }
+  .logo-en {
+    font-size: 14px;
+  }
+  .menu-label {
+    font-size: 16px;
+  }
+  .btn {
+    padding: 12px;
+  }
+}

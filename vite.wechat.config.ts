@@ -9,7 +9,7 @@ import { defineConfig } from 'vite';
  * the project's own cloud function. No source map, same reasoning as the Toy package.
  */
 export default defineConfig({
-  define: { __TOY__: 'false', __WECHAT__: 'true' },
+  define: { __XHS__: 'false', __TOY__: 'false', __WECHAT__: 'true' },
   // Relative base: character-boss art is emitted as package files (`assets/*.webp`), and the
   // runtime's `Image.src` resolves a relative path against the package root — an absolute
   // `/assets/...` would point nowhere. Assets stay files rather than data URLs: the runtime's

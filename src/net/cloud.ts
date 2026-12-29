@@ -79,7 +79,7 @@ export interface CloudOutcome {
   boards: string[];
   rank?: { rank: number; total: number };
   /**
-   * Toy only: this run's month-window rank per landed board (`'all-time'`, `'mode-endless'`,
+   * This run's month-window rank per landed board (`'all-time'`, `'mode-endless'`,
    * …), when placed — the snapshots the season settlement's tier tables pay on.
    */
   seasonRanks?: Record<string, number>;

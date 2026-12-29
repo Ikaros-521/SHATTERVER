@@ -22,6 +22,7 @@
     "vite.config.ts",
     "vite.toy.config.ts",
     "vite.wechat.config.ts",
+    "vite.xhs.config.ts",
     "vitest.config.ts"
   ]
 }

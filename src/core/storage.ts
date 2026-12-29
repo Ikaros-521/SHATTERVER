@@ -1,4 +1,5 @@
 import { DEFAULT_LANG, isLang, type Lang } from './i18n';
+import { xhsStorage } from '../xhs/platform';
 import { wxStorageRead, wxStorageRemove, wxStorageWrite } from './wxstorage';
 import { DEFAULT_DIFFICULTY, isDifficultyId, type DifficultyId } from '../game/difficulty';
 import { bossesDownedThrough } from '../game/characterBoss';
@@ -308,7 +309,7 @@ export const SPEED_SCALE_BY_SETTING = { normal: 1, double: 2, triple: 3 } as con
  * plaintext JSON — a pre-obfuscation plaintext save under the same key still loads, and the next
  * `storeSave` re-writes it obfuscated.
  */
-const KEY = 'shatterverse.save.v1';
+export const SAVE_KEY = 'shatterverse.save.v1';
 
 export const DEFAULT_SETTINGS: Settings = {
   music: 0.55,
@@ -627,7 +628,7 @@ export function loadSave(): SaveData {
   const save = defaultSave();
   let raw: unknown;
   try {
-    const stored = readStored(KEY);
+    const stored = readStored(SAVE_KEY);
     // Obfuscated blobs decode here. A null decode means "not one of ours" — a missing key or a
     // pre-obfuscation plaintext save — and falls through to the JSON below. A blob that fails its
     // checksum (tampered or corrupted) also decodes to null, and the plaintext parse then throws,
@@ -759,7 +760,7 @@ export function runRank(history: RunRecord[], score: number): number {
 export function storeSave(save: SaveData): void {
   try {
     // Obfuscated on every platform: the WeChat package stores through the same codec.
-    writeStored(KEY, encodeSave(JSON.stringify(save)));
+    writeStored(SAVE_KEY, encodeSave(JSON.stringify(save)));
   } catch {
     // Storage can be unavailable (private mode, quota). The game works fine without persistence.
   }
@@ -768,6 +769,7 @@ export function storeSave(save: SaveData): void {
 /** Reads one raw storage string; null when the key is absent or storage is unavailable. */
 export function readStored(key: string): string | null {
   try {
+    if (__XHS__) return xhsStorage.read(key);
     return __WECHAT__ ? wxStorageRead(key) : localStorage.getItem(key);
   } catch {
     return null;
@@ -777,7 +779,8 @@ export function readStored(key: string): string | null {
 /** Writes one raw storage string, swallowing the unavailable-storage cases like storeSave does. */
 export function writeStored(key: string, value: string): void {
   try {
-    if (__WECHAT__) wxStorageWrite(key, value);
+    if (__XHS__) xhsStorage.write(key, value);
+    else if (__WECHAT__) wxStorageWrite(key, value);
     else localStorage.setItem(key, value);
   } catch {
     // Storage can be unavailable (private mode, quota). The game works fine without persistence.
@@ -787,7 +790,8 @@ export function writeStored(key: string, value: string): void {
 /** Drops one storage key entirely; absent keys and unavailable storage are both fine. */
 export function removeStored(key: string): void {
   try {
-    if (__WECHAT__) wxStorageRemove(key);
+    if (__XHS__) xhsStorage.write(key, null);
+    else if (__WECHAT__) wxStorageRemove(key);
     else localStorage.removeItem(key);
   } catch {
     // Storage can be unavailable (private mode, quota). The game works fine without persistence.

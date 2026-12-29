@@ -10,7 +10,7 @@ function bundleWorker(entryPath) {
     cached = build({
       configFile: false,
       logLevel: 'silent',
-      define: { __TOY__: 'false', __WECHAT__: 'false' },
+      define: { __XHS__: 'false', __TOY__: 'false', __WECHAT__: 'false' },
       build: {
         write: false,
         minify: false,

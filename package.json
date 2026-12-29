@@ -11,6 +11,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:toy": "tsc --noEmit && node scripts/build-toy.mjs",
+    "build:xhs": "tsc --noEmit && node scripts/build-xhs.mjs",
     "build:wechat": "tsc --noEmit && node scripts/build-wechat.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
@@ -26,7 +27,9 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "acorn": "^8.19.2",
     "eslint": "^10.15.0",
+    "fflate": "^0.8.4",
     "prettier": "^3.10.1",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.73.0",

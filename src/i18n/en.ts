@@ -209,6 +209,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     htmlLang: 'en',
   },
   boot: {
+    temporary: __XHS__ ? 'Saving unavailable. Progress lasts until you close this page.' : '',
     canvasLabel: 'Game view',
     noscript: 'SHATTERVERSE needs JavaScript to run.',
     fatalTitle: 'SHATTERVERSE',
@@ -355,10 +356,10 @@ export const en: UiDict & { content: ContentOverrides } = {
     codex: 'Codex',
     collection: 'Gallery',
     history: 'Records',
-    cloud: 'Cloud board',
+    cloud: __XHS__ ? 'Xiaohongshu rankings' : 'Cloud board',
     club: 'Game club',
     settings: 'Settings',
-    help: 'Move the mouse to steer · <kbd>Space</kbd>/click for Overdrive · <kbd>P</kbd> to pause',
+    help: __XHS__ ? 'Drag to steer · Tap the prompt for Overdrive · Tap top right to pause' : 'Move the mouse to steer · <kbd>Space</kbd>/click for Overdrive · <kbd>P</kbd> to pause',
     recordsEmpty: 'No records yet. Your first run starts here.',
     recordCampaignDepth: 'Campaign best: sector {n}',
     recordBossNote: ' (bosses down ×{n})',
@@ -695,9 +696,9 @@ export const en: UiDict & { content: ContentOverrides } = {
     causeDealt: 'Damage dealt',
     causeTip: 'Next time: {tip}',
     causeClean: 'Shield untouched',
-    copyDiag: 'Copy diagnostics',
+    copyDiag: __XHS__ ? 'View diagnostics' : 'Copy diagnostics',
     diagCopied: 'Diagnostics copied ✓',
-    diagManual: 'Copy failed — select the text below and copy it by hand',
+    diagManual: __XHS__ ? 'Select the text below. Tap outside the box to close.' : 'Copy failed — select the text below and copy it by hand',
     quotes: [
       'The shield broke. The board remains. Catch the next one from a firm stance.',
       'Some light you catch, some you step around — tell the colours apart and pick your spot.',
@@ -717,7 +718,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     shotSaved: 'Save requested ✓',
     shotFailed: 'Render failed',
     viewHistory: 'Records',
-    cloudBoard: 'Cloud board',
+    cloudBoard: __XHS__ ? 'Xiaohongshu rankings' : 'Cloud board',
     backToMenu: 'Main menu',
   },
   history: {
@@ -738,18 +739,28 @@ export const en: UiDict & { content: ContentOverrides } = {
     stats: 'combo {combo} · damage {damage} · {time} · {date}',
   },
   cloud: {
-    title: 'Cloud board',
-    sub: 'Scores upload automatically. The all-time board mixes every difficulty; per-difficulty and per-mode boards appear once created in the service console.',
+    xhsAnonymous: __XHS__ ? 'Unnamed player' : '',
+    xhsUnavailable: __XHS__ ? 'Rankings unavailable. Local records are still available.' : '',
+    xhsReadFailed: __XHS__ ? 'Could not load the board. Try again later.' : '',
+    xhsRankFailed: __XHS__ ? 'Rank unavailable' : '',
+    xhsOverLimit: __XHS__ ? 'Your rank · 500+' : '',
+    xhsNoScore: __XHS__ ? 'No score this period' : '',
+    xhsNotPlaying: __XHS__ ? 'Not participating yet' : '',
+    xhsFailed: __XHS__ ? 'Score upload failed.' : '',
+    xhsPending: __XHS__ ? 'Score pending confirmation.' : '',
+    xhsPartial: __XHS__ ? 'Some boards updated.' : '',
+    title: __XHS__ ? 'Xiaohongshu rankings' : 'Cloud board',
+    sub: __XHS__ ? 'Scored runs upload automatically. Top 100 with nicknames from Xiaohongshu.' : 'Scores upload automatically. The all-time board mixes every difficulty; per-difficulty and per-mode boards appear once created in the service console.',
     nicknameLabel: 'Nickname',
     nicknamePlaceholder: '3–16 letters, digits or underscores',
     saveName: 'Save name',
     noteRule: 'Cloud nicknames take {min}–{max} letters, digits or underscores.',
     noteOk: '"{name}" works.',
-    toyEyebrow: 'CLOUD · BILIBILI TOY',
-    toySub:
+    toyEyebrow: __XHS__ ? '' : 'CLOUD · BILIBILI TOY',
+    toySub: __XHS__ ? '' :
       'Scores upload to the Bilibili Toy boards automatically: all-time / weekly / daily, plus the endless, campaign and abyss boards.',
-    toyNote: 'The cloud board shows your Bilibili nickname — nothing to set up.',
-    toyNoteNamed: 'The cloud board shows your Bilibili nickname: {name}',
+    toyNote: __XHS__ ? '' : 'The cloud board shows your Bilibili nickname — nothing to set up.',
+    toyNoteNamed: __XHS__ ? '' : 'The cloud board shows your Bilibili nickname: {name}',
     askEyebrow: 'CLOUD · NICKNAME',
     askTitle: 'Choose a leaderboard name',
     askSub:
@@ -1005,7 +1016,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     speedToastBody: 'Everything on the field runs twice as fast this run. Score and rewards unchanged.',
     speedTripleToast: 'Triple Speed · 3×',
     speedTripleToastBody: 'Everything on the field runs three times as fast this run. Score and rewards unchanged.',
-    firstToastTitle: 'Move the mouse to steer',
+    firstToastTitle: __XHS__ ? 'Drag left or right to steer' : 'Move the mouse to steer',
     firstToastBody:
       'Balls that fall off the bottom are never lost. Edge catches send the ball wide; dead-center catches charge the most.',
     bannerMutator: 'MUTATOR · {name} — {desc}',
@@ -1342,7 +1353,8 @@ export const en: UiDict & { content: ContentOverrides } = {
           '<b>Rebound</b>: shots rebound once off a wall and break on the second.',
         ],
       },
-      {
+      // Earlier releases describe other platforms' online services.
+      ...(__XHS__ ? [] : [{
         version: '0.5.0',
         date: '2026-11-26',
         title: 'Daily loops, skins, the Wildcard, and Stardust across devices',
@@ -1416,7 +1428,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         notes: [
           'The roguelite breakout that gets more absurd the longer you play: a 55-sector campaign and an endless mode, 62 upgrades, elemental reactions, 11 multi-part bosses and a local leaderboard.',
         ],
-      },
+      }]),
     ],
   },
   scorecard: {
@@ -1471,16 +1483,16 @@ export const en: UiDict & { content: ContentOverrides } = {
     scoreRateLimited: 'Too many submissions — this run was not uploaded.',
     scoreOffline: 'The cloud board is unreachable; the score is saved locally.',
     scoreFailed: 'The score was not uploaded; it is saved locally.',
-    toyNotLoggedIn: 'Not signed in to Bilibili; the score is saved locally.',
-    toyFailed: 'The score was not uploaded to Bilibili; it is saved locally.',
-    toyUnavailable: 'The Bilibili component is unavailable; the score was kept locally.',
+    toyNotLoggedIn: __XHS__ ? '' : 'Not signed in to Bilibili; the score is saved locally.',
+    toyFailed: __XHS__ ? '' : 'The score was not uploaded to Bilibili; it is saved locally.',
+    toyUnavailable: __XHS__ ? '' : 'The Bilibili component is unavailable; the score was kept locally.',
     nickEmpty: 'The nickname cannot be empty',
     nickLength: 'Nicknames take {min}–{max} characters',
     nickCharset:
       'Nicknames accept letters, digits and underscores only (the cloud board does not take Chinese, spaces or emoji)',
     nickBlocked: 'That nickname is not available — pick another',
     nickReserved: 'That nickname is reserved — pick another',
-    toyApiFailed: 'Bilibili API call failed',
+    toyApiFailed: __XHS__ ? '' : 'Bilibili API call failed',
   },
   content: {
     upgrades: {

@@ -29,7 +29,7 @@ import { UPGRADE_MAP } from './upgrades/defs';
 import type { Rarity } from './upgrades/types';
 import type { Session } from './session';
 
-const KEY = 'shatterverse.checkpoint.v1';
+export const CHECKPOINT_KEY = 'shatterverse.checkpoint.v1';
 
 /** The run-start options a resume has to re-feed the session; `scoring` preserves the run's own flag. */
 export interface CheckpointOptions {
@@ -87,7 +87,7 @@ export function saveCheckpoint(session: Session, scoring: boolean): void {
     return;
   }
   try {
-    writeStored(KEY, encodeSave(JSON.stringify(data)));
+    writeStored(CHECKPOINT_KEY, encodeSave(JSON.stringify(data)));
   } catch {
     // The game works fine without a checkpoint, like it does without the meta save.
   }
@@ -95,14 +95,14 @@ export function saveCheckpoint(session: Session, scoring: boolean): void {
 
 /** A deliberate walk away: the run was given up, so nothing may come back from it. */
 export function clearCheckpoint(): void {
-  removeStored(KEY);
+  removeStored(CHECKPOINT_KEY);
 }
 
 /** Reads the checkpoint; null when there is none, or when it fails its checksum or its repair. */
 export function loadCheckpoint(): CheckpointData | null {
   let raw: unknown;
   try {
-    const stored = readStored(KEY);
+    const stored = readStored(CHECKPOINT_KEY);
     // Same contract as the meta save: a blob that fails its checksum decodes to null, and the
     // plaintext parse then throws — tampered and corrupted both read as "no checkpoint".
     raw = JSON.parse(decodeSave(stored) ?? stored ?? 'null');

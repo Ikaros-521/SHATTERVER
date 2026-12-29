@@ -134,6 +134,7 @@ import { Cloud } from './net/cloud';
 import { CLOUD_CONFIG, cloudEnabled } from './net/config';
 import { loadIdentity, storeIdentity } from './net/identity';
 import type { Leaderboard } from './net/leaderboard';
+import { createXhsChannel } from './xhs/platform';
 import { isToyEnvironment, loadToySdk } from './net/toy';
 import { WeChatChannel } from './net/wechatchannel';
 import { ToyChannel } from './net/toychannel';
@@ -221,8 +222,7 @@ export class App implements UiActions {
   readonly ui: UI;
   /**
    * The cloud leaderboard mirror, or null when the feature is off. The backing service is picked
-   * once, by environment: a Bilibili Toy package talks to the Toy boards, everything else talks to
-   * CheddaBoards — see `net/leaderboard.ts`.
+   * once, by environment. MiniTool uses only the host's authorized leaderboard APIs.
    */
   readonly cloud: Leaderboard | null;
   private readonly renderer: Renderer;
@@ -241,6 +241,7 @@ export class App implements UiActions {
   private readonly info: SceneInfo = { danger: 0, energy: 0 };
 
   private lastTime = 0;
+  private frameId: number | null = null;
   private fps = 60;
   private dps = 0;
   private lastDamage = 0;
@@ -531,7 +532,9 @@ export class App implements UiActions {
     // run on real flags at runtime only in the web build — the WeChat runtime has no `location`,
     // so `isToyEnvironment()` must never be called there (and is dead code in that package).
     let cloud: Leaderboard | null;
-    if (__WECHAT__) {
+    if (__XHS__) {
+      cloud = createXhsChannel();
+    } else if (__WECHAT__) {
       cloud = createWeChatChannel();
     } else {
       const toy = isToyEnvironment();
@@ -554,38 +557,38 @@ export class App implements UiActions {
     this.renderer = new Renderer(canvas, { surfaces: 16384, lights: 46000, glyphs: 4096 });
     this.boss = new BossLayer();
     // Who can be drawn, and how: 绯樱 is drawn with Canvas 2D the moment she is wanted; the
-    // photographed casts are cut from their cleaned pictures, which are fetched now so that they
-    // are in hand long before their sectors. The platform package carries them too — the copy
+    // photographed casts are preloaded except on MiniTool, where stageSource loads each on demand
+    // to keep decoded pictures out of the startup budget. The platform package carries them too — the copy
     // review settled in 2026-11-30's rounds 20–26, and the fights stand behind the same
     // compliant wording everywhere (AGENTS.md §2.9).
     this.boss.register(HIYOU.id, () => ({ sheet: HIYOU_SHEET, scale: HIYOU_SCALE }));
     const fox = stageSource(loadFOX, FOX_STAGES, foxMotion, FOX.figure);
     this.boss.register(FOX.id, fox);
-    void fox.preload();
+    if (!__XHS__) void fox.preload();
     const vesper = stageSource(loadVESPER, VESPER_STAGES, vesperMotion, VESPER.figure);
     this.boss.register(VESPER.id, vesper);
-    void vesper.preload();
+    if (!__XHS__) void vesper.preload();
     const knight = stageSource(loadKNIGHT, KNIGHT_STAGES, knightMotion, KNIGHT.figure);
     this.boss.register(KNIGHT.id, knight);
-    void knight.preload();
+    if (!__XHS__) void knight.preload();
     const flore = stageSource(loadFLORE, FLORE_STAGES, floreMotion, FLORE.figure);
     this.boss.register(FLORE.id, flore);
-    void flore.preload();
+    if (!__XHS__) void flore.preload();
     const ikaros = stageSource(loadIKAROS, IKAROS_STAGES, ikarosMotion, IKAROS.figure);
     this.boss.register(IKAROS.id, ikaros);
-    void ikaros.preload();
+    if (!__XHS__) void ikaros.preload();
     const nymph = stageSource(loadNYMPH, NYMPH_STAGES, nymphMotion, NYMPH.figure);
     this.boss.register(NYMPH.id, nymph);
-    void nymph.preload();
+    if (!__XHS__) void nymph.preload();
     const astraea = stageSource(loadASTRAEA, ASTRAEA_STAGES, astraeaMotion, ASTRAEA.figure);
     this.boss.register(ASTRAEA.id, astraea);
-    void astraea.preload();
+    if (!__XHS__) void astraea.preload();
     const chaos = stageSource(loadCHAOS, CHAOS_STAGES, chaosMotion, CHAOS.figure);
     this.boss.register(CHAOS.id, chaos);
-    void chaos.preload();
+    if (!__XHS__) void chaos.preload();
     const hiyori = stageSource(loadHIYORI, HIYORI_STAGES, hiyoriMotion, HIYORI.figure);
     this.boss.register(HIYORI.id, hiyori);
-    void hiyori.preload();
+    if (!__XHS__) void hiyori.preload();
     this.fx = new Fx(particleCapacity(this.governor.current.quality), this.fxSettings());
     this.theme = new ThemeLayer(this.governor.current.quality);
     this.audio.setVolumes(this.save.settings.music, this.save.settings.sfx);
@@ -610,8 +613,7 @@ export class App implements UiActions {
     this.ui.showMenu();
     this.primeToyIdentity();
     this.syncWalletAtBoot();
-    this.lastTime = performance.now();
-    requestAnimationFrame(this.frame);
+    this.scheduleFrame(true);
   }
 
   /**
@@ -677,7 +679,9 @@ export class App implements UiActions {
     this.session = session;
     this.inRun = !demo;
     this.dailyRun = false;
+    const wasPaused = this.paused;
     this.paused = false;
+    if (__XHS__ && wasPaused) this.scheduleFrame(true);
     this.resultsTimer = -1;
     this.demoTimer = -1;
     this.ui.resetHud();
@@ -1321,6 +1325,7 @@ export class App implements UiActions {
     if (!this.paused) return;
     this.audio.unlock();
     this.paused = false;
+    if (__XHS__) this.scheduleFrame(true);
     this.ui.showPlay();
     this.audio.setMusicDuck(1, 0.3);
   }
@@ -1328,6 +1333,7 @@ export class App implements UiActions {
   pause(): void {
     if (!this.canPause()) return;
     this.paused = true;
+    if (__XHS__) this.stopFrame();
     this.session.world.input.x = null;
     this.ui.showPause(this.session);
     this.audio.setMusicDuck(0.3, 0.2);
@@ -1958,9 +1964,10 @@ export class App implements UiActions {
    * newer run owns the line and the stale answer is dropped instead of landing on its results.
    */
   private async submitRun(record: RunRecord): Promise<void> {
-    if (!this.cloud) return;
+    if (!this.cloud || this.cloud.unavailable) return;
     const outcome = await this.cloud.finishRun(record);
-    this.cloud.invalidate();
+    if (__XHS__) this.ui.refreshCloud();
+    else this.cloud.invalidate();
     if (outcome.ok) {
       // Per-board season ranks ride the submit outcome; keep the best snapshot per board for
       // the settlement's tier tables. A channel without season reads never sets them.
@@ -1979,7 +1986,8 @@ export class App implements UiActions {
       void this.flushPendingSubmits();
       return;
     }
-    this.queuePendingSubmit(record);
+    // MiniTool handles individual slots itself. Never replay the whole run on an unknown write.
+    if (!__XHS__) this.queuePendingSubmit(record);
     if (this.lastCloudRecord === record) this.ui.cloudStatus(outcome.message, 'warn');
   }
 
@@ -2092,6 +2100,7 @@ export class App implements UiActions {
    * The frame has to be captured in the same task that renders it, hence the explicit render first.
    */
   async downloadScorecard(): Promise<boolean> {
+    if (__XHS__) return false;
     const phase = this.session.phase;
     if (!this.inRun || (phase !== 'over' && phase !== 'won')) return false;
     this.render(performance.now() / 1000);
@@ -2123,7 +2132,8 @@ export class App implements UiActions {
         return;
       }
       // Map the pointer through the settled arena rect, not the shaken view: the paddle must track the hand exactly.
-      const x = (event.clientX - this.layout.ax) / (this.layout.aw / ARENA_W);
+      const left = __XHS__ ? this.canvas.getBoundingClientRect().left : 0;
+      const x = (event.clientX - left - this.layout.ax) / (this.layout.aw / ARENA_W);
       this.session.world.input.x = clamp(x, 0, ARENA_W);
     });
     window.addEventListener('pointerdown', (event) => {
@@ -2144,6 +2154,10 @@ export class App implements UiActions {
     window.addEventListener('keyup', (event) => this.onKeyUp(event));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.pause();
+      if (__XHS__) {
+        if (document.hidden) this.stopFrame();
+        else this.scheduleFrame(true);
+      }
     });
     window.addEventListener('blur', () => {
       // The mouse is the controller: the instant the window loses focus the paddle would stop
@@ -2158,10 +2172,14 @@ export class App implements UiActions {
       event.preventDefault();
       this.renderer.lost = true;
       if (this.canPause()) this.pause();
+      if (__XHS__) {
+        this.stopFrame();
+        return;
+      }
       this.ui.toast(t('callouts.contextLostTitle'), t('callouts.contextLostBody'), 0xffd24a, 'gfx');
     });
     this.canvas.addEventListener('webglcontextrestored', () => {
-      this.renderer.lost = false;
+      if (!__XHS__) this.renderer.lost = false;
     });
   }
 
@@ -2249,7 +2267,19 @@ export class App implements UiActions {
 
   // ───────────────────────────── main loop ─────────────────────────────
 
+  private stopFrame(): void {
+    if (this.frameId !== null) cancelAnimationFrame(this.frameId);
+    this.frameId = null;
+  }
+
+  private scheduleFrame(reset = false): void {
+    if (__XHS__ && (this.paused || this.renderer.lost || document.hidden)) return;
+    if (reset) this.lastTime = performance.now();
+    if (this.frameId === null) this.frameId = requestAnimationFrame(this.frame);
+  }
+
   private frame = (now: number): void => {
+    this.frameId = null;
     const rawMs = now - this.lastTime;
     const dt = Math.min(0.05, Math.max(0, rawMs / 1000));
     this.lastTime = now;
@@ -2312,7 +2342,7 @@ export class App implements UiActions {
       this.debug.errors.push(error);
       if (this.canPause()) this.pause();
     } finally {
-      requestAnimationFrame(this.frame);
+      this.scheduleFrame();
     }
   };
 
@@ -2320,8 +2350,8 @@ export class App implements UiActions {
   private refreshLayout(): void {
     const tier = this.governor.current;
     this.layout = computeLayout(
-      window.innerWidth,
-      window.innerHeight,
+      __XHS__ ? this.canvas.clientWidth : window.innerWidth,
+      __XHS__ ? this.canvas.clientHeight : window.innerHeight,
       tier.quality,
       window.devicePixelRatio || 1,
       tier.scale,

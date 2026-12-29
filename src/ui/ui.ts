@@ -401,7 +401,20 @@ export class UI implements HudHost {
     this.starterSort = save.settings.starterSort;
     this.hud = new HUD(this);
     this.cloudPanel = actions.cloud ? new CloudPanel(actions.cloud, audio) : null;
-    this.nicknamePrompt = actions.cloud ? new NicknamePrompt(audio, actions.cloud) : null;
+    this.nicknamePrompt = !__XHS__ && actions.cloud ? new NicknamePrompt(audio, actions.cloud) : null;
+    if (__XHS__) {
+      const hide = () => {
+        for (const button of document.querySelectorAll<HTMLElement>('[data-action="cloud"]')) {
+          button.hidden = true;
+        }
+        if (this.current === 'cloud') {
+          this.back();
+          this.cloudStatusNotice();
+        }
+      };
+      if (actions.cloud) actions.cloud.onUnavailable = hide;
+      else hide();
+    }
     // Any exit from the deck — finish, skip, Esc — marks it seen once, via the usual settings
     // route. Whatever nickname ask is waiting steps in right behind it, while the menu is still
     // the screen in view.
@@ -428,7 +441,8 @@ export class UI implements HudHost {
       document.documentElement.dataset.pointer = pointer.matches ? 'coarse' : 'fine';
     };
     markPointer();
-    pointer.addEventListener('change', markPointer);
+    if (pointer.addEventListener) pointer.addEventListener('change', markPointer);
+    else pointer.addListener(markPointer);
     this.bind();
   }
 
@@ -490,7 +504,7 @@ export class UI implements HudHost {
       this.renderDraftBuild(this.lastDraft.session);
       byId('draft-build').scrollIntoView({ block: 'nearest' });
     });
-    on('shot', () => void this.takeScorecard());
+    if (!__XHS__) on('shot', () => void this.takeScorecard());
     on('diag', () => this.copyDiagnostics());
     // The on-screen prompt is a button too, so touch players have a way to fire overdrive.
     byId('od-hint').addEventListener('click', () => this.actions.overdrive());
@@ -633,6 +647,7 @@ export class UI implements HudHost {
   }
 
   private show(id: ScreenId | null): void {
+    if (__XHS__ && this.current === 'cloud' && id !== 'cloud') this.cloudPanel?.close();
     this.current = id;
     window.clearTimeout(this.rotationTimer);
     if (id === 'menu' || id === 'over' || id === 'research') this.refreshGoals();
@@ -728,7 +743,8 @@ export class UI implements HudHost {
     this.accent = color;
     const style = document.documentElement.style;
     style.setProperty('--accent', hexCss(color));
-    style.setProperty('--accent-rgb', `${(color >> 16) & 255} ${(color >> 8) & 255} ${color & 255}`);
+    const rgb = `${(color >> 16) & 255} ${(color >> 8) & 255} ${color & 255}`;
+    style.setProperty('--accent-rgb', __XHS__ ? rgb.split(' ').join(',') : rgb);
   }
 
   // ───────────────────────────── per-frame ─────────────────────────────
@@ -800,7 +816,7 @@ export class UI implements HudHost {
     byId('menu-records').textContent = parts.length > 0 ? parts.join(' · ') : t('menu.recordsEmpty');
     this.renderSeasonLine();
     // A build without credentials simply has no cloud section: no dead menu entry.
-    byId('menu-cloud').hidden = this.cloudPanel === null;
+    byId('menu-cloud').hidden = this.cloudPanel === null || !!this.actions.cloud?.unavailable;
     this.syncMenuMeta();
     // First launch of a fresh save opens the deck on top of the menu; veterans keep their menu.
     // After an update the release notes come first, and a deck that is due waits behind them: the
@@ -1834,12 +1850,22 @@ export class UI implements HudHost {
 
   /** The cloud leaderboard. Hidden entirely when this build has no credentials. */
   showCloud(): void {
-    if (!this.cloudPanel) return;
+    if (!this.cloudPanel || this.actions.cloud?.unavailable) return;
     this.returnTo = this.current === 'over' ? 'over' : 'menu';
     // The player is about to look at the board: any submit that failed earlier gets its retry now.
     this.actions.flushCloudSubmits?.();
     this.cloudPanel.open();
     this.show('cloud');
+  }
+
+  refreshCloud(): void {
+    if (this.current === 'cloud' && !this.actions.cloud?.unavailable) void this.cloudPanel?.refresh();
+  }
+
+  private cloudStatusNotice(): void {
+    const notice = el('div', { class: 'xhs-notice', role: 'status', text: t('cloud.xhsUnavailable') });
+    document.body.append(notice);
+    window.setTimeout(() => notice.remove(), 4000);
   }
 
   /**
@@ -2788,6 +2814,7 @@ export class UI implements HudHost {
 
   /** Composes the share card, then flashes the button so the click is acknowledged. */
   private async takeScorecard(): Promise<void> {
+    if (__XHS__) return;
     const button = byId<HTMLButtonElement>('btn-shot');
     const label = button.querySelector<HTMLElement>('.shot-text') ?? button;
     const original = t('over.saveShot');
@@ -2923,6 +2950,7 @@ export class UI implements HudHost {
   /** Copies the run's diagnostics; clipboard API, then a hidden textarea, then a manual box. */
   private async copyDiagnostics(): Promise<void> {
     const text = this.lastDiag;
+    if (__XHS__) return this.showDiagManual(text);
     const button = byId<HTMLButtonElement>('btn-diag');
     const label = button.querySelector<HTMLElement>('span') ?? button;
     const flash = (message: string): void => {
@@ -2984,7 +3012,9 @@ export class UI implements HudHost {
       (event.target as HTMLTextAreaElement).select();
     });
     // A tap anywhere on the box dismisses it: it is a fallback, not a screen to navigate to.
-    section.addEventListener('click', () => section.remove());
+    section.addEventListener('click', (event) => {
+      if (!__XHS__ || !(event.target instanceof HTMLTextAreaElement)) section.remove();
+    });
     byId('ui').append(section);
   }
 
@@ -3164,10 +3194,13 @@ export class UI implements HudHost {
     // Open towards the arena, and never off-screen.
     const rect = anchor.getBoundingClientRect();
     const box = this.tooltip.getBoundingClientRect();
-    const towardRight = rect.left < window.innerWidth / 2;
+    const host = __XHS__ ? document.body.getBoundingClientRect() : null;
+    const width = host?.width ?? window.innerWidth;
+    const height = host?.height ?? window.innerHeight;
+    const towardRight = rect.left - (host?.left ?? 0) < width / 2;
     let left = towardRight ? rect.right + 14 : rect.left - box.width - 14;
-    left = Math.max(8, Math.min(left, window.innerWidth - box.width - 8));
-    const top = Math.max(8, Math.min(rect.top - 8, window.innerHeight - box.height - 8));
+    left = Math.max(8, Math.min(left - (host?.left ?? 0), width - box.width - 8));
+    const top = Math.max(8, Math.min(rect.top - (host?.top ?? 0) - 8, height - box.height - 8));
     this.tooltip.style.left = `${left}px`;
     this.tooltip.style.top = `${top}px`;
   }

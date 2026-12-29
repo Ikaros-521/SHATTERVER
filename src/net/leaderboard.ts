@@ -3,7 +3,8 @@
  *
  * Environment detection picks the channel once, at startup: inside a Bilibili Toy the page runs
  * {@link ./toychannel.ts | ToyChannel} against the platform's boards, inside a WeChat minigame
- * {@link ./wechatchannel.ts | WeChatChannel} against the project's own 微信云开发 function, and
+ * {@link ./wechatchannel.ts | WeChatChannel} against the project's own 微信云开发 function,
+ * inside Xiaohongshu it uses the MiniTool platform's scores and display names, and
  * everywhere else it runs the CheddaBoards-backed `Cloud`. Nothing downstream branches on the
  * service — it branches on `kind` only where they genuinely differ (the nickname UI, which the Toy
  * channel lacks because identity is the platform's, and which the WeChat channel owns because
@@ -15,9 +16,15 @@ import type { BoardInfo, BoardView, PlayerRank } from './cheddaboards';
 import type { CloudOutcome, NicknameOutcome } from './cloud';
 import type { WalletMirror } from './toywallet';
 
+/** Some platforms distinguish an unplaced account from a rank outside the visible range. */
+export type RankResult = PlayerRank | { rank: null; status: 'OVER_LIMIT' | 'NO_SCORE' | 'NOT_PARTICIPATING' };
+
 export interface Leaderboard {
   /** Which backing service this is. */
-  readonly kind: 'chedda' | 'toy' | 'wechat';
+  readonly kind: 'chedda' | 'toy' | 'wechat' | 'xhs';
+  /** A platform can revoke access after the menu has been mounted. */
+  readonly unavailable?: boolean;
+  onUnavailable?: () => void;
   /** Debug/automation handle; on Toy this is a placeholder, not a real id. */
   readonly playerId: string;
   /** The name the board shows. Empty until known; on Toy it is the player's B站 nickname. */
@@ -42,7 +49,7 @@ export interface Leaderboard {
    * a season rank return null for the tab rather than the fan-out answer, so the caller can
    * tell "no season data" from "no data".
    */
-  myRank(tab?: string): Promise<PlayerRank | null>;
+  myRank(tab?: string): Promise<RankResult | null>;
   /** Sets a custom nickname (Chedda). On Toy this always declines; the UI hides the input. */
   rename(raw: string): Promise<NicknameOutcome>;
   /**

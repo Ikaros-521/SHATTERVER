@@ -5,7 +5,7 @@ export default tseslint.config(
   // promo/ is local, gitignored tooling (Node scripts for recording promo clips). birthday-tribute-*
   // are local, gitignored one-off video workdirs. wechat/ is the
   // server-side cloud-function deployment unit (CommonJS, `wx-server-sdk`) — not game source.
-  { ignores: ['dist/**', 'dist-wechat/**', 'dist-verify/**', 'node_modules/**', 'promo/**', 'birthday-tribute-*/**', '.hyperframes/**', 'wechat/**'] },
+  { ignores: ['dist/**', 'dist-xhs/**', 'dist-wechat/**', 'dist-verify/**', 'node_modules/**', 'promo/**', 'birthday-tribute-*/**', '.hyperframes/**', 'wechat/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

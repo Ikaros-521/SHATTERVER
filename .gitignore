@@ -2,6 +2,7 @@ node_modules/
 dist/
 dist-verify/
 dist-wechat/
+dist-xhs/
 *.local
 .vite/
 coverage/

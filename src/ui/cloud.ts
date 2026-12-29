@@ -21,8 +21,8 @@ import type { AudioDirector } from '../audio/director';
 import { t } from '../core/i18n';
 import { formatNumber, formatScore } from '../core/math';
 import { SEASON_BOARD_TIERS, SEASON_REWARD } from '../game/season';
-import type { BoardInfo, BoardView, PlayerRank } from '../net/cheddaboards';
-import type { Leaderboard } from '../net/leaderboard';
+import type { BoardInfo, BoardView } from '../net/cheddaboards';
+import type { Leaderboard, RankResult } from '../net/leaderboard';
 import { NICKNAME_MAX, NICKNAME_MIN, checkNickname } from '../net/nickname';
 import { byId, el, scoreEl, setText } from './dom';
 
@@ -63,7 +63,7 @@ export class CloudPanel {
    * chip is added by re-rendering this — the Toy platform's read quota is shared, so a late
    * nickname must not cost a second board read.
    */
-  private lastBody: { boardId: string; view: BoardView; rank: PlayerRank | null } | null = null;
+  private lastBody: { boardId: string; view: BoardView; rank: RankResult | null } | null = null;
 
   private readonly input = byId<HTMLInputElement>('cloud-nickname');
   private readonly saveButton = byId<HTMLButtonElement>('cloud-save-name');
@@ -77,6 +77,10 @@ export class CloudPanel {
     private readonly audio: AudioDirector,
   ) {
     this.toy = cloud.kind === 'toy';
+    if (__XHS__) {
+      this.input.closest<HTMLElement>('.cloud-name')!.hidden = true;
+      return;
+    }
     if (this.toy) this.adaptToToy();
     this.saveButton.addEventListener('click', () => void this.saveNickname());
     this.input.addEventListener('keydown', (event) => {
@@ -109,6 +113,10 @@ export class CloudPanel {
 
   /** Re-writes the nickname helper line from current state; also the language-switch hook. */
   private refreshNotes(): void {
+    if (__XHS__) {
+      this.note.hidden = true;
+      return;
+    }
     if (this.toy) {
       this.setNote(t('cloud.toyNote'), 'info');
       return;
@@ -198,7 +206,7 @@ export class CloudPanel {
 
   // ───────────────────────────── boards ─────────────────────────────
 
-  private async refresh(): Promise<void> {
+  async refresh(): Promise<void> {
     const generation = ++this.generation;
     this.boards = await this.cloud.knownBoards();
     if (generation !== this.generation) return;
@@ -234,15 +242,19 @@ export class CloudPanel {
 
   private async refreshBody(generation: number): Promise<void> {
     const boardId = this.boardId;
+    this.foot.replaceChildren();
+    this.body.scrollTop = 0;
     this.body.replaceChildren(el('p', { class: 'cloud-empty', text: t('cloud.loading') }));
 
     const [view, rank] = await Promise.all([
       // Read depth is the board's display cap: top 100 on every channel. The Toy platform's
       // backend caps reads at 100, so this is the largest number both services agree on.
       this.cloud.board(boardId, 100),
-      boardId === 'all-time' || boardId === 'season'
-        ? this.cloud.myRank(boardId === 'season' ? 'season' : undefined)
-        : Promise.resolve(null),
+      __XHS__
+        ? this.cloud.myRank(boardId)
+        : boardId === 'all-time' || boardId === 'season'
+          ? this.cloud.myRank(boardId === 'season' ? 'season' : undefined)
+          : Promise.resolve(null),
     ]);
     if (generation !== this.generation || boardId !== this.boardId) return;
     this.renderBody(boardId, view, rank);
@@ -279,14 +291,17 @@ export class CloudPanel {
   }
 
   /** Draws one fetched board read. Also the re-render path when only the nickname has arrived. */
-  private renderBody(boardId: string, view: BoardView | null, rank: PlayerRank | null): void {
-    this.lastBody = view ? { boardId, view, rank } : null;
+  private renderBody(boardId: string, view: BoardView | null, rank: RankResult | null): void {
+    this.lastBody = this.toy && view ? { boardId, view, rank } : null;
 
     const note = boardId === 'season' ? [this.seasonNote()] : [];
     this.foot.replaceChildren();
     if (!view) {
       // The reward note stays up even when the read failed: it is the reason to climb at all.
-      this.body.replaceChildren(...note, el('p', { class: 'cloud-empty', text: t('cloud.offline') }));
+      this.body.replaceChildren(
+        ...note,
+        el('p', { class: 'cloud-empty', text: t(__XHS__ ? 'cloud.xhsReadFailed' : 'cloud.offline') }),
+      );
       return;
     }
 
@@ -295,14 +310,17 @@ export class CloudPanel {
       this.body.replaceChildren(...note, el('p', { class: 'cloud-empty', text: t('cloud.emptyBoard') }));
     } else {
       const mine = this.cloud.nickname;
-      // Name equality is the only key the boards return — Chedda suffixes duplicate handles and
-      // B站 nicknames are unique, but no id rides the entries to prove it. Highlighting at most
-      // the best-ranked match keeps a same-named stranger from stacking a second「你」chip.
+      // MiniTool nicknames may repeat. Match the unique position and score in the same
+      // period. Other channels use the first matching nickname.
       let mineMatched = false;
       this.body.replaceChildren(
         ...note,
         ...entries.map((entry, index) => {
-          const isMine = mine !== '' && !mineMatched && entry.nickname === mine;
+          const isMine =
+            !mineMatched &&
+            (__XHS__
+              ? rank?.rank === entry.rank && rank.score === entry.score
+              : mine !== '' && entry.nickname === mine);
           if (isMine) mineMatched = true;
           const row = el(
             'div',
@@ -314,7 +332,10 @@ export class CloudPanel {
               el(
                 'div',
                 { class: 'rank-scoreline' },
-                el('span', { class: 'rank-name', text: entry.nickname }),
+                el('span', {
+                  class: 'rank-name',
+                  text: __XHS__ && !entry.nickname ? t('cloud.xhsAnonymous') : entry.nickname,
+                }),
                 isMine ? el('span', { class: 'rank-chip new', text: t('cloud.you') }) : null,
               ),
               el('div', {
@@ -335,13 +356,25 @@ export class CloudPanel {
     const parts: string[] = [];
     if (typeof view.totalEntries === 'number')
       parts.push(t('cloud.totalEntries', { n: formatNumber(view.totalEntries) }));
-    if (rank) {
+    if (rank?.rank != null) {
       parts.push(
         rank.totalPlayers > 0
           ? t('cloud.myRankOf', { rank: rank.rank, total: rank.totalPlayers })
           : t('cloud.myRank', { rank: rank.rank }),
       );
+      if (__XHS__) parts.push(formatScore(rank.score));
+    } else if (__XHS__) {
+      if (!rank) parts.push(t('cloud.xhsRankFailed'));
+      else if (rank.status === 'OVER_LIMIT') parts.push(t('cloud.xhsOverLimit'));
+      else parts.push(t(rank.status === 'NO_SCORE' ? 'cloud.xhsNoScore' : 'cloud.xhsNotPlaying'));
     }
     this.foot.append(el('span', { class: 'cloud-foot-text', text: parts.join(' · ') }));
+  }
+
+  /** Drop visible names and ignore delayed reads when leaving a MiniTool board. */
+  close(): void {
+    this.generation++;
+    this.body.replaceChildren();
+    this.foot.replaceChildren();
   }
 }

@@ -14,7 +14,7 @@ import type { EconomyState, SeasonBest } from '../core/storage';
  * local clock, so every device agrees on the boundaries. A hand-rolled clock could farm the
  * participation reward once per imagined month; at 200 a month that is not worth defending.
  *
- * Per-channel reality: only the Toy channel can report a month-window rank per board today, so
+ * Per-channel reality: Toy and MiniTool can report a month-window rank per board, so
  * its snapshots (`EconomyState.season.best`) stay empty everywhere else and those seasons pay
  * the participation reward only. That is the intended degradation, not a gap — the web channel's
  * season board is a display filtered from the all-time board and is never used for payouts.

@@ -6,3 +6,4 @@
  * submitted package contains no third-party service or branding.
  */
 declare const __TOY__: boolean;
+declare const __XHS__: boolean;

@@ -752,11 +752,11 @@ export const ko: UiDict & { content: ContentOverrides } = {
     saveName: '이름 저장',
     noteRule: '클라우드 닉네임은 {min}~{max}자의 영문, 숫자, 밑줄이어야 합니다.',
     noteOk: '「{name}」은 사용할 수 있습니다.',
-    toyEyebrow: __XHS__ ? '' : 'CLOUD · BILIBILI TOY',
-    toySub: __XHS__ ? '' :
+    toyEyebrow: __XHS__ || __WECHAT__ ? '' : 'CLOUD · BILIBILI TOY',
+    toySub: __XHS__ || __WECHAT__ ? '' :
       '점수는 빌리빌리 Toy 랭킹에 자동 업로드됩니다: 종합 / 주간 / 오늘 외에 엔드리스·캠페인·심연 랭킹이 있습니다.',
-    toyNote: __XHS__ ? '' : '클라우드에는 빌리빌리 닉네임이 표시됩니다. 설정이 필요 없습니다.',
-    toyNoteNamed: __XHS__ ? '' : '클라우드 표시명: 빌리빌리 닉네임 「{name}」',
+    toyNote: __XHS__ || __WECHAT__ ? '' : '클라우드에는 빌리빌리 닉네임이 표시됩니다. 설정이 필요 없습니다.',
+    toyNoteNamed: __XHS__ || __WECHAT__ ? '' : '클라우드 표시명: 빌리빌리 닉네임 「{name}」',
     askEyebrow: 'CLOUD · NICKNAME',
     askTitle: '리더보드 닉네임 설정',
     askSub: '점수는 온라인 리더보드에 업로드됩니다. 기록될 닉네임을 정해 주세요.',
@@ -1135,6 +1135,15 @@ export const ko: UiDict & { content: ContentOverrides } = {
     menuAria: '업데이트 내역 보기',
     versions: [
       {
+        version: '0.23.0',
+        date: '2026-12-30',
+        title: '자동 오버드라이브와 콤보 증폭',
+        notes: [
+          '시작 화면에 자동 오버드라이브 스위치를 추가.',
+          '강화 선택에 4종의 증폭을 추가: 콤보 릴레이, 광선 확장, 펄스 가속, 병렬 광선.',
+        ],
+      },
+      {
         version: '0.22.0',
         date: '2026-12-27',
         title: '주력 프로토콜',
@@ -1348,7 +1357,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
         ],
       },
       // Earlier releases describe other platforms' online services.
-      ...(__XHS__ ? [] : [{
+      ...(__XHS__ || __WECHAT__ ? [] : [{
         version: '0.5.0',
         date: '2026-11-26',
         title: '일일 루프, 스킨, 와일드카드, 기기를 넘는 스타더스트',
@@ -1477,16 +1486,16 @@ export const ko: UiDict & { content: ContentOverrides } = {
     scoreRateLimited: '제출이 너무 잦아 이 판의 점수가 업로드되지 않았습니다.',
     scoreOffline: '클라우드에 연결할 수 없어 점수는 로컬에 저장했습니다.',
     scoreFailed: '점수가 업로드되지 않고 로컬에 저장되었습니다.',
-    toyNotLoggedIn: __XHS__ ? '' : '빌리빌리에 로그인하지 않아 점수는 로컬에 저장했습니다.',
-    toyFailed: __XHS__ ? '' : '점수가 빌리빌리에 업로드되지 않고 로컬에 저장되었습니다.',
-    toyUnavailable: __XHS__ ? '' : '빌리빌리 구성 요소를 사용할 수 없어 점수는 로컬에 저장했습니다.',
+    toyNotLoggedIn: __XHS__ || __WECHAT__ ? '' : '빌리빌리에 로그인하지 않아 점수는 로컬에 저장했습니다.',
+    toyFailed: __XHS__ || __WECHAT__ ? '' : '점수가 빌리빌리에 업로드되지 않고 로컬에 저장되었습니다.',
+    toyUnavailable: __XHS__ || __WECHAT__ ? '' : '빌리빌리 구성 요소를 사용할 수 없어 점수는 로컬에 저장했습니다.',
     nickEmpty: '닉네임을 입력해 주세요',
     nickLength: '닉네임은 {min}~{max}자여야 합니다',
     nickCharset:
       '닉네임은 영문, 숫자, 밑줄만 사용할 수 있습니다(클라우드는 한글, 공백, 이모지를 지원하지 않습니다)',
     nickBlocked: '사용할 수 없는 닉네임입니다. 다른 이름을 지어 주세요',
     nickReserved: '시스템이 예약한 닉네임입니다. 다른 이름을 지어 주세요',
-    toyApiFailed: __XHS__ ? '' : '빌리빌리 API 호출에 실패했습니다',
+    toyApiFailed: __XHS__ || __WECHAT__ ? '' : '빌리빌리 API 호출에 실패했습니다',
   },
   content: {
     upgrades: {

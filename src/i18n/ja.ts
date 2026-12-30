@@ -754,11 +754,11 @@ export const ja: UiDict & { content: ContentOverrides } = {
     saveName: '名前を保存',
     noteRule: 'クラウドのニックネームは{min}〜{max}文字の半角英数字・アンダースコアです。',
     noteOk: '「{name}」は使用できます。',
-    toyEyebrow: __XHS__ ? '' : 'CLOUD · BILIBILI TOY',
-    toySub: __XHS__ ? '' :
+    toyEyebrow: __XHS__ || __WECHAT__ ? '' : 'CLOUD · BILIBILI TOY',
+    toySub: __XHS__ || __WECHAT__ ? '' :
       'スコアはビリビリ Toy のランキングへ自動アップロード：総合 / 週間 / 今日のほか、エンドレス・キャンペーン・アビスのボードあり。',
-    toyNote: __XHS__ ? '' : 'クラウドの表示名はビリビリのニックネームです。設定は不要です。',
-    toyNoteNamed: __XHS__ ? '' : 'クラウドの表示名：ビリビリのニックネーム「{name}」',
+    toyNote: __XHS__ || __WECHAT__ ? '' : 'クラウドの表示名はビリビリのニックネームです。設定は不要です。',
+    toyNoteNamed: __XHS__ || __WECHAT__ ? '' : 'クラウドの表示名：ビリビリのニックネーム「{name}」',
     askEyebrow: 'CLOUD · NICKNAME',
     askTitle: 'ランキングのニックネームを設定',
     askSub: '成績はオンラインランキングにアップロードされます。スコアを記録するニックネームを決めましょう。',
@@ -1136,6 +1136,15 @@ export const ja: UiDict & { content: ContentOverrides } = {
     menuAria: '更新履歴を見る',
     versions: [
       {
+        version: '0.23.0',
+        date: '2026-12-30',
+        title: 'オーバードライブ自動とコンボ増幅',
+        notes: [
+          '開始画面にオーバードライブ自動のスイッチを追加。',
+          '強化選択に4種の増幅を追加：コンボリレー、ビーム拡張、パルス加速、並列ビーム。',
+        ],
+      },
+      {
         version: '0.22.0',
         date: '2026-12-27',
         title: '主攻プロトコル',
@@ -1349,7 +1358,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
         ],
       },
       // Earlier releases describe other platforms' online services.
-      ...(__XHS__ ? [] : [{
+      ...(__XHS__ || __WECHAT__ ? [] : [{
         version: '0.5.0',
         date: '2026-11-26',
         title: 'デイリー、スキン、ワイルドカード、端末を越えたスターダスト',
@@ -1478,16 +1487,16 @@ export const ja: UiDict & { content: ContentOverrides } = {
     scoreRateLimited: '送信が集中しているため、この局のスコアはアップロードされませんでした。',
     scoreOffline: 'クラウドに接続できず、スコアはローカルに保存しました。',
     scoreFailed: 'スコアはアップロードされず、ローカルに保存しました。',
-    toyNotLoggedIn: __XHS__ ? '' : 'ビリビリに未ログインのため、スコアはローカルに保存しました。',
-    toyFailed: __XHS__ ? '' : 'スコアはビリビリにアップロードされず、ローカルに保存しました。',
-    toyUnavailable: __XHS__ ? '' : 'ビリビリのコンポーネントが利用できないため、スコアはローカルに保存しました。',
+    toyNotLoggedIn: __XHS__ || __WECHAT__ ? '' : 'ビリビリに未ログインのため、スコアはローカルに保存しました。',
+    toyFailed: __XHS__ || __WECHAT__ ? '' : 'スコアはビリビリにアップロードされず、ローカルに保存しました。',
+    toyUnavailable: __XHS__ || __WECHAT__ ? '' : 'ビリビリのコンポーネントが利用できないため、スコアはローカルに保存しました。',
     nickEmpty: 'ニックネームを入力してください',
     nickLength: 'ニックネームは{min}〜{max}文字です',
     nickCharset:
       'ニックネームは半角英数字・アンダースコアのみ（クラウドでは中国語・空白・絵文字は使えません）',
     nickBlocked: 'このニックネームは使用できません。別の名前にしてください',
     nickReserved: 'このニックネームは予約されています。別の名前にしてください',
-    toyApiFailed: __XHS__ ? '' : 'ビリビリ API の呼び出しに失敗しました',
+    toyApiFailed: __XHS__ || __WECHAT__ ? '' : 'ビリビリ API の呼び出しに失敗しました',
   },
   content: {
     upgrades: {

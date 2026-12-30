@@ -756,11 +756,11 @@ export const en: UiDict & { content: ContentOverrides } = {
     saveName: 'Save name',
     noteRule: 'Cloud nicknames take {min}–{max} letters, digits or underscores.',
     noteOk: '"{name}" works.',
-    toyEyebrow: __XHS__ ? '' : 'CLOUD · BILIBILI TOY',
-    toySub: __XHS__ ? '' :
+    toyEyebrow: __XHS__ || __WECHAT__ ? '' : 'CLOUD · BILIBILI TOY',
+    toySub: __XHS__ || __WECHAT__ ? '' :
       'Scores upload to the Bilibili Toy boards automatically: all-time / weekly / daily, plus the endless, campaign and abyss boards.',
-    toyNote: __XHS__ ? '' : 'The cloud board shows your Bilibili nickname — nothing to set up.',
-    toyNoteNamed: __XHS__ ? '' : 'The cloud board shows your Bilibili nickname: {name}',
+    toyNote: __XHS__ || __WECHAT__ ? '' : 'The cloud board shows your Bilibili nickname — nothing to set up.',
+    toyNoteNamed: __XHS__ || __WECHAT__ ? '' : 'The cloud board shows your Bilibili nickname: {name}',
     askEyebrow: 'CLOUD · NICKNAME',
     askTitle: 'Choose a leaderboard name',
     askSub:
@@ -1141,6 +1141,15 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuAria: 'Release notes',
     versions: [
       {
+        version: '0.23.0',
+        date: '2026-12-30',
+        title: 'Auto Overdrive and combo amplifiers',
+        notes: [
+          'Added an Auto Overdrive switch to the starter screen.',
+          'Added four draft amplifiers: Relay, Wide Beam, Pulse Clock and Parallel Beams.',
+        ],
+      },
+      {
         version: '0.22.0',
         date: '2026-12-27',
         title: 'Primary drives',
@@ -1354,7 +1363,7 @@ export const en: UiDict & { content: ContentOverrides } = {
         ],
       },
       // Earlier releases describe other platforms' online services.
-      ...(__XHS__ ? [] : [{
+      ...(__XHS__ || __WECHAT__ ? [] : [{
         version: '0.5.0',
         date: '2026-11-26',
         title: 'Daily loops, skins, the Wildcard, and Stardust across devices',
@@ -1483,16 +1492,16 @@ export const en: UiDict & { content: ContentOverrides } = {
     scoreRateLimited: 'Too many submissions — this run was not uploaded.',
     scoreOffline: 'The cloud board is unreachable; the score is saved locally.',
     scoreFailed: 'The score was not uploaded; it is saved locally.',
-    toyNotLoggedIn: __XHS__ ? '' : 'Not signed in to Bilibili; the score is saved locally.',
-    toyFailed: __XHS__ ? '' : 'The score was not uploaded to Bilibili; it is saved locally.',
-    toyUnavailable: __XHS__ ? '' : 'The Bilibili component is unavailable; the score was kept locally.',
+    toyNotLoggedIn: __XHS__ || __WECHAT__ ? '' : 'Not signed in to Bilibili; the score is saved locally.',
+    toyFailed: __XHS__ || __WECHAT__ ? '' : 'The score was not uploaded to Bilibili; it is saved locally.',
+    toyUnavailable: __XHS__ || __WECHAT__ ? '' : 'The Bilibili component is unavailable; the score was kept locally.',
     nickEmpty: 'The nickname cannot be empty',
     nickLength: 'Nicknames take {min}–{max} characters',
     nickCharset:
       'Nicknames accept letters, digits and underscores only (the cloud board does not take Chinese, spaces or emoji)',
     nickBlocked: 'That nickname is not available — pick another',
     nickReserved: 'That nickname is reserved — pick another',
-    toyApiFailed: __XHS__ ? '' : 'Bilibili API call failed',
+    toyApiFailed: __XHS__ || __WECHAT__ ? '' : 'Bilibili API call failed',
   },
   content: {
     upgrades: {

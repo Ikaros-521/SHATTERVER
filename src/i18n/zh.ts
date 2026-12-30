@@ -791,10 +791,10 @@ export const zh = {
     saveName: '保存昵称',
     noteRule: '云榜昵称需 {min}–{max} 位英文字母、数字或下划线。',
     noteOk: '可以使用「{name}」。',
-    toyEyebrow: __XHS__ ? '' : 'CLOUD · BILIBILI TOY',
-    toySub: __XHS__ ? '' : '成绩自动上传到B站排行榜：总榜 / 本周 / 今日，另有无尽、战役与深渊榜。',
-    toyNote: __XHS__ ? '' : '云榜显示你的B站昵称（支持中文），无需另外设置。',
-    toyNoteNamed: __XHS__ ? '' : '云榜显示你的B站昵称：{name}',
+    toyEyebrow: __XHS__ || __WECHAT__ ? '' : 'CLOUD · BILIBILI TOY',
+    toySub: __XHS__ || __WECHAT__ ? '' : '成绩自动上传到B站排行榜：总榜 / 本周 / 今日，另有无尽、战役与深渊榜。',
+    toyNote: __XHS__ || __WECHAT__ ? '' : '云榜显示你的B站昵称（支持中文），无需另外设置。',
+    toyNoteNamed: __XHS__ || __WECHAT__ ? '' : '云榜显示你的B站昵称：{name}',
     askEyebrow: 'CLOUD · NICKNAME',
     askTitle: '设置云榜昵称',
     askSub: '你的成绩会上传到云端排行榜。设置一个昵称，后续比分都会记在它名下。',
@@ -1165,6 +1165,12 @@ export const zh = {
     // (no combat-flavoured terms, no inflated numbers, nothing that points off-platform).
     versions: [
       {
+        version: '0.23.0',
+        date: '2026-12-30',
+        title: '自动超载与连击增幅',
+        notes: ['开局界面新增自动超载开关。', '选卡新增四项增幅：连击接力、光束扩展、脉冲加速、并行光路。'],
+      },
+      {
         version: '0.22.0',
         date: '2026-12-27',
         title: '主攻协议',
@@ -1374,7 +1380,7 @@ export const zh = {
         ],
       },
       // Earlier releases describe other platforms' online services.
-      ...(__XHS__ ? [] : [{
+      ...(__XHS__ || __WECHAT__ ? [] : [{
         version: '0.5.0',
         date: '2026-11-26',
         title: '每日循环、涂装、自选协议与跨设备星尘',
@@ -1503,15 +1509,15 @@ export const zh = {
     scoreRateLimited: '提交过于频繁，本局成绩未能上传。',
     scoreOffline: '连不上云榜，成绩已保存在本地。',
     scoreFailed: '成绩未上传，已保存在本地。',
-    toyNotLoggedIn: __XHS__ ? '' : '还未登录B站，成绩已保存在本地。',
-    toyFailed: __XHS__ ? '' : '成绩未上传到B站，已保存在本地。',
-    toyUnavailable: __XHS__ ? '' : 'B站组件不可用，成绩已保存在本地。',
+    toyNotLoggedIn: __XHS__ || __WECHAT__ ? '' : '还未登录B站，成绩已保存在本地。',
+    toyFailed: __XHS__ || __WECHAT__ ? '' : '成绩未上传到B站，已保存在本地。',
+    toyUnavailable: __XHS__ || __WECHAT__ ? '' : 'B站组件不可用，成绩已保存在本地。',
     nickEmpty: '昵称不能为空',
     nickLength: '昵称需为 {min}–{max} 个字符',
     nickCharset: '昵称只能使用英文字母、数字和下划线（云榜不支持中文、空格与表情）',
     nickBlocked: '这个昵称不可用，请换一个',
     nickReserved: '这个昵称被系统保留，请换一个',
-    toyApiFailed: __XHS__ ? '' : 'B站接口调用失败',
+    toyApiFailed: __XHS__ || __WECHAT__ ? '' : 'B站接口调用失败',
   },
   shop: {
     title: '星尘商店',

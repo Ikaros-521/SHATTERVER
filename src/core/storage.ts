@@ -12,6 +12,7 @@ import type { QualityLevel } from '../render/layout';
 import { decodeSave, encodeSave } from './savecodec';
 import { APP_VERSION } from './version';
 import { freshResearch, restoreResearch, type ResearchState } from '../game/research';
+import { clampSwarmVariant, type SwarmVariant } from '../game/run';
 
 export interface Settings {
   /** 0..1 */
@@ -34,6 +35,12 @@ export interface Settings {
    * daily challenge ignore it, and a run already in play keeps the pace it opened with.
    */
   speed: 'normal' | 'double' | 'triple';
+  /**
+   * The feed the starter screen preselects for the swarm mode (`config.ts`, `swarmFeed`): the
+   * standard ladder or the frenzy variant. The other modes ignore it, and a run already in
+   * play keeps the feed it opened with.
+   */
+  swarmVariant: SwarmVariant;
   /**
    * The starter screen's overdrive switch: on, and a full meter fires itself the frame it
    * fills — the player never presses the button. Off by default, so the burst stays the
@@ -101,6 +108,8 @@ export interface EconomyPayout {
 /** One finished run, as shown on the leaderboard and the share card. */
 export interface RunRecord {
   mode: 'campaign' | 'endless' | 'swarm';
+  /** Set when a swarm run poured the frenzy feed; absent on the standard ladder and every other mode. */
+  frenzy?: true;
   /** Difficulty tier the run was played on. Older saves read as standard. */
   difficulty: DifficultyId;
   score: number;
@@ -322,6 +331,7 @@ export const DEFAULT_SETTINGS: Settings = {
   seed: '',
   difficulty: DEFAULT_DIFFICULTY,
   speed: 'normal',
+  swarmVariant: 'standard',
   autoOverdrive: false,
   starterSort: 'default',
   tutorialSeen: false,
@@ -661,6 +671,7 @@ export function loadSave(): SaveData {
     difficulty: isDifficultyId(settings.difficulty) ? settings.difficulty : DEFAULT_DIFFICULTY,
     speed:
       settings.speed === 'double' || settings.speed === 'triple' ? settings.speed : 'normal',
+    swarmVariant: clampSwarmVariant(settings.swarmVariant),
     autoOverdrive: bool(settings.autoOverdrive, DEFAULT_SETTINGS.autoOverdrive),
     starterSort: isStarterSort(settings.starterSort) ? settings.starterSort : DEFAULT_SETTINGS.starterSort,
     tutorialSeen: bool(settings.tutorialSeen, DEFAULT_SETTINGS.tutorialSeen),
@@ -726,6 +737,7 @@ function parseRunRecord(raw: unknown): RunRecord | null {
   }
   return {
     mode: r.mode,
+    ...(r.mode === 'swarm' && r.frenzy === true ? { frenzy: true as const } : {}),
     difficulty: isDifficultyId(r.difficulty) ? r.difficulty : 'standard',
     score: Math.max(0, Math.floor(num(r.score))),
     level: Math.max(1, Math.floor(num(r.level, 1))),

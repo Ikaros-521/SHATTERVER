@@ -610,6 +610,12 @@ export const ko: UiDict & { content: ContentOverrides } = {
     autoOdOff: '끔',
     autoOdHint:
       '오버드라이브 게이지가 가득 차는 순간 자동으로 발동합니다. 스페이스나 탭은 필요 없습니다. 끄면 발동 타이밍은 직접 정합니다',
+    frenzy: '질주',
+    frenzyOn: '켬',
+    frenzyOff: '끔',
+    frenzyHint:
+      '연파의 변형: 벽이 더 빠르고 촘촘하게 내려오며 착지와 동시에 부술 수 있고, 높은 등급의 프로토콜이 더 일찍 나옵니다. 연파 랭킹에는 올라가지 않고 연파 기록도 갱신하지 않습니다',
+    frenzyEyebrow: 'SWARM · 질주 · 벽이 빠르게 · 착지와 동시에',
     sort: {
       label: '정렬',
       default: '기본',
@@ -621,6 +627,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
     title: '업그레이드 하나를 선택',
     eyebrow: 'SECTOR {code} CLEAR',
     swarmEyebrow: '연파 · 제 {n} 웨이브',
+    frenzyEyebrow: '연파 질주 · 제 {n} 웨이브',
     amplifiers: '증폭 연구',
     amplifierHint: '증폭을 선택하면 이번 강화 기회를 사용합니다.',
     reroll: '리롤',
@@ -671,6 +678,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
     diffSuffix: '{name} · ',
     speedSuffix: '2배속 · ',
     speedTripleSuffix: '3배속 · ',
+    frenzySuffix: '질주 · ',
     campaignMode: '캠페인',
     endlessMode: '엔드리스',
     swarmMode: '연파',
@@ -730,6 +738,7 @@ export const ko: UiDict & { content: ContentOverrides } = {
     whereLost: '{code} {name}에서 종료',
     whereEndless: '제{level}단',
     whereSwarm: '연파 제{level}웨이브',
+    whereFrenzy: '연파 질주 제{level}웨이브',
     chipLatest: '최신',
     metaRow: '{where} · 콤보 {combo} · 피해 {damage} · {time} · {date}',
     stats: '콤보 {combo} · 피해 {damage} · {time} · {date}',
@@ -1010,6 +1019,9 @@ export const ko: UiDict & { content: ContentOverrides } = {
     speedToastBody: '이번 국은 필드의 모든 속도가 2배. 점수와 보상은 그대로.',
     speedTripleToast: '3배속 · 3×',
     speedTripleToastBody: '이번 국은 필드의 모든 속도가 3배. 점수와 보상은 그대로.',
+    frenzyToast: '질주 · FRENZY',
+    frenzyToastBody:
+      '벽이 더 빠르고 촘촘하게 내려오며 착지와 동시에 부술 수 있습니다. 높은 등급의 프로토콜이 더 일찍 나옵니다.',
     firstToastTitle: __XHS__ ? '좌우로 밀어 패들 조작' : '마우스로 패들 조작',
     firstToastBody:
       '바닥에 떨어진 공은 사라지지 않습니다. 가장자리로 받으면 크게 튀고, 정중앙 캐치는 충전량이 최대입니다.',
@@ -1134,6 +1146,16 @@ export const ko: UiDict & { content: ContentOverrides } = {
     menuLabel: '업데이트 내역',
     menuAria: '업데이트 내역 보기',
     versions: [
+      {
+        version: '0.24.0',
+        date: '2026-12-30',
+        title: '연파 질주',
+        notes: [
+          '연파에 변형 모드 질주를 추가했습니다. 시작 화면의 연파 탭에서 켤 수 있습니다.',
+          '질주에서는 벽이 더 빠르고 촘촘하게 내려오며, 블록을 착지와 동시에 부술 수 있습니다.',
+          '질주에서는 높은 등급의 프로토콜이 더 일찍 나옵니다.',
+        ],
+      },
       {
         version: '0.23.0',
         date: '2026-12-30',

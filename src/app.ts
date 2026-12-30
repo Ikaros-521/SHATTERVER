@@ -1166,6 +1166,9 @@ export class App implements UiActions {
       // the campaign); the WeChat shell has no layer for her, so it never turns this on.
       characterBoss: true,
       swarm: mode === 'swarm',
+      // The swarm tab's feed switch, read once here like the clock: the frenzy variant or the
+      // standard ladder, kept for the whole run whatever the setting says afterwards.
+      swarmVariant: mode === 'swarm' ? this.save.settings.swarmVariant : 'standard',
       // The starter screen's clock toggle: endless and swarm only. The campaign always runs at
       // the standard pace whatever the save says, and a run already in play keeps the pace it
       // opened with — the setting is read here and never again.

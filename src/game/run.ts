@@ -15,6 +15,20 @@ export type SpeedScale = (typeof SPEED_SCALES)[number];
 export const clampSpeedScale = (value: unknown): SpeedScale =>
   value === 2 || value === 3 ? value : 1;
 
+/**
+ * Which feed a swarm run pours (`config.ts`, `swarmFeed`): the standard ladder, or the frenzy
+ * variant — waves poured faster and denser, nothing held back from the ball while it slides in,
+ * the rarity ramp read ahead. Swarm only; every other mode, and any other value, reads standard.
+ */
+export const SWARM_VARIANTS = ['standard', 'frenzy'] as const;
+export type SwarmVariant = (typeof SWARM_VARIANTS)[number];
+export const clampSwarmVariant = (value: unknown): SwarmVariant =>
+  value === 'frenzy' ? 'frenzy' : 'standard';
+
+/** Whether a run pours the frenzy feed. Every other mode and value reads false. */
+export const isFrenzy = (run: { mode: string; swarmVariant?: unknown }): boolean =>
+  run.mode === 'swarm' && run.swarmVariant === 'frenzy';
+
 export interface LevelRecord {
   level: number;
   name: string;
@@ -38,6 +52,13 @@ export interface Run {
    * it began with.
    */
   speedScale: SpeedScale;
+  /**
+   * The feed this swarm run pours, fixed when it opens (`config.ts`, `swarmFeed`): the standard
+   * ladder or the frenzy variant. Every other mode carries the standard value and never reads
+   * it. Plain data like the clock rate, so a checkpoint carries it and a restored run keeps the
+   * feed it began with.
+   */
+  swarmVariant: SwarmVariant;
   /** 1-based index of the level currently being played. */
   level: number;
   levelsCleared: number;
@@ -104,6 +125,7 @@ export function createRun(mode: RunMode, seed: number): Run {
     seed,
     difficulty: 'standard',
     speedScale: 1,
+    swarmVariant: 'standard',
     level: 1,
     levelsCleared: 0,
     upgrades: {},

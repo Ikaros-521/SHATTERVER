@@ -18,6 +18,8 @@ import { advanceDaily, doubleFirstRun, rollDaily } from './economy/dailies';
 import { SWIFT_SECONDS, settleMilestones } from './economy/milestones';
 import { dropRelic } from './economy/relics';
 import { advanceSeason, seasonIndexAt } from './season';
+import { swarmFeed } from './config';
+import { isFrenzy } from './run';
 import { addRunRecord, runRank, storeSave } from '../core/storage';
 import { studyBuild } from './research';
 import type { EconomyPayout, RunRecord, SaveData } from '../core/storage';
@@ -34,10 +36,18 @@ export interface FinishedRun {
   /**
    * False when the run must not reach the cloud boards. A fixed-seed save replays the same good
    * outcome forever, so its record stays local — the boards would otherwise crown a replayed
-   * seed. The twin exemption for 星尘 lives in {@link settleEconomy}.
+   * seed. The twin exemption for 星尘 lives in {@link settleEconomy}. A frenzy swarm run stays
+   * off too: its waves and score are not the swarm ladder's numbers (see `settleFinishedRun`).
    */
   cloudEligible: boolean;
 }
+
+/**
+ * Whether a stored run poured the frenzy feed (`RunRecord.frenzy`): the frenzy runs rank among
+ * their own on the local table, not against the standard ladder's numbers.
+ */
+const fedFrenzy = (entry: { mode: string; frenzy?: true }): boolean =>
+  entry.mode === 'swarm' && entry.frenzy === true;
 
 /** Settles a finished run into the save and stores it. Call once, when the run ends. */
 export function settleFinishedRun(
@@ -50,7 +60,13 @@ export function settleFinishedRun(
   const run = session.run;
   if (!scoring) return { record: null, fresh: [], payout: null, rank: null, cloudEligible: false };
 
-  const cloudEligible = save.settings.seed.trim() === '';
+  // A frenzy swarm run pours three times the bricks of a standard one in the same minutes, and
+  // its combo never breaks: its wave count and its score are not the swarm ladder's numbers. So
+  // it sets no best, stays off the boards, ranks among its own feed's runs in the local table,
+  // and its score share of 星尘 is scaled to the ladder's pace (`SwarmFeed.payoutMult`). Its
+  // record still lands in the history and the local swarm tab, marked as the feed it played.
+  const frenzy = isFrenzy(run);
+  const cloudEligible = save.settings.seed.trim() === '' && !frenzy;
   const records = save.records;
   const fresh: string[] = [];
   // A loss on level N "reached" N; a win cleared the last level.
@@ -63,12 +79,12 @@ export function settleFinishedRun(
       : run.mode === 'swarm'
         ? 'bestSwarm'
         : 'bestEndless';
-  if (reached > records[best]) {
+  if (!frenzy && reached > records[best]) {
     records[best] = reached;
     fresh.push('level');
   }
   const score = Math.round(run.score);
-  if (score > records.bestScore) {
+  if (!frenzy && score > records.bestScore) {
     records.bestScore = score;
     fresh.push('score');
   }
@@ -87,6 +103,7 @@ export function settleFinishedRun(
   const world = session.world;
   const record: RunRecord = {
     mode: run.mode,
+    ...(frenzy ? { frenzy: true as const } : {}),
     difficulty: run.difficulty,
     score,
     level: reached,
@@ -105,7 +122,8 @@ export function settleFinishedRun(
   addRunRecord(records, record);
   studyBuild(records.research, record.build);
   storeSave(save);
-  const sameMode = records.history.filter((entry) => entry.mode === run.mode);
+  // The local rank is taken among the runs of this mode on this feed.
+  const sameMode = records.history.filter((entry) => entry.mode === run.mode && fedFrenzy(entry) === frenzy);
   return {
     record,
     fresh,
@@ -137,6 +155,12 @@ function settleEconomy(
   const score = Math.round(run.score);
   const campaignWon = won && run.mode === 'campaign';
   const earned = runCoins(run.time, score, campaignWon);
+  // A frenzy run's score is thousands of times the ladder's for the same minutes; its score
+  // share is paid at the feed's rate, its time share untouched.
+  if (isFrenzy(run)) {
+    earned.scoreCoins = Math.floor(earned.scoreCoins * swarmFeed('frenzy').payoutMult);
+    earned.total = earned.timeCoins + earned.scoreCoins + earned.clearBonus;
+  }
   const date = dayKey();
   if (econ.dailyDate !== date) {
     econ.dailyDate = date;

@@ -1,7 +1,7 @@
 import { RNG } from '../src/core/rng';
 import { difficultyOf, type DifficultyId } from '../src/game/difficulty';
 import { Session } from '../src/game/session';
-import type { RunMode } from '../src/game/run';
+import type { RunMode, SwarmVariant } from '../src/game/run';
 import type { Starter } from '../src/game/starters';
 import { UPGRADES } from '../src/game/upgrades/defs';
 import type { UpgradeDef } from '../src/game/upgrades/types';
@@ -74,6 +74,12 @@ export interface SimOptions {
   maxSeconds?: number;
   /** Called after every simulated frame. Use it to assert on world state. */
   sample?: (session: Session) => void;
+  /** The feed a swarm run pours (`SessionOptions.swarmVariant`): the standard ladder unless named. */
+  swarmVariant?: SwarmVariant;
+  /** A character boss stands on the run's boss waves, as a real run's does. Off by default. */
+  characterBoss?: boolean;
+  /** Sees the session before its first frame: where a measurement wires its own listeners. */
+  onSession?: (session: Session) => void;
 }
 
 export interface SimResult {
@@ -91,7 +97,10 @@ export function simulate(options: SimOptions): SimResult {
     bot: true,
     starter: options.starter,
     difficulty: difficultyOf(options.difficulty ?? 'standard'),
+    swarmVariant: options.swarmVariant,
+    characterBoss: options.characterBoss,
   });
+  options.onSession?.(session);
   const rng = new RNG(seed ^ 0x5eed);
   const policy = options.policy ?? synergy;
 

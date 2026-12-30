@@ -612,6 +612,12 @@ export const ja: UiDict & { content: ContentOverrides } = {
     autoOdOff: 'オフ',
     autoOdHint:
       'オーバードライブのゲージが満ちた瞬間に自動で発動します。スペースやタップは不要。オフにすれば発動のタイミングはあなた次第',
+    frenzy: '疾走',
+    frenzyOn: 'オン',
+    frenzyOff: 'オフ',
+    frenzyHint:
+      '連波のアレンジ：壁がより速く、より密に降り、着地と同時に壊せます。レア度の高いプロトコルがより早く出ます。連波のランキングには載らず、連波の記録も更新しません',
+    frenzyEyebrow: 'SWARM · 疾走 · 壁は速く · 着地と同時に',
     sort: {
       label: '並び順',
       default: '既定',
@@ -623,6 +629,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
     title: 'アップグレードを1つ選択',
     eyebrow: 'SECTOR {code} CLEAR',
     swarmEyebrow: '連波 · 第 {n} 波',
+    frenzyEyebrow: '連波・疾走 · 第 {n} 波',
     amplifiers: '増幅研究',
     amplifierHint: '増幅を選ぶと今回の強化枠を使います。',
     reroll: 'リロール',
@@ -673,6 +680,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
     diffSuffix: '{name} · ',
     speedSuffix: '2倍速 · ',
     speedTripleSuffix: '3倍速 · ',
+    frenzySuffix: '疾走 · ',
     campaignMode: 'キャンペーン',
     endlessMode: 'エンドレス',
     swarmMode: '連波',
@@ -732,6 +740,7 @@ export const ja: UiDict & { content: ContentOverrides } = {
     whereLost: '{code} {name} で終了',
     whereEndless: '第{level}層',
     whereSwarm: '連波 第{level}波',
+    whereFrenzy: '連波・疾走 第{level}波',
     chipLatest: '新着',
     metaRow: '{where} · コンボ {combo} · ダメージ {damage} · {time} · {date}',
     stats: 'コンボ {combo} · ダメージ {damage} · {time} · {date}',
@@ -1010,6 +1019,9 @@ export const ja: UiDict & { content: ContentOverrides } = {
     speedToastBody: 'この局はフィールドのすべてが2倍の速度。スコアと報酬は通常どおり。',
     speedTripleToast: '3倍速 · 3×',
     speedTripleToastBody: 'この局はフィールドのすべてが3倍の速度。スコアと報酬は通常どおり。',
+    frenzyToast: '疾走 · FRENZY',
+    frenzyToastBody:
+      '壁がより速く、より密に降り、着地と同時に壊せます。レア度の高いプロトコルがより早く出ます。',
     firstToastTitle: __XHS__ ? '左右にスライドしてパドルを操作' : 'マウスでパドルを操作',
     firstToastBody:
       '底に落ちたボールは失われません。端で受ければ大きく跳び、ど真ん中のキャッチはチャージ最大。',
@@ -1135,6 +1147,16 @@ export const ja: UiDict & { content: ContentOverrides } = {
     menuLabel: '更新履歴',
     menuAria: '更新履歴を見る',
     versions: [
+      {
+        version: '0.24.0',
+        date: '2026-12-30',
+        title: '連波・疾走',
+        notes: [
+          '連波にアレンジ版「疾走」を追加。開始画面の連波タブからオンにします。',
+          '疾走では壁がより速く、より密に降り、ブロックは着地と同時に壊せます。',
+          '疾走ではレア度の高いプロトコルがより早く出ます。',
+        ],
+      },
       {
         version: '0.23.0',
         date: '2026-12-30',

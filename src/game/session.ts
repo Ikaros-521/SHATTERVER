@@ -9,13 +9,8 @@ import {
   SECTOR_CLEAR_CRYSTALS_BASE,
   SECTOR_CLEAR_CRYSTALS_PER_LEVEL,
   SECTOR_CLEAR_SHIELD,
-  SWARM_BOSS_EVERY,
-  SWARM_SPAWN_THRESHOLD,
-  SWARM_WAVE_SECONDS,
-  SWARM_POUR_GAP,
-  SWARM_DRAFT_GAP,
-  SWARM_XP_FIRST,
-  SWARM_XP_GROWTH,
+  swarmFeed,
+  type SwarmFeed,
 } from './config';
 import { isSupplyId, PRECHARGE_ENERGY, SUPPLY_CRYSTALS, type ShopProtocol } from './economy/catalog';
 import { difficultyOf, type Difficulty } from './difficulty';
@@ -23,7 +18,14 @@ import { isCompanionId, type CompanionPick } from './companions';
 import type { CheckpointData } from './checkpoint';
 import type { CharacterDef } from './character';
 import { buildLevel, CAMPAIGN_LENGTH, isBossLevel, sectorStart, type LevelPlan } from './levels/generator';
-import { clampSpeedScale, createRun, type Run, type RunMode } from './run';
+import {
+  clampSpeedScale,
+  clampSwarmVariant,
+  createRun,
+  type Run,
+  type RunMode,
+  type SwarmVariant,
+} from './run';
 import type { Starter } from './starters';
 import { dependentsBrokenBy, meetsRequires, rollDraft } from './upgrades/draft';
 import { AMPLIFIERS, UPGRADE_MAP } from './upgrades/defs';
@@ -124,6 +126,12 @@ export interface SessionOptions {
   /** The swarm feed: bricks keep pouring in, bosses stand on every Nth wave, drafts ride damage. */
   swarm?: boolean;
   /**
+   * Which swarm feed the run pours (`config.ts`, `swarmFeed`): the standard ladder or the
+   * frenzy variant. Read once, as the run opens; a restored run keeps the feed it began with.
+   * Every other mode ignores it.
+   */
+  swarmVariant?: SwarmVariant;
+  /**
    * The run's clock rate, fixed here for the whole run: 2 or 3 multiplies every simulated
    * speed. Only the endless and swarm starters pass it; the campaign, the daily challenge
    * and every test and bot run keep the default 1, so no balance gate ever sees a scaled
@@ -207,8 +215,19 @@ export class Session {
   // ── 连波 (Swarm) ──
   /** The swarm feed drives this run: drafts ride the damage clock, never a level clear. */
   private readonly swarm: boolean;
-  /** The xp the next draft costs: `SWARM_XP_FIRST` for the first, grown from there. */
-  private xpNextValue = SWARM_XP_FIRST;
+  /**
+   * The feed's knobs, for the run's variant (`Run.swarmVariant`): what the world pours by, and
+   * the draft pacing and rarity ramp the session reads. Fixed with the run; read on the swarm's
+   * paths only.
+   */
+  private readonly feed: SwarmFeed;
+  /**
+   * The xp the next draft costs: the feed's `xpFirst` for the first, grown from there by its
+   * `xpGrowth`. Cut in the constructor, once the run and any restore have settled the feed.
+   */
+  private xpNextValue = 0;
+  /** The card price a restored snapshot kept; null for a run begun from scratch or cut from its build. */
+  private xpNextKept: number | null = null;
   /** How many swarm drafts this run has been dealt; the xp curve reads it. */
   private swarmDrafts = 0;
   /** Waves already folded into `run.levelsCleared`; the delta counts each new wave survived. */
@@ -238,6 +257,10 @@ export class Session {
     // Clamped, not trusted: a restored checkpoint carries its own value in through the run,
     // and the constructor's option only sets the pace of a run opened from scratch.
     this.run.speedScale = clampSpeedScale(options.speedScale);
+    // Clamped the same way: the variant of a run opened from scratch, before any restore rides
+    // its own in over it. Only a swarm run carries one — the other modes read standard, whatever
+    // was passed.
+    this.run.swarmVariant = this.swarm ? clampSwarmVariant(options.swarmVariant) : 'standard';
     if (options.level) this.run.level = Math.max(1, Math.floor(options.level));
     this.supplies = new Set((options.supplies ?? []).filter(isSupplyId));
     const seen = new Set<string>();
@@ -266,6 +289,11 @@ export class Session {
     if (options.restore) this.applyRestore(options.restore);
     // The wave counter resumes from the restored run: what it already counted must not count again.
     this.swarmWavesCounted = this.run.levelsCleared;
+    // After the restore, so a resumed run feeds on the variant it opened with.
+    this.feed = swarmFeed(this.run.swarmVariant);
+    // The next card's price: the snapshot's own where it kept one, else the feed's curve cut at
+    // the cards the build already holds.
+    this.xpNextValue = this.xpNextKept ?? Math.round(this.feed.xpFirst * Math.pow(this.feed.xpGrowth, this.swarmDrafts));
     this.world = this.openLevel();
   }
 
@@ -319,9 +347,8 @@ export class Session {
       this.swarmDrafts = kept
         ? kept.drafts
         : Object.values(this.run.upgrades).reduce((sum, levels) => sum + levels, 0);
-      this.xpNextValue = kept
-        ? kept.xpNext
-        : Math.round(SWARM_XP_FIRST * Math.pow(SWARM_XP_GROWTH, this.swarmDrafts));
+      // Kept for the constructor, which cuts the curve on the feed this run resumes on.
+      this.xpNextKept = kept ? kept.xpNext : null;
       this.swarmResumeWave = kept ? kept.wave : this.run.level;
       // A swarm snapshot is taken as its draft goes up: the pacing floor counts from that moment.
       this.lastDraftAt = this.run.time;
@@ -482,8 +509,8 @@ export class Session {
     }
     if (run.xp < this.xpNextValue) return;
     // The pacing floor: damage keeps banking while the clock waits, so a hot build's overage
-    // pays out at most one draft every SWARM_DRAFT_GAP seconds — room for capsules to live.
-    if (this.run.time - this.lastDraftAt < SWARM_DRAFT_GAP) return;
+    // pays out at most one draft every feed `draftGap` seconds — room for capsules to live.
+    if (this.run.time - this.lastDraftAt < this.feed.draftGap) return;
     // The clock is spent on the draft: the overage stays banked, so a burst that crossed two
     // thresholds at once still only buys one card.
     run.xp = Math.max(0, run.xp - this.xpNextValue);
@@ -493,7 +520,7 @@ export class Session {
     this.lastDraftAt = this.run.time;
     // The next card costs what the cards already spent earned: the curve reads the count that
     // includes this one.
-    this.xpNextValue = Math.round(SWARM_XP_FIRST * Math.pow(SWARM_XP_GROWTH, this.swarmDrafts));
+    this.xpNextValue = Math.round(this.feed.xpFirst * Math.pow(this.feed.xpGrowth, this.swarmDrafts));
     this.rerolls = 0;
     this.setPhase('draft');
     this.rollNewDraft();
@@ -506,14 +533,14 @@ export class Session {
 
   /**
    * How far the swarm is from its next draft, 0..1 — the read the HUD's bar should use. A draft
-   * waits for both its clocks, the damage banked and the pacing floor (`SWARM_DRAFT_GAP`), so
+   * waits for both its clocks, the damage banked and the pacing floor (the feed's `draftGap`), so
    * the bar shows whichever is behind: read off the damage alone, it sat full the whole run
    * once a hot build had banked past its threshold and only the floor held the card.
    */
   get xpProgress(): number {
     if (!this.swarm) return 0;
     const clock = Math.min(1, Math.max(0, this.run.xp / this.xpNextValue));
-    const floor = Math.min(1, Math.max(0, (this.run.time - this.lastDraftAt) / SWARM_DRAFT_GAP));
+    const floor = Math.min(1, Math.max(0, (this.run.time - this.lastDraftAt) / this.feed.draftGap));
     return Math.min(clock, floor);
   }
 
@@ -741,12 +768,7 @@ export class Session {
       party: this.party,
       ...(this.swarm
         ? {
-            stream: {
-              bossEvery: SWARM_BOSS_EVERY,
-              spawnThreshold: SWARM_SPAWN_THRESHOLD,
-              waveSeconds: SWARM_WAVE_SECONDS,
-              pourGap: SWARM_POUR_GAP,
-            },
+            stream: this.feed,
             buildDepth: this.swarmDrafts,
             ...(this.swarmResumeWave > 1 ? { resumeWave: this.swarmResumeWave } : {}),
           }
@@ -949,7 +971,20 @@ export class Session {
       // An opening draft runs on its protocol's rarity band, rerolls included.
       ...(intro ? { rarities: this.introRarities } : {}),
       companions: this.party.length > 0,
-      deep: this.run.mode === 'endless',
+      // A feed whose rarity ramp runs ahead reads the table that far ahead (`rarityStride`,
+      // `rarityHead`), and may hold the deep-table share floor the endless ladder holds.
+      ...(this.swarm && (this.feed.rarityStride !== 1 || this.feed.rarityHead !== 0)
+        ? {
+            rarityLevel: Math.max(
+              1,
+              1 + this.feed.rarityHead + this.feed.rarityStride * (this.draftLevel() - 1),
+            ),
+          }
+        : {}),
+      deep: this.run.mode === 'endless' || (this.swarm && this.feed.rarityFloor),
+      ...(this.swarm && this.feed.rarityFloor && this.feed.rarityFloorFrom > 0
+        ? { floorFrom: this.feed.rarityFloorFrom }
+        : {}),
       ...(exclude.length > 0 ? { exclude } : {}),
     });
     // The first and fourth ordinary hands each preview one compatible upgrade.

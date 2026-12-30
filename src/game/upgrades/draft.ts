@@ -35,6 +35,7 @@ export function rarityWeights(
   luck: number,
   deep = false,
   counts?: RarityCounts,
+  floorFrom = LEGENDARY_SHARE_FROM_LEVEL,
 ): Record<UpgradeDef['rarity'], number> {
   const l = Math.max(1, level) - 1;
   const k = Math.max(0, luck);
@@ -45,7 +46,7 @@ export function rarityWeights(
     legendary: Math.min(22, 2.5 + 0.9 * l) * (1 + 0.35 * k),
     mythic: Math.min(7, 0.5 + 0.25 * l) * (1 + 0.5 * k),
   };
-  if (deep && level >= LEGENDARY_SHARE_FROM_LEVEL) {
+  if (deep && level >= floorFrom) {
     // Solve top' / (rest + top') = floor for top', then scale both top weights to reach it —
     // over whatever the share of the deal is counted in (see the doc above).
     if (counts) {
@@ -137,6 +138,17 @@ export interface DraftOptions {
    * Campaign and swarm tables are dealt exactly as they always were.
    */
   deep?: boolean;
+  /**
+   * The depth the rarity table reads, when it is not `level`: a run whose rarity ramp runs at
+   * its own pace (`config.ts`, `SwarmFeed.rarityStride`) reads each draft ahead of the cards it
+   * has been dealt. `level` itself is untouched, so nothing else that reads it moves.
+   */
+  rarityLevel?: number;
+  /**
+   * The depth the deep-table share floor holds from, when it is not the ladder's own
+   * (`LEGENDARY_SHARE_FROM_LEVEL`). Read with `deep`, on the table's rarity depth.
+   */
+  floorFrom?: number;
 }
 
 /**
@@ -174,7 +186,13 @@ export function rollDraft(options: DraftOptions): UpgradeDef[] {
     mythic: 0,
   };
   for (const option of pool) counts[option.rarity]++;
-  const weights = rarityWeights(level, luck, options.deep ?? false, counts);
+  const weights = rarityWeights(
+    options.rarityLevel ?? level,
+    luck,
+    options.deep ?? false,
+    counts,
+    options.floorFrom,
+  );
 
   for (let i = 0; i < count; i++) {
     const remaining = pool.filter((u) => !picked.includes(u));

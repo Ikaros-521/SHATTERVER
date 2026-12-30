@@ -1,3 +1,4 @@
+import type { SwarmVariant } from './run';
 import type { Rarity } from './upgrades/types';
 
 /**
@@ -414,6 +415,125 @@ export const SWARM_HERS_SPLASH = 12;
  */
 export const SWARM_LAND_HOLD = 2;
 export const SWARM_LAND_KEEP = 0.5;
+
+/**
+ * Everything the swarm feed reads, by variant (`Run.swarmVariant`). The standard ladder is the
+ * constants above, gathered in one table; the frenzy variant is the same mode run hot — the
+ * mowing edition. Waves pour sooner and slide in faster, nothing is held back from the ball
+ * while a brick lands, the per-wave curves are slackened so the faster feed does not simply
+ * halve the run, and the card table is read ahead. `world.ts` and `session.ts` read only this
+ * for anything a variant moves, never the constants.
+ */
+export interface SwarmFeed {
+  /** A swarm boss wave stands on every Nth wave. */
+  bossEvery: number;
+  /** Live bricks under which the feed pours the next wave in. */
+  spawnThreshold: number;
+  /** The wave clock: a wave also pours when this many seconds passed since the last one. */
+  waveSeconds: number;
+  /** Minimum gap between two pours. */
+  pourGap: number;
+  /** How long a wave takes to slide in, whatever its size. */
+  pourSeconds: number;
+  /** The floor speed of that slide, for the smallest waves. */
+  sink: number;
+  /**
+   * The landing hold: this long after a poured brick's row comes under the top line, the brick
+   * keeps `SWARM_LAND_KEEP` of its hit points whatever lands on it. Zero turns it off, and every
+   * brick takes what it is dealt from its first frame on the field.
+   */
+  landHold: number;
+  /**
+   * How many poured waves make one of the ladder's own: every per-wave curve — the wall's
+   * depth, the wall multiplier's ramp, the field's squeeze, a lattice boss's depth — reads the
+   * wave counted in these, not as poured. A feed that pours faster climbs at the same pace
+   * per minute as the standard ladder; the frenzy variant's is a little under its pour rate,
+   * so its ladder still runs a little ahead.
+   */
+  ladderStride: number;
+  /** The character boss's clock: she is down within this many seconds whatever the build. */
+  hersSeconds: number;
+  /** Minimum game-time between two drafts. */
+  draftGap: number;
+  /** The damage the first draft costs, and how much each next one costs over the one before. */
+  xpFirst: number;
+  xpGrowth: number;
+  /**
+   * How many levels the rarity table climbs per card dealt, and how far ahead of the first
+   * card it starts. The standard ladder reads each draft as deep as the cards dealt so far;
+   * the frenzy feed reads the same ramp at double pace from four levels in, so the top of the
+   * table shows about twice as early and the first tables are already past the commons. What
+   * a reroll costs still reads the cards dealt.
+   */
+  rarityStride: number;
+  rarityHead: number;
+  /** Whether the deep-table share floor holds (`upgrades/draft.ts`): the endless ladder's rule. */
+  rarityFloor: boolean;
+  /** The depth that floor holds from, on the table's rarity depth; the ladder's own where unset. */
+  rarityFloorFrom: number;
+  /**
+   * What share of its score's 星尘 a run on this feed is paid (`finish.ts`). The frenzy feed
+   * pours three times the bricks in the same minutes and its combo never breaks, so its score
+   * runs to thousands of times the standard ladder's: unscaled, one run would buy the shop.
+   * At this share it pays about the standard ladder's rate per minute.
+   */
+  payoutMult: number;
+}
+
+const SWARM_STANDARD_FEED: SwarmFeed = {
+  bossEvery: SWARM_BOSS_EVERY,
+  spawnThreshold: SWARM_SPAWN_THRESHOLD,
+  waveSeconds: SWARM_WAVE_SECONDS,
+  pourGap: SWARM_POUR_GAP,
+  pourSeconds: SWARM_POUR_SECONDS,
+  sink: SWARM_SINK,
+  landHold: SWARM_LAND_HOLD,
+  ladderStride: 1,
+  hersSeconds: SWARM_HERS_SECONDS,
+  draftGap: SWARM_DRAFT_GAP,
+  xpFirst: SWARM_XP_FIRST,
+  xpGrowth: SWARM_XP_GROWTH,
+  rarityStride: 1,
+  rarityHead: 0,
+  rarityFloor: false,
+  rarityFloorFrom: 0,
+  payoutMult: 1,
+};
+
+/**
+ * The frenzy feed. Calibrated by bot play against the standard ladder, eight seeds
+ * (`tests/swarm-frenzy.test.ts` holds the band): three times the pour rate (28 against 9 waves a
+ * minute), the top of the card table dealt about twice as often, and the ladder counted 1.6
+ * poured waves to the standard's one — so a run keeps its length in minutes while three times
+ * the bricks fall on the way, and the boss cadence follows the ladder, or the fights would take
+ * over a feed this quick. No landing hold: a wave is mown as it lands, and the cards come faster
+ * and read ahead to keep the mowing accelerating.
+ */
+export const SWARM_FRENZY_FEED: SwarmFeed = {
+  bossEvery: 10,
+  spawnThreshold: 10,
+  waveSeconds: 45,
+  pourGap: 0.5,
+  pourSeconds: 1.4,
+  sink: 110,
+  landHold: 0,
+  ladderStride: 1.6,
+  hersSeconds: 30,
+  draftGap: 12,
+  xpFirst: 500,
+  xpGrowth: 1.16,
+  rarityStride: 2,
+  rarityHead: 4,
+  rarityFloor: true,
+  // The fourth card on (table depth 12): the floor the endless ladder holds from depth 26.
+  rarityFloorFrom: 12,
+  payoutMult: 0.05,
+};
+
+/** The feed a swarm run of `variant` pours. */
+export function swarmFeed(variant: SwarmVariant): SwarmFeed {
+  return variant === 'frenzy' ? SWARM_FRENZY_FEED : SWARM_STANDARD_FEED;
+}
 
 /**
  * Base hit points of a plain brick at a given level.

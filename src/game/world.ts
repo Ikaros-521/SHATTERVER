@@ -64,9 +64,6 @@ import {
 import {
   hpUnit,
   SWARM_ENTRY_MARGIN,
-  SWARM_POUR_SECONDS,
-  SWARM_SINK,
-  SWARM_LAND_HOLD,
   SWARM_LEVEL_PER_WAVE,
   SWARM_SQUEEZE_PER_WAVE,
   SWARM_SQUEEZE_WAVE,
@@ -80,12 +77,12 @@ import {
   SWARM_HERS_BLOWS_MAX,
   SWARM_HERS_BLOWS_MIN,
   SWARM_HERS_BLOWS_PER_DRAFT,
-  SWARM_HERS_SECONDS,
   SWARM_HERS_SPLASH,
   SWARM_WALL_HP,
   SWARM_WALL_HP_FROM,
   SWARM_WALL_HP_FULL,
   GRID,
+  type SwarmFeed,
 } from './config';
 import { botTarget } from './bot';
 import type { TrickPlay } from './tricks';
@@ -245,7 +242,7 @@ import {
   type ReactionId,
   type SummonKind,
 } from './levels/definitions';
-import { type LevelPlan, bossRank, buildWaveCells, BOSS_EVERY } from './levels/generator';
+import { type LevelPlan, bossRank, buildWaveCells } from './levels/generator';
 import type { Run } from './run';
 import type { BuildStats } from './upgrades/stats';
 
@@ -961,8 +958,8 @@ export class World {
   /** How long each automatic companion has waited for a window, by her place in the party. */
   private autoHold: number[] = [];
   // ── 连波 (Swarm) ──
-  /** The swarm feed, when this level is one: bricks pour in from above, there is no level to clear. */
-  readonly stream: { bossEvery: number; spawnThreshold: number; waveSeconds: number; pourGap: number } | null;
+  /** The swarm feed, when this level is one: bricks pour in from above, there is no level to clear. Its knobs are the run's variant's (`swarmFeed`). */
+  readonly stream: SwarmFeed | null;
   /** Waves poured so far, including the one standing. Drives the HUD, the scaling and the boss ladder. */
   streamWave = 0;
   /** Waves the session still owes the run's level count — one per wave, folded when the boss falls or the wall empties. */
@@ -978,7 +975,7 @@ export class World {
    */
   buildDepth = 0;
   /**
-   * The swarm's clock on the character boss standing (`SWARM_HERS_SECONDS`): how long she has
+   * The swarm's clock on the character boss standing (the feed's `hersSeconds`): how long she has
    * stood, and — once her half time is past — how many blows a second the clock itself wears her
    * (negative until then). Splash on her is paced off `hersSplash`, refilled as time passes.
    */
@@ -1013,7 +1010,7 @@ export class World {
       /** The companions carried into the level (`companions.ts`). Unknown ids are dropped. */
       party?: readonly CompanionPick[];
       /** Swarm mode's feed: bricks keep pouring in from above, never a level to clear. */
-      stream?: { bossEvery: number; spawnThreshold: number; waveSeconds: number; pourGap: number };
+      stream?: SwarmFeed;
       /** Swarm cards dealt before this world opened: a resumed run's build depth. */
       buildDepth?: number;
       /** The swarm wave a resumed run reopens on: poured in whole, on an empty field. */
@@ -2446,21 +2443,23 @@ export class World {
   }
 
   /**
-   * The swarm's clock on her (`SWARM_HERS_SECONDS`). Her splash is paced all through the fight:
-   * what the second owes her parts is refilled as time passes. From half time on the clock wears
-   * her itself, at the pace that lays flat what stood at half time by the end — so a fight that
-   * was going nowhere is over within the beat a good one is.
+   * The swarm's clock on her (the feed's `hersSeconds`). Her splash is paced all through the
+   * fight: what the second owes her parts is refilled as time passes. From half time on the
+   * clock wears her itself, at the pace that lays flat what stood at half time by the end — so
+   * a fight that was going nowhere is over within the beat a good one is.
    */
   private tickHersClock(boss: CharacterBoss, dt: number): void {
     if (SWARM_HERS_SPLASH > 0) {
       this.hersSplash = Math.min(SWARM_HERS_SPLASH, this.hersSplash + SWARM_HERS_SPLASH * dt);
     }
-    if (SWARM_HERS_SECONDS <= 0) return;
+    // Called on the swarm's own path only, where the feed stands.
+    const seconds = this.stream?.hersSeconds ?? 0;
+    if (seconds <= 0) return;
     this.hersStood += dt;
-    if (this.hersStood < SWARM_HERS_SECONDS / 2) return;
+    if (this.hersStood < seconds / 2) return;
     if (this.hersTireRate < 0) {
       const left = boss.def.parts.reduce((sum, part) => sum + blowsLeft(boss, part.id), 0);
-      this.hersTireRate = left / (SWARM_HERS_SECONDS / 2);
+      this.hersTireRate = left / (seconds / 2);
     }
     this.hersTireT += dt;
     while (this.hersTireT >= DOT_PERIOD && !boss.state.defeated) {
@@ -3644,9 +3643,18 @@ export class World {
 
   // ───────────────────────────── swarm feed ─────────────────────────────
 
+  /**
+   * The wave as the feed's ladder counts it (`ladderStride`): every per-wave curve reads this,
+   * so a feed that pours faster than the standard one climbs its curves at the same pace per
+   * minute. Swarm paths only.
+   */
+  private ladderWave(wave: number): number {
+    return wave / this.stream!.ladderStride;
+  }
+
   /** The scaled level a swarm wave is built at: the climb knob every curve here reads. */
   private waveLevel(wave: number): number {
-    return Math.max(1, wave * SWARM_LEVEL_PER_WAVE);
+    return Math.max(1, this.ladderWave(wave) * SWARM_LEVEL_PER_WAVE);
   }
 
   /**
@@ -3662,10 +3670,10 @@ export class World {
     return blows / bossDurabilityAt(home);
   }
 
-  /** The swarm's wall multiplier at a wave: whole from `SWARM_WALL_HP_FULL` on, absent before `SWARM_WALL_HP_FROM`. */
+  /** The swarm's wall multiplier at a wave: whole from `SWARM_WALL_HP_FULL` on, absent before `SWARM_WALL_HP_FROM` (both ladder waves). */
   private wallHpMult(wave: number): number {
     const span = Math.max(1, SWARM_WALL_HP_FULL - SWARM_WALL_HP_FROM);
-    return 1 + (SWARM_WALL_HP - 1) * clamp((wave - SWARM_WALL_HP_FROM) / span, 0, 1);
+    return 1 + (SWARM_WALL_HP - 1) * clamp((this.ladderWave(wave) - SWARM_WALL_HP_FROM) / span, 0, 1);
   }
 
   /**
@@ -3692,18 +3700,19 @@ export class World {
    */
   private shotDepth(): number {
     if (!this.stream) return this.level.index;
-    if (this.boss && !this.boss.dead) return this.streamWave;
+    if (this.boss && !this.boss.dead) return this.ladderWave(this.streamWave);
     if (this.character && !this.character.state.defeated) return this.character.level;
     return this.waveLevel(this.streamWave);
   }
 
-  /** Soften the late climb before applying the tier multiplier. */
+  /** Soften the late climb before applying the tier multiplier. Every wave here is a ladder wave. */
   private swarmDescentAt(wave: number): number {
-    const depth = wave * SWARM_LEVEL_PER_WAVE;
-    const early = Math.min(wave, SWARM_SOFT_CAP_WAVE);
+    const ladder = this.ladderWave(wave);
+    const depth = ladder * SWARM_LEVEL_PER_WAVE;
+    const early = Math.min(ladder, SWARM_SOFT_CAP_WAVE);
     const squeeze = 1 + SWARM_SQUEEZE_PER_WAVE * Math.max(0, early - SWARM_SQUEEZE_WAVE);
     const start = (4 + early * SWARM_LEVEL_PER_WAVE * 0.15) * squeeze;
-    const extra = wave - early;
+    const extra = ladder - early;
     const speed = lerp(start, SWARM_DESCENT_LIMIT, extra / (extra + SWARM_DESCENT_HALF_SPAN));
     return speed * (1 + (this.diff.descentMult - 1) * Math.min(1, 0.3 + (depth - 1) / 16));
   }
@@ -3719,9 +3728,13 @@ export class World {
     this.rallyTurn = 0;
     this.rallyCd = 0;
     const wave = this.streamWave;
-    const depth = wave;
+    // Her depth is the ladder's — a wave-10 boss on a two-wave stride is the ladder's wave-5
+    // boss, priced and armed as that one — while the roster walks the boss waves as poured.
+    const depth = this.ladderWave(wave);
     this.descentNow = this.swarmDescentAt(wave);
-    const bossRank = Math.max(0, Math.floor(depth / BOSS_EVERY) - 1);
+    // Off the feed's own cadence, not the campaign's constant: a variant that spaces its boss
+    // waves wider walks the same roster, one def per boss wave.
+    const bossRank = Math.max(0, Math.floor(wave / this.stream!.bossEvery) - 1);
     // Hers and the lattice's, alternating — the endless ladder's own rhythm. Where the build
     // cannot show a character (or the roster is empty, as in the platform package) the lattice
     // takes every boss wave instead; her cut of the ladder costs nothing there.
@@ -3739,7 +3752,7 @@ export class World {
       const boss = startCharacterBoss(hers, Math.max(home, this.buildDepth + 1), this.diff.bulletMult);
       boss.stretch = this.hersStretch(home);
       this.character = boss;
-      // Her clock starts with her: the swarm's own pacing of the fight (`SWARM_HERS_SECONDS`).
+      // Her clock starts with her: the swarm's own pacing of the fight (the feed's `hersSeconds`).
       this.hersStood = 0;
       this.hersTireRate = -1;
       this.hersTireT = 0;
@@ -3838,11 +3851,14 @@ export class World {
     // keeps the slot it was poured for (`restY`), and the rest clamp parks it there.
     const maxRow = cells.reduce((deepest, cell) => Math.max(deepest, cell.row), 0);
     const bottomY = GRID.y0 + maxRow * GRID.pitchY;
+    // The feed's own pour shape: how fast a wave slides in, and whether a brick keeps part of
+    // its hit points while it lands (the frenzy feed holds nothing back).
+    const { pourSeconds, sink: sinkFloor, landHold } = this.stream;
     const shift = GRID.y0 - SWARM_ENTRY_MARGIN - bottomY;
-    const sink = Math.max(SWARM_SINK, -shift / SWARM_POUR_SECONDS);
+    const sink = Math.max(sinkFloor, -shift / pourSeconds);
     // A few remaining bricks may see the next wave's speed. Budget the fastest possible
     // field over the hold and clear window, even if every pour comes as soon as allowed.
-    const horizon = SWARM_POUR_SECONDS + SWARM_LAND_HOLD + SWARM_CLEAR_WINDOW;
+    const horizon = pourSeconds + landHold + SWARM_CLEAR_WINDOW;
     const gap = this.stream.pourGap;
     const fastest = gap > 0
       ? this.swarmDescentAt(wave + Math.floor(horizon / gap))
@@ -3864,8 +3880,8 @@ export class World {
       brick.restY = brick.baseY - shift;
       // The landing hold, counted from the moment the brick's row comes under the top line: the
       // bottom row is in as the wave is born, every row above it a row's spacing later.
-      if (SWARM_LAND_HOLD > 0) {
-        const hold = ((maxRow - cell.row) * GRID.pitchY) / sink + SWARM_LAND_HOLD;
+      if (landHold > 0) {
+        const hold = ((maxRow - cell.row) * GRID.pitchY) / sink + landHold;
         // The pour stops at restY, the field keeps moving. Both paths must reach the line.
         const line = DANGER_Y - brick.h / 2;
         const sliding = (line - brick.y) / (sink + fastest);

@@ -649,6 +649,11 @@ export const zh = {
     autoOdOn: '开',
     autoOdOff: '关',
     autoOdHint: '超载能量一满就自动释放，不用再按空格或点击；关闭后由你决定何时释放',
+    frenzy: '狂潮',
+    frenzyOn: '开',
+    frenzyOff: '关',
+    frenzyHint: '连波的改版：砖墙落得更快更密，落地即可击碎，高品质协议更早出现；不进连波榜，不刷新连波纪录',
+    frenzyEyebrow: 'SWARM · 狂潮 · 砖落不停 · 落地即碎',
     sort: {
       label: '排序',
       default: '默认',
@@ -660,6 +665,7 @@ export const zh = {
     title: '选择一项强化',
     eyebrow: 'SECTOR {code} CLEAR',
     swarmEyebrow: '连波 · 第 {n} 波',
+    frenzyEyebrow: '连波·狂潮 · 第 {n} 波',
     amplifiers: '增幅研究',
     amplifierHint: '选一项增幅会用掉本次强化机会。',
     reroll: '刷新',
@@ -710,6 +716,7 @@ export const zh = {
     diffSuffix: '{name}难度 · ',
     speedSuffix: '二倍速 · ',
     speedTripleSuffix: '三倍速 · ',
+    frenzySuffix: '狂潮 · ',
     campaignMode: '闯关模式',
     endlessMode: '无尽模式',
     swarmMode: '连波模式',
@@ -769,6 +776,7 @@ export const zh = {
     whereLost: '止步 {code} {name}',
     whereEndless: '第 {level} 关',
     whereSwarm: '连波 第 {level} 波',
+    whereFrenzy: '连波·狂潮 第 {level} 波',
     chipLatest: '最新',
     metaRow: '{where} · 连击 {combo} · 伤害 {damage} · {time} · {date}',
     stats: '连击 {combo} · 伤害 {damage} · {time} · {date}',
@@ -1037,6 +1045,8 @@ export const zh = {
     speedToastBody: '本局场上一切速度翻倍，分数与奖励照常',
     speedTripleToast: '三倍速 · 3× SPEED',
     speedTripleToastBody: '本局场上一切速度三倍，分数与奖励照常',
+    frenzyToast: '狂潮 · FRENZY',
+    frenzyToastBody: '砖墙落得更快更密，落地即可击碎；高品质协议更早出现',
     firstToastTitle: __XHS__ ? '左右滑动控制挡板' : '移动鼠标控制挡板',
     firstToastBody: '球落到底部不会丢失。用挡板边缘接球可以打出大角度，正中接球大量充能。',
     bannerMutator: '变异 · {name} — {desc}',
@@ -1164,6 +1174,16 @@ export const zh = {
     // play, in the words the game itself uses for things, and within the platform review vocabulary
     // (no combat-flavoured terms, no inflated numbers, nothing that points off-platform).
     versions: [
+      {
+        version: '0.24.0',
+        date: '2026-12-30',
+        title: '连波·狂潮',
+        notes: [
+          '连波新增狂潮改版，在开局界面的连波页签下开启。',
+          '狂潮下砖墙落下更快更密，砖块落地即可击碎。',
+          '狂潮下高品质协议更早出现。',
+        ],
+      },
       {
         version: '0.23.0',
         date: '2026-12-30',

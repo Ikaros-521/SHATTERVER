@@ -614,6 +614,12 @@ export const en: UiDict & { content: ContentOverrides } = {
     autoOdOff: 'Off',
     autoOdHint:
       'A full overdrive meter fires itself the moment it fills — no Space, no tap; off, and the burst is yours to time',
+    frenzy: 'Frenzy',
+    frenzyOn: 'On',
+    frenzyOff: 'Off',
+    frenzyHint:
+      'A variant of Swarm: walls pour in faster and denser and can be broken as they land, and higher-rarity protocols show up earlier. Not ranked on the Swarm boards and sets no Swarm record',
+    frenzyEyebrow: 'SWARM · FRENZY · WALLS POUR FAST · BREAK AS THEY LAND',
     sort: {
       label: 'SORT',
       default: 'Default',
@@ -625,6 +631,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     title: 'Pick one upgrade',
     eyebrow: 'SECTOR {code} CLEAR',
     swarmEyebrow: 'SWARM · WAVE {n}',
+    frenzyEyebrow: 'FRENZY · WAVE {n}',
     amplifiers: 'Amplifiers',
     amplifierHint: 'Choosing an amplifier uses this pick.',
     reroll: 'Reroll',
@@ -675,6 +682,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     diffSuffix: '{name} · ',
     speedSuffix: 'Double Speed · ',
     speedTripleSuffix: 'Triple Speed · ',
+    frenzySuffix: 'Frenzy · ',
     campaignMode: 'Campaign',
     endlessMode: 'Endless',
     swarmMode: 'Swarm',
@@ -734,6 +742,7 @@ export const en: UiDict & { content: ContentOverrides } = {
     whereLost: 'stopped at {code} {name}',
     whereEndless: 'Level {level}',
     whereSwarm: 'Swarm, wave {level}',
+    whereFrenzy: 'Frenzy Swarm, wave {level}',
     chipLatest: 'NEW',
     metaRow: '{where} · combo {combo} · damage {damage} · {time} · {date}',
     stats: 'combo {combo} · damage {damage} · {time} · {date}',
@@ -1016,6 +1025,9 @@ export const en: UiDict & { content: ContentOverrides } = {
     speedToastBody: 'Everything on the field runs twice as fast this run. Score and rewards unchanged.',
     speedTripleToast: 'Triple Speed · 3×',
     speedTripleToastBody: 'Everything on the field runs three times as fast this run. Score and rewards unchanged.',
+    frenzyToast: 'Frenzy · FRENZY',
+    frenzyToastBody:
+      'Walls pour in faster and denser and break as they land; higher-rarity protocols show up earlier.',
     firstToastTitle: __XHS__ ? 'Drag left or right to steer' : 'Move the mouse to steer',
     firstToastBody:
       'Balls that fall off the bottom are never lost. Edge catches send the ball wide; dead-center catches charge the most.',
@@ -1140,6 +1152,16 @@ export const en: UiDict & { content: ContentOverrides } = {
     menuLabel: 'Release notes',
     menuAria: 'Release notes',
     versions: [
+      {
+        version: '0.24.0',
+        date: '2026-12-30',
+        title: 'Swarm Frenzy',
+        notes: [
+          'Added Frenzy, a variant of Swarm, switched on under the Swarm tab of the starter screen.',
+          'In Frenzy, walls pour in faster and denser, and bricks can be broken as they land.',
+          'In Frenzy, higher-rarity protocols show up earlier.',
+        ],
+      },
       {
         version: '0.23.0',
         date: '2026-12-30',

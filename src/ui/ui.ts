@@ -52,7 +52,7 @@ import type { ArcadeId, ArcadeResult, ArcadeRun } from '../game/arcade';
 import { completesFusion } from '../game/fusion';
 import { CAMPAIGN_LENGTH } from '../game/levels/generator';
 import { CHAPTERS, REACTIONS } from '../game/levels/definitions';
-import type { RunMode } from '../game/run';
+import { isFrenzy, type RunMode, type SwarmVariant } from '../game/run';
 import { seasonDaysLeft, seasonIndexAt, seasonTagOf } from '../game/season';
 import type { TrainingPanel } from './training';
 import type { SectorReward, Session, SessionEvents } from '../game/session';
@@ -319,6 +319,8 @@ export class UI implements HudHost {
   private speed: 'normal' | 'double' | 'triple';
   /** The starter screen's auto-overdrive switch; remembered via settings, read as a run opens. */
   private autoOverdrive: boolean;
+  /** The swarm feed preselected on the starter screen; remembered via settings, read as a run opens. */
+  private swarmVariant: SwarmVariant;
   /** Roster sort on the starter screen; remembered across sessions via settings. */
   private starterSort: StarterSortId;
   private codexTab: 'upgrades' | 'reactions' | 'buffs' | 'bosses' | 'relics' | 'rules' = 'upgrades';
@@ -398,6 +400,7 @@ export class UI implements HudHost {
     );
     this.speed = save.settings.speed;
     this.autoOverdrive = save.settings.autoOverdrive;
+    this.swarmVariant = save.settings.swarmVariant;
     this.starterSort = save.settings.starterSort;
     this.hud = new HUD(this);
     this.cloudPanel = actions.cloud ? new CloudPanel(actions.cloud, audio) : null;
@@ -931,12 +934,7 @@ export class UI implements HudHost {
     document.querySelectorAll<HTMLButtonElement>('#starter-mode-tabs .tab').forEach((tab) => {
       tab.setAttribute('aria-selected', String(tab.dataset.mode === mode));
     });
-    byId('starter-eyebrow').textContent =
-      mode === 'campaign'
-        ? t('starter.campaignEyebrow')
-        : mode === 'swarm'
-          ? t('starter.swarmEyebrow')
-          : t('starter.endlessEyebrow');
+    byId('starter-eyebrow').textContent = this.starterEyebrow();
     this.renderDifficulty();
     this.renderSwitches();
     this.renderStarterSort();
@@ -960,6 +958,16 @@ export class UI implements HudHost {
     this.renderLoadout();
     this.renderParty();
     this.show('starter');
+  }
+
+  /** The starter screen's one-line heading: the tab's own, and on the swarm tab the feed's. */
+  private starterEyebrow(): string {
+    const mode = this.starterMode;
+    return mode === 'campaign'
+      ? t('starter.campaignEyebrow')
+      : mode === 'swarm'
+        ? t(this.swarmVariant === 'frenzy' ? 'starter.frenzyEyebrow' : 'starter.swarmEyebrow')
+        : t('starter.endlessEyebrow');
   }
 
   /**
@@ -1129,14 +1137,39 @@ export class UI implements HudHost {
   }
 
   /**
-   * The switches under the modifier line. The clock toggle — endless and swarm only; the
-   * campaign tab leaves it out and its runs always open at the standard pace — cycles standard →
-   * double → triple. The auto-overdrive toggle stands on every tab: lit, and a full meter fires
-   * itself the frame it fills, the way the bot always has. Both say what the save says, are
-   * read once when a run opens, and a run already in play keeps what it opened with.
+   * The switches under the modifier line. The swarm tab leads with its feed — the standard
+   * ladder or the frenzy variant. The clock toggle — endless and swarm only; the campaign tab
+   * leaves it out and its runs always open at the standard pace — cycles standard → double →
+   * triple. The auto-overdrive toggle stands on every tab: lit, and a full meter fires itself
+   * the frame it fills, the way the bot always has. All say what the save says, are read once
+   * when a run opens, and a run already in play keeps what it opened with.
    */
   private renderSwitches(): void {
     const chips: HTMLElement[] = [];
+    if (this.starterMode === 'swarm') {
+      const on = this.swarmVariant === 'frenzy';
+      const frenzy = el(
+        'button',
+        {
+          class: `diff-btn frenzy-btn${on ? ' on' : ''}`,
+          type: 'button',
+          style: '--c:#ff5c7a',
+          'aria-pressed': String(on),
+          title: t('starter.frenzyHint'),
+        },
+        el('b', { text: t('starter.frenzy') }),
+        el('span', { text: t(on ? 'starter.frenzyOn' : 'starter.frenzyOff') }),
+      );
+      frenzy.addEventListener('click', () => {
+        this.swarmVariant = on ? 'standard' : 'frenzy';
+        this.actions.updateSettings({ swarmVariant: this.swarmVariant });
+        this.audio.ui('uiClick');
+        // The heading names the feed, so it moves with the switch.
+        byId('starter-eyebrow').textContent = this.starterEyebrow();
+        this.renderSwitches();
+      });
+      chips.push(frenzy);
+    }
     if (this.starterMode !== 'campaign') {
       const label =
         this.speed === 'triple'
@@ -1293,7 +1326,9 @@ export class UI implements HudHost {
             t('draft.rewardEyebrow', { code: session.world.level.code, n: reward.pick, total: reward.picks })
           : session.run.mode === 'swarm'
             ? // A swarm draft names the wave it arrived on, not a sector that never ended.
-              t('draft.swarmEyebrow', { n: session.world.streamWave })
+              t(isFrenzy(session.run) ? 'draft.frenzyEyebrow' : 'draft.swarmEyebrow', {
+                n: session.world.streamWave,
+              })
             : t('draft.eyebrow', { code: session.world.level.code }),
     );
     this.renderSectorReward(reward);
@@ -1700,11 +1735,11 @@ export class UI implements HudHost {
     const tier = difficultyOf(run.difficulty);
     const tierSuffix = tier.id !== 'standard' ? t('over.diffSuffix', { name: difficultyName(tier) }) : '';
     const speedSuffix =
-      run.speedScale === 2
+      (run.speedScale === 2
         ? t('over.speedSuffix')
         : run.speedScale === 3
           ? t('over.speedTripleSuffix')
-          : '';
+          : '') + (isFrenzy(run) ? t('over.frenzySuffix') : '');
     // Where a character boss stands the sector is hers, by her own name.
     const localizedLevel = session.world.character
       ? t(`characterBoss.${session.world.character.def.id}.name`)
@@ -1717,6 +1752,7 @@ export class UI implements HudHost {
       byId('over-sub'),
       won
         ? `${t('over.subWon')}${speedSuffix}${tierSuffix ? `（${difficultyName(tier)}）` : ''}`
+        // The frenzy names itself in the suffix, the way a speed does; the mode stays the swarm's.
         : `${tierSuffix}${speedSuffix}${
             run.mode === 'campaign'
               ? t('over.campaignMode')
@@ -2742,7 +2778,7 @@ export class UI implements HudHost {
               name: entry.name,
             }).trim()
           : entry.mode === 'swarm'
-            ? t('history.whereSwarm', { level: entry.level })
+            ? t(entry.frenzy ? 'history.whereFrenzy' : 'history.whereSwarm', { level: entry.level })
             : t('history.whereEndless', { level: entry.level });
       const icons = this.miniBuild(entry.build);
       const row = el(
@@ -3975,6 +4011,10 @@ export class UI implements HudHost {
         this.toast(t('callouts.speedToast'), t('callouts.speedToastBody'), 0xffb84d);
       } else if (session.run.speedScale === 3) {
         this.toast(t('callouts.speedTripleToast'), t('callouts.speedTripleToastBody'), 0xffb84d);
+      }
+      // The frenzy feed announces itself the same way: the pace on screen is never a surprise.
+      if (isFrenzy(session.run)) {
+        this.toast(t('callouts.frenzyToast'), t('callouts.frenzyToastBody'), 0xff5c7a);
       }
       this.toast(t('callouts.firstToastTitle'), t('callouts.firstToastBody'), 0x7dffe0);
       if (session.world.tricks) this.toast(t('arcade.aim'), t('arcade.charge'), 0xffd267, 'trick');

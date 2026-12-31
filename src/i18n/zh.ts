@@ -698,6 +698,25 @@ export const zh = {
     banCancel: '取消',
   },
   pause: {
+    supplyLevel: '第 {n} 关',
+    supplyResume: '继续对局后生效',
+    supplyDone: '已兑换',
+    guide: '玩法说明',
+    supplyHint: '护盾即时恢复，其他效果在发球后生效。不占用选卡机会。',
+    supplyShort: '还差 {n}',
+    supplyLeft: '兑换后剩余 {n}',
+    supplyFull: '护盾已满',
+    exchange: '碎晶兑换',
+    levels: '每 2 关限一次',
+    waves: '每 5 波限一次',
+    waitLevels: '还需推进 {n} 关',
+    waitWaves: '还需推进 {n} 波',
+    repair: '护盾 +1',
+    boost: '增伤 25% · 6 秒',
+    stop: '时停 2 秒',
+    pulse: '清除当前砖块 · 无掉落',
+    weaken: '可命中部件剩余耐久 −12%',
+    launch: '发球后可用',
     title: '已暂停',
     resume: '继续',
     settings: '设置',
@@ -1177,6 +1196,16 @@ export const zh = {
     // play, in the words the game itself uses for things, and within the platform review vocabulary
     // (no combat-flavoured terms, no inflated numbers, nothing that points off-platform).
     versions: [
+      {
+        version: '0.25.0',
+        date: '2026-12-31',
+        title: '对局碎晶兑换',
+        notes: [
+          '暂停页和选卡页新增碎晶兑换。',
+          '可兑换护盾、临时增伤、时停或清除砖块。Boss 关可降低部件耐久。',
+          '调整暂停页布局。',
+        ],
+      },
       {
         version: '0.24.0',
         date: '2026-12-30',

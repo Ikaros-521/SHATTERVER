@@ -1,4 +1,5 @@
 import type { AudioDirector } from '../audio/director';
+import { supplyMenu } from './supplyMenu';
 import { applyDom, isLang, t } from '../core/i18n';
 import { formatNumber, formatScore, formatTime, mixHex } from '../core/math';
 import { SPEED_SCALE_BY_SETTING, type EconomyPayout, type SaveData, type Settings } from '../core/storage';
@@ -848,13 +849,10 @@ export class UI implements HudHost {
       }
     };
     if (resumeLevel !== null) {
-      this.resumePrompt.open(
-        () => {
-          // Continuing hands the screen to the resumed run: nothing queued may stack on play.
-          if (this.current === 'menu') queueOverlays();
-        },
-        resumeLevel,
-      );
+      this.resumePrompt.open(() => {
+        // Continuing hands the screen to the resumed run: nothing queued may stack on play.
+        if (this.current === 'menu') queueOverlays();
+      }, resumeLevel);
     } else {
       queueOverlays();
     }
@@ -1198,8 +1196,7 @@ export class UI implements HudHost {
         el('span', { text: `${SPEED_SCALE_BY_SETTING[this.speed]}×` }),
       );
       speed.addEventListener('click', () => {
-        this.speed =
-          this.speed === 'normal' ? 'double' : this.speed === 'double' ? 'triple' : 'normal';
+        this.speed = this.speed === 'normal' ? 'double' : this.speed === 'double' ? 'triple' : 'normal';
         this.actions.updateSettings({ speed: this.speed });
         this.audio.ui('uiClick');
         this.renderSwitches();
@@ -1316,7 +1313,13 @@ export class UI implements HudHost {
       // The card is a button, and a button cannot nest one — the ban and pin corners sit beside
       // it in a wrapper, which also keeps the flex row's equal heights working across the slots.
       cards.append(
-        el('div', { class: 'card-slot' }, card, ...(__TOY__ ? [] : [this.pinCorner(def, session)]), this.banCorner(def, session)),
+        el(
+          'div',
+          { class: 'card-slot' },
+          card,
+          ...(__TOY__ ? [] : [this.pinCorner(def, session)]),
+          this.banCorner(def, session),
+        ),
       );
     });
     this.renderAmplifiers(session, entrance);
@@ -1339,6 +1342,7 @@ export class UI implements HudHost {
             : t('draft.eyebrow', { code: session.world.level.code }),
     );
     this.renderSectorReward(reward);
+    byId('draft-supply').onclick = () => this.openSupplies(session);
     setText(byId('draft-crystals'), formatNumber(session.run.crystals));
     setText(byId('reroll-cost'), `◆ ${info.rerollCost}`);
     // An opening pick is forfeited when skipped, not traded — promising crystals here would lie.
@@ -1570,8 +1574,7 @@ export class UI implements HudHost {
       onClick: () => this.togglePin(def),
     });
     btn.classList.toggle('pinned', pinned);
-    const dimmed =
-      !pinned && (session.run.crystals < session.pinCost || session.pins.length >= PIN_MAX);
+    const dimmed = !pinned && (session.run.crystals < session.pinCost || session.pins.length >= PIN_MAX);
     btn.disabled = dimmed;
     return el(
       'div',
@@ -1715,10 +1718,56 @@ export class UI implements HudHost {
     );
   }
 
+  private openSupplies(session: Session): void {
+    const dialog = byId<HTMLDialogElement>('supply-dialog');
+    const back = byId<HTMLButtonElement>('supply-back');
+    back.onclick = () => dialog.close();
+    const screen = this.current;
+    const refresh = (): void => {
+      const menu = supplyMenu(session);
+      setText(byId('supply-balance'), menu.balance);
+      setText(byId('supply-status'), [menu.status, menu.hint].filter(Boolean).join(' · '));
+      byId('supply-options').replaceChildren(
+        ...menu.items.map((item) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.disabled = item.disabled;
+          const label = document.createElement('span');
+          label.textContent = item.text;
+          if (item.detail) {
+            const detail = document.createElement('small');
+            detail.textContent = item.detail;
+            label.append(detail);
+          }
+          btn.append(label);
+          const cost = document.createElement('b');
+          cost.textContent = item.cost;
+          btn.append(cost);
+          btn.onclick = () => {
+            if (this.current !== screen || !dialog.open || !item.exchange()) return;
+            if (screen === 'draft' && this.lastDraft) this.renderDraft(this.lastDraft.info, session, false);
+            else setText(byId('pause-balance'), formatNumber(session.run.crystals));
+            refresh();
+            setText(byId('supply-status'), t('pause.supplyDone') + ' · ' + item.text + ' · ' + supplyMenu(session).status);
+            back.focus();
+          };
+          return btn;
+        }),
+      );
+    };
+    refresh();
+    dialog.showModal();
+  }
+
   showPause(session: Session): void {
+    byId('pause-supply').onclick = () => this.openSupplies(session);
+    setText(byId('pause-balance'), formatNumber(session.run.crystals));
     setText(byId('pause-seed'), String(session.run.seed));
     const play = session.world.tricks;
     const drive = session.world.drive;
+    byId('screen-pause').querySelector('.dialog')?.scrollTo(0, 0);
+    byId('pause-guide').hidden = !drive && !play;
+    for (const guide of document.querySelectorAll<HTMLDetailsElement>('#screen-pause details')) guide.open = false;
     byId('pause-tricks').replaceChildren(
       ...(drive ? [driveGuide(drive.def, session.run.upgrades)] : []),
       ...(play ? [trickGuide(play)] : []),
@@ -1847,7 +1896,9 @@ export class UI implements HudHost {
           damageTaken: session.world.damageTaken,
           fatal: true,
         };
-    const bars = won ? run.history.map((record) => ({ ...record, fatal: false })) : [...run.history.map((record) => ({ ...record, fatal: false })), fatal!];
+    const bars = won
+      ? run.history.map((record) => ({ ...record, fatal: false }))
+      : [...run.history.map((record) => ({ ...record, fatal: false })), fatal!];
     const longest = Math.max(1, ...bars.map((record) => record.time));
     byId('over-timeline').replaceChildren(
       ...bars.map((record, i) => {
@@ -3090,7 +3141,9 @@ export class UI implements HudHost {
           'li',
           { style: `--c:${hexCss(hitColor(kind))}` },
           el('i', { class: 'dot' }),
-          el('span', { text: t(`log.legend.${kind === 'beam' ? 'beamTaken' : kind === 'strike' ? 'strikeTaken' : kind}`) }),
+          el('span', {
+            text: t(`log.legend.${kind === 'beam' ? 'beamTaken' : kind === 'strike' ? 'strikeTaken' : kind}`),
+          }),
         ),
       ),
     );
@@ -3606,18 +3659,20 @@ export class UI implements HudHost {
         el('p', { html: t('codex.ruleBuildBody', { n: UPGRADES.length }) }),
         el('h3', { text: t('codex.ruleBuffs') }),
         el('p', { html: t('codex.ruleBuffsBody') }),
-        ...(__TOY__ ? [] : [
-          el('h3', { text: t('codex.ruleRiposte') }),
-          el('p', { html: t('codex.ruleRiposteBody') }),
-          el('h3', { text: t('codex.rulePins') }),
-          el('p', { html: t('codex.rulePinsBody') }),
-          el('h3', { text: t('codex.ruleMechanisms') }),
-          el('p', { html: t('codex.ruleMechanismsBody') }),
-          el('h3', { text: t('codex.ruleCompanions') }),
-          el('p', { html: t('codex.ruleCompanionsBody') }),
-          el('h3', { text: t('codex.ruleSwarm') }),
-          el('p', { html: t('codex.ruleSwarmBody') }),
-        ]),
+        ...(__TOY__
+          ? []
+          : [
+              el('h3', { text: t('codex.ruleRiposte') }),
+              el('p', { html: t('codex.ruleRiposteBody') }),
+              el('h3', { text: t('codex.rulePins') }),
+              el('p', { html: t('codex.rulePinsBody') }),
+              el('h3', { text: t('codex.ruleMechanisms') }),
+              el('p', { html: t('codex.ruleMechanismsBody') }),
+              el('h3', { text: t('codex.ruleCompanions') }),
+              el('p', { html: t('codex.ruleCompanionsBody') }),
+              el('h3', { text: t('codex.ruleSwarm') }),
+              el('p', { html: t('codex.ruleSwarmBody') }),
+            ]),
         el('h3', { text: t('codex.ruleCrystals') }),
         el('p', { html: t('codex.ruleCrystalsBody') }),
       ),
@@ -3635,7 +3690,10 @@ export class UI implements HudHost {
     if (this.collectionTab === 'cards') this.renderCardGallery(body);
     else if (this.collectionTab === 'relics') {
       const owned = new Set(this.save.economy.relics);
-      setText(byId('collection-progress'), t('codex.progressRelics', { n: owned.size, total: RELICS.length }));
+      setText(
+        byId('collection-progress'),
+        t('codex.progressRelics', { n: owned.size, total: RELICS.length }),
+      );
       this.renderRelicRows(body);
     } else this.renderAchievementRows(body);
   }
@@ -3660,16 +3718,12 @@ export class UI implements HudHost {
         'div',
         { class: `card-gallery${this.save.settings.flashes ? '' : ' still'}` },
         el('h3', { class: 'card-gallery-head', text: t('collection.groupBoss') }),
-        ...cards.map((entry, i) =>
-          this.buildCardEl(entry, i, cards.length, downed.has(entry.id)),
-        ),
+        ...cards.map((entry, i) => this.buildCardEl(entry, i, cards.length, downed.has(entry.id))),
         el('h3', {
           class: 'card-gallery-head',
           text: `${t('collection.groupRelics')} · ${t('collection.progressRelics', { n: relicsGot, total: RELICS.length })}`,
         }),
-        ...RELICS.map((relic, i) =>
-          this.buildRelicCardEl(relic, i, RELICS.length, owned.has(relic.id)),
-        ),
+        ...RELICS.map((relic, i) => this.buildRelicCardEl(relic, i, RELICS.length, owned.has(relic.id))),
       ),
     );
   }
@@ -3791,7 +3845,12 @@ export class UI implements HudHost {
         'div',
         { class: 'card-preview-backdrop' },
         cardEl,
-        el('button', { class: 'card-preview-close', type: 'button', text: '✕', 'aria-label': t('common.back') }),
+        el('button', {
+          class: 'card-preview-close',
+          type: 'button',
+          text: '✕',
+          'aria-label': t('common.back'),
+        }),
       ),
     );
     overlay.hidden = false;
@@ -3958,9 +4017,7 @@ export class UI implements HudHost {
       window.setTimeout(() => cardEl.classList.add('sheen'), 1050);
     };
     const art = [...cardEl.querySelectorAll('img')];
-    void Promise.all(art.map((im) => im.decode().catch(() => {}))).then(() =>
-      requestAnimationFrame(begin),
-    );
+    void Promise.all(art.map((im) => im.decode().catch(() => {}))).then(() => requestAnimationFrame(begin));
     return close;
   }
 
@@ -4001,7 +4058,10 @@ export class UI implements HudHost {
     const completeCount = ACHIEVEMENTS.filter(
       (def) => (this.save.economy.achievements[def.id] ?? 0) >= def.tiers.length,
     ).length;
-    setText(byId('collection-progress'), t('shop.progressLine', { n: completeCount, total: ACHIEVEMENTS.length }));
+    setText(
+      byId('collection-progress'),
+      t('shop.progressLine', { n: completeCount, total: ACHIEVEMENTS.length }),
+    );
     body.append(...this.achievementRows());
   }
 

@@ -113,6 +113,7 @@ export function hudSignature(
         ? `B${boss.def.id}${boss.phase}${Math.round((boss.hp / boss.maxHp) * 60)}`
         : Math.round(hudProgress(world) * 100)),
     formatNumber(run.crystals),
+    Math.ceil(world.supplyBoost),
     formatScore(run.score),
     world.combo,
     tier?.cn ?? '-',
@@ -325,7 +326,7 @@ export function drawHud(
   ctx.font = `700 15px ${font}`;
   ctx.textAlign = 'right';
   ctx.fillStyle = '#ffd24a';
-  ctx.fillText(`◆ ${formatNumber(run.crystals)}`, width - 62, 14 + safeTop);
+  ctx.fillText(`◆ ${formatNumber(run.crystals)}${world.supplyBoost > 0 ? ' ↑' + Math.ceil(world.supplyBoost) : ''}`, width - 62, 14 + safeTop);
   drawPauseButton(ctx, width, font, safeTop);
 
   // Row two: sector code + name, and the clear/boss progress line under them. A character

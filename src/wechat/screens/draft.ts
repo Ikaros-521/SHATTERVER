@@ -51,6 +51,7 @@ import {
 } from '../../ui/canvas/widgets';
 
 export interface DraftModel {
+  openSupply?: () => void;
   /** `intro` marks the head-start draft shown before sector one opens. */
   intro: boolean;
   /** The cleared sector's display code (`1-4`); empty on the intro draft. */
@@ -183,7 +184,10 @@ export function draftTree(
           { padding: 0, gap: 0, bg: false, stroke: false, fit: true },
         ),
         spacer(0, { flex: true }),
-        crystalCount(formatNumber(model.crystals), 22),
+        model.openSupply ? button(t('pause.exchange'), model.openSupply, {
+          size: 12, sub: '◆ ' + formatNumber(model.crystals), subSize: 12, subSpacing: 0,
+          paddingH: 8, paddingV: 5, variant: 'gold',
+        }) : crystalCount(formatNumber(model.crystals), 22),
       ],
       { gap: 16, align: 'center' },
     ),

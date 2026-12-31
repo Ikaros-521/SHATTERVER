@@ -257,6 +257,8 @@ function parseRun(raw: unknown): Run | null {
     maxHp,
     bonusHp,
     secondWindUsed: r.secondWindUsed === true,
+    nextSupply: whole(r.nextSupply),
+    queuedSupply: r.queuedSupply === 'boost' || r.queuedSupply === 'stop' || r.queuedSupply === 'pulse' ? r.queuedSupply : null,
     crystals: whole(r.crystals),
     // Fractional mid-level: the world keeps adding as bricks fall, and rounding here would
     // shave a little off the run every resume. finish.ts rounds once, at the settle.

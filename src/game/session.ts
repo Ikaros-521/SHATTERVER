@@ -17,7 +17,7 @@ import { difficultyOf, type Difficulty } from './difficulty';
 import { isCompanionId, type CompanionPick } from './companions';
 import type { CheckpointData } from './checkpoint';
 import type { CharacterDef } from './character';
-import { buildLevel, CAMPAIGN_LENGTH, isBossLevel, sectorStart, type LevelPlan } from './levels/generator';
+import { BOSS_EVERY, buildLevel, CAMPAIGN_LENGTH, isBossLevel, sectorStart, type LevelPlan } from './levels/generator';
 import {
   clampSpeedScale,
   clampSwarmVariant,
@@ -69,6 +69,7 @@ export interface SessionEvents {
     intro: boolean;
     reward: SectorReward | null;
   };
+  draftSupply: { level: number };
   pick: { def: UpgradeDef; level: number };
   /** A level was discarded off an owned upgrade; `level` is what it was before the drop. */
   discard: { def: UpgradeDef; level: number };
@@ -164,6 +165,67 @@ export interface SessionOptions {
  * both waves' drafts back to back, behind a sector-clear bonus.
  */
 export class Session {
+  // A cleared sector can offer several picks. All of them target the same upcoming level.
+  get supplyLevel(): number {
+    if (this.swarm) return this.world.streamWave;
+    return this.run.level + (this.phase === 'draft' && !this.introPicks ? 1 : 0);
+  }
+
+  get supplyWait(): number {
+    return Math.max(0, this.run.nextSupply - this.supplyLevel);
+  }
+
+  get supplyBoss(): boolean {
+    if (this.phase === 'draft' && !this.swarm) return isBossLevel(this.supplyLevel);
+    const w = this.world;
+    return !!((w.character && !w.character.state.defeated) || (w.boss && !w.boss.dead));
+  }
+
+  get supplyFull(): boolean {
+    const target = this.phase === 'draft' && !this.swarm ? this.run : this.world;
+    return target.hp >= target.maxHp;
+  }
+
+  get supplyPrices() {
+    const depth = this.swarm ? this.draftLevel() : this.supplyLevel;
+    // Ease in to 40 by the first boss, then follow level growth. Past the
+    // campaign, two-wave sector rewards add a second source of income.
+    // Swarm earns across five waves per use and scales by drafts, not waves.
+    const unit = this.swarm
+      ? 20 + 12 * depth
+      : 4 * Math.max(BOSS_EVERY, depth) + 4 * depth + 8 * Math.max(0, depth - CAMPAIGN_LENGTH);
+    const price = (factor: number) => Math.ceil(unit * factor);
+    return { repair: price(1.25), boost: price(1), stop: price(1.5), pulse: price(2) };
+  }
+
+  canExchange(item: keyof Session['supplyPrices']): boolean {
+    const w = this.world;
+    const draft = this.phase === 'draft';
+    if ((!draft && (this.phase !== 'playing' || w.state !== 'playing')) ||
+        this.supplyWait || this.run.queuedSupply || !(this.run.crystals >= this.supplyPrices[item])) return false;
+    if (item === 'repair') return !this.supplyFull;
+    if (draft && !this.swarm) return true;
+    if (w.supplyBoost > 0 || w.supplyStop > 0) return false;
+    if (item === 'stop') return !w.timeStop && !w.hasBuff('timestop');
+    if (item === 'pulse') return this.supplyBoss || w.brickCount() > 0;
+    return item === 'boost';
+  }
+
+  exchangeSupply(item: keyof Session['supplyPrices']): boolean {
+    if (!this.canExchange(item)) return false;
+    const draft = this.phase === 'draft';
+    if (item === 'repair') {
+      if (draft && !this.swarm) this.run.hp++;
+      else this.world.restoreShield(1);
+    } else if (draft) {
+      this.run.queuedSupply = item;
+    } else if (!this.world.activateSupply(item)) return false;
+    this.run.crystals -= this.supplyPrices[item];
+    this.run.nextSupply = this.supplyLevel + (this.swarm ? 5 : 2);
+    if (draft) this.events.emit('draftSupply', { level: this.supplyLevel });
+    return true;
+  }
+
   readonly events = new Emitter<SessionEvents>();
   readonly run: Run;
   readonly bot: boolean;
@@ -293,7 +355,8 @@ export class Session {
     this.feed = swarmFeed(this.run.swarmVariant);
     // The next card's price: the snapshot's own where it kept one, else the feed's curve cut at
     // the cards the build already holds.
-    this.xpNextValue = this.xpNextKept ?? Math.round(this.feed.xpFirst * Math.pow(this.feed.xpGrowth, this.swarmDrafts));
+    this.xpNextValue =
+      this.xpNextKept ?? Math.round(this.feed.xpFirst * Math.pow(this.feed.xpGrowth, this.swarmDrafts));
     this.world = this.openLevel();
   }
 
@@ -570,7 +633,8 @@ export class Session {
     if (this.phase !== 'draft' || this.introPicks > 0) return [];
     const levels = this.run.upgrades;
     return AMPLIFIERS.filter(
-      (def) => !this.bans.includes(def.id) && (levels[def.id] ?? 0) < def.maxLevel && meetsRequires(def, levels),
+      (def) =>
+        !this.bans.includes(def.id) && (levels[def.id] ?? 0) < def.maxLevel && meetsRequires(def, levels),
     );
   }
 

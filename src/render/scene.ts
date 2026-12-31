@@ -2817,7 +2817,7 @@ export function drawScene(
   drawHazards(pen, world, time);
   if (world.rally) drawRally(pen, world.rally, world.paddle);
   drawParticles(pen, fx, time);
-  if (world.timeStop > 0) drawTimeStop(pen, time);
+  if (world.timeStop > 0 || world.supplyStop > 0) drawTimeStop(pen, time);
 
   // ── text ──
   drawPopups(pen, fx);

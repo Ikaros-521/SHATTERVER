@@ -290,7 +290,8 @@ export class HUD {
       this.lastCharacterLine = '';
     }
 
-    this.put(this.crystals, formatNumber(run.crystals));
+    const boost = world.supplyBoost > 0 ? ' ↑' + Math.ceil(world.supplyBoost) : '';
+    this.put(this.crystals, formatNumber(run.crystals) + boost);
     this.put(this.score, formatScore(run.score));
 
     // ── build panel ──

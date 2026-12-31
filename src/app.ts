@@ -718,6 +718,9 @@ export class App implements UiActions {
         // The wall just opened: this boundary is what an accidental close comes back to.
         if (!demo && this.trainingConfig === null && this.scoring) saveCheckpoint(session, this.scoring);
       }),
+      session.events.on('draftSupply', () => {
+        if (!demo && this.trainingConfig === null && this.scoring) saveCheckpoint(session, this.scoring);
+      }),
       session.events.on('draft', (info) => {
         // The training ground's codex is the codex: what it offers must not write the save.
         if (!demo && this.trainingConfig === null) this.noteOffered(info.options);
@@ -2189,6 +2192,7 @@ export class App implements UiActions {
   }
 
   private onKeyDown(event: KeyboardEvent): void {
+    if (document.getElementById('supply-dialog')?.hasAttribute('open')) return;
     this.audio.unlock();
     const world = this.session.world;
     const key = event.code;

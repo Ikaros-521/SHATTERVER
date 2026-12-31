@@ -361,7 +361,10 @@
               <div class="eyebrow" id="draft-eyebrow">SECTOR CLEAR</div>
               <h2 data-i18n="draft.title">选择一项强化</h2>
             </div>
-            <span id="draft-crystals" class="crystal crystal-big"></span>
+            <button type="button" class="supply-entry" id="draft-supply">
+              <span data-i18n="pause.exchange">碎晶兑换</span>
+              <b class="crystal" id="draft-crystals"></b>
+            </button>
           </header>
           <!-- A wave sector's clear bonus. Empty, and hidden, on every other draft. -->
           <div id="draft-rewards" class="draft-rewards" hidden></div>
@@ -390,13 +393,30 @@
         </div>
       </section>
 
+      <dialog id="supply-dialog" aria-labelledby="supply-title">
+        <header>
+          <h2 id="supply-title" data-i18n="pause.exchange">碎晶兑换</h2>
+          <b id="supply-balance"></b>
+        </header>
+        <div id="supply-status" aria-live="polite"></div>
+        <div id="supply-options"></div>
+        <button id="supply-back" type="button" class="btn btn-ghost" data-i18n="common.back">返回</button>
+      </dialog>
       <section id="screen-pause" class="screen" hidden>
         <div class="dialog dialog-narrow">
           <header class="dialog-head">
             <div class="eyebrow">PAUSED</div>
             <h2 data-i18n="pause.title">已暂停</h2>
           </header>
-          <div id="pause-tricks"></div>
+          <button type="button" class="supply-entry" id="pause-supply">
+            <span data-i18n="pause.exchange">碎晶兑换</span>
+            <b class="crystal" id="pause-balance"></b>
+          </button>
+          <div class="pause-guides">
+            <details class="legend" id="pause-guide">
+              <summary data-i18n="pause.guide">玩法说明</summary>
+              <div id="pause-tricks"></div>
+            </details>
           <!-- The colour guide: folded by default, one glance when a number's hue is unclear. -->
           <details class="legend">
             <summary data-i18n="log.legendTitle">颜色说明</summary>
@@ -411,6 +431,7 @@
               </div>
             </div>
           </details>
+          </div>
           <nav class="menu-list compact">
             <button class="menu-item" type="button" data-action="resume">
               <span class="menu-label"><span data-i18n="pause.resume">继续</span><em>RESUME</em></span>

@@ -343,6 +343,7 @@ export class WorldBinding {
       // deal — the snapshot follows, so a page that goes away at the table keeps the pins.
       this.session.events.on('discard', () => this.maybeSaveCheckpoint()),
       this.session.events.on('ban', () => this.maybeSaveCheckpoint()),
+      this.session.events.on('draftSupply', () => this.maybeSaveCheckpoint()),
       this.session.events.on('pin', () => this.maybeSaveCheckpoint()),
       this.session.events.on('phase', ({ phase }) => {
         // A preset's settle is the draft her fall hands over (or a drained shield, or a won

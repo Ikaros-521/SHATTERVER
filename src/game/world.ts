@@ -840,6 +840,40 @@ export class World {
   odT = 0;
   /** Seconds of time stop remaining. */
   timeStop = 0;
+  supplyBoost = 0;
+  supplyStop = 0;
+
+  get supplyPower(): number {
+    return this.supplyBoost > 0 ? 1.25 : 1;
+  }
+
+  activateSupply(item: NonNullable<Run['queuedSupply']>): boolean {
+    if (item === 'boost') this.supplyBoost = 6;
+    else if (item === 'stop') this.supplyStop = 2;
+    else return this.supplyPulse();
+    return true;
+  }
+
+  // Bypass break rewards and chains. The normal sweep and level transition run next step.
+  private supplyPulse(): boolean {
+    const boss = this.character;
+    if (boss && !boss.state.defeated) {
+      const parts = boss.def.parts.filter((p) => characterPartStands(boss, p.id));
+      if (!parts.length) return false;
+      for (const { id } of parts) wearCharacterPart(boss, id, blowsLeft(boss, id) * 0.12, 1);
+      return true;
+    }
+    const lattice = this.boss && !this.boss.dead;
+    const targets = this.bricks.filter((b) => !b.dead && (lattice ? b.boss : !b.boss));
+    if (!targets.length) return false;
+    if (lattice && this.boss) {
+      for (const brick of targets) brick.hp *= 0.88;
+      this.boss.hp = targets.reduce((sum, b) => sum + b.hp, 0);
+    } else {
+      for (const brick of targets) brick.dead = true;
+    }
+    return true;
+  }
 
   totalDamage = 0;
   /** Damage dealt this level, by the `DamageSource` categories — folded into the run when the level ends. */
@@ -1368,6 +1402,10 @@ export class World {
       return;
     }
 
+    // An opening draft can rebuild the world. Spend the reservation only once play starts.
+    if (this.state === 'playing' && this.run.queuedSupply && this.activateSupply(this.run.queuedSupply)) {
+      this.run.queuedSupply = null;
+    }
     this.stepCaching = true;
     try {
       this.time += dt;
@@ -1384,7 +1422,9 @@ export class World {
       }
       this.tickBuffs(dt);
       this.updateHps(dt);
-      this.updateTimeStop(dt);
+      const supplyFrozen = this.supplyStop > 0;
+      if (this.supplyStop > 0) this.supplyStop = Math.max(0, this.supplyStop - dt);
+      else this.updateTimeStop(dt);
       this.tickPurge(dt);
       this.tickParry(dt);
       this.tickMark(dt);
@@ -1394,7 +1434,7 @@ export class World {
       if (!dying) {
         this.tricks?.update();
         // Time stop freezes everything the enemy does; everything the player owns keeps running.
-        if (this.timeStop <= 0) this.updateEnemies(dt);
+        if (this.timeStop <= 0 && !supplyFrozen) this.updateEnemies(dt);
         this.updateZones(dt);
         this.updateAbilities(dt);
         this.drive?.update(dt);
@@ -1406,6 +1446,7 @@ export class World {
       this.updatePickups(dt);
       this.runScheduler();
       this.sweepDead();
+      if (this.supplyBoost > 0) this.supplyBoost = Math.max(0, this.supplyBoost - dt);
 
       if (this.state === 'clearing') {
         this.clearT -= dt;
@@ -2419,7 +2460,14 @@ export class World {
     // what the second still owes, and a blast that finds nothing owed lands without wearing.
     const paced = this.stream && ride.fromExplosion && SWARM_HERS_SPLASH > 0;
     const share = paced ? Math.min(wearShare, Math.max(0, this.hersSplash)) : wearShare;
-    const dealt = hitCharacterPart(boss, id, power * amp * (crit ? s.critMult : 1), nx, ny, share);
+    const dealt = hitCharacterPart(
+      boss,
+      id,
+      power * amp * (crit ? s.critMult : 1),
+      nx,
+      ny,
+      share * this.supplyPower,
+    );
     if (!(dealt > 0)) return 0;
     if (paced) this.hersSplash -= share;
     this.resolveCharacterImpact(boss, id, was, dealt, crit, source, cx, cy, before, ride);
@@ -3860,9 +3908,10 @@ export class World {
     // field over the hold and clear window, even if every pour comes as soon as allowed.
     const horizon = pourSeconds + landHold + SWARM_CLEAR_WINDOW;
     const gap = this.stream.pourGap;
-    const fastest = gap > 0
-      ? this.swarmDescentAt(wave + Math.floor(horizon / gap))
-      : SWARM_DESCENT_LIMIT * this.diff.descentMult;
+    const fastest =
+      gap > 0
+        ? this.swarmDescentAt(wave + Math.floor(horizon / gap))
+        : SWARM_DESCENT_LIMIT * this.diff.descentMult;
     const pace = 1 - this.live.slowField;
     for (const cell of cells) {
       const part = BRICK_HP[cell.type];

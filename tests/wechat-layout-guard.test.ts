@@ -14,7 +14,8 @@ import { draftTree, type DraftModel } from '../src/wechat/screens/draft';
 import { resultsTree } from '../src/wechat/screens/results';
 import { settingsTree } from '../src/wechat/screens/settings';
 import { shopTree } from '../src/wechat/screens/shop';
-import { pauseTree } from '../src/wechat/screens/pause';
+import { supplyMenu } from '../src/ui/supplyMenu';
+import { pauseTree, supplyTree } from '../src/wechat/screens/pause';
 import { cloudBoardTree } from '../src/wechat/screens/cloudboard';
 import { arcadeTree } from '../src/wechat/screens/arcade';
 import { researchTree } from '../src/wechat/screens/research';
@@ -39,6 +40,8 @@ function labPauseState(): Parameters<typeof pauseTree>[1] {
     tricks?: TrickPlay;
   };
   labPause = {
+    openSupply() {},
+    balance: '1234567',
     legendOpen: true,
     seed: 3,
     drive: { def: world.drive!.def, levels: { ...session.run.upgrades } },
@@ -91,6 +94,7 @@ labSave.records.research.peaks = { split: 1, explosive: 1, blastcore: 2 };
 labSave.records.research.fusionBest = { network: 40200 };
 
 const draft: DraftModel = {
+  openSupply() {},
   intro: false,
   code: '2-3',
   options: [longName, UPGRADES[5] ?? longName, UPGRADES[9] ?? longName].filter(Boolean),
@@ -108,6 +112,9 @@ const draft: DraftModel = {
 };
 
 function screens(width: number, height: number): [string, Widget][] {
+  const session = new Session('endless', 42, { level: 199 });
+  session.world.state = 'cleared';
+  session.update(0);
   return [
     [
       'menu',
@@ -303,6 +310,10 @@ function screens(width: number, height: number): [string, Widget][] {
         height,
         m,
       ),
+    ],
+    [
+      'draft supplies',
+      supplyTree(supplyMenu(session), () => {}, () => {}, '', width, height, m),
     ],
     [
       'pause',

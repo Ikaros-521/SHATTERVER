@@ -15,13 +15,17 @@ import type { TrickPlay } from '../../game/tricks';
 import type { TextMeasurer } from '../../ui/canvas/text';
 import { uniformMeasurer } from '../../ui/canvas/text';
 import { rgba } from '../../ui/canvas/theme';
-import { button, label, mark, panel, row, spacer, type Widget } from '../../ui/canvas/widgets';
-import { dialogHead, dialogScreen, vh, type DialogFrame } from './frame';
+import { button, label, mark, panel, paragraph, row, spacer, type Widget } from '../../ui/canvas/widgets';
+import { backButton, dialogHead, dialogScreen, vh, type DialogFrame } from './frame';
 import { driveGuideBox, trickGuideBox } from './guides';
 
 const ACCENT = 0x27e0ff;
 
 export interface PauseState {
+  openSupply?: () => void;
+  guideOpen?: boolean;
+  toggleGuide?: () => void;
+  balance?: string;
   /** True while the colour guide is unfolded (the DOM `details.legend[open]`). */
   legendOpen: boolean;
   /** The run's seed, shown in the footer. */
@@ -57,6 +61,52 @@ const LEGEND_TAKEN: [string, string][] = [
   ['breach', 'breach'],
 ];
 
+export function supplyTree(
+  menu: ReturnType<typeof import('../../ui/supplyMenu').supplyMenu>,
+  back: () => void,
+  refresh: (text: string) => void,
+  receipt: string,
+  width: number,
+  height: number,
+  m: TextMeasurer,
+): Widget {
+  return dialogScreen(
+    {
+      boxWidth: Math.min(440, width * 0.94),
+      head: dialogHead(menu.balance, menu.title, { viewportH: height }),
+      body: panel(
+        [
+          paragraph([receipt, menu.status].filter(Boolean).join(' · '), { size: 12, color: 'ink' }),
+          ...(menu.hint ? [paragraph(menu.hint, { size: 12, color: 'inkDim' })] : []),
+          ...menu.items.map((item) =>
+            button(
+              item.text,
+              () => {
+                if (item.exchange()) refresh(t('pause.supplyDone') + ' · ' + item.text);
+              },
+              {
+                size: 12,
+                paddingV: 8,
+                stretch: true,
+                disabled: item.disabled,
+                disabledOpacity: 0.75,
+                sub: item.cost + (item.detail ? ' · ' + item.detail : ''),
+                subSize: 11,
+                subSpacing: 0,
+              },
+            ),
+          ),
+        ],
+        { padding: 0, gap: 7, bg: false, stroke: false },
+      ),
+      foot: [backButton(t('common.back'), back)],
+    },
+    width,
+    height,
+    m,
+  );
+}
+
 export function pauseTree(
   actions: PauseActions,
   state: PauseState,
@@ -75,8 +125,30 @@ export function pauseTree(
   // The guides first (the DOM `#pause-tricks`): the protocol's own lines when the run plays
   // one, the 花式击球 rules when a meter is in play — both under a 14px break.
   const body: Widget[] = [];
-  if (state.drive) body.push(driveGuideBox(state.drive.def, state.drive.levels, width), spacer(14));
-  if (state.tricks) body.push(trickGuideBox(state.tricks, width), spacer(14));
+  if (state.openSupply) {
+    body.push(
+      button(t('pause.exchange') + '   ◆ ' + state.balance, state.openSupply, {
+        variant: 'gold',
+        size: 14,
+        stretch: true,
+      }),
+      spacer(8),
+    );
+  }
+  if (state.toggleGuide && (state.drive || state.tricks)) {
+    body.push(
+      button(t('pause.guide'), state.toggleGuide, {
+        size: 12,
+        variant: 'ghost',
+        trailing: state.guideOpen ? '−' : '+',
+      }),
+      spacer(6),
+    );
+  }
+  if (!state.toggleGuide || state.guideOpen) {
+    if (state.drive) body.push(driveGuideBox(state.drive.def, state.drive.levels, width), spacer(14));
+    if (state.tricks) body.push(trickGuideBox(state.tricks, width), spacer(14));
+  }
   body.push(legend(state.legendOpen, actions.toggleLegend));
   // The list's top margin and the legend's bottom one collapse into the larger (the DOM blocks).
   body.push(spacer(Math.max(vh(12, 0.03, 34, height), 14)));

@@ -79,6 +79,9 @@ export interface Run {
   bonusHp: number;
   /** 「续战核心」 is single-use per run; the flag lives here because worlds are per level. */
   secondWindUsed: boolean;
+  /** First level (or feed wave) eligible for another crystal exchange. */
+  nextSupply: number;
+  queuedSupply: 'boost' | 'stop' | 'pulse' | null;
   crystals: number;
   score: number;
   /**
@@ -142,6 +145,8 @@ export function createRun(mode: RunMode, seed: number): Run {
     maxHp: MAX_HP_BASE,
     bonusHp: 0,
     secondWindUsed: false,
+    nextSupply: 0,
+    queuedSupply: null,
     crystals: 0,
     score: 0,
     xp: 0,

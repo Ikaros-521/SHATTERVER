@@ -6826,6 +6826,105 @@ body.dock-outside.has-party {
   font-size: 14px;
 }
 
+/* Keep the pause actions in reach, with guides and supplies opened on demand. */
+#screen-pause { padding: clamp(10px, 2vh, 20px); }
+#screen-pause .dialog {
+  width: min(400px, 100%);
+  min-width: 0;
+  max-height: 100%;
+  overflow: auto;
+  padding: clamp(14px, 3vh, 24px);
+}
+#screen-pause .dialog-head { margin: 0 0 14px; }
+#screen-pause .dialog-foot { margin-top: 12px; padding-top: 8px; }
+#screen-pause .menu-list { width: 100%; margin: 12px 0 0; gap: 7px; }
+#screen-pause .menu-item { width: 100%; padding: 10px 14px; min-height: 42px; }
+#screen-pause [data-action='resume'] {
+  background: rgb(var(--accent-rgb) / 0.14);
+  border-color: rgb(var(--accent-rgb) / 0.6);
+}
+.pause-guides { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pause-guides details { margin: 0; flex: 1 1 auto; min-width: 0; padding: 8px; }
+.pause-guides details[open] { flex-basis: 100%; }
+.pause-guides summary { letter-spacing: 0.03em; }
+.supply-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid rgb(255 210 74 / 0.42);
+  background: linear-gradient(110deg, rgb(255 210 74 / 0.11), rgb(255 210 74 / 0.035));
+  color: var(--gold);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.supply-entry::after { content: '›'; font-size: 20px; line-height: 1; }
+.supply-entry:hover { border-color: var(--gold); }
+.supply-entry b { margin-left: auto; }
+#pause-supply { width: 100%; }
+#draft-supply { flex: none; }
+#supply-dialog {
+  pointer-events: auto;
+  margin: auto;
+  width: min(460px, 94vw);
+  max-height: 92vh;
+  max-height: 92dvh;
+  overflow: auto;
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid rgb(var(--accent-rgb) / 0.45);
+  color: var(--ink);
+  background: linear-gradient(160deg, #101a36, #070b1c);
+  box-shadow: 0 16px 80px #020412;
+}
+#supply-dialog::backdrop { background: rgb(3 5 18 / 0.78); }
+#supply-dialog header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+#supply-title { margin: 0; font-size: 21px; }
+#supply-balance, #supply-options b { color: var(--gold); font-variant-numeric: tabular-nums; }
+#supply-status { margin: 9px 0 14px; color: var(--ink-dim); font-size: 13px; line-height: 1.5; }
+#supply-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#supply-options button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  text-align: start;
+  padding: 12px;
+  gap: 9px;
+  min-height: 98px;
+  color: var(--ink);
+  background: rgb(var(--accent-rgb) / 0.09);
+  border: 1px solid rgb(var(--accent-rgb) / 0.45);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+}
+#supply-options small { display: block; margin-top: 5px; color: var(--ink-dim); font-size: 12px; font-weight: 400; }
+#supply-options button:disabled { background: #10152a; border-color: var(--line); opacity: 0.78; cursor: default; }
+#supply-options button:enabled:hover { border-color: var(--accent); }
+#supply-dialog #supply-back { margin: 14px 0 0; }
+#supply-dialog .btn { width: 100%; }
+@media (max-width: 560px) {
+  #draft-supply { display: grid; grid-template-columns: auto auto; gap: 3px 8px; padding: 6px 9px; font-size: 12px; }
+  #draft-supply::after { grid-area: 1 / 2 / 3; }
+  #draft-supply b { margin: auto; }
+  #screen-draft .draft-head { gap: 6px; }
+  #supply-options button { font-size: 13px; padding: 9px; }
+}
+@media (max-height: 500px) and (min-width: 540px) {
+  #screen-pause .dialog { width: min(620px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+  #screen-pause .menu-list { grid-area: 1 / 2 / 5; margin: 0; align-content: center; }
+  #screen-pause .dialog-head, #screen-pause .dialog-foot, .pause-guides { margin: 0; }
+  #supply-dialog { width: min(800px, 94vw); padding: 12px; }
+  #supply-dialog #supply-back { margin-top: 6px; }
+  #supply-dialog .btn { padding-block: 6px; min-height: 38px; }
+  #supply-status { font-size: 12px; margin: 5px 0; }
+  #supply-options { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #supply-options button { min-height: 80px; padding: 8px; }
+}
+
 #pause-tricks .arc-learn {
   margin-bottom: 14px;
 }

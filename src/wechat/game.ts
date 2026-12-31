@@ -73,7 +73,8 @@ import { researchTree, type ResearchActions } from './screens/research';
 import { equipSkill, toggleTrack } from './labactions';
 import { arcadeLabel, groupDefault, labLinkOf, researchPreview, trialLabel } from './researchmodel';
 import { historyTree, type HistoryState } from './screens/history';
-import { pauseTree, type PauseActions } from './screens/pause';
+import { supplyMenu } from '../ui/supplyMenu';
+import { pauseTree, supplyTree, type PauseActions } from './screens/pause';
 import { resultsTree, type ResultsModel } from './screens/results';
 import { settingsTree, type SettingsPerf, type SettingsPicker } from './screens/settings';
 import { starterTree } from './screens/starter';
@@ -190,6 +191,7 @@ function boot(): void {
   /** Where the settings screen hands back to: the pause it was opened from, or the menu (the DOM `returnTo`). */
   let settingsReturn: 'menu' | 'pause' = 'menu';
   /** The pause screen's colour guide, folded on every pause (the DOM `details.legend`). */
+  let pauseGuideOpen = false;
   let pauseLegendOpen = false;
   /**
    * Seconds of play left before a preset run (a 流派试炼 or a 融合场 stage in flight) folds home
@@ -345,7 +347,23 @@ function boot(): void {
     ctx.restore();
   };
 
+  let supplyReceipt: string | null = null;
+  const openSupply = (): void => {
+    supplyReceipt = '';
+    rebuild();
+  };
   const rebuild = (): void => {
+    if (supplyReceipt !== null && world && (current.kind === 'pause' || current.kind === 'draft')) {
+      ui.setTree(supplyTree(supplyMenu(world.session), () => {
+        supplyReceipt = null;
+        rebuild();
+      }, (text) => {
+        supplyReceipt = text;
+        rebuild();
+      }, supplyReceipt, width, uiH, surface));
+      return;
+    }
+    supplyReceipt = null;
     if (current.kind === 'menu') {
       const frame: GlitchFrame | null = glitchAt(clock / GLITCH_PERIOD);
       glitchSeen = glitchKey(frame);
@@ -377,6 +395,7 @@ function boot(): void {
           {
             // The session knows: opening picks remain only while the intro draft is live.
             // (level/reroll heuristics misfire — the level-1-cleared draft matches them too.)
+            openSupply,
             intro: session.introPicks > 0,
             code: session.world.level.code,
             options: session.draft,
@@ -409,6 +428,12 @@ function boot(): void {
         pauseTree(
           pauseActions,
           {
+            ...(world ? { openSupply, balance: String(world.session.run.crystals) } : {}),
+            guideOpen: pauseGuideOpen,
+            toggleGuide: () => {
+              pauseGuideOpen = !pauseGuideOpen;
+              rebuild();
+            },
             legendOpen: pauseLegendOpen,
             seed: world ? String(world.session.run.seed) : '',
             // The run's own guides (the DOM `#pause-tricks`): its protocol, its 花式 meter.
@@ -1673,6 +1698,8 @@ function boot(): void {
   const pauseRun = (): void => {
     if (current.kind !== 'run' || !world) return;
     paused = true;
+    supplyReceipt = null;
+    pauseGuideOpen = false;
     pauseLegendOpen = false;
     world.releasePointer();
     current = { kind: 'pause' };

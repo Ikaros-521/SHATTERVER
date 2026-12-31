@@ -125,7 +125,7 @@ export const makeCtx = (
 /** Attack power shared by everything that is not a specific ball (lasers, procs after a DoT kill…). */
 export function basePower(world: World): number {
   const s = world.live;
-  let power = BASE_DMG * s.damageMult * world.level.damageMult;
+  let power = BASE_DMG * s.damageMult * world.level.damageMult * world.supplyPower;
   if (s.comboDamagePer10 > 0) power *= 1 + world.comboDamageBonus;
   if (world.odActive) power *= 2 * s.odDamageBonus;
   if (world.timeStop > 0) power *= 2;

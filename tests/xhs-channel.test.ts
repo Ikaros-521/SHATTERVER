@@ -87,6 +87,27 @@ describe('MiniTool public leaderboards', () => {
     expect(api.getMyRank.mock.calls).toContainEqual([{ board: slots[1], period: 'month' }]);
   });
 
+  it('lands a frenzy run on the overall board alone, never on the swarm or abyss slots', async () => {
+    const api = sdk();
+    const channel = new XhsChannel(api);
+    const outcome = await channel.finishRun({
+      ...run,
+      mode: 'swarm',
+      frenzy: true,
+      difficulty: 'abyss',
+    });
+    // The platform has no slot to spare for a board of its own, so it ranks on the overall
+    // board — and nowhere else: on the swarm or the abyss ladder its score would read as a
+    // swarm run played thousands of times over.
+    expect(api.submitScore.mock.calls).toEqual([[{ board: 1, score: 1234.5678 }]]);
+    expect(outcome.boards).toEqual(['all-time', 'weekly', 'daily', 'season']);
+    expect(outcome.seasonRanks).toEqual({ 'all-time': 11 });
+    // Only the overall board's month window is read back for the season payout.
+    expect(api.getMyRank.mock.calls.filter(([query]) => query.period === 'month')).toEqual([
+      [{ board: 1, period: 'month' }],
+    ]);
+  });
+
   it('maps each tab to the same list and self window, keeping platform names out of identity', async () => {
     const api = sdk();
     const channel = new XhsChannel(api);

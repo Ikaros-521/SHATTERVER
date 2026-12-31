@@ -20,6 +20,7 @@ import { t } from '../core/i18n';
 import type { RunRecord } from '../core/storage';
 import type { DifficultyId } from '../game/difficulty';
 import type { RunMode } from '../game/run';
+import { isFrenzyRecord } from '../game/run';
 import { seasonIndexAt, seasonStartMs } from '../game/season';
 import {
   type BoardInfo,
@@ -39,7 +40,7 @@ import { checkNickname } from './nickname';
  * instead of retried.
  */
 export const CATEGORY_BOARDS = {
-  mode: { campaign: 'mode-campaign', endless: 'mode-endless', swarm: 'mode-swarm' },
+  mode: { campaign: 'mode-campaign', endless: 'mode-endless', swarm: 'mode-swarm', frenzy: 'mode-frenzy' },
   difficulty: {
     standard: 'diff-standard',
     advanced: 'diff-advanced',
@@ -83,6 +84,11 @@ export interface CloudOutcome {
    * …), when placed — the snapshots the season settlement's tier tables pay on.
    */
   seasonRanks?: Record<string, number>;
+  /**
+   * True when no retry can change the answer: this channel has no board the run can enter (a
+   * frenzy run without a board of its own). The app keeps such a run out of its retry queue.
+   */
+  final?: boolean;
   error?: string;
 }
 
@@ -257,31 +263,56 @@ export class Cloud {
     const token = await this.sessionTokenForSubmit();
     const game = await this.gameInfo();
     const boards = await this.existingBoards(game);
-
-    const landed: string[] = [];
-    const fanout = await this.client.submitScore({
-      playerId: this.playerId,
-      score,
-      streak: Math.max(0, Math.round(record.combo)),
-      ...(token ? { playSessionToken: token } : {}),
-    });
-    if (fanout.ok) landed.push('all-time', 'weekly', 'daily');
-
-    // Category boards are best-effort: a run must not be reported as failed because the operator
-    // has not created one of them yet.
-    for (const boardId of [this.modeBoard(record.mode), this.difficultyBoard(record.difficulty)]) {
-      if (!boardId || !boards.has(boardId) || this.missing.has(boardId) || landed.includes(boardId)) {
-        continue;
-      }
-      const result = await this.client.submitScore({
+    const streak = Math.max(0, Math.round(record.combo));
+    const submit = (scoreboardId?: string) =>
+      this.client.submitScore({
         playerId: this.playerId,
         score,
-        streak: Math.max(0, Math.round(record.combo)),
-        scoreboardId: boardId,
+        streak,
+        ...(scoreboardId ? { scoreboardId } : {}),
         ...(token ? { playSessionToken: token } : {}),
       });
-      if (result.ok) landed.push(boardId);
-      else if (result.kind === 'missing-board') this.missing.add(boardId);
+    // A targeted board is best-effort: a run must not be reported as failed because the operator
+    // has not created it yet, and one the server turns out not to have is remembered, not asked
+    // for again.
+    const land = async (boardId: string): Promise<boolean> => {
+      if (!boards.has(boardId) || this.missing.has(boardId)) return false;
+      const result = await submit(boardId);
+      if (result.ok) return true;
+      if (result.kind === 'missing-board') this.missing.add(boardId);
+      return false;
+    };
+
+    // A frenzy swarm run ranks on its own board and nowhere else: its score runs thousands of
+    // times every other ladder's for the same minutes, so it must not climb the shared ones —
+    // not the fan-out trio, not a difficulty board.
+    if (isFrenzyRecord(record)) {
+      const frenzy = CATEGORY_BOARDS.mode.frenzy;
+      const landed = (await land(frenzy)) ? [frenzy] : [];
+      this.endSession(generation);
+      if (landed.length > 0) {
+        this.scored = true;
+        this.remember();
+        void this.reconcileNickname();
+      }
+      // A board the operator has not created is not asked for again this session, so a retry
+      // could not land the run either: say so, and the app keeps it out of its retry queue. A
+      // board list that could not be fetched is no verdict — the next attempt may see the board.
+      const noBoard = this.missing.has(frenzy) || (game !== null && !boards.has(frenzy));
+      return {
+        ok: landed.length > 0,
+        message: landed.length > 0 ? t('net.uploaded') : t('net.scoreFailed'),
+        boards: landed,
+        ...(landed.length === 0 && noBoard ? { final: true } : {}),
+      };
+    }
+
+    const landed: string[] = [];
+    const fanout = await submit();
+    if (fanout.ok) landed.push('all-time', 'weekly', 'daily');
+    for (const boardId of [this.modeBoard(record.mode), this.difficultyBoard(record.difficulty)]) {
+      if (!boardId || landed.includes(boardId)) continue;
+      if (await land(boardId)) landed.push(boardId);
     }
 
     this.endSession(generation);

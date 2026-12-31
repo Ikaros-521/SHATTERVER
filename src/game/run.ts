@@ -29,6 +29,14 @@ export const clampSwarmVariant = (value: unknown): SwarmVariant =>
 export const isFrenzy = (run: { mode: string; swarmVariant?: unknown }): boolean =>
   run.mode === 'swarm' && run.swarmVariant === 'frenzy';
 
+/**
+ * Whether a stored run poured the frenzy feed (`RunRecord.frenzy`). The frenzy has its own
+ * ladder on every table — records, the local list, the cloud boards — so every reader of a
+ * stored run sorts it by this, never by its mode alone.
+ */
+export const isFrenzyRecord = (entry: { mode: string; frenzy?: true }): boolean =>
+  entry.mode === 'swarm' && entry.frenzy === true;
+
 export interface LevelRecord {
   level: number;
   name: string;

@@ -1,5 +1,6 @@
 import { t } from '../core/i18n';
 import type { RunRecord } from '../core/storage';
+import { isFrenzyRecord } from '../game/run';
 import type { BoardInfo, BoardView } from '../net/cheddaboards';
 import type { CloudOutcome, NicknameOutcome } from '../net/cloud';
 import type { Leaderboard, RankResult } from '../net/leaderboard';
@@ -212,8 +213,12 @@ export class XhsChannel implements Leaderboard {
     if (!Number.isFinite(record.score) || record.score <= 0) return fail('net.scoreZero');
 
     const score = toXhsScore(record.score);
-    const targets = ['all-time', 'mode-' + record.mode];
-    if (record.difficulty === 'abyss') targets.push('diff-abyss');
+    // A frenzy swarm run ranks on the overall board alone: the platform has no slot to spare
+    // for a board of its own, and its score must not climb the swarm or the abyss ladder — it
+    // would read as a swarm run played thousands of times over.
+    const frenzy = isFrenzyRecord(record);
+    const targets = frenzy ? ['all-time'] : ['all-time', 'mode-' + record.mode];
+    if (record.difficulty === 'abyss' && !frenzy) targets.push('diff-abyss');
     let problem = '';
     for (const id of targets) {
       const query = tabs.get(id)!;

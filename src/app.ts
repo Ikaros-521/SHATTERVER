@@ -1990,7 +1990,9 @@ export class App implements UiActions {
       return;
     }
     // MiniTool handles individual slots itself. Never replay the whole run on an unknown write.
-    if (!__XHS__) this.queuePendingSubmit(record);
+    // A final outcome (the channel has no board this run can enter) is not queued either: a
+    // retry could only fail the same way, and would hold the head of the queue for good.
+    if (!__XHS__ && !outcome.final) this.queuePendingSubmit(record);
     if (this.lastCloudRecord === record) this.ui.cloudStatus(outcome.message, 'warn');
   }
 

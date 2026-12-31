@@ -69,7 +69,14 @@ export interface Records {
   bestEndless: number;
   /** Furthest wave survived in the swarm mode (its own ladder, no longer folded into endless). */
   bestSwarm: number;
+  /**
+   * Furthest wave survived in the swarm's frenzy variant: its own ladder, kept apart from the
+   * standard feed's — the frenzy pours three times the waves in the same minutes.
+   */
+  bestFrenzy: number;
   bestScore: number;
+  /** Best frenzy score. The feed's score curve is its own, so it never touches `bestScore`. */
+  bestFrenzyScore: number;
   runs: number;
   wins: number;
   bricks: number;
@@ -344,7 +351,9 @@ export const DEFAULT_RECORDS: Records = {
   bestCampaign: 0,
   bestEndless: 0,
   bestSwarm: 0,
+  bestFrenzy: 0,
   bestScore: 0,
+  bestFrenzyScore: 0,
   runs: 0,
   wins: 0,
   bricks: 0,
@@ -694,7 +703,9 @@ export function loadSave(): SaveData {
     bestCampaign,
     bestEndless: Math.floor(num(records.bestEndless, 0)),
     bestSwarm: Math.floor(num(records.bestSwarm, 0)),
+    bestFrenzy: Math.floor(num(records.bestFrenzy, 0)),
     bestScore: Math.floor(num(records.bestScore, 0)),
+    bestFrenzyScore: Math.floor(num(records.bestFrenzyScore, 0)),
     runs: Math.floor(num(records.runs, 0)),
     wins: Math.floor(num(records.wins, 0)),
     bricks: Math.floor(num(records.bricks, 0)),

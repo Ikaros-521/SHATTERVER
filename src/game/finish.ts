@@ -19,7 +19,7 @@ import { SWIFT_SECONDS, settleMilestones } from './economy/milestones';
 import { dropRelic } from './economy/relics';
 import { advanceSeason, seasonIndexAt } from './season';
 import { swarmFeed } from './config';
-import { isFrenzy } from './run';
+import { isFrenzy, isFrenzyRecord } from './run';
 import { addRunRecord, runRank, storeSave } from '../core/storage';
 import { studyBuild } from './research';
 import type { EconomyPayout, RunRecord, SaveData } from '../core/storage';
@@ -36,18 +36,10 @@ export interface FinishedRun {
   /**
    * False when the run must not reach the cloud boards. A fixed-seed save replays the same good
    * outcome forever, so its record stays local — the boards would otherwise crown a replayed
-   * seed. The twin exemption for 星尘 lives in {@link settleEconomy}. A frenzy swarm run stays
-   * off too: its waves and score are not the swarm ladder's numbers (see `settleFinishedRun`).
+   * seed. The twin exemption for 星尘 lives in {@link settleEconomy}.
    */
   cloudEligible: boolean;
 }
-
-/**
- * Whether a stored run poured the frenzy feed (`RunRecord.frenzy`): the frenzy runs rank among
- * their own on the local table, not against the standard ladder's numbers.
- */
-const fedFrenzy = (entry: { mode: string; frenzy?: true }): boolean =>
-  entry.mode === 'swarm' && entry.frenzy === true;
 
 /** Settles a finished run into the save and stores it. Call once, when the run ends. */
 export function settleFinishedRun(
@@ -60,32 +52,32 @@ export function settleFinishedRun(
   const run = session.run;
   if (!scoring) return { record: null, fresh: [], payout: null, rank: null, cloudEligible: false };
 
-  // A frenzy swarm run pours three times the bricks of a standard one in the same minutes, and
-  // its combo never breaks: its wave count and its score are not the swarm ladder's numbers. So
-  // it sets no best, stays off the boards, ranks among its own feed's runs in the local table,
-  // and its score share of 星尘 is scaled to the ladder's pace (`SwarmFeed.payoutMult`). Its
-  // record still lands in the history and the local swarm tab, marked as the feed it played.
-  const frenzy = isFrenzy(run);
-  const cloudEligible = save.settings.seed.trim() === '' && !frenzy;
   const records = save.records;
   const fresh: string[] = [];
   // A loss on level N "reached" N; a win cleared the last level.
   const reached = won ? run.level : run.levelsCleared + 1;
-  // The swarm's ladder is its own: its waves no longer fold into the endless record, which
-  // used to read as endless depth the player never played.
+  // Each ladder keeps its own numbers. The swarm's is its own: its waves no longer fold into
+  // the endless record, which used to read as endless depth the player never played. The frenzy
+  // variant is a ladder of its own again — it pours three times the waves of the standard feed
+  // in the same minutes and its combo never breaks, so its waves and its score would top the
+  // swarm tables without ever having been played against them.
+  const frenzy = isFrenzy(run);
   const best =
     run.mode === 'campaign'
       ? 'bestCampaign'
       : run.mode === 'swarm'
-        ? 'bestSwarm'
+        ? frenzy
+          ? 'bestFrenzy'
+          : 'bestSwarm'
         : 'bestEndless';
-  if (!frenzy && reached > records[best]) {
+  if (reached > records[best]) {
     records[best] = reached;
     fresh.push('level');
   }
   const score = Math.round(run.score);
-  if (!frenzy && score > records.bestScore) {
-    records.bestScore = score;
+  const bestScore = frenzy ? 'bestFrenzyScore' : 'bestScore';
+  if (score > records[bestScore]) {
+    records[bestScore] = score;
     fresh.push('score');
   }
   if (won) records.wins++;
@@ -123,13 +115,15 @@ export function settleFinishedRun(
   studyBuild(records.research, record.build);
   storeSave(save);
   // The local rank is taken among the runs of this mode on this feed.
-  const sameMode = records.history.filter((entry) => entry.mode === run.mode && fedFrenzy(entry) === frenzy);
+  const sameMode = records.history.filter((entry) => entry.mode === run.mode && isFrenzyRecord(entry) === frenzy);
   return {
     record,
     fresh,
     payout,
     rank: { rank: runRank(sameMode, score), total: sameMode.length },
-    cloudEligible,
+    // A frenzy run reaches the boards like any run — onto its own board, never the shared ones:
+    // `RunRecord.frenzy` is what every channel routes by.
+    cloudEligible: save.settings.seed.trim() === '',
   };
 }
 

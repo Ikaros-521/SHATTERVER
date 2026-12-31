@@ -20,7 +20,7 @@
 
 import { t } from '../core/i18n';
 import type { RunRecord } from '../core/storage';
-import type { RunMode } from '../game/run';
+import { isFrenzyRecord } from '../game/run';
 import type { BoardInfo, BoardView, CloudApi, PlayerRank } from './cheddaboards';
 import type { CloudOutcome, NicknameOutcome } from './cloud';
 import { FANOUT_BOARDS, SEASON_TAB } from './cloud';
@@ -72,8 +72,22 @@ function boardSlot(tab: string): number | null {
   }
 }
 
-function modeTab(mode: RunMode): string {
-  return mode === 'campaign' ? 'mode-campaign' : mode === 'swarm' ? 'mode-swarm' : 'mode-endless';
+/** The tab a run's own mode board is shown under. */
+function modeTab(record: RunRecord): string {
+  return record.mode === 'campaign'
+    ? 'mode-campaign'
+    : record.mode === 'swarm'
+      ? 'mode-swarm'
+      : 'mode-endless';
+}
+
+/** The slot that mode board reads. */
+function modeSlot(record: RunRecord): number {
+  return record.mode === 'campaign'
+    ? TOY_BOARDS.campaign
+    : record.mode === 'swarm'
+      ? TOY_BOARDS.swarm
+      : TOY_BOARDS.endless;
 }
 
 function submitFailure(failure: ToyFailure): string {
@@ -192,16 +206,15 @@ export class ToyChannel implements Leaderboard {
     // The extra slots are best-effort, exactly like the category boards on Chedda: one rejected
     // slot must not turn a finished run into an error. The swarm submits to its own slot —
     // dropping it on the endless ladder would let a brick-stream score evict endless players.
-    const modeSlot =
-      record.mode === 'campaign'
-        ? TOY_BOARDS.campaign
-        : record.mode === 'swarm'
-          ? TOY_BOARDS.swarm
-          : TOY_BOARDS.endless;
-    const extras = [
-      { id: modeTab(record.mode), slot: modeSlot },
-      ...(record.difficulty === 'abyss' ? [{ id: 'diff-abyss', slot: TOY_BOARDS.abyss }] : []),
-    ];
+    // A frenzy run has no extra slot: the platform has none to spare for a board of its own,
+    // so it ranks on the fan-out board alone, and never on the swarm or the abyss ladder —
+    // there its score would read as a swarm run played thousands of times over.
+    const extras: Array<{ id: string; slot: number }> = isFrenzyRecord(record)
+      ? []
+      : [
+          { id: modeTab(record), slot: modeSlot(record) },
+          ...(record.difficulty === 'abyss' ? [{ id: 'diff-abyss', slot: TOY_BOARDS.abyss }] : []),
+        ];
     for (const extra of extras) {
       const result = await client.submit(extra.slot, score);
       if (result.ok) landed.push(extra.id);
@@ -222,10 +235,7 @@ export class ToyChannel implements Leaderboard {
     const seasonRanks: Record<string, number> = {};
     const monthTabs: Array<[string, number]> = [
       ['all-time', TOY_BOARDS.overall],
-      [modeTab(record.mode), modeSlot],
-      ...(record.difficulty === 'abyss'
-        ? ([['diff-abyss', TOY_BOARDS.abyss]] as Array<[string, number]>)
-        : []),
+      ...extras.map((extra) => [extra.id, extra.slot] as [string, number]),
     ];
     for (const [tab, slot] of monthTabs) {
       const month = await client.myRank(slot, 'month');
@@ -247,9 +257,7 @@ export class ToyChannel implements Leaderboard {
   /** Every tab this channel can serve; the ids are the ones the shared screen already knows. */
   async knownBoards(): Promise<BoardInfo[]> {
     // The Chedda mirror only exists when a client was handed in; the platform package omits it.
-    const categories = this.chedda
-      ? CATEGORY_TABS
-      : CATEGORY_TABS.filter((tab) => tab.scoreboardId !== 'cb-global');
+    const categories = CATEGORY_TABS.filter((tab) => this.chedda || tab.scoreboardId !== 'cb-global');
     return [...FANOUT_BOARDS, SEASON_TAB, ...categories];
   }
 

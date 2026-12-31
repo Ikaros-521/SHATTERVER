@@ -37,6 +37,7 @@ const BOARD_KEYS: Record<string, string> = {
   'mode-endless': 'net.boardEndless',
   'mode-campaign': 'net.boardCampaign',
   'mode-swarm': 'net.boardSwarm',
+  'mode-frenzy': 'net.boardFrenzy',
   'diff-abyss': 'net.boardAbyss',
   'diff-standard': 'net.boardDiffStandard',
   'diff-advanced': 'net.boardDiffAdvanced',

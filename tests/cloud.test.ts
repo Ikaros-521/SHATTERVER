@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { t } from '../src/core/i18n';
 import type { RunRecord } from '../src/core/storage';
 import type {
   BoardInfo,
@@ -218,6 +219,69 @@ describe('submitting a run', () => {
       undefined,
       CATEGORY_BOARDS.mode.swarm,
     ]);
+  });
+
+  it('lands a frenzy swarm run on its own board alone — never the fan-out trio, the swarm or a difficulty board', async () => {
+    const api = new FakeApi();
+    api.boards = [
+      ...api.boards,
+      { scoreboardId: CATEGORY_BOARDS.mode.frenzy, name: 'Frenzy' },
+      { scoreboardId: CATEGORY_BOARDS.mode.swarm, name: 'Swarm' },
+      { scoreboardId: CATEGORY_BOARDS.difficulty.abyss, name: 'Abyss' },
+    ];
+    const cloud = service(api);
+    cloud.beginRun();
+    const outcome = await cloud.finishRun(record({ mode: 'swarm', frenzy: true, difficulty: 'abyss' }));
+    expect(outcome.ok).toBe(true);
+    // A landed run is an ordinary one as far as retries are concerned.
+    expect(outcome.final).toBeUndefined();
+    expect(outcome.boards).toEqual([CATEGORY_BOARDS.mode.frenzy]);
+    // One request in all: the frenzy board, with the run's play session on it.
+    expect(api.submits.map((submit) => submit.scoreboardId)).toEqual([CATEGORY_BOARDS.mode.frenzy]);
+    expect(api.submits[0]).toMatchObject({
+      playerId: PLAYER,
+      score: 1234,
+      streak: 7,
+      playSessionToken: 'token-1',
+    });
+  });
+
+  it('keeps a frenzy run local while its board does not exist, addressing nothing else', async () => {
+    const api = new FakeApi();
+    api.boards = [...api.boards, { scoreboardId: CATEGORY_BOARDS.mode.swarm, name: 'Swarm' }];
+    const cloud = service(api);
+    cloud.beginRun();
+    const outcome = await cloud.finishRun(record({ mode: 'swarm', frenzy: true }));
+    expect(api.submits).toEqual([]);
+    // Final, so the app never queues a retry the missing board would fail the same way.
+    expect(outcome).toEqual({
+      ok: false,
+      message: t('net.scoreFailed'),
+      boards: [],
+      final: true,
+    });
+    // The run's play session closes all the same.
+    expect(api.ended).toEqual(['token-1']);
+  });
+
+  it('calls a frenzy run final only once its board is known to be absent', async () => {
+    // The server itself says the board does not exist: remembered, so a retry could only fail
+    // the same way.
+    const absent = new FakeApi();
+    absent.boards = [...absent.boards, { scoreboardId: CATEGORY_BOARDS.mode.frenzy, name: 'Frenzy' }];
+    absent.missing.add(CATEGORY_BOARDS.mode.frenzy);
+    const first = service(absent);
+    first.beginRun();
+    expect((await first.finishRun(record({ mode: 'swarm', frenzy: true }))).final).toBe(true);
+    expect(absent.submits).toHaveLength(1);
+    // A board list that never arrived is no verdict: the run stays retryable.
+    const blind = new FakeApi();
+    blind.getGame = () => Promise.resolve({ ok: false, error: 'network', status: 0, kind: 'network' });
+    const second = service(blind);
+    second.beginRun();
+    const outcome = await second.finishRun(record({ mode: 'swarm', frenzy: true }));
+    expect(outcome.final).toBeUndefined();
+    expect(blind.submits).toEqual([]);
   });
 
   it('skips a category board the console has not created, instead of retrying it', async () => {

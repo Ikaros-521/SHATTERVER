@@ -105,6 +105,19 @@ describe('ToyChannel.finishRun', () => {
     expect(outcome.boards).toEqual(['all-time', 'weekly', 'daily', 'mode-swarm', 'diff-abyss']);
   });
 
+  it('lands a frenzy run on the fan-out slot alone, never on the swarm or the abyss slot', async () => {
+    const sdk = new FakeSdk();
+    const outcome = await channel(sdk).finishRun(
+      record({ mode: 'swarm', frenzy: true, difficulty: 'abyss' }),
+    );
+    // The platform has no slot to spare for a board of its own, so it ranks on the overall
+    // board — and nowhere else: on the swarm or the abyss ladder its score would read as a
+    // swarm run played thousands of times over.
+    expect(sdk.submits.map((submit) => submit.board)).toEqual([1]);
+    expect(outcome.boards).toEqual(['all-time', 'weekly', 'daily']);
+    expect(outcome.seasonRanks).toEqual({ 'all-time': 3 });
+  });
+
   it('reports the Toy rank when the player is placed', async () => {
     const outcome = await channel(new FakeSdk()).finishRun(record());
     expect(outcome.message).toContain(t('cloud.myRank', { rank: 3 }));

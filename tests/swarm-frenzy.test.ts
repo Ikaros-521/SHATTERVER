@@ -402,7 +402,7 @@ describe('swarm frenzy: a resumed run keeps its feed', () => {
   });
 });
 
-describe('swarm frenzy: it settles off the swarm’s records and boards', () => {
+describe('swarm frenzy: it settles on a ladder of its own', () => {
   /** A settled swarm run on `variant`, with `score` and ten minutes on the clock. */
   function settled(
     variant: SwarmVariant,
@@ -417,10 +417,12 @@ describe('swarm frenzy: it settles off the swarm’s records and boards', () => 
     return { save, result: settleFinishedRun(save, session, false, true, null) };
   }
 
-  it('lands in the history marked as its feed, sets no best, and stays off the boards', () => {
+  it('lands in the history marked as its feed, and sets its own records — never the swarm’s', () => {
     const save = defaultSave();
     save.records.bestSwarm = 1;
     save.records.bestScore = 1;
+    save.records.bestFrenzy = 1;
+    save.records.bestFrenzyScore = 1;
     const session = swarmSession(5, 'frenzy', { bot: true });
     play(session, () => session.world.state === 'playing', 3);
     session.run.score = 9_000_000;
@@ -429,12 +431,32 @@ describe('swarm frenzy: it settles off the swarm’s records and boards', () => 
     expect(result.record?.mode).toBe('swarm');
     expect(result.record?.frenzy).toBe(true);
     expect(save.records.history[0]?.frenzy).toBe(true);
-    // Forty-one waves reached and a score that dwarf the records — and neither record moves.
+    // Forty-one waves and a score that dwarf the standard feed’s: the frenzy’s own two records
+    // move, the swarm’s and the overall best stay where they were.
     expect(result.record!.level).toBe(41);
+    expect(result.fresh).toEqual(['level', 'score']);
+    expect(save.records.bestFrenzy).toBe(41);
+    expect(save.records.bestFrenzyScore).toBe(9_000_000);
     expect(save.records.bestSwarm).toBe(1);
     expect(save.records.bestScore).toBe(1);
-    expect(result.fresh).toEqual([]);
-    expect(result.cloudEligible).toBe(false);
+    // The boards take it like any run: onto its own board, by the record’s frenzy mark.
+    expect(result.cloudEligible).toBe(true);
+  });
+
+  it('a weaker frenzy run sets no record, and a fixed seed still stays local', () => {
+    const save = defaultSave();
+    save.records.bestFrenzy = 50;
+    save.records.bestFrenzyScore = 9_000_000;
+    const session = swarmSession(5, 'frenzy', { bot: true });
+    play(session, () => session.world.state === 'playing', 3);
+    session.run.score = 500;
+    expect(settleFinishedRun(save, session, false, true, null).fresh).toEqual([]);
+    expect(save.records.bestFrenzy).toBe(50);
+    expect(save.records.bestFrenzyScore).toBe(9_000_000);
+    save.settings.seed = 'replay';
+    expect(
+      settleFinishedRun(save, swarmSession(6, 'frenzy', { bot: true }), false, true, null).cloudEligible,
+    ).toBe(false);
   });
 
   it('pays its score share at the feed’s rate, its time share untouched', () => {
@@ -467,12 +489,14 @@ describe('swarm frenzy: it settles off the swarm’s records and boards', () => 
     expect(save.records.history.filter((entry) => entry.frenzy)).toHaveLength(2);
   });
 
-  it('a standard swarm run still sets its best and goes to the boards', () => {
+  it('a standard swarm run still sets its best, goes to the boards, and leaves the frenzy’s records alone', () => {
     const { save, result } = settled('standard', 5, 9_000_000);
     expect(result.record?.frenzy).toBeUndefined();
     expect(result.fresh).toContain('level');
     expect(result.fresh).toContain('score');
     expect(save.records.bestSwarm).toBe(result.record?.level);
+    expect(save.records.bestFrenzy).toBe(0);
+    expect(save.records.bestFrenzyScore).toBe(0);
     expect(result.cloudEligible).toBe(true);
   });
 });
@@ -488,6 +512,10 @@ describe('swarm frenzy: copy is in all four languages', () => {
     ['draft', 'frenzyEyebrow'],
     ['over', 'frenzySuffix'],
     ['history', 'whereFrenzy'],
+    ['history', 'tabFrenzy'],
+    ['history', 'emptyFrenzy'],
+    ['net', 'boardFrenzy'],
+    ['menu', 'recordFrenzy'],
     ['callouts', 'frenzyToast'],
     ['callouts', 'frenzyToastBody'],
   ];

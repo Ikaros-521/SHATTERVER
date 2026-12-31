@@ -52,7 +52,7 @@ import type { ArcadeId, ArcadeResult, ArcadeRun } from '../game/arcade';
 import { completesFusion } from '../game/fusion';
 import { CAMPAIGN_LENGTH } from '../game/levels/generator';
 import { CHAPTERS, REACTIONS } from '../game/levels/definitions';
-import { isFrenzy, type RunMode, type SwarmVariant } from '../game/run';
+import { isFrenzy, isFrenzyRecord, type RunMode, type SwarmVariant } from '../game/run';
 import { seasonDaysLeft, seasonIndexAt, seasonTagOf } from '../game/season';
 import type { TrainingPanel } from './training';
 import type { SectorReward, Session, SessionEvents } from '../game/session';
@@ -328,7 +328,7 @@ export class UI implements HudHost {
   // Round 66: the cards tab shows in Toy (the cards are review-clean images); only the copy
   // around them stays hidden, so the labels render empty under __TOY__.
   private collectionTab: 'cards' | 'relics' | 'achievements' = 'cards';
-  private historyTab: 'campaign' | 'endless' | 'swarm' = 'campaign';
+  private historyTab: 'campaign' | 'endless' | 'swarm' | 'frenzy' = 'campaign';
   private shopTab: ShopTab = 'protocols';
   /** The shelf `renderShop` last drew; a same-tab redraw (a purchase, a wishlist toggle) keeps
    * the card list's scroll position, and only a tab switch rewinds it to the top. */
@@ -588,8 +588,14 @@ export class UI implements HudHost {
       const tab = (event.target as HTMLElement).closest<HTMLButtonElement>('.tab');
       if (!tab?.dataset.tab) return;
       this.audio.ui('uiClick');
-        this.historyTab =
-        tab.dataset.tab === 'endless' ? 'endless' : tab.dataset.tab === 'swarm' ? 'swarm' : 'campaign';
+      this.historyTab =
+        tab.dataset.tab === 'endless'
+          ? 'endless'
+          : tab.dataset.tab === 'swarm'
+            ? 'swarm'
+            : tab.dataset.tab === 'frenzy'
+              ? 'frenzy'
+              : 'campaign';
       this.renderHistory();
     });
 
@@ -813,6 +819,7 @@ export class UI implements HudHost {
     }
     if (records.bestEndless > 0) parts.push(t('menu.recordEndlessDepth', { n: records.bestEndless }));
     if (records.bestSwarm > 0) parts.push(t('research.swarm', { n: records.bestSwarm }));
+    if (records.bestFrenzy > 0) parts.push(t('menu.recordFrenzy', { n: records.bestFrenzy }));
     if (records.bestScore > 0) parts.push(t('menu.recordBestScore', { n: formatScore(records.bestScore) }));
     if (records.wins > 0) parts.push(t('menu.recordWins', { n: records.wins }));
     if (records.runs > 0) parts.push(t('menu.recordRuns', { n: records.runs }));
@@ -1734,6 +1741,7 @@ export class UI implements HudHost {
     const level = session.world.level;
     const tier = difficultyOf(run.difficulty);
     const tierSuffix = tier.id !== 'standard' ? t('over.diffSuffix', { name: difficultyName(tier) }) : '';
+    // The frenzy names itself in the suffix, the way a speed does; the mode stays the swarm's.
     const speedSuffix =
       (run.speedScale === 2
         ? t('over.speedSuffix')
@@ -1752,7 +1760,6 @@ export class UI implements HudHost {
       byId('over-sub'),
       won
         ? `${t('over.subWon')}${speedSuffix}${tierSuffix ? `（${difficultyName(tier)}）` : ''}`
-        // The frenzy names itself in the suffix, the way a speed does; the mode stays the swarm's.
         : `${tierSuffix}${speedSuffix}${
             run.mode === 'campaign'
               ? t('over.campaignMode')
@@ -2752,8 +2759,15 @@ export class UI implements HudHost {
     body.scrollTop = 0;
 
     const newest = records.history.reduce((max, entry) => Math.max(max, entry.date), 0);
+    // The swarm's two feeds are two tables: a frenzy run never sits on the standard ladder's list.
     const entries = records.history
-      .filter((entry) => entry.mode === this.historyTab)
+      .filter((entry) =>
+        this.historyTab === 'frenzy'
+          ? isFrenzyRecord(entry)
+          : this.historyTab === 'swarm'
+            ? entry.mode === 'swarm' && !isFrenzyRecord(entry)
+            : entry.mode === this.historyTab,
+      )
       .sort((a, b) => b.score - a.score || b.date - a.date);
     if (entries.length === 0) {
       body.append(
@@ -2764,7 +2778,9 @@ export class UI implements HudHost {
               ? t('history.emptyCampaign')
               : this.historyTab === 'swarm'
                 ? t('history.emptySwarm')
-                : t('history.emptyEndless'),
+                : this.historyTab === 'frenzy'
+                  ? t('history.emptyFrenzy')
+                  : t('history.emptyEndless'),
         }),
       );
       return;
